@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'reference-slice/**'
+      - '.github/workflows/reference-intake.yml'
   push:
     branches: [main]
     paths:
@@ -47,6 +48,10 @@ jobs:
         with:
           node-version: '26.14.0'
           package-manager-cache: false
+      - name: Reconstruct exact offline test fixture
+        run: |
+          set -o pipefail
+          node scripts/assemble-basemap.mjs 2>&1 | tee validation-output/basemap.log
       - name: Install frozen dependencies without lifecycle scripts
         run: |
           set -o pipefail

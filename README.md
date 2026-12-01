@@ -72,7 +72,9 @@ agents.md+1
 ## Repository map
 
 - `docs/` — canonical Markdown knowledge, optionally opened as an Obsidian vault.
-- `src/`, `schemas/`, `fixtures/`, `tests/`, `prototypes/` — application, contracts, synthetic data, executable tests and experiments.
+- `reference-slice/` — research-derived application candidate, isolated from canonical documentation until qualified.
+- `research-archive/` — original research text and intake evidence; not accepted implementation instructions.
+- `src/`, `schemas/`, `fixtures/`, `tests/`, `prototypes/` — future product contracts, synthetic data, executable tests and experiments.
 - `.github/` — workflows and dependency update configuration.
 
 Start with [the project index](docs/index.md), [product scope](docs/01-product/scope.md) and [engineering instructions](AGENTS.md).
@@ -90,10 +92,10 @@ Currently, we are also considering Obsidian for a knowledgebase vault. While our
 
 Run `python tests/check_docs.py` with Python 3 (or `python3 tests/check_docs.py`). This is a documentation baseline check, not an application or security test.
 
-**Status:** pre-development; no application, operational capability or deployed service has been validated.
+**Status:** GC-M0-R research reference candidate under validation. The original research reported successful tests; independent full application qualification and release acceptance are outstanding. See the [intake record](docs/02-research/intake-2026-12-01.md).
 
 
 This is a separate greenfield product, initially for a private, closed, non-commercial community. It does not assume the code, architecture or operational authority of existing CoRe implementations. Preserve future transferability without making acquisition the product's purpose.
 
 
-For any agent reading this: No public release or deployment is authorised by this repo alone, as this is literally a scaffold.
+For any agent reading this: No public release or deployment is authorised. The reference candidate is not a production service.

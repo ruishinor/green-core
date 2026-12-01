@@ -1,0 +1,967 @@
+# GREEN CORE
+## Comprehensive Research-to-Implementation Programme and ELI18 Development Playbook
+
+### 1. Assignment
+
+Perform an extensive, independent, multidisciplinary, technically detailed and implementation-oriented research programme to establish how Green Core can be developed from its present foundations into a highly coherent, accessible, resilient and exceptionally useful civilian geographical information and coordination environment.
+
+Green Core is the working title for the second-generation development programme of CoRe Awareness.
+
+Existing reference implementation:
+
+- Repository: https://github.com/ruishinor/CoRe-Awareness
+- Reference application: https://core-awareness.vercel.app/
+- Supporting research, assessments, recommendations, development records and conceptual visuals are supplied separately.
+
+Green Core is not necessarily a new codebase, a complete rewrite or an entirely new application. Determine which existing foundations should be retained, refined, extended, consolidated, replaced or reconsidered.
+
+The principal objective is to produce a comprehensive, actionable, source-grounded and dependency-aware **ELI18 development instruction manual and engineering playbook** that substantially reduces avoidable uncertainty, repeated research, technological reinvention and unnecessary decision-making during subsequent development.
+
+The intended outcome is not another catalogue of possible features.
+
+The intended outcome is knowing, to the greatest reasonably achievable extent:
+
+- What should be developed.
+- Why it should be developed.
+- How it should work.
+- How it should be designed.
+- How it can be implemented.
+- What technologies and reusable assets can support implementation.
+- Where relevant information and resources can be retrieved.
+- How information should be acquired, interpreted, processed, validated and presented.
+- Which implementation approaches are preferable and under what conditions.
+- What dependencies and prerequisites must be resolved.
+- How functionality should be tested and validated.
+- How failures, uncertainties and exceptions should be handled.
+- How the individual components should work together.
+- How the entire programme should progress from its existing foundations to its intended end states.
+
+The resulting material must be useful to both a relatively inexperienced software developer and an experienced autonomous software-development agent.
+
+### 2. Governing analytical conduct
+
+Maintain intellectual independence, factual accuracy, evidential discipline and analytical consistency.
+
+Do not engage in sycophancy, artificial contrarianism, confirmation bias, performative criticism or unsupported certainty.
+
+Evaluate supplied assessments, owner preferences, previous recommendations and existing technical decisions using consistent criteria.
+
+Distinguish between:
+
+- Independently verified facts.
+- Direct observations.
+- Authoritative documentation.
+- Empirical research findings.
+- Vendor or maintainer claims.
+- Reasonable inferences.
+- Assumptions.
+- Hypotheses.
+- Professional judgments.
+- Proposed decisions.
+- Unresolved uncertainties.
+
+Do not manufacture evidence, defects, investigative activity, confidence or numerical precision.
+
+Do not reverse existing decisions merely to demonstrate independence. Equally, do not retain them merely because they are established.
+
+Justify consequential recommendations through evidence, applicability, alternatives, trade-offs, implementation burden, maintenance requirements and anticipated practical value.
+
+Prioritise substantive value over procedural completeness.
+
+Do not confuse the availability of documentation with successful technical verification.
+
+Do not claim to have executed software, retrieved live data, inspected application behaviour or tested an integration unless that activity has actually occurred.
+
+### 3. Product ambition and operating context
+
+Green Core should help civilian communities:
+
+- Understand their geographical surroundings.
+- Discover relevant publicly available information.
+- Interpret local conditions, warnings and disruptions.
+- Capture and communicate structured observations.
+- Create and organise geographical information.
+- Identify, organise and communicate relevant resources.
+- Plan and coordinate bounded activities.
+- Develop shared situational understanding.
+- Transfer information and responsibilities.
+- Continue useful work during changing or degraded conditions.
+
+The product should be useful for ordinary activities as well as preparedness exercises, community resilience, field coordination and disruptions.
+
+Sophisticated capabilities should be accessible to ordinary people without requiring enterprise GIS expertise or institutional crisis-management structures.
+
+The project should pursue exceptional product quality, usability, coherence, technical integrity, resilience and maintainability.
+
+The owner considers the possibility that the resulting product could eventually become sufficiently valuable to attract interest from commercial or institutional organisations. This is a quality ambition, not a requirement to commercialise, monetise or seek acquisition.
+
+### 4. Initial governance and scope constraints
+
+The owner has determined that the initial development and deployment context should be:
+
+- Private.
+- Closed or invitation-based.
+- Non-commercial.
+- Intended for an appropriately bounded civilian community.
+- Independent of restricted institutional systems.
+- Designed to minimise unnecessary licensing, legal, infrastructure and governance complexity.
+
+Do not interpret this as an exemption from applicable software licences, data-use restrictions, privacy obligations or information-security responsibilities.
+
+Prefer openly documented and permissively licensed technologies, clearly reusable information, data minimisation and maintainable implementations.
+
+Preserve original intellectual-property ownership and future development flexibility where reasonably possible.
+
+Distinguish between private application access, source-code visibility and public availability of external information.
+
+Do not assume that because a dataset is publicly viewable it may be freely copied, cached, modified or redistributed.
+
+Do not propose Green Core as an authoritative emergency dispatch service, official rescue-command system, public emergency-warning authority or substitute for professional emergency services.
+
+Investigate useful civilian capabilities without unnecessarily restricting them to existing institutional practices.
+
+### 5. Existing knowledge and research reconciliation
+
+Thoroughly examine the supplied research, independent assessments, recommendations and supporting material.
+
+Pay particular attention to:
+
+- The CA-DR findings register.
+- The CA-GAP register.
+- The CA-OP prioritisation register.
+- Work packages CA-DR-W01 through W09.
+- Existing architectural findings.
+- Existing and proposed external-information integrations.
+- Previously identified UX limitations.
+- Research limitations and unverified claims.
+- Previously deferred or rejected technologies.
+- Outstanding acceptance and qualification requirements.
+
+Create traceability between these findings and the new Green Core development programme.
+
+Identify recommendations that:
+
+1. Are already implemented.
+2. Are partially implemented.
+3. Require refinement.
+4. Require validation.
+5. Require additional research.
+6. Require new development.
+7. Should remain conditional or deferred.
+8. Should be reconsidered or rejected.
+
+Where repository access is available, inspect relevant implementation files, documentation, architecture, dependencies and release records.
+
+Where access is unavailable, explicitly identify the limitation and provide a concrete repository-inspection checklist for subsequent reconciliation.
+
+Do not invent the current implementation state or treat the previous assessment as permanently current.
+
+Avoid creating parallel work packages for capabilities already addressed by the existing development programme.
+
+### 6. Research methodology
+
+Conduct complementary research across the following disciplines:
+
+- Software architecture and engineering.
+- Geographical information systems.
+- Geospatial data engineering.
+- Human-computer interaction.
+- Product design.
+- Information visualisation.
+- Accessibility and inclusive design.
+- Civilian preparedness and societal safety.
+- Human factors and situational awareness.
+- Community coordination.
+- Information management and provenance.
+- Distributed systems and offline operation.
+- Privacy and information security.
+- Open-source technology transfer.
+- Norwegian public information infrastructure.
+- Reliability engineering.
+- Software testing and validation.
+- Development automation and AI-assisted engineering.
+- Product maintenance and long-term sustainability.
+
+Use primary sources wherever reasonably available.
+
+Search official documentation, maintained repositories, published research, standards, issue trackers, changelogs, sample implementations, public datasets, engineering reports and documented failure cases.
+
+For consequential findings, investigate contradictory evidence and credible alternatives.
+
+Record access dates, relevant versions and source limitations.
+
+Search broadly but apply strict relevance criteria. Do not accumulate references merely to increase apparent research depth.
+
+### 7. Required research and development volumes
+
+Produce a modular Green Core Development Playbook comprising the following volumes.
+
+#### GC-00 — Product charter and intended end states
+
+Define:
+
+- Product purpose.
+- Intended users.
+- Representative scenarios.
+- Core capabilities.
+- Capability boundaries.
+- Functional and non-functional requirements.
+- Quality attributes.
+- Information responsibilities.
+- Appropriate operational limitations.
+- Integrated end-to-end acceptance conditions.
+
+Investigate alternative product models where justified.
+
+Translate qualitative ambitions such as intuitive, trustworthy, resilient and accessible into observable product behaviour.
+
+#### GC-01 — Architecture and technical foundations
+
+Investigate the appropriate application architecture, considering the existing React, TypeScript, Leaflet, local-workspace, shared-session and offline foundations.
+
+Cover:
+
+- Application structure.
+- Domain models.
+- Component responsibilities.
+- State management.
+- Data flow.
+- Service boundaries.
+- External-source adapters.
+- Data contracts.
+- Storage.
+- Authentication and authorisation.
+- Client-server responsibilities.
+- Testing architecture.
+- Error handling.
+- Observability.
+- Versioning and migrations.
+
+Compare retaining, incrementally improving and replacing existing architectural components.
+
+Require concrete justification for consequential migrations.
+
+Produce architecture diagrams, recommended component boundaries, dependency relationships and example implementation structures.
+
+#### GC-02 — Map interaction, geographical editing and UX
+
+Research and develop implementation guidance for:
+
+- Map-first interaction.
+- Rapid marker placement.
+- Typed observations.
+- Multi-purpose markers.
+- Direct geographical drawing.
+- Capture-first area creation.
+- Non-obstructive metadata editing.
+- Transparent area styling.
+- Vertex manipulation.
+- Geometry validation.
+- Selection and multi-selection.
+- Undo, redo and draft recovery.
+- Contextual menus.
+- Coordinate readback.
+- Address and location references.
+- Search and discovery.
+- Layer management.
+- Filtering and decluttering.
+- Mobile interaction.
+- Keyboard interaction.
+- Screen-reader-compatible alternatives.
+- Touch targets and interaction ergonomics.
+- Consistent visual hierarchy.
+- Progressive disclosure.
+- Empty, loading, error and degraded states.
+
+Investigate relevant interaction mechanisms from GIS tools, consumer mapping applications, humanitarian software, field-data collection tools, collaborative applications and other transferable domains.
+
+Provide actionable interaction specifications, state diagrams, conceptual wireframes and acceptance scenarios.
+
+Do not treat attractive visual concepts as evidence of usability.
+
+Preserve the established preference against unnecessary crosshair-style visual interaction unless independently justified.
+
+#### GC-03 — Geospatial information and Norwegian datasets
+
+Identify and qualify relevant sources of:
+
+- Base maps.
+- Administrative boundaries.
+- Addresses.
+- Place names.
+- Roads and paths.
+- Buildings where relevant.
+- Terrain and elevation where relevant.
+- Water and geographical features.
+- Public facilities.
+- Municipal geography.
+- Relevant preparedness locations.
+- Other clearly justified geographical information.
+
+Investigate official Norwegian providers and relevant open datasets, including Kartverket, Geonorge, municipalities, OpenStreetMap and other applicable sources.
+
+Cover:
+
+- Coordinate reference systems.
+- Coordinate transformation.
+- GeoJSON.
+- Relevant OGC services.
+- Raster and vector data.
+- Spatial indexes.
+- Bounding-box queries.
+- Polygon and MultiPolygon geometries.
+- Interior holes.
+- Geometry validity.
+- Geographical precision.
+- Provenance.
+- Map attribution.
+- Data preparation.
+- Packaging.
+- Updating.
+- Offline use.
+
+Distinguish between editable user-created geometry and source-preserving external geometry.
+
+Provide concrete retrieval and processing recipes rather than lists of provider names.
+
+#### GC-04 — Public services, warnings and contextual awareness
+
+Investigate qualified integration of:
+
+- Official weather warnings.
+- Flood and landslide warnings.
+- Road disruptions.
+- Public-transport disruptions.
+- Electricity disruption information.
+- Water-service information.
+- Telecommunications disruption information.
+- Municipal preparedness information.
+- Physical information points.
+- Other relevant public-service information.
+
+Prioritise authoritative Norwegian sources.
+
+Investigate MET, NVE, Statens vegvesen, Entur, DSB, municipalities and relevant providers without assuming that every source has an accessible or reusable API.
+
+For each candidate, determine:
+
+- Actual information availability.
+- Retrieval methods.
+- Technical access requirements.
+- Coverage.
+- Information semantics.
+- Publication and validity.
+- Update and cancellation mechanisms.
+- Geometry meaning.
+- Licensing.
+- Attribution.
+- Caching restrictions.
+- Maintenance burden.
+- Failure behaviour.
+- Suitable manual alternatives.
+
+Specifically investigate outstanding NVE source qualification, alternative official services and appropriate MET warning formats.
+
+Develop a coherent external-information contract and source-adapter model.
+
+Explicitly distinguish:
+
+- Provider outage from information-source failure.
+- Geographical overlap from actual impact.
+- Source silence from confirmed absence.
+- Designated preparedness facilities from currently activated facilities.
+- Official information from user observations and inferences.
+- Current information from stale cached information.
+
+Provide implementation guidance for geographical relevance without creating false reassurance or unjustified operational conclusions.
+
+#### GC-05 — Information models, provenance and local persistence
+
+Develop practical guidance for:
+
+- Markers.
+- Areas.
+- Sectors.
+- Saved places.
+- Resources.
+- Observations.
+- Notes.
+- References.
+- Contact information where justified.
+- Activities.
+- Tasks.
+- External reports.
+- Source attachments.
+- Information relationships.
+- Structured metadata.
+- Local workspace persistence.
+- Data validation.
+- Schema versions.
+- Migrations.
+- Backups.
+- Recovery.
+- Import and export.
+- Data lifecycle.
+
+Investigate how information origin, observation time, publication time, retrieval time, verification, freshness, confidence, work status and sharing visibility should be represented.
+
+Avoid unnecessarily complicated universal status models.
+
+Distinguish information expiry from retention and deletion.
+
+Minimise personal information rather than assuming that unnamed coordinates or geometry are anonymous.
+
+Provide example schemas, data contracts, state transitions and migration procedures.
+
+#### GC-06 — Offline operation, degraded conditions and resilience
+
+Investigate:
+
+- Offline application startup.
+- Service workers.
+- Browser storage.
+- Cache management.
+- Offline map coverage.
+- Geographical data packages.
+- Storage persistence and eviction.
+- Interrupted writes.
+- Unsynchronised records.
+- Pending operations.
+- Recovery.
+- Partial availability.
+- Reconnection.
+- Cross-device limitations.
+- Browser and operating-system differences.
+- Physical fallback materials.
+
+Determine the appropriate division between cached application assets, local workspace data, geographical packages, external information and collaborative operations.
+
+Provide specific guidance for Android, iOS and desktop browsers.
+
+Investigate technologies such as PMTiles, IndexedDB, OPFS and relevant local-data tools where justified.
+
+Do not assume a technology migration is necessary.
+
+Design honest indicators of what is available, saved, cached, outdated, transmitted, received or unavailable.
+
+#### GC-07 — Community coordination and collaboration
+
+Investigate appropriate implementations of:
+
+- Private and shared workspaces.
+- Invitation-based participation.
+- Roles and permissions.
+- Deliberate sharing.
+- Activity coordination.
+- Geographically linked tasks.
+- Resource organisation.
+- Assignment and progress.
+- Shared observations.
+- Information acknowledgement.
+- Conflict handling.
+- Recent changes.
+- Handover between participants.
+- Limited presence where justified.
+- Retention and revocation.
+
+Compare server-authoritative and local-first alternatives against actual requirements.
+
+Determine whether advanced synchronisation technologies are genuinely necessary.
+
+Do not make ordinary geographical coordination dependent on continuous location tracking.
+
+Distinguish recorded movement from completed tasks, effective observation and verified area coverage.
+
+Investigate how collaboration can remain understandable during interrupted communication.
+
+#### GC-08 — Information exchange, handover and reporting
+
+Develop implementation guidance for:
+
+- Selective workspace exchange.
+- Recipient-aware exports.
+- Import previews.
+- Structured activity briefs.
+- Geographical summaries.
+- Outstanding-work summaries.
+- Human-authored situation descriptions.
+- Printable maps.
+- Printable preparedness references.
+- Portable local information packs.
+- Appropriate interoperability formats.
+- Source attribution and validity.
+- Redaction and information exclusions.
+
+Assess GeoJSON, GPX, KML, PDF, CSV and other formats according to genuine requirements.
+
+Do not equate format support with established interoperability with a receiving system.
+
+Design acceptance tests from the recipient's perspective.
+
+Investigate physical municipal information points and useful combinations of offline geography and preparedness references.
+
+#### GC-09 — Security, privacy, licensing and intellectual property
+
+Develop a proportionate governance and engineering approach for a private, closed, non-commercial civilian tool.
+
+Cover:
+
+- Threat modelling.
+- Authentication.
+- Authorisation.
+- Data minimisation.
+- Workspace isolation.
+- Input validation.
+- Untrusted imports.
+- Dependency security.
+- Secret management.
+- External service requests.
+- Information sharing.
+- Storage and retention.
+- Account and membership management.
+- Incident recovery.
+- Software licences.
+- Data licences.
+- Attribution.
+- Third-party assets.
+- Original intellectual property.
+- Future transferability.
+
+Identify relevant Norwegian and EEA requirements without overstating legal conclusions.
+
+Prefer approaches that avoid unnecessary processing and obligations through design.
+
+Distinguish requirements that apply immediately from those triggered by future deployment, processing or distribution choices.
+
+Provide a maintained dependency and source-rights register.
+
+#### GC-10 — Testing, accessibility and practical acceptance
+
+Develop an integrated testing methodology covering:
+
+- Unit tests.
+- Integration tests.
+- Geospatial validation.
+- Data-contract tests.
+- Source-adapter tests.
+- Browser tests.
+- Regression tests.
+- Failure injection.
+- Network interruption.
+- Offline behaviour.
+- Synchronisation conflicts.
+- Performance.
+- Accessibility.
+- Physical-device acceptance.
+- Human usability.
+- Information comprehension.
+- End-to-end civilian scenarios.
+
+Identify realistic testing tools and reusable test assets.
+
+Provide concrete test cases, example fixtures, expected outcomes and failure-diagnosis guidance.
+
+Establish appropriate quality gates without excessive procedural burden.
+
+Distinguish automated technical validation from physical-device testing and actual user acceptance.
+
+Investigate practical evaluation through community activities, preparedness exercises and controlled synthetic scenarios.
+
+#### GC-11 — Deployment, operations and AI-assisted development
+
+Develop a streamlined development and maintenance methodology suitable for a small project using autonomous AI-assisted engineering.
+
+Cover:
+
+- Repository organisation.
+- Version control.
+- Branch management.
+- Pull requests.
+- Automated validation.
+- Risk-based CI.
+- Test artifacts and logs.
+- Preview deployments.
+- Production deployments.
+- Release records.
+- Rollback.
+- Dependency maintenance.
+- External-source maintenance.
+- Documentation.
+- Persistent development knowledge.
+- Architecture decisions.
+- Recovery checkpoints.
+- Interrupted execution.
+- Concurrent development.
+- Independent task continuation.
+- Blocker management.
+- Owner decision escalation.
+
+Investigate how AI can increase development quality, consistency, speed and cross-disciplinary understanding without becoming an uncontrolled source of technical complexity.
+
+Prefer durable project knowledge and reproducible procedures over repeatedly rediscovering previous findings.
+
+Preserve the established principles of validated integration, targeted remediation and milestone-based production deployment.
+
+#### GC-12 — Integrated implementation programme
+
+Translate all research findings into a coherent, dependency-aware implementation programme.
+
+Establish:
+
+- Existing foundations.
+- Required prerequisites.
+- Foundational work.
+- Independent work packages.
+- Technical dependencies.
+- Product dependencies.
+- Source-qualification dependencies.
+- Acceptance dependencies.
+- Appropriate parallel development opportunities.
+- Implementation-ready tasks.
+- Conditional tasks.
+- Deferred capabilities.
+- Blockers.
+- Milestones.
+- Integrated release conditions.
+
+Do not construct an unnecessarily rigid waterfall development plan.
+
+Provide an executable sequence with alternative branches where requirements or verification results remain uncertain.
+
+Prioritise high-value, high-impact and comparatively straightforward improvements where dependencies permit.
+
+Clearly identify which tasks can proceed independently while other tasks remain blocked.
+
+#### GC-13 — Reusable technologies, assets and technical recipes
+
+Conduct extensive open-source and technology-transfer reconnaissance.
+
+Investigate:
+
+- Maintained software libraries.
+- Small specialised utilities.
+- Larger open-source projects.
+- Official example applications.
+- GIS processing tools.
+- Data-conversion tools.
+- Geospatial pipelines.
+- Drawing components.
+- Offline storage mechanisms.
+- Testing tools.
+- Accessibility tools.
+- Reusable icons and design assets.
+- Publicly reusable sample datasets.
+- Humanitarian technology.
+- Community mapping.
+- Academic prototypes.
+- Relevant implementation patterns from other industries.
+
+For each materially relevant candidate, identify:
+
+- Exact repository or documentation URL.
+- Relevant version.
+- Licence.
+- Maintenance status.
+- Specific capabilities of interest.
+- What can be reused.
+- Whether reuse should be conceptual, component-level or system-level.
+- Integration procedure.
+- Dependencies.
+- Compatibility considerations.
+- Limitations.
+- Security and maintenance implications.
+- Alternatives.
+- Recommended disposition.
+
+Do not recommend incorporating entire systems where a smaller component or design mechanism would achieve the same objective.
+
+### 8. Mandatory technical source recipe
+
+For each recommended external information source, provide a self-contained source recipe containing:
+
+1. Source identifier.
+2. Provider and dataset name.
+3. Purpose and product relevance.
+4. Canonical documentation.
+5. Exact endpoint or acquisition location.
+6. Retrieval method.
+7. Authentication requirements.
+8. Required headers.
+9. Request parameters.
+10. Copyable minimal request example.
+11. Example response or clearly labelled synthetic fixture.
+12. Response format and schema.
+13. Relevant field definitions.
+14. Coordinate reference system where applicable.
+15. Geometry semantics.
+16. Temporal and lifecycle semantics.
+17. Coverage and completeness limitations.
+18. Licensing and attribution.
+19. Caching and redistribution conditions.
+20. Rate limits and update recommendations.
+21. Normalisation guidance.
+22. Error handling.
+23. Validation procedures.
+24. Maintenance requirements.
+25. Alternative acquisition methods.
+26. Qualification status.
+27. Outstanding verification requirements.
+
+Distinguish an actual retrieved response from an example derived from documentation.
+
+Do not invent endpoints, parameters, sample responses or successful retrieval results.
+
+If direct execution is unavailable, provide the smallest reproducible verification procedure necessary for a subsequent development agent to establish source functionality.
+
+### 9. Mandatory implementation work-package format
+
+Every recommended development work package must contain:
+
+- Persistent identifier.
+- Plain-language title.
+- Purpose.
+- User or operational value.
+- Existing implementation relationship.
+- Relevant previous findings and decisions.
+- Scope.
+- Explicit exclusions.
+- Dependencies and prerequisites.
+- Required information sources.
+- Recommended technologies.
+- Alternative approaches.
+- Rationale for the preferred approach.
+- Architecture implications.
+- Step-by-step implementation procedure.
+- Proposed data structures or interfaces where relevant.
+- Expected interaction and system behaviour.
+- Failure and exception handling.
+- Privacy and security considerations.
+- Acceptance criteria.
+- Validation procedure.
+- Regression considerations.
+- Relative implementation burden.
+- Ongoing maintenance burden.
+- Rollback or reversibility considerations.
+- Remaining uncertainties.
+- Decision or qualification gates.
+- Suggested documentation updates.
+
+Use plain, concrete instructions suitable for execution.
+
+Do not invent existing file paths or function names when the repository has not been inspected. Distinguish proposed implementation structures from observed structures.
+
+Avoid vague instructions such as:
+
+- Integrate relevant APIs.
+- Improve the interface.
+- Implement robust synchronisation.
+- Add comprehensive tests.
+- Ensure security.
+
+Instead, explain the concrete operations, expected outcomes and means of verification.
+
+### 10. ELI18 communication standard
+
+Write for an intelligent 18-year-old or relatively inexperienced developer who can understand sophisticated ideas when they are explained clearly.
+
+Do not remove technical precision or oversimplify consequential concepts.
+
+For important topics:
+
+1. Explain the concept in ordinary language.
+2. Explain why it matters to Green Core.
+3. Introduce the necessary technical terminology.
+4. Explain how the relevant mechanism works.
+5. Provide the recommended practical procedure.
+6. Give examples, commands, pseudocode or schemas where useful.
+7. Explain how to determine whether the procedure worked.
+8. Identify common mistakes and failure conditions.
+
+Use common conversational English accessible to non-native English speakers.
+
+Prefer diagrams, compact tables, examples and concrete procedures over long undifferentiated walls of text.
+
+### 11. Evidence and verification requirements
+
+Maintain separate registers for:
+
+- Sources and references.
+- External information providers.
+- Technologies and reusable assets.
+- Architecture decisions.
+- Product decisions.
+- Verified implementation facts.
+- Outstanding assumptions.
+- Technical experiments.
+- Licensing qualifications.
+- Risks and failure modes.
+- Research limitations.
+- Development work packages.
+- Acceptance conditions.
+
+For consequential findings, distinguish:
+
+- Confidence in the external evidence.
+- Confidence in applicability to Green Core.
+- Actual implementation readiness.
+
+Do not present ordinal judgments as measured numerical evidence.
+
+Prioritise actual technical verification where capabilities permit it.
+
+Where verification is impossible, produce an explicit verification task rather than treating the finding as established.
+
+### 12. Scenario-based integrated development
+
+Use representative civilian scenarios to ensure that individual capabilities form a coherent product.
+
+Include at least:
+
+- Ordinary community activity planning.
+- Outdoor or volunteer field coordination.
+- Local preparedness planning.
+- Severe weather and public-service disruptions.
+- Geographical observation and information exchange.
+- Internet or communications interruption.
+- Recovery after interruption.
+- Information handover between participants.
+
+For each scenario, establish:
+
+- User objectives.
+- Starting conditions.
+- Available information.
+- Required capabilities.
+- Expected workflow.
+- Relevant failure conditions.
+- Recovery behaviour.
+- Information-quality requirements.
+- Observable successful outcomes.
+
+Use these scenarios to identify missing functionality, unnecessary complexity, weak integration and inappropriate assumptions.
+
+Do not automatically introduce additional capabilities simply because they could be useful in a hypothetical scenario.
+
+### 13. Prioritisation and programme decisions
+
+Assess opportunities according to:
+
+- Practical user value.
+- Product fit.
+- Operational relevance.
+- Evidence strength.
+- Implementation burden.
+- Technical dependencies.
+- Maintenance burden.
+- Information risks.
+- Reversibility.
+- Opportunity cost.
+- Potential reuse.
+- Contribution to integrated product quality.
+
+Provide recommended dispositions:
+
+- Retain.
+- Refine.
+- Consolidate.
+- Adopt.
+- Adapt.
+- Prototype.
+- Qualify.
+- Investigate.
+- Defer.
+- Reject.
+
+Justify consequential decisions.
+
+Reconsider existing recommendations where supported by stronger evidence or changed requirements.
+
+Do not equate the owner's ambitions with established market demand or demonstrated practical usefulness.
+
+### 14. Required final deliverables
+
+Produce:
+
+1. Executive research synthesis.
+2. Green Core product charter.
+3. Complete modular ELI18 development playbook.
+4. Recommended architectural model.
+5. Integrated capability map.
+6. Existing-to-target capability reconciliation.
+7. Source qualification register.
+8. Technology and reusable-asset register.
+9. Technical acquisition and integration recipes.
+10. Detailed implementation work-package catalogue.
+11. Dependency-aware implementation sequence.
+12. Scenario-based acceptance framework.
+13. Security, privacy and licensing decision framework.
+14. AI-assisted development operating model.
+15. Testing and deployment playbook.
+16. Prioritised unresolved research questions.
+17. Concrete verification and experimentation programme.
+18. Final independent assessment of the recommended development approach.
+
+Prefer structured Markdown deliverables that can be maintained in a repository.
+
+Where useful, supplement them with machine-readable CSV or JSON registers, diagrams, illustrative schemas, commands, pseudocode and synthetic fixtures.
+
+Separate relatively stable product and architecture guidance from version-sensitive technology and source recipes.
+
+Do not create executable artifacts or modify the existing project unless explicitly authorised.
+
+### 15. Continuation and completeness
+
+The assignment may exceed the practical output limits of a single research execution.
+
+Do not sacrifice depth, evidence quality or implementation detail to force all material into one response.
+
+If necessary, divide the research into independent, clearly numbered volumes and research stages.
+
+At the end of each completed stage, provide:
+
+- Completed research scope.
+- Outstanding scope.
+- Persistent finding identifiers.
+- Consequential findings.
+- Sources.
+- Unresolved uncertainties.
+- Recommended continuation sequence.
+- Dependencies between completed and outstanding research.
+
+Ensure subsequent research can resume without recreating completed work.
+
+If only partial completion is possible, explicitly identify the unfinished deliverables.
+
+### 16. Principal objective
+
+Throughout the assignment, maintain focus on transforming Green Core from a collection of potentially useful capabilities into a coherent, trustworthy and highly usable civilian geographical environment.
+
+The research must make subsequent development easier, more predictable, better informed and less dependent on repeated exploratory decision-making.
+
+Success is not measured by report length, number of sources, number of proposed technologies or number of identified features.
+
+Success is measured by the practical usefulness, evidential quality, coherence and implementation readiness of the resulting development knowledge.
+
+The final playbook should enable a competent development agent to determine what to do next, why it matters, how to do it, what can go wrong and how to establish that the intended outcome has actually been achieved.
+
+Begin with research planning, supplied-material reconciliation, the product charter and consequential architectural questions. Continue into the remaining research volumes in a logical, dependency-aware sequence.
+
+Apply the Green Core master research assignment and governing analytical instructions.
+
+For this research execution, concentrate specifically on [RESEARCH ROUND ID AND TITLE].
+
+Complete the corresponding playbook volume or volumes to substantially greater technical and implementation depth than would be achievable in a broad overview.
+
+Prioritise concrete acquisition procedures, reusable technologies, technical mechanisms, implementation instructions, dependencies, failure handling, acceptance conditions and reproducible verification.
+
+Use the supplied previous research and project assessments as context, not as unquestionable conclusions.
+
+Do not repeat already established general findings unless necessary for this volume.
+
+Where actual verification is unavailable, clearly identify the limitation and produce an executable verification recipe.
+
+Maintain persistent identifiers and cross-references so that the resulting material can be consolidated into the integrated Green Core development programme.
+
+Return a self-contained, implementation-oriented Markdown research volume, together with any relevant source registers, technology registers, unresolved questions and proposed development work packages.
+
+Prioritise practical depth and evidence quality over report length and reference count.

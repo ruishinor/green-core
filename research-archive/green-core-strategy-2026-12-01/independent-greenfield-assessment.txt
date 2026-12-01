@@ -1,0 +1,1933 @@
+# **CoRe Awareness — Independent Research Assessment and Greenfield Product Strategy**
+
+*Evidence audit, strategic positioning, conceptual product design, architectural assessment and proposed development programme*
+
+**Assessment date:** 1 December 2026\
+**Research baseline:** CoRe Awareness — Independent Discovery Research, Stages 1–4\
+**Development premise:** Greenfield, Norway-first, civilian-oriented, resource-constrained development.
+
+# **1. Executive assessment**
+
+## **1.1 Scope and analytical premise**
+
+Your superseding directive materially changes the assignment. Rather than reconciling the research against the existing CoRe Awareness application, this assessment considers what CoRe Awareness could become if development were beginning today, with the supplied research as its starting point.
+
+Consequently:
+
+- Existing implementations, repositories, architectural decisions and development commitments are deliberately excluded.
+- No existing technology stack is presumed.
+- Previously established product decisions carry no preferential weight.
+- Research recommendations compete against alternative designs, simpler implementations and the option of not developing a capability at all.
+- Development priorities are assessed against a hypothetical resource-constrained greenfield project.
+
+This creates an opportunity to reconsider the product's fundamental architecture, information model, interaction design and strategic positioning before implementation decisions become expensive to reverse.
+
+## **1.2 Overall assessment of the research**
+
+## **Research quality profile**
+
+Qualitative assessment, not a statistically derived score
+
+Breadth of discovery
+
+Very strong
+
+Cross-disciplinary exploration
+
+Very strong
+
+Norwegian institutional relevance
+
+Strong
+
+Conceptual UX development
+
+Strong
+
+Technical alternatives
+
+Strong
+
+Evidence discipline
+
+Moderate
+
+Methodological reproducibility
+
+Limited
+
+Demonstrated user demand
+
+Limited
+
+Comparative empirical validation
+
+Weak
+
+Implementation prioritisation
+
+Limited
+
+The report is a strong **exploratory discovery product**, but not a sufficiently validated product specification or development roadmap.
+
+Its greatest strength is its ability to identify transferable mechanisms from otherwise disconnected domains: civilian preparedness, volunteer rescue, participatory mapping, humanitarian logistics, consumer mapping, aviation, maritime operations, multiplayer games and distributed software systems.
+
+Its greatest weakness is the distance between the evidence collected and the certainty sometimes attached to the resulting product recommendations.
+
+The research frequently establishes that:
+
+- A problem exists in another operational context.
+- An external product implements a particular mechanism.
+- A technical capability is available.
+- A particular design has plausible benefits.
+
+It does not necessarily establish that CoRe's intended users experience the same problem, that they would adopt the proposed solution, or that the proposed implementation is preferable to simpler alternatives.
+
+This distinction is fundamental.
+
+## **1.3 Principal strategic conclusion**
+
+**Proceed with the development concept, but substantially revise the proposed development sequence and initial feature portfolio.**
+
+The most promising interpretation of CoRe Awareness is not an inexpensive emergency-management system, a simplified geographic information system, a public-warning aggregator or a civilian version of an operational command platform.
+
+It is a **geographically grounded workspace for understanding, organising and coordinating real-world situations**.
+
+Its central purpose would be to help people answer:
+
+> What is happening, where is it happening, what do we know about it, what does it affect, and what are we doing about it?
+
+The map is central to that purpose, but it is not the entirety of the product.
+
+Concept 01 — Four complementary activities supported by one coherent information environment.
+
+The important strategic opportunity is the transition between **individual geographical understanding and collective action**, without requiring users to adopt enterprise-level operational procedures.
+
+That is a more coherent product identity than attempting to serve all ten research domains as equally important markets.
+
+## **1.4 Most consequential decisions**
+
+| Research direction               | Independent assessment                        |
+| -------------------------------- | --------------------------------------------- |
+| Map-first interaction            | Adopt                                         |
+| Rapid drawing and annotation     | Adopt the principle; validate the workflow    |
+| Private geographic workspace     | Adopt                                         |
+| Offline capability               | Adopt as an architectural requirement         |
+| Governed information sharing     | Adopt progressively                           |
+| Official-information integration | Adopt with strict source qualification        |
+| Provenance and freshness         | Elevate to foundational requirements          |
+| Typed observation pings          | Prototype as an extension of existing markers |
+| Continuous live location         | Defer                                         |
+| Dedicated person-data subsystem  | Reject from initial scope                     |
+| Area-based task management       | Develop conditionally                         |
+| Living situation brief           | Prioritise over comprehensive timeline replay |
+| Four-level maritime alert model  | Reject direct transplantation                 |
+| Full CRDT-based architecture     | Defer pending demonstrated need               |
+| Native mobile application        | Defer                                         |
+| Direct FAKS interoperability     | Investigate only with a receiving partner     |
+| Print and portable exports       | Prioritise earlier than the report suggests   |
+
+The research's most consequential recommendations should therefore be consolidated into a smaller number of coherent architectural and product initiatives.
+
+# **2. Research integrity and independent evidence audit**
+
+## **2.1 What the research establishes — and what it does not**
+
+The report is best understood as a multidisciplinary narrative review combined with technology reconnaissance and conceptual product exploration.
+
+It is not a systematic literature review, empirical usability study, market validation exercise, regulatory assessment or technical feasibility demonstration.
+
+That does not invalidate it. It determines the appropriate weight to give its conclusions.
+
+| Dimension                    | Assessment                                                                                           |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Research scope               | Ambitious, clearly delimited and appropriately multidisciplinary                                     |
+| Search methodology           | Insufficiently documented for independent reproduction                                               |
+| Source selection             | Generally relevant, with substantial variation in evidential quality                                 |
+| Source diversity             | Strong across industries; weaker across actual intended user populations                             |
+| Primary sources              | Particularly strong for Norwegian institutions and technical documentation                           |
+| Empirical evidence           | Limited; frequently derived from contexts different from CoRe                                        |
+| Comparative product analysis | Useful documentary reconnaissance, not a verified benchmark                                          |
+| Counterarguments             | Better developed than in a typical technology-discovery report                                       |
+| Uncertainty handling         | Explicit but inconsistently applied                                                                  |
+| Recommendation integrity     | Strongest when grounded in documented failure modes; weakest when prescribing specific UX mechanisms |
+| Commercial sustainability    | Insufficiently investigated                                                                          |
+| User adoption                | Largely hypothetical                                                                                 |
+
+### **The principal methodological problem: evidence transfer**
+
+The report regularly moves through the following reasoning chain:
+
+### **1**
+
+**Documented external problem**
+
+An established system or user population encounters a difficulty.
+
+
+
+### **2**
+
+**Existing external mechanism**
+
+Another product or discipline uses a particular solution.
+
+
+
+### **3**
+
+**Transferability hypothesis**
+
+The mechanism might address a similar problem in CoRe.
+
+
+
+### **4**
+
+**CoRe-specific validation**
+
+Intended users demonstrably benefit from the adapted mechanism.
+
+Generally missing from the research
+
+The report is particularly effective at stages 1–3. Stage 4 remains largely unperformed.
+
+Accordingly, many conclusions labelled as high confidence should instead be divided into two assessments:
+
+- **Evidence confidence:** How confidently can the external finding be established?
+- **Applicability confidence:** How confidently can the finding be transferred into this particular product?
+
+These are not interchangeable.
+
+## **2.2 Consequential independent source-verification findings**
+
+### **CA-DR-001 — Common operational picture versus shared situational understanding**
+
+**Report references:** A.1.1, D.1, F-09.
+
+The Norwegian study cited by the report is genuine and directly relevant. It draws on interviews with emergency-management stakeholders, audio records and public documentation. Its findings support the distinction between a common operational picture and the understanding derived from it.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.sciencedirect.com\&sz=32)
+
+sciencedirect.com+1
+
+
+
+The research's central inference is therefore well grounded.
+
+However, the study does not establish that a living brief, timeline, automatically generated narrative or particular interface is the best solution for CoRe.
+
+**Disposition: Adopt the principle; adapt the implementation.**
+
+The product should support interpretation and coordination, not merely display geographic data.
+
+Confidence: High for the principle; medium for the proposed implementation.
+
+### **CA-DR-002 — Norway already has an institutional SAR coordination platform**
+
+**Report references:** A.1.4, A.2, ADV-01.
+
+HRS confirmed on 4 April 2025 that FAKS had entered operational use across all Norwegian police districts. BarentsWatch's service description, updated on 13 November 2026, confirms its institutional role and organisation-mediated access.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.hovedredningssentralen.no\&sz=32)
+
+Hovedredningssentralen+2
+
+
+
+This is among the report's strongest strategic findings.
+
+The appropriate conclusion is not that CoRe should avoid every capability useful to search and rescue. Geographic assignments, observations, meeting points and field briefings have legitimate applications outside officially managed rescue operations.
+
+The implication is that CoRe should avoid positioning itself as a competing institutional SAR platform.
+
+The research's proposed handover to FAKS remains unverified. There is no independently established receiving interface or agreed integration arrangement in this assessment.
+
+**Disposition: Adopt the institutional boundary; investigate interoperability only when justified.**
+
+### **CA-DR-003 — SARTopo and personal information**
+
+**Report references:** A.1.5, OP-03, G.3, F-03.
+
+The FORF guidance dated 31 January 2025 has been independently retrieved and inspected.
+
+It confirms significant restrictions on identifying information, the use of separate secure communication channels for other personal information, and consent and anonymisation requirements concerning volunteer tracking.
+
+It also provides an important qualification: FORF contested the Police Directorate's 2022 decision and established risk-reduction measures intended to permit continued operational use during the transition to the replacement system. The report's simplified description of a SARTopo ban does not convey that full history.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.forf.no\&sz=32)
+
+forf.no+1
+
+
+
+More importantly, the proposed concept of *person-free geometry* is not equivalent to legally anonymous data.
+
+A location, timestamp, associated author, repeated movement pattern or combination of contextual information can identify an individual even when their name is absent. Location data and indirect identification fall within GDPR's definition of personal data.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://eur-lex.europa.eu\&sz=32)
+
+EUR-Lex+1
+
+
+
+**Disposition: Adapt substantially.**
+
+Design for data minimisation and controlled disclosure. Do not build a separate person registry simply because one could be governed more strictly.
+
+### **CA-DR-004 — Typed signals and observations**
+
+**Report references:** A.1.2, OP-02, WF-03, WF-10, F-02.
+
+The cited CHI research on Dota 2 exists. The reported distribution of 729 pings and 27 drawn annotations is supported by the research record. Its authors used replay analysis and a player survey.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.researchgate.net\&sz=32)
+
+researchgate.net+2
+
+
+
+### **Observed gestures in the cited game study**
+
+# **96.4%**
+
+Pings
+
+729 pings27 annotations
+
+756 gesture events. This describes behaviour in the study, not the effectiveness of pings in civilian field coordination.
+
+The problem lies in the interpretation. Frequency of use does not establish superiority, reduced operational workload or improved decision quality.
+
+Game environments also differ substantially from civilian fieldwork in their shared rules, interaction speed, feedback mechanisms and participant familiarity.
+
+The transferable insight is nevertheless valuable: structured geographic communication should be possible without extensive typing.
+
+**Disposition: Prototype simple typed markers before introducing radial gestures or acknowledgement mechanics.**
+
+### **CA-DR-005 — Commit-first drawing and the benchmark task**
+
+**Report references:** A.1.3, C.2, WF-04, OP-01, F-01.
+
+CalTopo's documentation supports configurable polygon opacity and vertex-based drawing. Felt's documentation confirms repeatable drawing-tool entry and a range of geographic annotation tools.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://training.caltopo.com\&sz=32)
+
+CalTopo Training+1
+
+
+
+However, the comparative evidence does not establish that:
+
+- CoRe's proposed workflow is faster.
+- Immediate commitment is preferable for all intended users.
+- No existing product combines the relevant mechanisms.
+- A particular opacity is optimal.
+- Global undo is necessary for the first implementation.
+
+Even the current CalTopo documentation contains inconsistent wording concerning its default opacity.
+
+The research's negative claim about competing products is particularly weak. Several table cells are marked unknown. Unknown functionality cannot support a conclusion that the functionality is absent.
+
+**Disposition: Adopt the benchmark task as a primary product acceptance scenario; investigate the specific interaction pattern.**
+
+This is a valuable proposed UX direction, not an established competitive differentiator.
+
+### **CA-DR-006 — Offline behaviour and browser constraints**
+
+**Report references:** A.1.7–8, H.2–H.4, OP-04, OP-12.
+
+The research's principal browser-platform constraints are independently supported. Safari does not provide native Web Bluetooth or conventional Background Sync support. Storage durability also varies with browser policies and installation context.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://caniuse.com\&sz=32)
+
+caniuse.com+2
+
+
+
+One qualification matters: WebKit explicitly documents exemptions for home-screen web applications from ITP's seven-day script-writable-storage cap. That exemption does not remove other eviction, storage-pressure or user-deletion risks.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://webkit.org\&sz=32)
+
+WebKit+1
+
+
+
+The practical requirement is therefore reliable foreground recovery, not a blanket assumption that iPhone web applications lose data every seven days.
+
+**Disposition: Adopt explicit persistence and synchronisation states. Defer native development.**
+
+### **CA-DR-007 — Warnings and geographical relevance**
+
+**Report references:** A.1.9, OP-05, WF-07, H.7.
+
+The 2023 study of the German floods is independently confirmed. Its online survey of 1,315 respondents identified substantial warning-reception deficiencies.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://nhess.copernicus.org\&sz=32)
+
+insights from affected residents+1
+
+
+
+This supports investigating warning accessibility, understanding and applicability.
+
+It does not establish that a new application displaying geographical intersections would remedy failures in warning issuance, telecommunications, institutional communication or protective behaviour.
+
+A further technical correction is required: the report references MET's older CAP profile in several workflows. MetAlerts 2.0 uses the newer profile, which includes explicit update and cancellation relationships. Its documentation also clarifies that alert expiry does not necessarily mean that the hazardous conditions have ended.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://api.met.no\&sz=32)
+
+api.met.no+1
+
+
+
+**Disposition: Adapt.**
+
+CoRe may identify a geographical relationship between a plan and an official warning. It must not convert that relationship into an unsupported assessment of personal danger or safety.
+
+### **CA-DR-008 — Norwegian open-data availability**
+
+**Report references:** A.1.12, H.7, F-10.
+
+Independent source checks confirm useful public data services, including MET warnings, NVE warning interfaces, official address information, road traffic messages, public-shelter information and public-transport real-time data.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.api.met.no\&sz=32)
+
+MET Weather API+5
+
+
+
+Nevertheless, the phrase *ready to use* requires substantial qualification.
+
+A source being accessible does not establish that it has appropriate geometry, comprehensive geographical coverage, acceptable update latency, production availability, suitable offline rights or adequately documented cancellation semantics.
+
+MET's terms also explicitly constrain unnecessary polling and require responsible client behaviour.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://api.met.no\&sz=32)
+
+api.met.no
+
+
+
+**Disposition: Adopt selective source integration through a qualification process.**
+
+### **CA-DR-009 — Area-based work assignments**
+
+**Report references:** OP-07, WF-09, F-07.
+
+HOT Tasking Manager provides a genuine precedent for dividing geographical work into bounded tasks and separating work completion from subsequent validation.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://learnosm.org\&sz=32)
+
+learnosm.org
+
+
+
+The specific guide referenced by the report is dated 2015, however. Its detailed interface behaviour and timing should not be presumed current.
+
+The distinction between an area and a task is more valuable than transferring the entire HOT workflow.
+
+**Disposition: Adapt the data model; defer advanced task claiming and locking.**
+
+### **CA-DR-010 — Physical fallback infrastructure**
+
+**Report references:** OP-13, F-14, WF-19.
+
+Lillestrøm municipality independently confirms that libraries serve as information points when ordinary communication channels fail.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.lillestrom.kommune.no\&sz=32)
+
+Lillestrøm kommune+1
+
+
+
+This is a particularly strong example of geographical information that has practical relevance before, during and after communications disruption.
+
+It does not imply that every library in Norway has this function or that designated points are continuously activated.
+
+**Disposition: Adopt a provenance-aware local-resource model and printable plans.**
+
+### **CA-DR-011 — Accessibility requirements**
+
+**Report references:** D.8, CAP-30.
+
+Norway's accessibility regulator confirms that app accessibility requirements apply to relevant private- and public-sector solutions, with different minimum criteria. The applicable obligations depend on the solution and organisational context.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.uutilsynet.no\&sz=32)
+
+Tilsynet for universell utforming av ikt+1
+
+
+
+This supports early accessibility work, but the original report does not adequately distinguish a web application, installed PWA and native app when discussing regulatory applicability.
+
+**Disposition: Adopt accessibility as a development requirement. Target WCAG 2.2 AA as an engineering objective where practical, while separately establishing the applicable legal baseline.**
+
+### **CA-DR-012 — Software licensing constraints**
+
+**Report references:** F.1–F.3.
+
+Independent checks support the general licensing concerns, but several distinctions matter.
+
+- tldraw offers commercial production licensing and a free hobby licence, subject to its terms.
+- Geoman provides free core drawing tools, including for commercial projects, while its advanced editing features require paid licensing.
+- RxDB does place OPFS and SQLite storage implementations in its premium offering.&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://tldraw.dev\&sz=32)
+
+  tldraw: Infinite Canvas SDK for React+3
+
+
+
+The report is correct to identify dependency licensing as a decision factor. It would be incorrect to reject every technology with commercial or copyleft licensing regardless of the intended architecture and distribution model.
+
+**Disposition: Adopt dependency qualification; reject unnecessary licensing exposure rather than entire technology categories.**
+
+## **2.3 Claims that should receive less weight**
+
+| Original proposition                                     | Assessment                                                                                                                                 |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tools not used daily are not used in crises              | Overgeneralisation. Familiarity, training and operational readiness matter, but daily use is neither a necessary nor sufficient condition. |
+| Lightweight signals outperform annotations               | Supported as a usage pattern in certain environments, not established as an operational performance advantage.                             |
+| Stale data is worse than no data                         | Context dependent. Clearly identified historical information can be highly useful.                                                         |
+| Four alert levels are appropriate                        | Unsupported for CoRe's intended population.                                                                                                |
+| Every capability should attach to an object or activity  | An excessively rigid architectural rule. Briefs, searches and source catalogues have legitimate independent roles.                         |
+| CRDTs have no conflicts at the data level                | Misleading. Convergence does not eliminate semantic conflicts, invalid combinations or inappropriate actions.                              |
+| Tracks demonstrate completed search coverage             | Tracks document movement, not necessarily effective observation, detection or completed work.                                              |
+| Private-to-shared transition should be a property change | Dangerous simplification of a consequential disclosure and ownership operation.                                                            |
+| Immutable snapshots should be produced at closure        | Operationally useful in some contexts, but potentially incompatible with deletion, correction and retention obligations.                   |
+| Official-feed translation should be foundational P1      | Potentially valuable, but dependent on source qualification and a mature geographic workspace.                                             |
+
+These weaknesses do not undermine the entire report. They indicate where its conclusions must be recalibrated before engineering commitments are made.
+
+# **3. Independent strategic positioning**
+
+## **3.1 Alternative product directions**
+
+The research identifies three concepts: Map Notebook, Activity Board and Situation Briefing. Its preferred combination is reasonable, but an additional distinction is needed between **product identity** and **interaction model**.
+
+**A. Geographic notebook**
+
+Capture, organise, annotate and retain useful geographical information.
+
+Strong initial product. Limited coordination overhead.
+
+**B. Geographic activity workspace**
+
+Plan events, manage assignments and coordinate teams.
+
+Strong expansion direction. Requires dependable sharing.
+
+**C. Situation briefing tool**
+
+Communicate the current situation, uncertainties and outstanding actions.
+
+Valuable as a complementary view, not the primary product.
+
+**D. Local awareness explorer**
+
+Discover official warnings, resources, hazards and service disruptions.
+
+Valuable contextual entry point, but limited differentiation alone.
+
+My preferred greenfield approach is A as the foundation, B as the principal expansion, and C and D as complementary perspectives within the same workspace.
+
+## **3.2 The product's potential differentiator**
+
+The report underestimates existing overlap between official information services.
+
+Varsom already provides both NVE and MET warnings, hazard maps and offline functionality. It also offers warning subscriptions. Another independently discovered service, varselkart.no, describes itself as combining official weather, natural-hazard and road warnings in one map.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.varsom.no\&sz=32)
+
+varsom.no+2
+
+
+
+Consequently, aggregating Norwegian public-warning data is not a defensible differentiator by itself.
+
+The more credible differentiation hypothesis is **contextual incorporation**.
+
+Rather than simply showing that a road disruption or warning exists, CoRe would allow a user to:
+
+1. Understand the source and its limitations.
+2. Relate the information to a personal or shared plan.
+3. Preserve a relevant observation or reference.
+4. Record what needs to change.
+5. Communicate that change to other participants.
+6. Continue using the resulting plan offline.
+
+The value lies in connecting external information to user-owned work.
+
+## **3.3 Recommended initial users**
+
+| Segment                              | Initial suitability   | Reason                                                                |
+| ------------------------------------ | --------------------- | --------------------------------------------------------------------- |
+| Small community groups               | Very high             | Geographical planning, local knowledge and shared activities          |
+| Volunteer event organisers           | Very high             | Repeatable workflows and observable coordination problems             |
+| Outdoor group organisers             | High                  | Routes, meeting points, contingencies and poor connectivity           |
+| Civilian preparedness initiatives    | High                  | Geographic plans, local resources and practical exercises             |
+| Individual map-oriented users        | High                  | Immediate value without requiring collaboration                       |
+| Households                           | Medium                | Relevant, but existing preparedness tools and habits may suffice      |
+| Municipal preparedness professionals | Medium                | Potential value but higher assurance and procurement expectations     |
+| Humanitarian organisations           | Conditional           | Requires stronger collaboration and governance                        |
+| Official SAR operations              | Low for initial scope | Established institutional platforms and high operational consequences |
+| Public emergency dispatch            | Unsuitable            | Outside the appropriate initial responsibility and assurance level    |
+
+The proposed primary pilot population is **small civilian groups conducting recurring activities in geographically distributed environments**.
+
+This gives the project opportunities to investigate real coordination behaviour without making critical operations dependent on an immature system.
+
+## **3.4 Capability boundaries**
+
+Concept 02 — The product can expand its capabilities without assuming the responsibilities of institutional emergency systems.
+
+The boundaries should concern authority, data handling, operational expectations and assurance requirements rather than arbitrarily prohibiting useful features.
+
+For example, an area assignment used to organise a community cleanup is not inherently problematic merely because search-and-rescue platforms also use geographical assignments.
+
+# **4. Proposed greenfield product concept**
+
+## **4.1 A unified workspace with four perspectives**
+
+I would avoid creating separate modules for preparedness, incident management, outdoor activities, event planning, volunteer coordination and infrastructure awareness.
+
+Instead, create one workspace with four complementary perspectives.
+
+**Map**
+
+Where things are, how they relate, what is geographically relevant.
+
+**Items**
+
+Searchable observations, places, areas, routes, notes and resources.
+
+**Plan**
+
+Objectives, actions, contingencies, assignments and practical arrangements.
+
+**Brief**
+
+Current understanding, significant changes, uncertainties and next steps.
+
+**One underlying workspace**
+
+Different views of connected information, not four separate applications.
+
+Users should be able to remain in the map for most routine interactions. Lists, plans and briefs provide alternative ways of working when spatial representation alone is insufficient.
+
+## **4.2 Interaction design — conceptual exploration**
+
+The following is an interactive structural illustration, not a proposed final visual design. It demonstrates how the map, item information and contextual actions could coexist.
+
+**C**
+
+**CoRe Awareness**
+
+Community event · Private workspace
+
+MapItemsPlanBrief
+
+Event areaCheck access and ground conditions before setup.Meeting pointPlanned assembly locationAccess concernObservation · Not corroborated
+
+Concept 03 — Switch perspectives, select objects, change area styling or expand its note. All data are fictional; this is not a functioning mapping application.
+
+### **Important design decisions**
+
+**Create quickly, but disclose deliberately.** Completing an area should save it locally without demanding unnecessary metadata. Sharing it should remain a separate action.
+
+**Use a compact contextual inspector.** Editing colour, opacity and notes should not force a user away from the map.
+
+**Separate selection and geometry editing.** Selecting an object must not immediately expose handles that can be moved accidentally.
+
+**Do not make gesture discovery mandatory.** Long-press, keyboard shortcuts and radial menus can be accelerators, but ordinary controls must remain accessible.
+
+**Provide equivalent non-map access.** A user should be able to locate, inspect and edit an observation through the item list without manipulating the map.
+
+## **4.3 The core benchmark workflow**
+
+The report's area-drawing benchmark should become an acceptance test for the entire product, rather than merely a design inspiration.
+
+Undo · Done
+
+Area saved
+
+Area note
+
+Check access
+
+before setup.
+
+1\. Draw
+
+2\. Style
+
+3\. Annotate
+
+Concept 04 — Geometry remains visible and geographically contextualised throughout the interaction.
+
+The significant acceptance condition is not achieving a specific number of taps. It is whether users can complete the task without losing work, orientation, context or confidence.
+
+# **5. Information architecture and geospatial integrity**
+
+## **5.1 Do not confuse a geographic feature with the information it represents**
+
+The report's unified object grammar is useful but too broad.
+
+A polygon can represent many fundamentally different things:
+
+| Geometry | Possible meaning              |
+| -------- | ----------------------------- |
+| Polygon  | Planned event area            |
+| Polygon  | Official warning extent       |
+| Polygon  | Reported inundation           |
+| Polygon  | Confirmed inundation          |
+| Polygon  | Provider service area         |
+| Polygon  | Administrative responsibility |
+| Polygon  | Area assigned for inspection  |
+| Polygon  | Area actually inspected       |
+
+These are not interchangeable merely because their geometry has the same structure.
+
+A mature information model must distinguish geometric representation from semantic meaning, provenance, operational status and user intent.
+
+## **5.2 Proposed domain model**
+
+Concept 05 — Conceptual entity relationships. This is deliberately not a final database schema.
+
+A feature should be able to exist without an observation. An observation should be able to reference a feature, multiple features or no feature at all. A task should reference an area where relevant without being embedded inside the polygon's styling properties.
+
+This creates flexibility without forcing every concept into one increasingly overloaded database entity.
+
+## **5.3 Foundational information distinctions**
+
+| Axis                 | Example values                                                      |
+| -------------------- | ------------------------------------------------------------------- |
+| Origin               | User-created, imported, externally published                        |
+| Geographical meaning | Location, extent, responsibility, planned boundary, reported impact |
+| Evidence state       | Unassessed, corroborated, disputed                                  |
+| Work status          | Planned, active, completed, cancelled                               |
+| Freshness            | Current according to source, ageing, expired, unknown               |
+| Disclosure           | Private, authorised workspace                                       |
+| Persistence          | Saved locally, awaiting upload, server-confirmed, failed            |
+| Source availability  | Available, stale cache, unavailable, not supported                  |
+
+These should be independent dimensions.
+
+The report identifies much of this in G.1. I would elevate it from a later lifecycle feature to an early architectural design requirement.
+
+Not every dimension needs to be visibly displayed on every object. Contextually relevant status should be progressively disclosed.
+
+## **5.4 External information must remain distinguishable**
+
+One of the highest-value architectural patterns would be a deliberate incorporation mechanism.
+
+&#x20;**Official source record**
+
+Original identifier, publisher, validity, source geometry and advice
+
+Read-only external information
+
+Inspect relevance and choose to incorporate
+
+&#x20;**Workspace reference**
+
+Linked source identity, captured version and relevant geographical context
+
+User-selected reference with preserved provenance
+
+Add interpretation or action
+
+&#x20;**User-owned plan or observation**
+
+Notes, decisions, contingency arrangements and related work
+
+Separate from the authority's original statement
+
+This separation prevents several problems:
+
+- A user editing an official warning.
+- An imported geometry losing its source.
+- A historical copy being mistaken for the current warning.
+- A personal interpretation being presented as an authority's conclusion.
+
+It also supports comparatively simple initial implementations.
+
+A first version can use a reference and a source-linked note. More advanced geometry incorporation can follow when necessary.
+
+## **5.5 Geographical relevance is not impact assessment**
+
+The report's proposed warning intersections need particular caution.
+
+Supported conclusion:
+
+The planned area overlaps the published warning extent.
+
+Unsupported conclusion:
+
+Everyone inside the overlapping area is endangered, or everyone outside it is safe.
+
+Concept 06 — Spatial relationships must not imply greater predictive or observational certainty than their sources support.
+
+CoRe should explicitly account for geographical uncertainty, warning validity periods, coarse administrative coverage and unavailable data.
+
+An intersection result should be described as a relationship to a source, not as a verified consequence.
+
+# **6. Technical architecture assessment**
+
+## **6.1 Architectural recommendation**
+
+For a greenfield project with limited development and maintenance capacity, I recommend a **modular web application with local-first personal workspaces and optional server-mediated collaboration**.
+
+Avoid microservices, multiple client applications, a distributed event-streaming platform and a comprehensive CRDT implementation at the outset.
+
+Concept 07 — Logical architecture. A backend is not required for the initial private geographic workspace.
+
+### **Why this architecture?**
+
+It allows independent local usefulness before introducing the considerable complexities of identity management, collaboration, network reconciliation and ongoing infrastructure operation.
+
+It also provides a controlled route towards shared activities without requiring a complete redesign of the geographic domain model.
+
+## **6.2 Candidate technology choices**
+
+| Component           | Preferred initial direction                   | Alternatives / conditions                                                                         |
+| ------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Language            | TypeScript                                    | Particularly useful for complex information and geometry contracts                                |
+| Frontend            | Established component-based web framework     | Choose for developer competence and accessibility                                                 |
+| Map renderer        | MapLibre GL JS candidate                      | OpenLayers if projection and GIS requirements dominate; Leaflet for simpler raster-oriented needs |
+| Drawing             | Terra Draw candidate                          | Compare against free Geoman and renderer-native mechanisms                                        |
+| Geographic exchange | GeoJSON                                       | Add other formats selectively                                                                     |
+| Local storage       | IndexedDB through a thin repository layer     | SQLite WASM only if demonstrated query or data-volume needs justify it                            |
+| Geoprocessing       | Selected Turf functions                       | Avoid importing unnecessary modules                                                               |
+| Offline maps        | Qualified regional package; PMTiles candidate | Existing permitted raster packages where appropriate                                              |
+| Backend             | Modular application API                       | No microservices initially                                                                        |
+| Shared persistence  | Relational database                           | PostgreSQL/PostGIS when shared spatial queries justify them                                       |
+| Synchronisation     | Server-mediated versioned operations          | CRDTs only for proven concurrent-editing requirements                                             |
+| Application caching | Service worker                                | Workbox if it reduces complexity                                                                  |
+| Testing             | Unit, integration and browser-based tests     | Physical-device testing for field acceptance                                                      |
+
+These are candidates for an initial technical comparison, not a recommendation to install the entire stack immediately.
+
+## **6.3 Drawing-library qualification**
+
+Terra Draw is a strong candidate. Its current documentation confirms multiple renderer adapters, drawing modes and differentiated in-progress versus session-level undo functionality. Its public issue history also contains unresolved or historical drawing-state concerns, reinforcing the need for actual testing rather than assuming integration quality.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+GitHub+2
+
+
+
+The most useful evaluation is a small vertical slice using representative mobile and desktop workflows:
+
+| Test              | Required behaviour                                          |
+| ----------------- | ----------------------------------------------------------- |
+| Point creation    | Accurate placement and predictable selection                |
+| Polygon creation  | Valid geometry and clear completion                         |
+| Touch interaction | No unintended vertex placement while panning                |
+| Cancellation      | No unwanted committed object                                |
+| Undo              | Correct separation of vertex undo and object-level undo     |
+| Reload            | Committed objects survive                                   |
+| Geometry editing  | No unexpected movement or invalid silent transformations    |
+| Accessibility     | An equivalent interaction route without fine touch gestures |
+
+A drawing library solving geometry editing does not automatically solve CoRe's data persistence, notes, history, collaboration or domain-specific undo requirements.
+
+## **6.4 Collaboration and synchronisation**
+
+The report correctly identifies several credible synchronisation architectures. Its recommendation to investigate server-authoritative operations is more proportionate than its parallel enthusiasm for CRDT technologies.
+
+| Approach                            | Initial suitability                        | Main limitation                                        |
+| ----------------------------------- | ------------------------------------------ | ------------------------------------------------------ |
+| Local-only persistence              | Very high                                  | No cross-device collaboration                          |
+| Server-versioned whole-item updates | High for small teams                       | Requires conflict handling                             |
+| Operation log with local queue      | High after collaboration becomes necessary | Increased state-machine complexity                     |
+| Field-level last-write-wins         | Conditional                                | May combine changes into invalid or misleading records |
+| CRDT documents                      | Conditional                                | Semantic conflicts and access control remain           |
+| Managed sync engine                 | Conditional                                | Additional cost and architectural dependence           |
+| Peer-to-peer replication            | Low initially                              | Revocation, discovery and consistency complexity       |
+
+Yjs genuinely supports offline document persistence through IndexedDB. That does not establish that Yjs is necessary for a geographic coordination product.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.yjs.dev\&sz=32)
+
+Yjs Docs+1
+
+
+
+A simpler initial collaboration model would use:
+
+- Stable client-generated operation identifiers.
+- Server-side authorisation.
+- Object revisions and conditional updates.
+- Idempotent operation processing.
+- Explicit conflict responses.
+- Recoverable local changes.
+- Deterministic deletion and restoration behaviour.
+
+Simultaneous edits to geometry should not be automatically merged without a well-defined geometric and semantic policy.
+
+## **6.5 Offline operation is several separate capabilities**
+
+The term *offline-first* is too imprecise unless decomposed.
+
+### **Offline readiness model**
+
+1
+
+**Application startup**The interface opens without network access.
+
+2
+
+**Workspace persistence**Previously stored items remain readable and editable.
+
+3
+
+**Map availability**Prepared geography, styles and labels are available locally.
+
+4
+
+**External information**Cached source records remain clearly identified as historical.
+
+5
+
+**Deferred collaboration**Unsent changes are recoverable and synchronise safely.
+
+6
+
+**Independent fallback**Useful plans remain accessible outside the application.
+
+A service worker that caches the application's JavaScript bundle addresses only the first requirement.
+
+PMTiles can help with map packaging. Its tooling supports geographic extracts from tile archives. However, the package must also account for styles, sprites, fonts, attribution, data dates and source-specific rights. The Protomaps basemap documentation separately identifies the ODbL-related conditions applicable to its data products.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.protomaps.com\&sz=32)
+
+Protomaps Docs+1
+
+
+
+The first offline implementation should use a deliberately prepared pilot area, not promise downloadable worldwide mapping.
+
+## **6.6 Appropriate data integrity rules**
+
+GeoJSON is a reasonable canonical interchange format, subject to its coordinate and geometry conventions. RFC 7946 provides the relevant standard.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://datatracker.ietf.org\&sz=32)
+
+The GeoJSON Format
+
+
+
+Important implementation requirements include:
+
+- Explicit longitude/latitude handling at exchange boundaries.
+- Validated transformations from Norwegian coordinate reference systems.
+- Valid polygon rings and geometry limits.
+- Accurate distance and area calculations rather than unqualified Web Mercator measurements.
+- Explicit handling of approximate and unknown locations.
+- Preservation of geometry origin and source precision.
+
+The report's suggestion to allow self-intersecting polygons or automatically fix them is problematic.
+
+For simple visual sketches, invalid outlines might be acceptable as drafts. They should not become analytical polygons used for area measurement, intersection or assignment without validation.
+
+Automatic repair can change what the user intended to represent.
+
+# **7. Security, privacy and operational trust**
+
+## **7.1 The privacy principle should be stronger than person-free geometry**
+
+The report's recommendation is directionally sound, but a greenfield design should avoid intentionally collecting sensitive person records in the first place.
+
+There is a meaningful distinction between:
+
+| Information                                     | Initial treatment                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------------------ |
+| Meeting point for an activity                   | Permitted workspace content                                              |
+| Name of an activity organiser                   | Limited to necessary account or coordination information                 |
+| Private household location                      | Private by default; potentially personal information                     |
+| Location of a vulnerable person                 | Excluded from intended initial workflows                                 |
+| Continuous member location history              | Not collected initially                                                  |
+| Medical information                             | Excluded                                                                 |
+| Photographs containing identifiable individuals | Avoid as an initial capability; later require explicit handling policies |
+| Public map of participant locations             | Not supported                                                            |
+
+This is a recommended product policy, not a conclusion that all other processing is legally prohibited.
+
+Before shared functionality is introduced, the project should establish its controller and processor roles, purposes of processing, retention requirements and applicable legal bases. A data-protection impact assessment should be conducted where the nature and risk of the processing require it.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://eur-lex.europa.eu\&sz=32)
+
+EUR-Lex+1
+
+
+
+## **7.2 Threat model**
+
+| Threat or failure             | Consequence                              | Recommended control                                    |
+| ----------------------------- | ---------------------------------------- | ------------------------------------------------------ |
+| Accidental workspace sharing  | Exposure of private plans or locations   | Explicit disclosure preview                            |
+| Unauthorised workspace access | Confidentiality breach                   | Server-enforced workspace authorisation                |
+| Forwarded invitation links    | Unexpected participants                  | Scoped, expiring and revocable invitations             |
+| Malicious shared observation  | Misleading situation picture             | Attribution, dispute and removal mechanisms            |
+| Compromised account           | Unauthorised modifications               | Established authentication and session controls        |
+| Concurrent edits              | Silent loss or contradiction             | Revision checks and recoverable conflict handling      |
+| Lost or shared device         | Local information exposure               | Minimal sensitive content, clear local data management |
+| Malicious imported file       | Resource exhaustion or malicious content | Schema, size and content validation                    |
+| External API compromise       | Misleading or injected information       | Trusted source configuration and sanitisation          |
+| Unnecessary telemetry         | Disclosure of private geography          | Avoid transmitting location or content in analytics    |
+| Tracking abuse                | Stalking or harassment                   | Do not introduce continuous tracking initially         |
+| Inappropriate export          | Irrecoverable disclosure                 | Export preview and scope-aware exclusion               |
+
+None of these represents a confirmed CoRe vulnerability. They are prospective design risks.
+
+## **7.3 The private-to-shared transition needs redesign**
+
+The research proposes changing the scope property of a private object when promoting it into an activity.
+
+That is technically convenient but conceptually inadequate.
+
+Sharing creates additional access, data copies, retention implications and potentially downstream modifications. Unsharing cannot necessarily recall information that has already been downloaded or exported.
+
+The initial design should support explicit publication of an item into an authorised workspace, with defined ownership and version relationships.
+
+Whether the private original should remain linked, become a copy or transfer ownership is a decision requiring a clear user model. It must not be hidden behind an apparently reversible toggle.
+
+## **7.4 Auditability versus deletion**
+
+The report advocates append-only histories and immutable snapshots.
+
+These are useful techniques in environments with formally defined evidential and archival responsibilities. They should not be adopted indiscriminately.
+
+For CoRe, separate:
+
+- Recoverable editing history.
+- Security and access records.
+- Operational change summaries.
+- Deliberately exported historical records.
+
+Each category has different retention purposes.
+
+GDPR's storage limitation and related obligations mean that retaining every historical payload indefinitely is not an appropriate default.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://eur-lex.europa.eu\&sz=32)
+
+EUR-Lex
+
+
+
+A limited change history with deletion-aware retention is a more proportionate starting point.
+
+## **7.5 Operationally meaningful status language**
+
+The product should make the following distinctions immediately understandable.
+
+**Saved on this device**
+
+Your changes are stored locally. Other participants may not have received them.
+
+**Waiting to share**
+
+Changes are queued until a connection is available.
+
+**Shared**
+
+The server has accepted the change. This does not establish that every participant has read it.
+
+**Source unavailable**
+
+Current information could not be retrieved. The last available information may be outdated.
+
+**Historical information**
+
+This information describes an earlier state, not necessarily the current situation.
+
+This is more important than implementing elaborate severity classifications or animated operational indicators.
+
+# **8. Consolidated research findings register**
+
+The following register assigns persistent identifiers to distinct consequential findings. It consolidates overlapping material across the original OP, CAP, WF and F registers.
+
+**Evidence confidence** concerns external support. **Product confidence** concerns suitability for the proposed greenfield CoRe.
+
+The initial implementation status for every entry is *not implemented — conceptual greenfield assessment*. No existing-project status is implied.
+
+| ID        | Original research references | Assessed finding                           | Evidence / product confidence | Disposition |
+| --------- | ---------------------------- | ------------------------------------------ | ----------------------------- | ----------- |
+| CA-DR-001 | A.1.1, F-09                  | Maps need complementary interpretation     | High / High                   | Adopt       |
+| CA-DR-002 | ADV-01, A.2                  | Institutional SAR boundary                 | High / High                   | Adopt       |
+| CA-DR-003 | OP-03, CAP-08                | Personal-data minimisation                 | High / High                   | Adapt       |
+| CA-DR-004 | OP-02, CAP-02                | Structured rapid observations              | Medium / Medium               | Prototype   |
+| CA-DR-005 | OP-01, CAP-01                | Rapid geographic creation                  | Medium / High                 | Adapt       |
+| CA-DR-006 | OP-04, H.2                   | Explicit local and shared persistence      | High / High                   | Adopt       |
+| CA-DR-007 | OP-05, CAP-06                | Contextual official warnings               | High / Medium                 | Adapt       |
+| CA-DR-008 | OP-09, CAP-16                | Qualified Norwegian open data              | High / High                   | Adopt       |
+| CA-DR-009 | OP-07, CAP-11                | Geographically referenced assignments      | Medium / Medium               | Prototype   |
+| CA-DR-010 | OP-13, CAP-26                | Physical fallback locations                | High / High                   | Adopt       |
+| CA-DR-011 | CAP-30                       | Accessible map/list interaction            | High / High                   | Adopt       |
+| CA-DR-012 | F.3                          | Dependency licensing discipline            | High / High                   | Adopt       |
+| CA-DR-013 | OP-06, CAP-09, CAP-28        | Scoped location sharing                    | Medium / Low                  | Defer       |
+| CA-DR-014 | CAP-03, WF-12                | Recovery, undo and drafts                  | Medium / High                 | Adopt       |
+| CA-DR-015 | CAP-10, G.2                  | Separate provenance from corroboration     | Medium / High                 | Adapt       |
+| CA-DR-016 | CAP-13–15                    | Change digest, brief and history           | Medium / Medium               | Consolidate |
+| CA-DR-017 | OP-10, CAP-17                | Four-level alert grammar                   | Low / Low                     | Reject      |
+| CA-DR-018 | CAP-18                       | Contextual filtering and relevance dimming | Medium / Medium               | Prototype   |
+| CA-DR-019 | CAP-19, WF-17                | Coordinate and location readback           | Medium / High                 | Adopt       |
+| CA-DR-020 | CAP-20                       | Dedicated household preparedness workflow  | Low / Medium                  | Defer       |
+| CA-DR-021 | CAP-21                       | Mutual-aid matching                        | Medium / Low                  | Defer       |
+| CA-DR-022 | CAP-22                       | Geographic impact summaries                | Medium / Medium               | Prototype   |
+| CA-DR-023 | CAP-23                       | Public-service disruption layers           | Medium / High                 | Adapt       |
+| CA-DR-024 | CAP-24–25, OP-11             | Portable and printable outputs             | Medium / High                 | Adopt       |
+| CA-DR-025 | OP-14, CAP-12                | Movement and work-coverage evidence        | Medium / Low                  | Defer       |
+| CA-DR-026 | OP-12, CAP-27                | Native app and mesh integration            | Medium / Low                  | Defer       |
+| CA-DR-027 | CAP-29                       | Activity templates                         | Low / Medium                  | Prototype   |
+| CA-DR-028 | D.6                          | Norwegian preparedness symbology           | Medium / Medium               | Investigate |
+| CA-DR-029 | H.1                          | Server-mediated collaboration              | Medium / High                 | Adapt       |
+| CA-DR-030 | D.10                         | Progressive disclosure and anti-bloat      | Medium / High                 | Adapt       |
+| CA-DR-031 | WF-06                        | Automated route planning                   | Medium / Low initially        | Defer       |
+| CA-DR-032 | G.4                          | Immutable archives and extensive history   | Low / Low initially           | Adapt       |
+| CA-DR-033 | G.3, WF-18                   | Automated personal-information detection   | Low / Low                     | Defer       |
+| CA-DR-034 | WF-02                        | Unified geographic and workspace search    | Medium / High                 | Adopt       |
+| CA-DR-035 | CAP-07, WF-08                | Controlled sharing and guest access        | Medium / High                 | Adapt       |
+
+For findings CA-DR-013–035, the confidence assessments combine the report's documented evidence with professional judgment. They should not be interpreted as confirmation that every original citation has been individually verified.
+
+## **8.1 Consolidation of the original research programme**
+
+The report's 30 capabilities, 19 wireflows and 14 opportunities should not become 63 development tickets.
+
+They can be consolidated into six coherent product foundations:
+
+## **01**
+
+**Geographic workspace**Drawing, annotation, selection, search, information organisation
+
+## **02**
+
+**Data integrity and resilience**Persistence, recoverability, offline resources, import and export
+
+## **03**
+
+**Information trust**Provenance, freshness, uncertainty and external source semantics
+
+## **04**
+
+**Controlled collaboration**Shared workspaces, permissions, revisions and synchronisation
+
+## **05**
+
+**Contextual awareness**Official information, geographical relationships, qualified sources
+
+## **06**
+
+**Practical coordination**Plans, assignments, briefs, handovers and activity templates
+
+Accessibility, privacy, security, testing and maintainability are cross-cutting requirements, not separate features to be added after these foundations.
+
+# **9. External source and technology qualification register**
+
+## **9.1 Norwegian data sources**
+
+Verification here means that the referenced documentation or catalogue entry was independently located. It does not mean a live integration, service-level test or complete redistribution-rights assessment has been performed.
+
+| Source                                                                                                                                                                 | Verified capability                               | Qualification and limitations                                                                | Recommended use                              |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| [Kartverket address API](https://www.kartverket.no/api-og-data/eiendomsdata/brukarrettleiing-adresse-api?utm_source=chatgpt.com)                                       | Address lookup and geographic association         | Documented; exact operational and caching conditions require review                          | Early address search                         |
+| [MET MetAlerts](https://api.met.no/weatherapi/metalerts/2.0/documentation?utm_source=chatgpt.com)                                                                      | CAP warning messages and additional formats       | NLOD/CC BY under applicable policy; polling rules; newer CAP profile                         | First dynamic official-information candidate |
+| [NVE flood warnings](https://api.nve.no/doc/flomvarsling/?utm_source=chatgpt.com)                                                                                      | Structured flood-warning information              | NLOD; regional semantics and geometry require qualification                                  | Second warning integration                   |
+| [NVE landslide warnings](https://api.nve.no/doc/jordskredvarsling/?utm_source=chatgpt.com)                                                                             | Regional landslide-warning information            | Must not be represented as confirmed landslide extent                                        | Contextual warnings                          |
+| [Regobs](https://api.nve.no/doc/regobs/?utm_source=chatgpt.com)                                                                                                        | Observation information and submission interfaces | Authentication required for submissions; observation rights and privacy need review          | Read-only investigation                      |
+| [DSB public shelters](https://data.norge.no/en/data-services/fc2aeca3-62df-3737-a4d8-4efe06fa35b3/tilfluktsrom-offentlige-wfs?utm_source=chatgpt.com)                  | Published public-shelter geographic service       | Catalogue independently confirmed; claimed January 2027 change not independently established | Candidate resource layer                     |
+| [Kartverket topographic WMTS](https://kartkatalog.geonorge.no/metadata/topografisk-norgeskart-wmts--cache/8f381180-1a47-4453-bee7-9a3d64843efa?utm_source=chatgpt.com) | Topographic map service                           | Full licence and offline-use conditions not independently resolved                           | Basemap evaluation                           |
+| [Vegvesen traffic messages](https://dataut.vegvesen.no/en/dataservice/trafikkmeldinger-api?utm_source=chatgpt.com)                                                     | DATEX II traffic information                      | NLOD confirmed; credentials, location referencing and production behaviour need testing      | Later disruption integration                 |
+| [Entur](https://developer.entur.no/open-data/realtime?utm_source=chatgpt.com)                                                                                          | SIRI and GTFS real-time information               | Feed documentation confirmed; geographic coverage and complete terms remain unqualified      | Conditional transport context                |
+| [Municipal information points](https://www.lillestrom.kommune.no/politikk-og-administrasjon/beredskap/informasjonspunkt/?utm_source=chatgpt.com)                       | Locally designated fallback places                | Municipality-specific; activation and update information essential                           | Curated pilot dataset                        |
+
+The NVE licensing documentation, MET licensing policy and official road-data catalogue provide useful evidence for these integrations, without eliminating the need for source-specific qualification.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.nve.no\&sz=32)
+
+NVE+2
+
+
+
+### **Recommended source onboarding requirements**
+
+Every external source should have a corresponding source record containing its publisher, canonical endpoint, licence, attribution, data meaning, geographical coverage, update process, freshness policy, outage behaviour and supported uses.
+
+A source should not enter production merely because a map layer can successfully render its geometry.
+
+## **9.2 Open-source and technology candidates**
+
+| Resource                                         | Independent qualification                                                                   | Recommended treatment                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Terra Draw                                       | Drawing adapters and history mechanisms documented; runtime untested                        | Prototype                                       |
+| MapLibre GL JS                                   | Strong architectural candidate; current version and performance not independently qualified | Prototype                                       |
+| OpenLayers / Leaflet                             | Credible alternatives; not independently benchmarked                                        | Compare against requirements                    |
+| Geoman                                           | Free and paid feature boundaries confirmed                                                  | Alternative prototype                           |
+| tldraw                                           | Production and hobby licensing distinguished                                                | Reject for core geographic editing              |
+| Excalidraw                                       | Not independently qualified                                                                 | Conceptual inspiration only                     |
+| Turf                                             | Relevant geoprocessing candidate; individual functions and versions untested                | Selective adoption after tests                  |
+| rbush / flatbush / supercluster                  | Plausible indexing candidates                                                               | Add only when required                          |
+| PMTiles                                          | Packaging and extraction capabilities confirmed                                             | Prototype and qualify data                      |
+| Offline PMTiles plugin                           | Licence and maintenance not independently qualified                                         | Investigate                                     |
+| Planetiler / tippecanoe / Martin                 | Not independently qualified                                                                 | Defer unless tile-building pipeline required    |
+| Yjs                                              | Offline persistence documented                                                              | Defer                                           |
+| Automerge                                        | Not independently qualified in this assessment                                              | Defer                                           |
+| PowerSync / Electric / Zero                      | Licence and current product direction not independently revalidated                         | Defer                                           |
+| RxDB                                             | Premium storage limitation confirmed                                                        | No initial need                                 |
+| PouchDB / cr-sqlite / TinyBase / Jazz / Evolu    | Not independently qualified                                                                 | Watch                                           |
+| SQLite WASM / wa-sqlite                          | Plausible storage alternatives                                                              | Investigate only if IndexedDB proves inadequate |
+| Workbox                                          | Appropriate candidate for service-worker tooling                                            | Conditional adoption                            |
+| Capacitor / Tauri                                | Native capability remains plugin- and platform-dependent                                    | Defer                                           |
+| HOT Tasking Manager                              | Documented area assignments and independent validation                                      | Transfer underlying concepts                    |
+| ODK / KoboToolbox                                | Report provides useful structured-capture precedents                                        | Transfer concepts                               |
+| uMap / Ushahidi / Sahana                         | Current licence and codebase not independently audited                                      | Conceptual reference                            |
+| CoMapeo                                          | Permission and offline-sharing concepts require further inspection                          | Investigate for advanced collaboration          |
+| QGIS / QField / Mergin Maps                      | Credible interoperability targets                                                           | Prefer format interoperability                  |
+| Valhalla / OSRM / GraphHopper / openrouteservice | Current versions and operational costs not qualified                                        | Defer routing decision                          |
+| Pelias / Photon                                  | Alternative geocoders                                                                       | Defer while national address service suffices   |
+| Traccar / OwnTracks                              | Tracking-oriented tools                                                                     | Defer                                           |
+| Meshtastic / TAK ecosystem                       | Advanced communication and interoperability candidates                                      | No initial integration                          |
+| React Aria / Radix / Vaul                        | Potential accessibility and interaction primitives                                          | Evaluate within chosen frontend                 |
+| NASA Open MCT                                    | Conceptual monitoring and briefing reference                                                | Transfer concepts                               |
+| Kartverket / OCHA icons                          | Relevant symbology; reuse rights unresolved                                                 | Investigate                                     |
+| milsymbol                                        | Specialist affiliation symbology unnecessary for initial identity                           | Reject as default symbology                     |
+
+The original report's maintenance assessment relies too heavily on stars and last-push dates. A dependency evaluation should instead consider release practices, supported versions, unresolved defects, maintainer concentration, security advisories, migration burden and the cost of replacement.
+
+Those assessments have not been completed for the full candidate inventory.
+
+## **9.3 Standards adoption strategy**
+
+| Standard or format    | Recommendation                                                     |
+| --------------------- | ------------------------------------------------------------------ |
+| GeoJSON               | Foundational geometry exchange                                     |
+| GPX                   | Useful subsequent track and route exchange                         |
+| KML                   | Add when receiving-user needs justify it                           |
+| PDF or printable HTML | Early human-readable exchange                                      |
+| GeoPackage            | Conditional GIS interoperability                                   |
+| CAP                   | Consume from qualified warning sources                             |
+| DATEX II              | Consume where road-context value is demonstrated                   |
+| SIRI / GTFS-RT        | Conditional transit integration                                    |
+| EDXL-SitRep           | Defer pending an actual receiving workflow                         |
+| EMSI                  | Conceptual reference; do not claim conformity without verification |
+| CoT                   | No initial requirement                                             |
+
+A small collection of well-supported exchange formats provides more practical interoperability than a long list of partially supported standards.
+
+# **10. Independent discoveries and overlooked opportunities**
+
+These recommendations extend beyond directly adopting the supplied report.
+
+## **10.1 Geographic relationships as a first-class capability**
+
+The report discusses spatial intersections primarily in relation to warnings. Their broader potential is underdeveloped.
+
+A geographic relationship capability could answer practical questions such as:
+
+- Which planned activities overlap an official warning?
+- Which access points fall outside a designated event area?
+- Which observations have been recorded along a planned route?
+- Which resources are relevant to a selected neighbourhood?
+- Which areas have outstanding inspection tasks?
+
+This would create reusable functionality across preparedness, events, community coordination and local situational awareness.
+
+It should initially support transparent spatial relationships rather than opaque risk calculations.
+
+**Finding CA-NR-001.** High strategic potential. Develop after the geographic and provenance foundations are reliable.
+
+## **10.2 Plans that remain useful outside CoRe**
+
+The research recognises printing and exporting, but largely treats these as fallback or handover mechanisms.
+
+They could instead become an important adoption mechanism.
+
+A user may organise an activity in CoRe and distribute its map, meeting points, practical arrangements and contingency information to participants who never create an account.
+
+ACTIVITY BRIEF · ILLUSTRATIVE
+
+## **Community cleanup**
+
+Revision 03 · Example plan
+
+**Practical arrangements**
+
+Meet at the agreed assembly point. Confirm access before entering the work area.
+
+**Contingency**
+
+If mobile coverage is lost, return to the agreed meeting point.
+
+Prepared using CoRe Awareness. Illustrative geography. Check current conditions independently.
+
+Concept 08 — A portable activity brief useful to participants who do not use the application.
+
+This reduces the requirement for immediate network effects.
+
+One organiser can receive value from CoRe before persuading an entire group to adopt it.
+
+**Finding CA-NR-002.** High value, moderate effort. Move printable and shareable outputs substantially earlier.
+
+## **10.3 Source and coverage awareness**
+
+Most awareness applications focus on showing what they know. CoRe could also communicate **where its knowledge is incomplete**.
+
+### **Information coverage**
+
+Illustrative source-status panel
+
+**Weather warnings**Latest retrieval succeeded
+
+**Road disruptions**Last successful retrieval was earlier
+
+**Electricity outages**No qualified source for this area
+
+**Municipal information points**Locally maintained dataset
+
+This would help prevent one of the most consequential situational-awareness failures: interpreting an empty map as evidence that nothing is happening.
+
+**Finding CA-NR-003.** High integrity value. Make source availability visible whenever external information is introduced.
+
+## **10.4 Exercise and rehearsal workspaces**
+
+The research argues that everyday usage improves crisis familiarity. A more direct and testable approach is to support practical rehearsal.
+
+CoRe could allow a user to duplicate an existing plan into an explicitly identified exercise workspace.
+
+Examples include community preparedness exercises, event contingency rehearsals, voluntary field-coordination training and tabletop discussions of access disruptions.
+
+Exercise content should never be confused with actual observations or official information.
+
+This does not require a simulation engine. Workspace duplication, clear exercise labelling and deliberately entered fictional observations may suffice.
+
+**Finding CA-NR-004.** Promising medium-term opportunity with strong product coherence.
+
+## **10.5 Information disagreement without forced consensus**
+
+The report proposes disputed objects. That is a good beginning, but the model should also support multiple legitimate observations of the same situation.
+
+For example, one participant reports a blocked access route while another reports that it is passable.
+
+Both observations may be accurate if they concern different times, travel modes, segments or conditions.
+
+The system should not automatically decide which participant is correct. It should help users compare observation time, location, source and meaning, and allow a subsequent clarification to supersede earlier understanding.
+
+**Finding CA-NR-005.** High architectural value. Build the ability to relate observations without prematurely implementing a comprehensive verification bureaucracy.
+
+## **10.6 An explicit local-use contract**
+
+Local-first storage can create unexpected misunderstandings, particularly when a user assumes that using the same browser account or opening the same web address means that data exists across devices.
+
+A private workspace should clearly state whether data resides only on the current device, whether there is a recoverable export, and what happens when browser storage is cleared.
+
+This requirement is distinct from offline mapping or shared-workspace synchronisation.
+
+**Finding CA-NR-006.** High value, relatively low implementation complexity. Include from the first usable version.
+
+# **11. Prioritised opportunity portfolio**
+
+The original report treats many opportunities as foundational because they potentially benefit several domains. That is insufficient for an implementation sequence.
+
+A capability can have broad potential while depending on expensive, immature or unnecessary foundations.
+
+The following prioritisation uses relative effort and professional judgment, not measured engineering estimates.
+
+## **Development opportunity register**
+
+AllNowNextLaterDefer
+
+Estimated relative value, effort and continuing maintenance burden
+
+Continuous tracking and live presence
+
+CA-OP-16 · Deferred
+
+Value
+
+Low
+
+Effort
+
+High
+
+Maintenance
+
+High
+
+Native shell and mesh connectivity
+
+CA-OP-17 · Deferred
+
+Value
+
+Low
+
+Effort
+
+High
+
+Maintenance
+
+High
+
+Institutional interoperability standards
+
+CA-OP-18 · Deferred
+
+Value
+
+Low
+
+Effort
+
+High
+
+Maintenance
+
+High
+
+Ordinal judgments for sequencing discussion. High-value opportunities may still be deferred because of dependencies.
+
+## **11.1 Priority adjustments relative to the research**
+
+| Capability                  | Research priority | Revised greenfield treatment                                              |
+| --------------------------- | ----------------- | ------------------------------------------------------------------------- |
+| Drawing and annotation      | P1                | Retain as foundational                                                    |
+| Typed pings                 | P1                | First use ordinary typed markers; defer specialised gestures              |
+| Separate person records     | P1                | Exclude                                                                   |
+| Visible offline state       | P1                | Split into local persistence, offline resources and later synchronisation |
+| Warning translation         | P1                | Introduce after source semantics and geographic foundations               |
+| Scoped live presence        | P1                | Defer                                                                     |
+| Area assignments            | P2                | Conditional lightweight planning extension                                |
+| Timeline and change digest  | P2                | Begin with a simple current brief                                         |
+| Norwegian data kit          | P2                | Integrate one source at a time                                            |
+| Maritime attention grammar  | P2                | Reject direct transfer                                                    |
+| Portable exports            | P3                | Promote to foundational                                                   |
+| Native shell                | Watch             | Retain conditional status                                                 |
+| Physical fallback locations | P1/P2             | Suitable early curated content                                            |
+| Search coverage tracking    | P2                | Defer until actual need and methodological validity are established       |
+
+The largest change is moving from a **feature-first research portfolio to a dependency-aware development programme**.
+
+# **12. Research gaps and validation agenda**
+
+The following uncertainties are sufficiently consequential to justify dedicated validation.
+
+| ID     | Unresolved question                                               | Smallest useful investigation                                                                 | Decision informed                          |
+| ------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| CA-V01 | Who experiences a recurring geographic coordination problem?      | Interview several organisers across community events, outdoor groups and voluntary activities | Primary target segment                     |
+| CA-V02 | Are existing maps, messaging apps and documents already adequate? | Observe preparation and execution of a real activity                                          | Whether CoRe adds sufficient value         |
+| CA-V03 | Does commit-first drawing improve usability?                      | Comparative task-based prototype test                                                         | Creation workflow                          |
+| CA-V04 | Do users understand private versus shared information?            | Scenario-based comprehension test                                                             | Workspace and sharing model                |
+| CA-V05 | Can users operate a prepared workspace offline?                   | Physical-device airplane-mode and restart tests                                               | Offline acceptance                         |
+| CA-V06 | Do users distinguish warnings from confirmed impacts?             | Show warning geometry with fictional activity plans                                           | Warning presentation                       |
+| CA-V07 | How should simultaneous edits be resolved?                        | Two-user competing geometry and note updates                                                  | Sync architecture                          |
+| CA-V08 | Is typed rapid capture better than ordinary markers?              | Observe capture tasks with both interfaces                                                    | Whether specialised gestures are justified |
+| CA-V09 | Will portable briefs be used?                                     | Distribute a sample brief for an actual event                                                 | Export priority and format                 |
+| CA-V10 | Which public sources add practical recurring value?               | Compare actual planning decisions with and without one source                                 | Integration priorities                     |
+| CA-V11 | What privacy expectations apply to shared locations?              | User discussions and formal processing-risk assessment                                        | Sharing defaults                           |
+| CA-V12 | Can the interface work on older and low-end devices?              | Test drawing, browsing and offline startup on representative devices                          | Technology choice                          |
+| CA-V13 | Are accessibility alternatives adequate?                          | Keyboard, screen-reader, zoom and motor-accessibility testing                                 | Interface acceptance                       |
+| CA-V14 | Which organisations would receive CoRe outputs?                   | Obtain actual receiving requirements                                                          | Exchange formats                           |
+| CA-V15 | Is continuous tracking necessary?                                 | Observe real coordination and check-in problems                                               | Native app and location-sharing decisions  |
+| CA-V16 | Can the project sustain external-source integrations?             | Monitor a small number of pilot sources over a representative period                          | Integration breadth                        |
+| CA-V17 | What happens when the operator stops maintaining CoRe?            | Test data extraction and service-retirement procedures                                        | Sustainability and exit strategy           |
+
+## **12.1 Proposed initial user-research programme**
+
+The report's lack of primary user evidence is its most significant unresolved limitation.
+
+A practical initial programme could be:
+
+| Activity                      | Proposed starting scope                                               |
+| ----------------------------- | --------------------------------------------------------------------- |
+| Contextual interviews         | 8–12 participants across a small number of relevant segments          |
+| Existing-workflow observation | 2–3 real activities                                                   |
+| Comparative product trial     | CalTopo, Felt, uMap and one relevant Norwegian service                |
+| Prototype testing             | 5–8 participants per substantial iteration                            |
+| Field validation              | At least one ordinary activity and one degraded-connectivity exercise |
+
+These are suggested starting scopes, not statistically sufficient samples for generalising across all intended users.
+
+### **Measure operational outcomes, not feature appreciation**
+
+Useful measures include time to create a meaningful geographic plan, task completion without assistance, wrong-object selection, recovery from accidental edits, correct understanding of sharing status, correct interpretation of stale data and usability of exported information.
+
+Avoid treating a favourable satisfaction survey as proof of preparedness or operational effectiveness.
+
+# **13. Greenfield development roadmap**
+
+The following is a single proposed roadmap. It is intentionally independent of any existing CoRe project roadmap.
+
+1. **M0 — Validate the foundation**
+
+   User workflows, product boundaries, drawing-library trial, data model and privacy policy.
+2. **M1 — Personal geographic workspace**
+
+   Map, markers, areas, lines, notes, selection, styling, search, local persistence and recovery.
+3. **M2 — Portable and resilient workspace**
+
+   Import/export, printable plans, prepared offline resources and explicit source availability.
+4. **M3 — Contextual local awareness**
+
+   Qualified official sources, provenance, freshness, geographical relationships and incorporation.
+5. **M4 — Controlled collaboration**
+
+   Authenticated workspaces, invitations, authorisation, revisions, conflict handling and recoverable sync.
+6. **M5 — Practical activity coordination**
+
+   Plans, assignments, contextual observations, briefings and appropriate change history.
+7. **M6 — Evidence-led expansion**
+
+   Advanced geographic analysis, exercise workspaces, additional data sources and validated interoperability.
+
+M3 and M4 could proceed independently once their shared architectural prerequisites are satisfied. Their relative order should depend on whether early users receive more value from external information or collaboration.
+
+## **13.1 M1 is the critical product milestone**
+
+The first substantive release should allow someone to:
+
+- Open CoRe without configuring an account.
+- Find or navigate to a relevant place.
+- Mark locations and draw lines or areas.
+- Style and annotate geographic items.
+- Organise and retrieve their work.
+- Leave and return without losing their workspace.
+- Recover from common mistakes.
+- Export a recoverable version of their data.
+
+No live tracking, operational roles, official-warning subscriptions, complex assignments or native mobile application is necessary to establish this initial value.
+
+If this foundation is not useful, the subsequent development programme risks compensating for a weak core through feature accumulation.
+
+# **14. Actionable development work packages**
+
+## **CA-GF-01 — Product foundation and validation**
+
+Priority: Foundational · Relative effort: Moderate · Milestone M0
+
+**Problem:** The report identifies plausible user needs without demonstrating product-specific demand.
+
+**Scope:** Identify target users, observe existing workflows, define a small number of benchmark tasks, establish product boundaries, and compare mapping and drawing-library candidates.
+
+**Exclusions:** Production integrations, full market research programme and comprehensive enterprise architecture.
+
+**Acceptance criteria:**
+
+A documented primary user segment, representative workflows, explicit product exclusions, qualified initial technology candidates and reproducible benchmark scenarios.
+
+**Dependencies:** None.
+
+## **CA-GF-02 — Geographic workspace and interaction**
+
+Priority: Critical foundation · Relative effort: Moderate–high · Milestone M1
+
+**Problem:** Users need low-friction geographic organisation without complex GIS procedures.
+
+**Scope:** Points, lines, polygons, configurable styles, notes, map/list interaction, search, selection, overlap disambiguation and contextual editing.
+
+**Exclusions:** Advanced routing, analytical GIS operations, specialised tactical symbology and comprehensive multi-user editing.
+
+**Acceptance criteria:** The benchmark drawing task works on representative mobile and desktop devices; committed geometry is valid; users can distinguish creation, selection and editing; the interface remains usable without unnecessary modal interruptions.
+
+**Dependencies:** CA-GF-01.
+
+## **CA-GF-03 — Domain model, persistence and recovery**
+
+Priority: Critical foundation · Relative effort: Moderate · Milestone M1
+
+**Problem:** Geographic information is easily lost or misrepresented when storage and semantics are treated as secondary concerns.
+
+**Scope:** Versioned schemas, stable identifiers, geometry validation, information-origin distinctions, transactional local saves, draft recovery and bounded undo.
+
+**Exclusions:** Comprehensive event sourcing, arbitrary collaborative undo and immutable archives.
+
+**Acceptance criteria:** Committed data survives reload and restart; schema migration is tested; invalid imports fail safely; deletion and recovery have predictable behaviour; no silent loss occurs in the defined acceptance scenarios.
+
+**Dependencies:** CA-GF-01. Develop alongside CA-GF-02.
+
+## **CA-GF-04 — Search, accessibility and field usability**
+
+Priority: Foundational · Relative effort: Moderate · Milestone M1
+
+**Problem:** A geographic workspace becomes inaccessible or inefficient if interaction depends exclusively on precise map gestures.
+
+**Scope:** Address and item search, accessible controls, list/map equivalence, readable coordinate formats, touch target evaluation, keyboard operation and responsive layouts.
+
+**Exclusions:** Custom voice-control infrastructure and advanced gesture systems.
+
+**Acceptance criteria:** Core tasks can be completed through accessible controls; coordinate formats are unambiguous; text enlargement and screen-reader operation are tested; address-search failure does not prevent manual navigation.
+
+**Dependencies:** CA-GF-02, with early design involvement.
+
+## **CA-GF-05 — Portable data and practical outputs**
+
+Priority: High · Relative effort: Moderate · Milestone M2
+
+**Problem:** Users should not depend on the application, its operator or every participant having an account.
+
+**Scope:** Versioned workspace export/import, GeoJSON exchange, printable map and plan, attribution and source timestamps.
+
+**Exclusions:** Unqualified claims of compatibility with FAKS, CIM or other institutional systems.
+
+**Acceptance criteria:** Workspace export/import round-trip preserves supported information; exported geographic data is readable by an independent compatible tool; printable output contains relevant context and validity information.
+
+**Dependencies:** CA-GF-03.
+
+## **CA-GF-06 — Prepared offline operation**
+
+Priority: High · Relative effort: Moderate–high · Milestone M2
+
+**Problem:** Network loss must not invalidate previously prepared work.
+
+**Scope:** Cached application startup, prepared regional map resources, readiness checks, package metadata, storage management and offline search of local content.
+
+**Exclusions:** Worldwide offline coverage, native background services and mesh communications.
+
+**Acceptance criteria:** A prepared workspace opens and remains usable after network disconnection and application restart; unavailable external information is identified; storage failures are visible; map-data rights and attribution are documented.
+
+**Dependencies:** CA-GF-02, CA-GF-03.
+
+## **CA-GF-07 — External source qualification framework**
+
+Priority: High · Relative effort: Moderate · Milestone M3
+
+**Problem:** External information can create false confidence when source meaning, availability and freshness are not represented.
+
+**Scope:** Source catalogue, adapter contracts, normalised metadata, original identifiers, provenance, cache policy, update and cancellation handling and source-status presentation.
+
+**Exclusions:** Large-scale data ingestion, automated risk scoring and public-warning issuance.
+
+**Acceptance criteria:** At least one source adapter handles documented success, stale-data, malformed-response and unavailable-source scenarios; licensing and attribution are recorded; original source meaning is preserved.
+
+**Dependencies:** CA-GF-03.
+
+## **CA-GF-08 — Local awareness and geographic relationships**
+
+Priority: High · Relative effort: Moderate · Milestone M3
+
+**Problem:** Raw information layers are insufficiently connected to practical user plans.
+
+**Scope:** One qualified official-warning source, curated local resources, geographical intersection, source inspection and deliberate incorporation into workspace context.
+
+**Exclusions:** Automated declarations that a place or route is safe, predictions of confirmed impacts and comprehensive infrastructure monitoring.
+
+**Acceptance criteria:** Users can correctly distinguish a published warning area from a confirmed impact; updates and cancellations are handled; unknown source coverage is visible; imported references retain provenance.
+
+**Dependencies:** CA-GF-02, CA-GF-07.
+
+## **CA-GF-09 — Governed shared workspaces**
+
+Priority: High, conditional · Relative effort: High · Milestone M4
+
+**Problem:** Collaborative value depends on dependable and comprehensible information sharing.
+
+**Scope:** Authentication, workspace membership, simple roles, explicit sharing, server-side authorisation, revision checks, local operation queue and conflict recovery.
+
+**Exclusions:** Anonymous public editing, continuous participant tracking and separate person registries.
+
+**Acceptance criteria:** Independent users cannot access unauthorised workspaces; edits converge or produce explicit recoverable conflicts; interrupted uploads are not silently lost; users can accurately distinguish local and shared states.
+
+**Dependencies:** CA-GF-03, CA-GF-05 and appropriate privacy qualification.
+
+## **CA-GF-10 — Lightweight activity planning**
+
+Priority: Conditional high · Relative effort: Moderate · Milestone M5
+
+**Problem:** Users may need to translate geographic plans into coordinated work.
+
+**Scope:** Objectives, actions, optional assignees, geographic references, simple work status and activity closure.
+
+**Exclusions:** Advanced dispatch, staffing optimisation, compulsory task grids, automatic task locking and institutional command roles.
+
+**Acceptance criteria:** A small group can establish responsibilities and review progress; completion of work is distinguishable from verification; assignments can exist without unnecessary map clutter.
+
+**Dependencies:** CA-GF-02 and CA-GF-09 for shared execution.
+
+## **CA-GF-11 — Situation briefs and continuity**
+
+Priority: Conditional high · Relative effort: Moderate · Milestone M5
+
+**Problem:** Geographic information alone does not communicate the current understanding of a situation.
+
+**Scope:** Manually maintained situation summary, important changes, open questions, decisions, next actions and printable handover.
+
+**Exclusions:** AI-generated operational assessments, comprehensive event replay and legal-grade evidential archives.
+
+**Acceptance criteria:** A receiving participant can understand the situation, outstanding uncertainty and next actions without reconstructing every map observation; source and revision dates are visible.
+
+**Dependencies:** CA-GF-05, CA-GF-10 where assignments are included.
+
+## **CA-GF-12 — Release assurance and sustainability**
+
+Priority: Continuous · Relative effort: Moderate–high · All milestones
+
+**Problem:** A preparedness-oriented application cannot rely on feature demonstrations as evidence of reliability.
+
+**Scope:** Automated validation, representative physical-device testing, dependency review, privacy assessment, source monitoring, backup and export verification, accessibility testing, release records and clear support limitations.
+
+**Exclusions:** Unsupported security certification or assurances of emergency-service suitability.
+
+**Acceptance criteria:** Each released milestone has documented functionality, validation results, known limitations and recovery procedures. Claims concerning operational suitability remain proportionate to the evidence.
+
+**Dependencies:** All development packages.
+
+## **14.1 Dependency structure**
+
+Principal dependencies. Independent work can proceed in parallel; the diagram does not require every intermediate feature to be completed before all subsequent work begins.
+
+# **15. Conceptual product maturity model**
+
+It is important to establish what CoRe is entitled to claim at different levels of development.
+
+| Level | Demonstrated capability                    | Appropriate positioning              |
+| ----- | ------------------------------------------ | ------------------------------------ |
+| L0    | Interactive conceptual prototype           | Design exploration                   |
+| L1    | Reliable personal workspace                | Personal geographic planning tool    |
+| L2    | Verified prepared offline functionality    | Offline-capable geographic workspace |
+| L3    | Qualified external information             | Local awareness and planning tool    |
+| L4    | Verified controlled collaboration          | Small-group coordination workspace   |
+| L5    | Validated field workflows                  | Civilian field-coordination support  |
+| L6    | Partner-specific governance and acceptance | Agreed organisational use cases      |
+
+An application reaching L4 is not thereby suitable for official emergency operations.
+
+Similarly, successful automated tests do not establish L5. That requires representative field validation and evidence of usability under actual conditions.
+
+# **16. Sustainability and development economics**
+
+The report is appropriately cautious about implementation estimates, but insufficiently examines continuing operational responsibility.
+
+For a resource-constrained project, the main long-term burden is likely to come from dependencies on external services, collaboration infrastructure, user support and privacy obligations—not simply from drawing additional features on a map.
+
+| Capability                    | Initial complexity | Recurring responsibility                            |
+| ----------------------------- | ------------------ | --------------------------------------------------- |
+| Local map annotation          | Moderate           | Relatively low                                      |
+| Export and print              | Low–moderate       | Format compatibility                                |
+| Offline map packages          | Moderate           | Data refresh, storage and licensing                 |
+| Official-warning integrations | Moderate           | API changes, source failures and freshness          |
+| Shared workspaces             | High               | Hosting, access control, support and recovery       |
+| Photo attachments             | Moderate–high      | Storage, abuse, metadata and privacy                |
+| Live tracking                 | High               | Battery, privacy, synchronisation and expectations  |
+| Public observations           | High               | Moderation, abuse handling and source quality       |
+| Institutional integration     | High               | Agreements, compatibility, governance and assurance |
+| Native applications           | High               | Platform updates, releases and additional testing   |
+
+The architecture should be designed so that an external feed, collaboration service or third-party integration can be disabled without destroying the usefulness of personal workspaces.
+
+That is an important form of operational and economic resilience.
+
+## **16.1 Adoption strategy**
+
+A plausible initial adoption model is organiser-led rather than platform-led.
+
+One person uses CoRe to prepare a practical map and plan. Other participants receive a useful export or shareable briefing. Collaboration becomes available when the group has sufficient need.
+
+This avoids making early adoption dependent on simultaneous registration, installation and training across an entire organisation.
+
+Whether this approach produces repeated use remains a hypothesis requiring observation.
+
+# **17. Explicit non-development decisions**
+
+A disciplined roadmap should establish what is not being developed.
+
+| Direction                                     | Proposed decision                                             |
+| --------------------------------------------- | ------------------------------------------------------------- |
+| Official emergency dispatch                   | Exclude                                                       |
+| Competing national SAR platform               | Exclude                                                       |
+| Public-warning issuance                       | Exclude                                                       |
+| Registry of vulnerable or missing individuals | Exclude from intended scope                                   |
+| Open public incident-reporting network        | Defer indefinitely without governance and moderation capacity |
+| Automatic determination of safe routes        | Exclude unsupported safety assurances                         |
+| Continuous location tracking                  | Defer pending demonstrated need                               |
+| Military affiliation symbology                | Exclude from default product                                  |
+| Comprehensive GIS analysis suite              | Exclude as a product objective                                |
+| Integrated messaging platform                 | Defer; existing communication channels may suffice            |
+| Automated volunteer deployment                | Defer                                                         |
+| Native BLE and mesh communications            | Defer                                                         |
+| AI-generated operational recommendations      | Defer pending specific evidence and safeguards                |
+| Extensive institutional exchange standards    | Defer until a receiving partner exists                        |
+| Comprehensive CRDT architecture               | Defer                                                         |
+| Multiple domain-specific applications         | Reject as an initial architecture                             |
+| Indefinite immutable information retention    | Reject as a default                                           |
+
+These are proposed decisions, not decisions accepted on the owner's behalf.
+
+# **18. Proposed project knowledge structure**
+
+Because this conversation is deliberately isolated from the current CoRe project, I have not modified or attempted to reconcile an existing Space or repository.
+
+If this greenfield exploration were maintained independently, the following structure would provide a durable basis without unnecessary duplication.
+
+**CoRe Awareness — Greenfield Exploration**
+
+**00 · Executive assessment**Strategic conclusions, status and unresolved decisions
+
+**01 · Product identity and boundaries**Users, use cases, positioning and exclusions
+
+**02 · Research evidence register**CA-DR and CA-NR findings with traceability
+
+**03 · Product and interaction concepts**Information architecture, wireflows and prototype hypotheses
+
+**04 · Architecture and data governance**Domain model, persistence, sharing, privacy and decisions
+
+**05 · External source qualification**Data sources, dependencies, licensing and verification
+
+**06 · Development programme**Milestones, work packages, dependencies and acceptance
+
+**07 · Validation and field research**CA-V questions, test protocols, observations and outcomes
+
+**08 · Decision register**Proposed, accepted, superseded and rejected decisions
+
+**09 · Assessment checkpoint**Completed work, blockers, outstanding evidence and continuation
+
+The supplied report should remain an unchanged source document. Independent findings and eventual accepted product decisions should be recorded separately.
+
+# **19. Critical self-assessment and verification coverage**
+
+This assessment has several important limitations.
+
+## **19.1 Completed versus outstanding**
+
+| Assessment activity                                          | Status                |
+| ------------------------------------------------------------ | --------------------- |
+| Full supplied report considered                              | Completed             |
+| Greenfield scope reconciliation                              | Completed             |
+| Research methodology assessment                              | Completed             |
+| Independent verification of selected high-consequence claims | Completed             |
+| Strategic positioning assessment                             | Completed             |
+| Conceptual product and UX exploration                        | Completed             |
+| Proposed domain and technical architecture                   | Completed             |
+| Consolidated findings and opportunity register               | Completed             |
+| Proposed development work packages                           | Completed             |
+| Complete verification of every original reference            | Not completed         |
+| Hands-on competitor testing                                  | Not performed         |
+| Empirical research with intended users                       | Not performed         |
+| Live external API integration tests                          | Not performed         |
+| Complete dependency and licence audit                        | Not performed         |
+| Formal legal or privacy assessment                           | Not performed         |
+| Physical-device performance validation                       | Not performed         |
+| Existing repository and production inspection                | Deliberately excluded |
+| Existing project Space modification                          | Deliberately excluded |
+
+In particular, the report's detailed WebEOC statistics, ECDIS human-factor claims, several retrospective disaster evaluations, exact SAR interoperability arrangements, specific 2027 dataset changes and much of the long-tail software inventory have not been independently verified in full.
+
+The independent source checks were concentrated on Norwegian institutional positioning, privacy, accessibility, browser limitations, drawing capabilities, official data availability, warning semantics and selected licensing constraints.
+
+Consequently, source availability and specific technical behaviours have stronger verification than comparative effectiveness or product-specific user demand.
+
+## **19.2 Decisions made without explicit guidance**
+
+The following assumptions were necessary for producing a coherent greenfield strategy:
+
+- Initial development is undertaken with limited personnel and maintenance capacity.
+- Norway is the primary geographical context.
+- Small civilian groups are the preferred initial pilot population.
+- A browser-based application is the default delivery model.
+- Private workspace value should precede mandatory collaboration.
+- Development should avoid collecting sensitive person information.
+- A single coherent product is preferable to multiple domain-specific applications.
+
+These are defensible starting assumptions, but none is irrevocable.
+
+If the objective were instead to build a contracted municipal platform, a dedicated volunteer-organisation system or a commercially funded field-coordination service, the architectural priorities and assurance requirements could change considerably.
+
+## **19.3 Potential analytical biases**
+
+This assessment may give excessive weight to simplicity, privacy protection, reversibility and independent local usefulness.
+
+Those priorities reduce initial risk, but they could also delay a collaborative capability that users consider essential.
+
+Conversely, the supplied report may overvalue technically interesting mechanisms and capabilities because its discovery mandate encouraged breadth.
+
+Neither bias should be resolved through argument alone. Observing actual user work is the appropriate corrective.
+
+# **20. Durable assessment checkpoint**
+
+### **CA-GF-ASSESSMENT-001**
+
+Greenfield assessment checkpoint · 1 December 2026
+
+Research baseline
+
+Supplied Stages 1–4 report
+
+Repository revision
+
+Not applicable — isolated exploration
+
+Research findings
+
+**35 consolidated**
+
+Additional findings
+
+**6**
+
+Validation questions
+
+**17**
+
+Development packages
+
+**12**
+
+Proposed milestones
+
+**7**
+
+**Next logical assessment tasks**
+
+Validate the primary user segment, test the core mapping workflow against existing products, qualify the initial technical stack, and establish the initial information model and privacy boundaries.
+
+&#x20;Copy continuation checkpoint
+
+This checkpoint is recorded in the assessment itself. It has not been written to an external persistent project workspace.
+
+# **21. Final strategic conclusion**
+
+If I were starting CoRe Awareness from scratch with this research available, I would develop it around five fundamental questions:
+
+## **01**
+
+**What is where?**
+
+Geographic organisation and context.
+
+## **02**
+
+**What do we know?**
+
+Observations, external information and provenance.
+
+## **03**
+
+**What does it mean for us?**
+
+Relevance, uncertainty and relationships to our plans.
+
+## **04**
+
+**What are we doing about it?**
+
+Practical arrangements and collective action.
+
+## **05**
+
+**Can we still use and trust this information when conditions deteriorate?**
+
+Persistence, resilience, transparency and recovery.
+
+The supplied research is sufficiently strong to justify exploring this product direction. It is not sufficiently strong to justify implementing its entire proposed capability portfolio.
+
+The most important changes I would make are to reduce early collaboration complexity, exclude sensitive person-data management, prioritise portable outputs, establish meaningful information semantics before integrating external sources, and validate actual recurring user needs before investing in advanced operational functionality.
+
+The most valuable early version of CoRe would be one that a person can open, use to create a genuinely useful geographical plan, trust to preserve their work, and share that plan in a form others can understand.
+
+If that experience proves valuable, the same foundation can support observations, shared awareness, preparedness, activity coordination and progressively more sophisticated geographical understanding.
+
+**Build the dependable geographic workspace first. Earn the complexity of an operational coordination platform through demonstrated user needs.**

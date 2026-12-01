@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+test-results/
+e2e-results.json
+e2e-artifacts/
+playwright-report/
+validation-output/
+apps/web/public/basemap/lillestrom.pmtiles
+apps/web/public/basemap/lillestrom.pmtiles.*.tmp

@@ -1,0 +1,133 @@
+import { readFileSync } from "node:fs";
+// The Green Core interaction benchmark: draw an area, give it a semi-transparent style,
+// add a note, and keep using the map — then prove it survived a reload and works offline.
+import { test, expect, type Page } from "@playwright/test";
+
+async function ready(page: Page) {
+  await page.waitForFunction(() => (window as any).__gc?.ready === true, null, { timeout: 30_000 });
+  await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded(), null, { timeout: 30_000 });
+}
+async function tapMap(page: Page, fx: number, fy: number, touch: boolean) {
+  const box = (await page.locator(".maplibregl-canvas").boundingBox())!;
+  const x = box.x + box.width * fx, y = box.y + box.height * fy;
+  if (touch) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
+  await page.waitForTimeout(120);
+}
+const renderedItems = (page: Page) => page.evaluate(() => {
+  const m = (window as any).__gc.core.map;
+  return m.querySourceFeatures("gc-items").map((f: any) => ({ id: f.properties.id, fill: f.properties.fill, fillOpacity: f.properties.fillOpacity, type: f.geometry.type }));
+});
+const stored = (page: Page) => page.evaluate(async () => (await (window as any).__gc.db.items.toArray()).filter((i: any) => !i.deleted));
+
+test("benchmark: draw area → style → note → keep using map → reload → offline", async ({ page, context, isMobile }, info) => {
+  await page.goto("/");
+  await ready(page);
+  await page.evaluate(async () => { await (window as any).__gc.db.items.clear(); await (window as any).__gc.db.outbox.clear(); });
+  await page.reload(); await ready(page);
+
+  // 1. Start drawing an area
+  await page.getByRole("button", { name: "Legg til" }).click();
+  await page.getByRole("menuitem", { name: "Område" }).click();
+  await expect(page.getByRole("region", { name: "Tegning" })).toBeVisible();
+
+  // 2. Place three corners, PAN the map mid-drawing, place a fourth, then Finish
+  await tapMap(page, 0.35, 0.35, isMobile);
+  await tapMap(page, 0.60, 0.35, isMobile);
+  await tapMap(page, 0.60, 0.60, isMobile);
+  const before = await page.evaluate(() => (window as any).__gc.core.map.getCenter().toArray());
+  await page.evaluate(() => (window as any).__gc.core.map.panBy([40, 0], { duration: 0 }));
+  const during = await page.evaluate(() => (window as any).__gc.core.map.getCenter().toArray());
+  expect(during[0]).not.toBeCloseTo(before[0], 6);
+  await tapMap(page, 0.30, 0.62, isMobile);
+  await expect(page.getByText(/4 punkter/)).toBeVisible();
+  const t0 = Date.now();
+  await page.getByRole("button", { name: "Ferdig" }).click();
+
+  // 3. Committed immediately: sheet open, item stored locally with default semi-transparent fill
+  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  await expect(sheet).toBeVisible();
+  await expect.poll(async () => (await stored(page)).length).toBe(1);
+  const commitMs = Date.now() - t0;
+  const [item] = await stored(page);
+  expect(item.kind).toBe("area");
+  expect(item.geometry.type).toBe("Polygon");
+  expect(item.geometry.coordinates[0]).toHaveLength(5); // 4 corners + closing
+  expect(item.style.fillOpacity).toBeGreaterThan(0); expect(item.style.fillOpacity).toBeLessThan(1);
+
+  // 4. Style: blue, weak opacity
+  await sheet.getByRole("radio", { name: "Blå" }).click({ force: true });
+  await sheet.getByRole("radio", { name: "Svak" }).click({ force: true });
+  // Distinguish "style not persisted" from "style not rendered" (EXP-01, WebKit intermittent failure)
+  await expect.poll(async () => (await stored(page))[0]?.style.fill, { message: "stored fill" }).toBe("#1971c2");
+  await expect.poll(async () => (await stored(page))[0]?.style.fillOpacity, { message: "stored opacity" }).toBe(0.15);
+  // 5. Note + title
+  await sheet.getByRole("textbox", { name: "Tittel" }).fill("Oversvømt jorde");
+  await sheet.getByRole("textbox", { name: "Notat" }).fill("Vann over veien ved låven kl. 14.");
+  await expect.poll(async () => (await stored(page))[0]?.note).toBe("Vann over veien ved låven kl. 14.");
+
+  // 6. Keep using the map while the sheet is open (sheet is non-modal)
+  const c1 = await page.evaluate(() => (window as any).__gc.core.map.getZoom());
+  await page.evaluate(() => (window as any).__gc.core.map.zoomTo(15, { duration: 0 }));
+  expect(await page.evaluate(() => (window as any).__gc.core.map.getZoom())).not.toBe(c1);
+  await expect(sheet).toBeVisible();
+  // Poll: after a zoom the GeoJSON source re-tiles asynchronously (a one-shot read here was flaky, 1 of 4 runs).
+  await expect.poll(async () => (await renderedItems(page)).some((f: any) => f.fill === "#1971c2" && f.fillOpacity === 0.15 && f.type === "Polygon")).toBe(true);
+  await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
+  // The sheet's actions must be reachable without scrolling the sheet (found by visual review)
+  await expect(sheet.getByRole("button", { name: "Lukk" })).toBeInViewport();
+  await expect(sheet.getByRole("button", { name: "Slett" })).toBeInViewport();
+  await page.screenshot({ path: `e2e-artifacts/benchmark-${info.project.name}.png` });
+
+  // 6b. Export through the "Mer" menu produces a lossless Green Core GeoJSON file
+  const dl = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Mer" }).click();
+  await page.getByRole("menuitem", { name: "Eksporter GeoJSON" }).click();
+  const file = await (await dl).path();
+  const fc = JSON.parse(readFileSync(file, "utf8"));
+  expect(fc.features).toHaveLength(1);
+  expect(fc.features[0].properties).toMatchObject({ title: "Oversvømt jorde" });
+
+  // 7. Reload: everything is still there, and the outbox holds exactly one coalesced create
+  await page.reload(); await ready(page);
+  const after = await stored(page);
+  expect(after).toHaveLength(1);
+  expect(after[0]).toMatchObject({ title: "Oversvømt jorde", note: "Vann over veien ved låven kl. 14.", style: { fill: "#1971c2", fillOpacity: 0.15 } });
+  expect(await page.evaluate(() => (window as any).__gc.db.outbox.count())).toBe(1);
+
+  // 8. Offline start: the service worker serves the shell and the basemap (Range requests from cache)
+  await page.waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 20_000 });
+  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready", { timeout: 30_000 });
+  await context.setOffline(true);
+  await page.reload(); await ready(page);
+  await expect(page.getByRole("status").first()).toContainText("Frakoblet");
+  expect((await stored(page))[0].title).toBe("Oversvømt jorde");
+  await expect.poll(async () => (await renderedItems(page)).length).toBeGreaterThan(0);
+  const tiles = await page.evaluate(() => { const m = (window as any).__gc.core.map; const src = "protomaps";
+    return ["roads", "buildings", "water", "landuse", "earth"].reduce((n, l) => n + m.querySourceFeatures(src, { sourceLayer: l }).length, 0); });
+  expect(tiles).toBeGreaterThan(100); // basemap features decoded from the cached .pmtiles while offline
+  await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
+  await page.screenshot({ path: `e2e-artifacts/offline-${info.project.name}.png` });
+  await context.setOffline(false);
+  info.annotations.push({ type: "metric", description: JSON.stringify({ commitMs, offlineBasemapFeatures: tiles }) });
+  console.log(`[${info.project.name}] commit-to-sheet ${commitMs} ms; offline basemap features: ${tiles}`);
+});
+
+test("accessible alternative: list perspective reaches and edits items without the map", async ({ page }) => {
+  await page.goto("/"); await ready(page);
+  // Each test runs in a fresh browser context, so seed one area by drawing it (keyboard-free path is the list itself).
+  await page.getByRole("button", { name: "Legg til" }).click();
+  await page.getByRole("menuitem", { name: "Område" }).click();
+  for (const [x, y] of [[0.4, 0.4], [0.6, 0.4], [0.5, 0.6]]) await tapMap(page, x, y, false);
+  await page.getByRole("button", { name: "Ferdig" }).click();
+  await page.getByRole("textbox", { name: "Tittel" }).fill("Samlingspunkt");
+  await page.getByRole("region", { name: "Valgt objekt" }).getByRole("button", { name: "Lukk" }).click();
+  await page.getByRole("button", { name: "Liste" }).click();
+  const list = page.getByRole("region", { name: "Liste" });
+  await expect(list).toBeVisible();
+  const row = list.getByRole("button", { name: /Samlingspunkt/ });
+  await row.focus(); await page.keyboard.press("Enter"); // keyboard activation, no pointer
+  await expect(page.getByRole("region", { name: "Valgt objekt" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Tittel" }).focus();
+  await page.keyboard.press("End"); await page.keyboard.type(" (sjekket)");
+  await expect.poll(async () => (await stored(page))[0]?.title).toMatch(/\(sjekket\)$/);
+});

@@ -1,0 +1,28 @@
+{
+  "name": "green-core-reference-slice",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=24.11"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json",
+    "test": "vitest run",
+    "build": "npm run build -w @gc/web",
+    "e2e": "playwright test",
+    "migrate": "npm run migrate -w @gc/server"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "@playwright/test": "1.65.1",
+    "fake-indexeddb": "6.2.8",
+    "@xmldom/xmldom": "0.9.12",
+    "@types/node": "26.6.11",
+    "@types/geojson": "7946.0.16"
+  }
+}

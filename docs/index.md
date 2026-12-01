@@ -18,4 +18,4 @@ Canonical project knowledge lives in portable Markdown under this directory. Ope
 - [Current checkpoint](10-roadmap/checkpoint.md)
 - [Glossary](11-glossary/README.md)
 
-Original research and images have not yet been archived here. The initial records summarise agreed direction, not independently verified technical selections.
+Original research text and selected evidence are preserved under research-archive/ separately from canonical docs; the full original archive and illustrations are retained separately. The initial records summarise agreed direction, not independently verified technical selections.

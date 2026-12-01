@@ -1,0 +1,121 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { auth } from "./auth.ts";
+import { asUser, pool } from "./db.ts";
+import { applyOp, pull } from "./sync.ts";
+import { PushRequest, Role, canManageMembers } from "@gc/domain";
+import { config } from "./config.ts";
+
+type Vars = { user: { id: string; email: string } };
+export const app = new Hono<{ Variables: Vars }>();
+
+app.get("/healthz", async (c) => {
+  const r = await pool.query("select 1 as ok");
+  return c.json({ ok: r.rows[0].ok === 1 });
+});
+app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
+
+// Everything below requires a session.
+app.use("/api/workspaces/*", async (c, next) => {
+  const s = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!s) return c.json({ error: "unauthenticated" }, 401);
+  c.set("user", { id: s.user.id, email: s.user.email });
+  await next();
+});
+app.use("/api/workspaces", async (c, next) => {
+  const s = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!s) return c.json({ error: "unauthenticated" }, 401);
+  c.set("user", { id: s.user.id, email: s.user.email });
+  await next();
+});
+
+const uuid = z.uuid();
+async function roleOf(c: import("pg").PoolClient, ws: string): Promise<Role | null> {
+  const r = await c.query("select gc_role($1) as role", [ws]);
+  return r.rows[0]?.role ?? null;
+}
+
+app.post("/api/workspaces", async (c) => {
+  const body = z.object({ name: z.string().min(1).max(120), kind: z.enum(["personal", "shared", "exercise"]) }).parse(await c.req.json());
+  const u = c.get("user");
+  const ws = await asUser(u.id, async (db) => {
+    const r = await db.query("insert into workspaces (name, kind, created_by) values ($1,$2,$3) returning id", [body.name, body.kind, u.id]);
+    await db.query("insert into memberships (workspace_id, user_id, role, added_by) values ($1,$2,'owner',$2)", [r.rows[0].id, u.id]);
+    return r.rows[0].id as string;
+  });
+  return c.json({ id: ws }, 201);
+});
+
+app.get("/api/workspaces", async (c) => {
+  const u = c.get("user");
+  const rows = await asUser(u.id, (db) => db.query("select w.id, w.name, w.kind, gc_role(w.id) as role from workspaces w order by w.created_at"));
+  return c.json(rows.rows);
+});
+
+app.post("/api/workspaces/:ws/invitations", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  const body = z.object({ email: z.email(), role: z.enum(["coordinator", "member", "viewer"]) }).parse(await c.req.json());
+  const u = c.get("user");
+  return asUser(u.id, async (db) => {
+    const role = await roleOf(db, ws);
+    if (!role) return c.json({ error: "not found" }, 404); // do not reveal existence
+    if (!canManageMembers(role)) return c.json({ error: "forbidden" }, 403);
+    await db.query("insert into invitations (workspace_id, email, role, invited_by) values ($1,$2,$3,$4) on conflict (workspace_id, email) do update set role = excluded.role",
+      [ws, body.email, body.role, u.id]);
+    // Existing users are added immediately; new users get the membership on sign-up.
+    await db.query(`insert into memberships (workspace_id, user_id, role, added_by)
+                    select $1, u.id, $3, $4 from "user" u where lower(u.email) = lower($2) on conflict do nothing`, [ws, body.email, body.role, u.id]);
+    return c.json({ invited: body.email }, 201);
+  });
+});
+
+app.post("/api/workspaces/:ws/push", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  const parsed = PushRequest.safeParse(await c.req.json());
+  if (!parsed.success) return c.json({ error: "invalid", detail: parsed.error.issues.slice(0, 5) }, 400);
+  const u = c.get("user");
+  const results = [];
+  for (const op of parsed.data.ops) {
+    // One transaction per op: a failure or disconnect mid-batch keeps earlier ops and the
+    // client simply retries the whole batch (duplicates are answered from the op log).
+    const r = await asUser(u.id, async (db) => {
+      const role = await roleOf(db, ws);
+      if (!role) return null;
+      return applyOp(db, ws, u.id, role, op);
+    });
+    if (r === null) return c.json({ error: "not found" }, 404);
+    results.push(r);
+  }
+  if (config.enableFaults && c.req.header("x-gc-fault") === "drop-response") {
+    // Test-only: simulate a network failure AFTER the server committed.
+    (c.env as any)?.incoming?.socket?.destroy();
+    return new Response(null, { status: 599 });
+  }
+  return c.json({ results });
+});
+
+app.get("/api/workspaces/:ws/pull", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  const since = z.coerce.number().int().min(0).parse(c.req.query("since") ?? "0");
+  const u = c.get("user");
+  return asUser(u.id, async (db) => {
+    if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    return c.json(await pull(db, ws, since));
+  });
+});
+
+app.get("/api/workspaces/:ws/conflicts", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  const u = c.get("user");
+  return asUser(u.id, async (db) => {
+    if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    const r = await db.query("select id, item_id, actor, fields, proposed, server_values, server_version, created_at from conflicts where workspace_id=$1 and resolved_at is null order by created_at", [ws]);
+    return c.json(r.rows);
+  });
+});
+
+app.onError((err, c) => {
+  if (err instanceof z.ZodError) return c.json({ error: "invalid", detail: err.issues.slice(0, 5) }, 400);
+  console.error(err);
+  return c.json({ error: "internal" }, 500);
+});

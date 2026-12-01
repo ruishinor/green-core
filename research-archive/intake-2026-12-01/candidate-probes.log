@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: F-W12: a pending local edit cannot advance the cursor beyond skipped server state
+ok 1 - F-W12: a pending local edit cannot advance the cursor beyond skipped server state
+  ---
+  duration_ms: 4.828267
+  type: 'test'
+  ...
+# Subtest: partial push response does not delete the queued op
+ok 2 - partial push response does not delete the queued op
+  ---
+  duration_ms: 0.348057
+  type: 'test'
+  ...
+# Subtest: CAP cancellation wins independent of identifier and arrival order
+ok 3 - CAP cancellation wins independent of identifier and arrival order
+  ---
+  duration_ms: 0.260955
+  type: 'test'
+  ...
+# Subtest: upcoming, in effect, expired, test and restricted notices differ
+ok 4 - upcoming, in effect, expired, test and restricted notices differ
+  ---
+  duration_ms: 0.186312
+  type: 'test'
+  ...
+# Subtest: production config fails closed
+ok 5 - production config fails closed
+  ---
+  duration_ms: 4.77132
+  type: 'test'
+  ...
+# Subtest: server rejects base version ahead of authoritative item
+ok 6 - server rejects base version ahead of authoritative item
+  ---
+  duration_ms: 0.565916
+  type: 'test'
+  ...
+# Subtest: idempotency only returns duplicate for same operation and authorised actor
+ok 7 - idempotency only returns duplicate for same operation and authorised actor
+  ---
+  duration_ms: 0.757116
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 347.196995
