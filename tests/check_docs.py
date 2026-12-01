@@ -1,5 +1,7 @@
 """Minimal dependency-free documentation baseline check."""
 from pathlib import Path
+import subprocess
+import sys
 import re
 from urllib.parse import unquote
 
@@ -12,7 +14,7 @@ for name in required:
     path = root / name
     if not path.is_file() or not path.read_text(encoding="utf-8").strip():
         errors.append(f"Missing or empty: {name}")
-for path in [root / "README.md", root / "AGENTS.md", *sorted((root / "docs").rglob("*.md"))]:
+for path in [root / "README.md", root / "AGENTS.md", *sorted((root / "docs").rglob("*.md")), *sorted((root / "agents").rglob("*.md")), *sorted((root / "data/graph_memory").rglob("*.md")), root / "research/agent-skills-audit.md"]:
     if not path.is_file():
         continue
     for target in re.findall(r"\]\(([^)\s]+)\)", path.read_text(encoding="utf-8")):
@@ -24,3 +26,5 @@ for path in [root / "README.md", root / "AGENTS.md", *sorted((root / "docs").rgl
 if errors:
     raise SystemExit("\n".join(errors))
 print("Documentation baseline passed (required files and simple relative links).")
+
+subprocess.run([sys.executable, str(root / "tests/test_agent_tools.py")], cwd=root, check=True)
