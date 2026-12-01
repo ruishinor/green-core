@@ -1,6 +1,8 @@
+<img width="251" height="252" alt="image" src="https://github.com/user-attachments/assets/2e17df08-db38-435e-b824-a669fc3c6b43" />
+
 # Green Core
 
-Independent civilian preparedness, situational awareness, community resilience and geographic coordination.
+Independent civilian preparedness, situational awareness, community resilience and geographic coordination. A greenfield project for Community Response (CoRe) Awareness.
 
 **Status:** pre-development; no application, operational capability or deployed service has been validated.
 
