@@ -1,0 +1,25 @@
+import { test, expect } from "@playwright/test";
+test("one workspace supports task creation, status changes, list and local brief", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => (window as any).__gc?.ready === true);
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("button", { name: "Legg til oppgave" }).click();
+  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  await sheet.getByRole("textbox", { name: "Tittel" }).fill("Kontroller møteplass");
+  await sheet.getByLabel("Oppgavestatus").selectOption("done");
+  await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Kontroller møteplass");
+  await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.workStatus)).toBe("done");
+  await sheet.getByRole("button", { name: "Lukk" }).click();
+  await page.getByRole("button", { name: "Oversikt", exact: true }).click();
+  const brief = page.getByRole("region", { name: "Oversikt" });
+  await expect(brief.getByText("Kontroller møteplass")).toBeVisible();
+  await expect(brief.getByText("Oppgave · Ikke bekreftet · Plan")).toBeVisible();
+  await expect(brief.getByText("Ferdig", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Liste" }).getByText("Kontroller møteplass")).toBeVisible();
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__gc?.ready === true);
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Plan" }).getByText("Kontroller møteplass")).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__gc.db.items.count())).toBe(1);
+});
