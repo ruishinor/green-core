@@ -1,26 +1,28 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
-Observed 2026-12-02 (Norway local date). Verified main at time of this record: `3ffd40c0ebd39d48020be911e815cd0d1fa84d46`. This is an observed revision, not a claim that this document records its own commit or that remote state has not changed. Reconcile live refs before resuming.
+Observed 2026-12-02 (Norway local date). Verified application-bearing main at time of this record: `c3942f0cb6c850168478e9df9e2ca5fe368cc328`. This is an observed revision, not a claim that this document records its own commit or that remote state has not changed. Reconcile live refs before resuming.
 
 ## Verified landed work
 
 - Previous application-bearing main: `6d97563fc5c93deed05ff608f22845e7c1963d24`; post-merge [reference validation 46760505849](https://github.com/ruishinor/green-core/actions/runs/46760505849) succeeded.
 - [PR #18](https://github.com/ruishinor/green-core/pull/18) merged at `caae45f9462b98ac698ec2ab6d4edb1e10f37275`; candidate [46766737033](https://github.com/ruishinor/green-core/actions/runs/46766737033) and post-merge [46766857117](https://github.com/ruishinor/green-core/actions/runs/46766857117) passed docs CI.
-- [PR #19](https://github.com/ruishinor/green-core/pull/19) merged at the observed main above; candidate [46767088761](https://github.com/ruishinor/green-core/actions/runs/46767088761) and post-merge [46767159164](https://github.com/ruishinor/green-core/actions/runs/46767159164) passed docs CI. These PRs changed engineering knowledge, tests and research, not application runtime.
+- [PR #19](https://github.com/ruishinor/green-core/pull/19) merged at `3ffd40c0ebd39d48020be911e815cd0d1fa84d46`; candidate [46767088761](https://github.com/ruishinor/green-core/actions/runs/46767088761) and post-merge [46767159164](https://github.com/ruishinor/green-core/actions/runs/46767159164) passed docs CI. These PRs changed engineering knowledge, tests and research, not application runtime.
 - Twelve canonical skills, deterministic context planner, disabled runtime manifest and synthetic graph are present. Do not treat archive reports claiming PRs #21–24 merged as evidence.
 
 ## Candidate reconciliation
 
 | PR | Candidate head | Observed validation / disposition |
 | --- | --- | --- |
-| [12](https://github.com/ruishinor/green-core/pull/12) | 135a5ae0319d8e4c7f5da0dc2f9d683acef836d3 | Ready; main incorporated by non-force merge commit; docs 46768484891 success; application 46768484853 in progress at observation. |
-| [13](https://github.com/ruishinor/green-core/pull/13) | 473f4b33fd410804140135262f16630ac6233e92 | Draft, stacked on 12; docs 46768792613 success; application 46768792509 in progress. |
-| [14](https://github.com/ruishinor/green-core/pull/14) | 7b48216d58193f19e5d16b8106ad3a18989117ed | Draft, stacked on 13; docs 46768810605 success; application 46768810740 in progress. |
-| [15](https://github.com/ruishinor/green-core/pull/15) | 381625e2d39ebc3d75fc6ecb46430100701ce151 | Draft; original docs 46761223245 and application 46761223107 passed; reconcile latest main and validate before merge. |
-| [16](https://github.com/ruishinor/green-core/pull/16) | 8c621679c49e70950bc934d18beac12259a30cbd | Experiment only; never merge workflow. Revised experiment 46768683633 in progress; docs 46768683645 success. |
-| [17](https://github.com/ruishinor/green-core/pull/17) | aed2c80aa02ab035e6782801aec4e7a5e104d6cc | Draft; original docs 46761709191 and application 46761709451 passed; reconcile latest main and validate before merge. |
+| [12](https://github.com/ruishinor/green-core/pull/12) | 135a5ae0319d8e4c7f5da0dc2f9d683acef836d3 | Merged 778a112e6e34f0c408687bc865c9a6e1cfe45df4; application 46768484853 (46 integration, 18 browser) and post-merge 46769411164 succeeded; docs 46769411170 succeeded. |
+| [13](https://github.com/ruishinor/green-core/pull/13) | 1a0d2af0a2a67b6dacfeccb12bbc5ae798756a72 | Merged ab049c159849925007aaa51b773d2a2fead09cdf; equivalent candidate 46768792509 (47 integration, 21 browser) and final candidate 46769482998 succeeded; post-merge docs 46769799877 succeeded; application 46769800015 pending. |
+| [14](https://github.com/ruishinor/green-core/pull/14) | de2e6e787e4594f1ad6550a56378c367c2143902 | Merged c3942f0cb6c850168478e9df9e2ca5fe368cc328; equivalent candidate 46768810740 (47 integration, 24 browser) and final candidate 46769860562 succeeded; post-merge docs 46769928808 succeeded; application 46769928844 pending. |
+| [15](https://github.com/ruishinor/green-core/pull/15) | 66768992adce9d6b67f83d661ab56cd8dc85c5f3 | Ready; includes merged workspace stack; docs 46769999544 succeeded; application 46769999592 pending. Require integrated application success. |
+| [16](https://github.com/ruishinor/green-core/pull/16) | 8c621679c49e70950bc934d18beac12259a30cbd | Draft experiment only; never merge workflow. Revised run 46768683633 pending; version assertion, installation, probes, typecheck, integration and build steps succeeded; browser and audit qualification outstanding. |
+| [17](https://github.com/ruishinor/green-core/pull/17) | b37e4eac6ef74f38e5ad4906bb6b1b622f39b6ca | Draft temporarily stacked on #15 for combined qualification; docs 46770080091 succeeded; application 46770078871 and 46770079383 pending. Retarget after #15 merge and reconcile current main without rewriting history. |
 
-PRs 12–14 preserved original feature files and Git ancestry; the integration delta was only engineering-layer changes. Recheck actual run results, then merge in order and retarget/reconcile downstream candidates. No merge of these six was confirmed at this observation.
+PRs 12–14 preserved feature patches and ancestry. For 13 and 14, verified identical trees to successful candidates before integration; exact final candidate application runs subsequently passed. Artifact 15552365325 matched SHA-256 `319787f2d07aea686c87829bd614c06fbe1393f418ddd5c21919569b055ff5a9`; actual tested virtual merge, earlier head and merged #14 share Git tree `47899b54f4852ac6125df28c7cde00189f99e0a8`. Four moderate development-tree audit entries remained. Mobile Chromium benchmark image shows a large white region obscuring the map editor; cause unqualified. This is a visual follow-up, not proof of a functional defect or physical-device acceptance. Dedicated Plan/Brief visual acceptance remains open.
+
+PR #20 is the checkpoint/continuation candidate; initial six deterministic tool tests passed in 46769146292. Recheck live refs, merge eligible work through existing protections, and refresh this snapshot when material state changes. No deployment.
 
 ## Dependency experiment
 
@@ -36,10 +38,10 @@ Active ruleset [28481248](https://github.com/ruishinor/green-core/rules/28481248
 - E02 skill discovery: implemented; ordinary-task selection observed in this session, not independent agent evaluation.
 - E03 upstream assets: selective prior adaptation retained; no new upstream imports.
 - E04 pilot: resume-project, review-checklist and diagnose-bug applied to live branch reconciliation and artifact-backed dependency diagnosis; no comparative productivity claim.
-- E05 fresh-agent evaluation: deterministic procedure in agents/README.md; independent agent test remains outstanding.
+- E05 fresh-agent evaluation: deterministic procedure in agents/README.md and CLI contract tests (six passed in 46769146292); independent agent test remains outstanding.
 - E06 recurring errors: version assertion in experimental branch prevents testing the wrong dependency; revision-bound checkpoint distinguishes historical evidence from live status.
 - E07 governance: ruleset retrieved; application check not enforced by ruleset; administrative change not performed.
-- E08 synthetic graph: existing tests and isolated experiment retained; no demonstrated advantage over Markdown retrieval.
+- E08 synthetic graph: existing isolated SQLite experiment (five fictitious nodes, three edges; one-hop query) retained; no measured advantage over direct JSON/Markdown retrieval; no expansion justified.
 - E09 runtime: manifest disabled; no independently qualified unattended runtime, host permissions, cost/privacy approval or operational AI.
 
 ## Earlier validated milestones (historical)
