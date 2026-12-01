@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger } from "react-aria-components";
-import { DEFAULT_STYLE, type Style, type ItemFields } from "@gc/domain";
+import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
 import { createItem, patchItem, deleteItem, undeleteItem, liveItems, type ItemPatch } from "./repo.ts";
@@ -15,6 +15,7 @@ const db = new GreenCoreDB();
 const ACTOR = "local-user"; // replaced by the signed-in user id once accounts exist (WP-08)
 const PERSONAL_WS = PERSONAL_WORKSPACE_ID;
 const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
+type PendingDrawing = { kind: DrawKind; geometry: Geometry; style: Style };
 
 export function App() {
   const mapEl = useRef<HTMLDivElement>(null);
@@ -23,6 +24,9 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawing, setDrawing] = useState<DrawKind | null>(null);
   const [points, setPoints] = useState(0);
+  const [pendingDrawing, setPendingDrawing] = useState<PendingDrawing | null>(null);
+  const [savingDrawing, setSavingDrawing] = useState(false);
+  const drawingSaveInFlight = useRef(false);
   const [lastStyle, setLastStyle] = useState<Style>(DEFAULT_STYLE);
   const [online, setOnline] = useState(navigator.onLine);
   const [persist, setPersist] = useState<string>("unknown");
@@ -54,18 +58,38 @@ export function App() {
   useEffect(() => { core.current?.setItems(items); }, [items]);
   useEffect(() => { core.current?.setSelected(selectedId); }, [selectedId, items]);
 
+  // Terra Draw has already cleared the completed shape. Keep its payload until
+  // the atomic item/outbox transaction acknowledges it, including after a failure.
+  const saveDrawing = useCallback(async (pending: PendingDrawing) => {
+    if (drawingSaveInFlight.current) return;
+    drawingSaveInFlight.current = true;
+    setSavingDrawing(true);
+    try {
+      const item = await createItem(db, PERSONAL_WS, ACTOR, pending.kind, pending.geometry, pending.style);
+      // The returned item is committed; a separate read failure must not cause
+      // retrying the create and producing a duplicate.
+      setItems(xs => [...xs.filter(x => x.id !== item.id), item]);
+      setSelectedId(item.id);
+      setPendingDrawing(null);
+    } catch {
+      // The transaction rejected. The completed geometry remains in memory.
+    } finally {
+      drawingSaveInFlight.current = false;
+      setSavingDrawing(false);
+    }
+  }, []);
+
   useEffect(() => {
     const c = core.current; if (!c) return;
     c.on("select", (id) => setSelectedId(id));
     c.on("drawingProgress", setPoints);
-    c.on("drawn", async (kind, geometry) => {
-      // Commit-first: the drawn geometry is saved immediately with the last-used style.
-      const item = await createItem(db, PERSONAL_WS, ACTOR, kind, geometry, lastStyle);
+    c.on("drawn", (kind, geometry) => {
+      const pending = { kind, geometry, style: lastStyle };
+      setPendingDrawing(pending);
       setDrawing(null);
-      await reload();
-      setSelectedId(item.id);
+      void saveDrawing(pending);
     });
-  }, [lastStyle, reload]);
+  }, [lastStyle, saveDrawing]);
 
   const start = (kind: DrawKind) => { setView("map"); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
   // `id` is explicit so a field flushing on unmount writes to the item it was editing.
@@ -127,12 +151,12 @@ export function App() {
           <Button className="ghost" aria-label={t.more}>{t.more}</Button>
           <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); }}>
             <MenuItem id="export">{t.exportGeoJSON}</MenuItem>
-            <MenuItem id="archive" isDisabled={!!selected || !!drawing}>{t.archiveTitle}</MenuItem>
+            <MenuItem id="archive" isDisabled={!!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
           </Menu></Popover>
         </MenuTrigger>
       </header>
       <nav className="perspectives" aria-label={t.perspectives}>
-        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || taskBusy} onPress={() => { setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
+        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || taskBusy} onPress={() => { setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
       </nav>
       <main className="stage">
         <div ref={mapEl} className="map" aria-label="Kart" role="application" />
@@ -171,7 +195,15 @@ export function App() {
               <Button onPress={() => { core.current?.cancelDrawing(); setDrawing(null); }}>{t.cancel}</Button>
             </div>
           </div>)}
-        {!drawing && view === "map" && (
+        {pendingDrawing && (
+          <div className="drawbar" role="region" aria-label={t.unsavedDrawing}>
+            {savingDrawing ? <p role="status">{t.savingDrawing}</p> : <p role="alert">{t.drawingSaveFailed}</p>}
+            <div className="row-buttons">
+              <Button className="primary" isDisabled={savingDrawing} onPress={() => void saveDrawing(pendingDrawing)}>{t.retry}</Button>
+              <Button isDisabled={savingDrawing} onPress={() => { if (!drawingSaveInFlight.current) setPendingDrawing(null); }}>{t.discardDrawing}</Button>
+            </div>
+          </div>)}
+        {!drawing && !pendingDrawing && view === "map" && (
           <MenuTrigger>
             <Button className="fab" aria-label={t.add}>＋ {t.add}</Button>
             <Popover placement="top end"><Menu onAction={(k) => start(k as DrawKind)} aria-label={t.add}>
