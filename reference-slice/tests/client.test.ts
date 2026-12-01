@@ -184,6 +184,33 @@ describe("F-W13: undo after delete must not poison the outbox", () => {
     expect(restored?.deleted).toBe(false);
     expect(restored?.syncState).toBe("synced");
   });
+  it("repeated local deletes enqueue one operation and undo removes it", async () => {
+    const db = new GreenCoreDB("fw13-repeat-" + crypto.randomUUID());
+    try {
+      const item = await createItem(db, "ws1", "u1", "point", geometry);
+      await Promise.all([deleteItem(db, item.id, "u1"), deleteItem(db, item.id, "u1")]);
+      expect((await db.outbox.toArray()).map((o) => o.op.type).sort()).toEqual(["create", "delete"]);
+      expect((await db.items.get(item.id))?.deleted).toBe(true);
+      expect(await undeleteItem(db, item.id)).toBe(true);
+      expect((await db.outbox.toArray()).map((o) => o.op.type)).toEqual(["create"]);
+      expect((await db.items.get(item.id))?.deleted).toBe(false);
+      expect(PushRequest.safeParse({ ops: (await db.outbox.toArray()).map((o) => o.op) }).success).toBe(true);
+    } finally { await db.delete(); }
+  });
+  it("repeated delete preserves the original attempted operation", async () => {
+    const db = new GreenCoreDB("fw13-attempt-" + crypto.randomUUID());
+    try {
+      const item = await createItem(db, "ws1", "u1", "point", geometry);
+      await db.outbox.clear(); await db.items.update(item.id, { version: 1, syncState: "synced" });
+      await deleteItem(db, item.id, "u1");
+      const [original] = await db.outbox.toArray();
+      await db.outbox.put({ ...original, attempts: 1 });
+      await deleteItem(db, item.id, "u1");
+      expect(await db.outbox.toArray()).toEqual([{ ...original, attempts: 1 }]);
+      expect(await undeleteItem(db, item.id)).toBe(false);
+      expect((await db.items.get(item.id))?.deleted).toBe(true);
+    } finally { await db.delete(); }
+  });
   it("after the delete was sent, undo is refused and the outbox stays schema-valid", async () => {
     const db = new GreenCoreDB("fw13b-" + Math.random());
     const it0 = await createItem(db, "ws1", "u1", "point", geometry);
