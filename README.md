@@ -1,28 +1,23 @@
 # Green Core
 
-Green Core is an independent civilian preparedness, situational awareness,
-community resilience, and geographic coordination platform.
+Independent civilian preparedness, situational awareness, community resilience and geographic coordination.
+
+**Status:** pre-development; no application, operational capability or deployed service has been validated.
+
+This is a separate greenfield product, initially for a private, closed, non-commercial community. It does not assume the code, architecture or operational authority of existing CoRe implementations. Preserve future transferability without making acquisition the product's purpose.
+
+Start with [the project index](docs/index.md), [product scope](docs/01-product/scope.md) and [engineering instructions](AGENTS.md).
 
 ## Repository map
 
-- `AGENTS.md` — standing engineering instructions.
-- `docs/` — Obsidian vault and project knowledge:
-  - `00-start-here/` — orientation and learning pathway.
-  - `01-product/` — vision, requirements, and workflows.
-  - `02-research/` — original research and assessed findings.
-  - `03-architecture/` — components and information models.
-  - `04-decisions/` — architectural decision records.
-  - `05-sources/` — data sources, licences, and acquisition.
-  - `06-handbook/` — ELI18 implementation volumes.
-  - `07-design/` — wireframes and interaction specifications.
-  - `08-assurance/` — validation records and known limitations.
-  - `09-operations/` — maintenance, recovery, and deployment.
-  - `10-roadmap/` — milestones and continuation checkpoints.
-  - `11-glossary/` — shared terminology.
-  - `assets/` — approved supporting visuals.
-- `src/` — application source code.
-- `schemas/` — machine-readable data contracts.
-- `fixtures/` — representative test data.
-- `tests/` — executable acceptance and regression tests.
-- `prototypes/` — bounded technical experiments.
-- `.github/` — automated workflows and templates.
+- `docs/` — canonical Markdown knowledge, optionally opened as an Obsidian vault.
+- `src/`, `schemas/`, `fixtures/`, `tests/`, `prototypes/` — application, contracts, synthetic data, executable tests and experiments.
+- `.github/` — workflows and dependency update configuration.
+
+ChatGPT Space is an oversight and reasoning environment; Perplexity is a research environment. Accepted decisions and engineering contracts belong in this repository. GitHub issues track active implementation.
+
+## Validation
+
+Run `python tests/check_docs.py` with Python 3 (or `python3 tests/check_docs.py`). This is a documentation baseline check, not an application or security test.
+
+No public release or deployment is authorised by this scaffold.

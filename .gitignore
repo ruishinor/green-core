@@ -1,0 +1,17 @@
+# Local environments and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Editor and vault-local state
+.vscode/
+docs/.obsidian/
+.DS_Store
+Thumbs.db
+# Generated dependencies and artefacts
+node_modules/
+dist/
+coverage/
+__pycache__/
+.pytest_cache/
