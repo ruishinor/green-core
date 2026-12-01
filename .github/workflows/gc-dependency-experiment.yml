@@ -1,0 +1,117 @@
+name: GC isolated dependency qualification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/gc-dependency-experiment.yml'
+permissions:
+  contents: read
+jobs:
+  reference-intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_PASSWORD: gc_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 8
+    env:
+      GC_TEST_ADMIN_URL: postgres://postgres:gc_ci_only@127.0.0.1:5432/postgres
+      GC_ALLOW_TEST_DB_RESET: '1'
+      CI: 'true'
+    defaults:
+      run:
+        working-directory: reference-slice
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Confirm candidate and lockfile present
+        run: |
+          test -f package-lock.json
+          test -f scripts/intake-probes.cjs
+          mkdir -p validation-output
+          git rev-parse HEAD | tee validation-output/revision.txt
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - name: Reconstruct exact offline test fixture
+        run: |
+          set -o pipefail
+          node scripts/assemble-basemap.mjs 2>&1 | tee validation-output/basemap.log
+      - name: Generate experimental lock without lifecycle scripts
+        run: |
+          set -o pipefail
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("package.json","utf8")); p.overrides={...p.overrides,"workbox-build":{"glob":{".":"14.0.3","minimatch":"11.0.8"}}}; fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n");'
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund 2>&1 | tee validation-output/lock-generation.log
+          cp package.json validation-output/experimental-package.json
+          cp package-lock.json validation-output/experimental-package-lock.json
+          node -e 'const p=require("./package-lock.json").packages; for(const [k,v] of Object.entries(p)) if(/(?:^|\/)(glob|minimatch)$/.test(k)) console.log(k,v.version);' | tee validation-output/experimental-versions.txt
+      - name: Install frozen dependencies without lifecycle scripts
+        run: |
+          set -o pipefail
+          node --version | tee validation-output/node-version.txt
+          npm --version | tee validation-output/npm-version.txt
+          npm ci --ignore-scripts 2>&1 | tee validation-output/install.log
+      - name: Component regression probes
+        run: |
+          set -o pipefail
+          # The probe harness uses the legacy TypeScript JS compiler API, not the app's TS 7 compiler.
+          npm install --prefix "$RUNNER_TEMP/gc-probe-tools" --no-save --ignore-scripts --no-audit --no-fund typescript@5.8.3
+          GC_TYPESCRIPT_PATH="$RUNNER_TEMP/gc-probe-tools/node_modules/typescript" node --test scripts/intake-probes.cjs 2>&1 | tee validation-output/probes.log
+      - name: Typecheck
+        run: |
+          set -o pipefail
+          npm run typecheck 2>&1 | tee validation-output/typecheck.log
+      - name: Bootstrap disposable database and run integration tests
+        run: |
+          set -o pipefail
+          docker exec -i "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -v dbname=greencore_test -f - < scripts/dev-db-setup.sql
+          npm test 2>&1 | tee validation-output/vitest.log
+      - name: Build
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee validation-output/build.log
+      - name: Emulated browser tests
+        run: |
+          set -o pipefail
+          npx --no-install playwright install --with-deps chromium webkit
+          npm run e2e 2>&1 | tee validation-output/playwright.log
+      - name: Audit production dependency advisories
+        if: ${{ always() }}
+        run: |
+          if test -d node_modules; then
+            npm audit --omit=dev --audit-level=high --json > validation-output/npm-audit.json
+          else
+            echo 'Audit not executed: dependencies unavailable'
+            exit 1
+          fi
+      - name: Audit complete dependency tree
+        if: ${{ always() }}
+        run: |
+          if test -d node_modules; then
+            npm audit --include=dev --include=optional --include=peer --audit-level=moderate --json > validation-output/npm-audit-full.json
+            node -e 'const r = require("./validation-output/npm-audit-full.json"); if (r.error || !r.metadata?.vulnerabilities || !r.vulnerabilities) throw new Error("Incomplete dependency audit report"); console.log(JSON.stringify(r.metadata.vulnerabilities))'
+          else
+            echo 'Full-tree audit not executed: dependencies unavailable'
+            exit 1
+          fi
+      - name: Preserve validation evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dependency-experiment-${{ github.sha }}
+          path: |
+            reference-slice/validation-output/
+            reference-slice/e2e-results.json
+            reference-slice/test-results/
+            reference-slice/e2e-artifacts/
+          if-no-files-found: warn
+          retention-days: 14
