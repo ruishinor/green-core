@@ -1,0 +1,222 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import pg from "pg";
+import { serve } from "@hono/node-server";
+import { newItemFields, type Op } from "@gc/domain";
+import { parseMetAlerts, relation } from "@gc/sources";
+
+const BASE = "http://localhost:8799";
+let server: any, app: any;
+const now = () => new Date().toISOString();
+
+class Client {
+  cookie = "";
+  constructor(public email: string) {}
+  async req(path: string, init: RequestInit & { json?: unknown } = {}) {
+    const headers: Record<string, string> = { origin: BASE, ...(init.headers as any) };
+    if (this.cookie) headers.cookie = this.cookie;
+    if (init.json !== undefined) { headers["content-type"] = "application/json"; init.body = JSON.stringify(init.json); }
+    const res = await fetch(BASE + path, { ...init, headers });
+    const sc = res.headers.getSetCookie();
+    if (sc.length) this.cookie = sc.map((c) => c.split(";")[0]).join("; ");
+    return res;
+  }
+  async signInOrUp() {
+    const r = await this.req("/api/auth/sign-in/email", { method: "POST", json: { email: this.email, password: "correct horse battery" } });
+    return r.ok ? r : this.signUp();
+  }
+  signUp() { return this.req("/api/auth/sign-up/email", { method: "POST", json: { email: this.email, password: "correct horse battery", name: this.email.split("@")[0] } }); }
+  push(ws: string, ops: Op[], headers: Record<string, string> = {}) { return this.req(`/api/workspaces/${ws}/push`, { method: "POST", json: { ops }, headers }); }
+  async pull(ws: string, since = 0) { return this.req(`/api/workspaces/${ws}/pull?since=${since}`); }
+}
+
+const anna = new Client("anna@example.test");   // bootstrap owner
+const bjorn = new Client("bjorn@example.test");  // member of W
+const cato = new Client("cato@example.test");    // member of W2 only
+const dina = new Client("dina@example.test");    // viewer of W
+let W = "", W2 = "", itemId = randomUUID();
+
+beforeAll(async () => {
+  ({ app } = await import("../apps/server/src/app.ts"));
+  server = serve({ fetch: app.fetch, port: 8799 });
+  await new Promise((r) => setTimeout(r, 200));
+});
+afterAll(async () => { server?.close(); });
+
+describe("invite-only access", () => {
+  it("refuses sign-up for an uninvited email", async () => {
+    const r = await new Client("mallory@example.test").signUp();
+    expect(r.ok).toBe(false);
+  });
+  it("lets the bootstrap owner sign up and create workspaces", async () => {
+    expect((await anna.signInOrUp()).ok).toBe(true); // bootstrap owner (may already exist from another test file)
+    const a = await anna.req("/api/workspaces", { method: "POST", json: { name: "Nabolag Lillestrøm", kind: "shared" } });
+    expect(a.status).toBe(201); W = (await a.json()).id;
+    const b = await anna.req("/api/workspaces", { method: "POST", json: { name: "Andre gruppe", kind: "shared" } });
+    W2 = (await b.json()).id;
+  });
+  it("invited users can sign up and get the invited role", async () => {
+    expect((await anna.req(`/api/workspaces/${W}/invitations`, { method: "POST", json: { email: bjorn.email, role: "member" } })).status).toBe(201);
+    expect((await anna.req(`/api/workspaces/${W}/invitations`, { method: "POST", json: { email: dina.email, role: "viewer" } })).status).toBe(201);
+    expect((await anna.req(`/api/workspaces/${W2}/invitations`, { method: "POST", json: { email: cato.email, role: "member" } })).status).toBe(201);
+    for (const c of [bjorn, cato, dina]) expect((await c.signUp()).ok).toBe(true);
+    const list = await (await bjorn.req("/api/workspaces")).json();
+    expect(list.length).toBe(1);
+    expect(list.map((w: any) => [w.id, w.role])).toEqual([[W, "member"]]);
+  });
+  it("rejects unauthenticated requests", async () => {
+    expect((await new Client("x@example.test").pull(W)).status).toBe(401);
+  });
+});
+
+describe("two-user collaboration via op log", () => {
+  it("anna creates an area; bjorn pulls it", async () => {
+    const fields = { ...newItemFields("area", { type: "Polygon", coordinates: [[[11.04, 59.95], [11.06, 59.95], [11.06, 59.96], [11.04, 59.95]]] }), title: "Samlingspunkt" };
+    const r = await anna.push(W, [{ type: "create", opId: randomUUID(), itemId, fields, clientTime: now() }]);
+    expect((await r.json()).results[0]).toMatchObject({ status: "applied", version: 1 });
+    const p = await (await bjorn.pull(W)).json();
+    expect(p.items).toHaveLength(1);
+    expect(p.items[0]).toMatchObject({ id: itemId, title: "Samlingspunkt", version: 1, createdBy: expect.any(String) });
+  });
+  it("non-overlapping concurrent edits both survive", async () => {
+    const r1 = await (await anna.push(W, [{ type: "patch", opId: randomUUID(), itemId, baseVersion: 1, fields: { title: "Samlingspunkt nord" }, clientTime: now() }])).json();
+    const r2 = await (await bjorn.push(W, [{ type: "patch", opId: randomUUID(), itemId, baseVersion: 1, fields: { style: { fill: "#1971c2", fillOpacity: 0.25, stroke: "#1971c2", strokeWidth: 2 } }, clientTime: now() }])).json();
+    expect(r1.results[0].status).toBe("applied");
+    expect(r2.results[0].status).toBe("applied");
+    const item = (await (await anna.pull(W)).json()).items[0];
+    expect(item.title).toBe("Samlingspunkt nord");
+    expect(item.style.fill).toBe("#1971c2");
+    expect(item.version).toBe(3);
+  });
+  it("overlapping edits are recorded as a conflict, never silently overwritten", async () => {
+    const a = await (await anna.push(W, [{ type: "patch", opId: randomUUID(), itemId, baseVersion: 3, fields: { note: "Møt ved porten." }, clientTime: now() }])).json();
+    expect(a.results[0].status).toBe("applied");
+    const b = await (await bjorn.push(W, [{ type: "patch", opId: randomUUID(), itemId, baseVersion: 3, fields: { note: "Møt ved parkeringen.", title: "Samlingspunkt N" }, clientTime: now() }])).json();
+    expect(b.results[0]).toMatchObject({ status: "conflict", conflictingFields: ["note"] });
+    const item = (await (await anna.pull(W)).json()).items[0];
+    expect(item.note).toBe("Møt ved porten.");          // first committed wins for the clashing field
+    expect(item.title).toBe("Samlingspunkt N");          // non-clashing field from the same op is applied
+    const conflicts = await (await anna.req(`/api/workspaces/${W}/conflicts`)).json();
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0].proposed).toEqual({ note: "Møt ved parkeringen." });
+    expect(conflicts[0].server_values).toEqual({ note: "Møt ved porten." });
+  });
+  it("one person's queued offline edits to the same field apply in order, not as a conflict", async () => {
+    const base = (await (await anna.pull(W)).json()).items.find((i: any) => i.id === itemId).version;
+    const r = await (await anna.push(W, [
+      { type: "patch", opId: randomUUID(), itemId, baseVersion: base, fields: { workStatus: "open" }, clientTime: now() },
+      { type: "patch", opId: randomUUID(), itemId, baseVersion: base, fields: { workStatus: "in_progress" }, clientTime: now() },
+    ])).json();
+    expect(r.results.map((x: any) => x.status)).toEqual(["applied", "applied"]);
+    expect((await (await bjorn.pull(W)).json()).items.find((i: any) => i.id === itemId).workStatus).toBe("in_progress");
+  });
+  it("rejects a client base version ahead of the server", async () => {
+    const before = (await (await anna.pull(W)).json()).items.find((i: any) => i.id === itemId);
+    const r = await (await anna.push(W, [{ type: "patch", opId: randomUUID(), itemId, baseVersion: before.version + 999, fields: { title: "invalid version" }, clientTime: now() }])).json();
+    expect(r.results[0]).toMatchObject({ status: "rejected", reason: "base version ahead of server" });
+    expect((await (await anna.pull(W)).json()).items.find((i: any) => i.id === itemId)).toEqual(before);
+  });
+  it("binds duplicate operation IDs to the original payload and actor", async () => {
+    const op: Op = { type: "create", opId: randomUUID(), itemId: randomUUID(), fields: newItemFields("note", null), clientTime: now() };
+    expect((await (await anna.push(W, [op])).json()).results[0].status).toBe("applied");
+    expect((await (await anna.push(W, [op])).json()).results[0].status).toBe("duplicate");
+    expect((await (await anna.push(W, [{ ...op, fields: { ...op.fields, title: "changed" } }])).json()).results[0].status).toBe("rejected");
+    expect((await (await bjorn.push(W, [op])).json()).results[0].status).toBe("rejected");
+  });
+  it("viewer cannot write", async () => {
+    const r = await (await dina.push(W, [{ type: "patch", opId: randomUUID(), itemId, baseVersion: 5, fields: { title: "hacked" }, clientTime: now() }])).json();
+    expect(r.results).toHaveLength(1);
+    expect(r.results[0]).toMatchObject({ status: "rejected" });
+  });
+  it("stale delete after someone else's edit becomes a conflict", async () => {
+    const r = await (await bjorn.push(W, [{ type: "delete", opId: randomUUID(), itemId, baseVersion: 1, clientTime: now() }])).json();
+    expect(r.results[0].status).toBe("conflict");
+    expect((await (await anna.pull(W)).json()).items[0].deleted).toBe(false);
+  });
+});
+
+describe("interrupted sync", () => {
+  it("a retried batch after a dropped response applies exactly once", async () => {
+    const ops: Op[] = [0, 1, 2].map((i) => ({ type: "create", opId: randomUUID(), itemId: randomUUID(),
+      fields: { ...newItemFields("point", { type: "Point", coordinates: [11.05 + i / 1000, 59.955] }), title: `Punkt ${i}` }, clientTime: now() }));
+    await expect(anna.push(W, ops, { "x-gc-fault": "drop-response" })).rejects.toThrow(); // client sees a network error
+    const retry = await (await anna.push(W, ops)).json();
+    if (!retry.results) console.log("RETRY BODY", JSON.stringify(retry));
+    expect(retry.results.map((r: any) => r.status)).toEqual(["duplicate", "duplicate", "duplicate"]);
+    const items = (await (await anna.pull(W)).json()).items.filter((i: any) => i.kind === "point");
+    expect(items).toHaveLength(3);
+  });
+  it("a puller polling concurrently with 40 parallel writers never misses a change", async () => {
+    const before = (await (await anna.pull(W)).json()).cursor;
+    const seen = new Set<string>(); let cursor = before, done = false;
+    const poller = (async () => {
+      while (!done) {
+        const p = await (await bjorn.pull(W, cursor)).json();
+        p.items.forEach((i: any) => seen.add(i.id)); cursor = p.cursor;
+      }
+    })();
+    const ids = Array.from({ length: 40 }, () => randomUUID());
+    await Promise.all(ids.map((id, i) => (i % 2 ? anna : bjorn).push(W, [{ type: "create", opId: randomUUID(), itemId: id,
+      fields: newItemFields("point", { type: "Point", coordinates: [11 + i / 100, 60] }), clientTime: now() }])));
+    done = true; await poller;
+    const last = await (await bjorn.pull(W, cursor)).json(); // final catch-up pull
+    last.items.forEach((i: any) => seen.add(i.id));
+    expect(ids.filter((id) => !seen.has(id))).toEqual([]);
+    // Stronger: every id must have been seen by the poller in cursor order without gaps; verify via op log ordering.
+  });
+  it("pull cursor returns only newer changes", async () => {
+    const all = await (await anna.pull(W)).json();
+    const after = await (await anna.pull(W, all.cursor)).json();
+    expect(after.items).toHaveLength(0);
+    expect(after.cursor).toBe(all.cursor);
+  });
+});
+
+describe("workspace isolation", () => {
+  it("API: a non-member gets 404 for read and write", async () => {
+    expect((await cato.pull(W)).status).toBe(404);
+    expect((await cato.push(W, [{ type: "patch", opId: randomUUID(), itemId, baseVersion: 1, fields: { title: "x" }, clientTime: now() }])).status).toBe(404);
+  });
+  it("database: RLS hides other workspaces even with a query that forgets WHERE", async () => {
+    const c = new pg.Client({ connectionString: process.env.GC_APP_DATABASE_URL });
+    await c.connect();
+    const users = await c.query(`select id, email from "user"`);
+    const catoId = users.rows.find((u) => u.email === cato.email).id;
+    await c.query("begin");
+    await c.query("select set_config('app.user_id', $1, true)", [catoId]);
+    expect((await c.query("select * from items")).rowCount).toBe(0);
+    expect((await c.query("select * from ops")).rowCount).toBe(0);
+    expect((await c.query("select id from workspaces")).rows.map((r) => r.id)).toEqual([W2]);
+    await expect(c.query("insert into items (workspace_id,id,version,fields,field_versions,last_seq,created_by,updated_by) values ($1,gen_random_uuid(),1,'{}','{}',1,$2,$2)", [W, catoId])).rejects.toThrow(/row-level security/);
+    await c.query("rollback");
+    await c.query("begin"); // no app.user_id at all
+    expect((await c.query("select * from items")).rowCount).toBe(0);
+    await c.query("rollback");
+    await c.end();
+  });
+});
+
+describe("geographic relationship: Turf vs PostGIS on real MET polygons", () => {
+  it("agree for every alert × probe geometry", async () => {
+    const notices = parseMetAlerts(JSON.parse(readFileSync(new URL("./fixtures/metalerts_current.json", import.meta.url), "utf8")), now()).items;
+    const probes = [
+      { type: "Point", coordinates: [11.05, 59.955] }, { type: "Point", coordinates: [5.32, 60.39] },
+      { type: "Point", coordinates: [18.95, 69.65] }, { type: "Point", coordinates: [10.39, 63.43] },
+      { type: "Polygon", coordinates: [[[7.0, 58.0], [9.0, 58.0], [9.0, 60.0], [7.0, 58.0]]] },
+      { type: "LineString", coordinates: [[5.0, 59.0], [12.0, 64.0]] },
+    ] as const;
+    const c = new pg.Client({ connectionString: process.env.GC_OWNER_DATABASE_URL });
+    await c.connect();
+    let compared = 0, disagreements: string[] = [];
+    for (const n of notices) for (const p of probes) {
+      const r = await c.query("select ST_Intersects(ST_SetSRID(ST_GeomFromGeoJSON($1),4326), ST_SetSRID(ST_GeomFromGeoJSON($2),4326)) as hit", [JSON.stringify(n.geometry), JSON.stringify(p)]);
+      const turf = relation(n, p as any) === "overlaps_warning_area";
+      compared++;
+      if (r.rows[0].hit !== turf) disagreements.push(`${n.providerId} × ${JSON.stringify(p).slice(0, 40)}`);
+    }
+    await c.end();
+    console.log(`compared ${compared} pairs, ${disagreements.length} disagreements`, disagreements);
+    expect(disagreements).toEqual([]);
+  });
+});

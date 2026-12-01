@@ -1,0 +1,276 @@
+# GREEN CORE — Supplementary Research Assignment
+## Knowledge Architecture, Development Environment and Long-Term Project Independence
+
+### 1. Objective
+
+Investigate and recommend a coherent, proportionate and durable knowledge-management and software-development environment for Green Core.
+
+The objective is to ensure that research, product requirements, architectural decisions, technical instructions, source code, implementation evidence and operational knowledge remain accessible, consistent, recoverable and transferable throughout the project's lifecycle.
+
+The environment must support both a developing software engineer and multiple independent AI-assisted research, implementation and review agents.
+
+Avoid creating an unnecessarily complex knowledge-management infrastructure.
+
+### 2. Independent comparative investigation
+
+Critically compare relevant approaches, including but not limited to:
+
+- ChatGPT Space and Projects.
+- Perplexity Projects and research workspaces.
+- Obsidian.
+- Git and private GitHub repositories.
+- VS Code and Markdown-based documentation.
+- GitHub Issues, Projects and Wikis.
+- Notion.
+- Zotero.
+- Local-first and open-source knowledge-management alternatives.
+- Self-hosted Git and documentation platforms.
+- Git-based static documentation websites.
+- Local and cloud-based AI knowledge-retrieval approaches.
+
+Distinguish knowledge storage, knowledge development, research, project management, collaboration, engineering governance and implementation.
+
+Do not assume that one application should fulfil every responsibility.
+
+Evaluate each consequential alternative against:
+
+- Content ownership and portability.
+- Offline accessibility.
+- Version control and revision traceability.
+- Integration with software development.
+- Accessibility to different AI agents.
+- Search and retrieval quality.
+- Research provenance and citation integrity.
+- Human learning and comprehension.
+- Collaboration and permission management.
+- Security and privacy.
+- Export and restoration.
+- Vendor and subscription dependence.
+- Setup and maintenance effort.
+- Long-term operational cost.
+- Future ownership transfer.
+- Suitability for a small private development programme.
+
+Verify current platform capabilities, limitations and pricing from authoritative sources.
+
+Clearly distinguish documented functionality from experimentally demonstrated behaviour.
+
+### 3. Canonical knowledge architecture
+
+Recommend an authoritative location for each category of project information.
+
+Investigate the feasibility of maintaining Green Core's project documentation as portable Markdown files within the canonical source-code repository, while using Obsidian as an optional human-facing knowledge interface.
+
+Establish whether and how this arrangement can support ChatGPT, Perplexity, local coding agents and cloud-based coding agents without maintaining inconsistent duplicate knowledge bases.
+
+Compare this approach with separate documentation repositories and other credible architectures.
+
+Define:
+
+- Canonical knowledge locations.
+- Repository and folder structures.
+- Document types and templates.
+- Naming conventions.
+- Persistent identifiers.
+- Metadata conventions.
+- Linking conventions.
+- Research and evidence registers.
+- Architectural decision records.
+- Requirements and acceptance-test traceability.
+- Source qualification records.
+- Knowledge ownership and review responsibilities.
+- Draft, accepted, superseded and archived information.
+- Information sensitivity classifications.
+- Relationships between documentation and executable contracts.
+
+Keep the structure proportionate to actual project needs.
+
+### 4. Knowledge lifecycle and research provenance
+
+Establish how information moves from discovery to independently verified finding, proposed decision, accepted architecture, implementation, validation and maintenance.
+
+Preserve original research separately from its subsequent interpretation.
+
+Define methods for:
+
+- Recording canonical references.
+- Recording access dates and source versions.
+- Preserving relevant permitted source snapshots.
+- Distinguishing evidence from inference.
+- Resolving contradictory findings.
+- Updating outdated recommendations.
+- Superseding decisions without obscuring their history.
+- Identifying obsolete instructions.
+- Recording unresolved questions.
+- Preventing unsupported claims of completion.
+
+Investigate appropriate use of Zotero or equivalent reference-management approaches.
+
+Avoid reproducing copyrighted material beyond applicable rights.
+
+### 5. AI-agent interoperability
+
+Develop a practical context-management strategy that enables different AI agents to work from the same canonical knowledge.
+
+Investigate:
+
+- Repository-level AGENTS.md instructions.
+- Agent-specific adapters where necessary.
+- Task-specific context loading.
+- Portable project instructions.
+- Structured requirements and schemas.
+- Machine-readable data-source registers.
+- Execution checkpoints.
+- Deterministic acceptance criteria.
+- Cross-session continuation.
+- Context-window limitations.
+- Retrieval omissions.
+- Stale information.
+- Conflicting agent recommendations.
+- Prompt injection through external information and repository content.
+- Appropriate read and write permissions.
+- Human review and decision authority.
+
+Compare simple file-based retrieval, text search, structured indexes, semantic search, RAG, local embeddings and MCP-based access.
+
+Recommend the simplest initially sufficient approach.
+
+Define evidence-based conditions that would justify introducing more advanced knowledge-retrieval infrastructure.
+
+Do not introduce an additional major software-development project merely to manage Green Core's development.
+
+### 6. Human learning pathway
+
+Develop the ELI18 handbook as both an implementation resource and an interconnected learning environment.
+
+For each important technical concept, establish relationships to:
+
+- Prerequisite knowledge.
+- Plain-language explanations.
+- Practical examples.
+- Green Core-specific architectural decisions.
+- Implementation recipes.
+- Relevant source code.
+- Common implementation errors.
+- Acceptance tests.
+- Maintenance implications.
+
+Provide suggested learning sequences aligned with actual development milestones.
+
+Distinguish essential understanding from knowledge that can safely be acquired later.
+
+The objective is to develop the owner's independent technical competence, not merely their ability to follow AI-generated instructions.
+
+### 7. Reproducibility and development assurance
+
+Investigate methods for ensuring that Green Core's development environment, datasets, implementation instructions and releases can be reproduced.
+
+Include:
+
+- Windows and PowerShell-compatible setup instructions.
+- Cross-platform alternatives.
+- Supported runtime and dependency versions.
+- Lockfiles.
+- Reproducible development environments.
+- Synthetic test data.
+- Data acquisition and regeneration scripts.
+- Dataset provenance and checksums.
+- Automated validation.
+- Documentation link checking.
+- Validation of documented commands and examples.
+- Schema and contract validation.
+- Recovery and rollback procedures.
+- Environment and deployment separation.
+
+Avoid storing credentials, live operational information or unnecessary large datasets in source control.
+
+### 8. Ownership, privacy and continuity
+
+Account for the intended closed, non-commercial community operating model and potential long-term ownership transfer.
+
+Investigate:
+
+- Repository and intellectual-property ownership.
+- Contributor agreements where appropriate.
+- Dependency licences and obligations.
+- Data and asset reuse rights.
+- AI-generated and human-authored contributions.
+- Data separation between development and actual operations.
+- Backup and independent restoration.
+- Export and migration.
+- Loss of provider or account access.
+- Changes in platform capabilities and subscription conditions.
+- Succession and transfer of maintenance responsibility.
+- Service retirement and controlled data deletion.
+
+Do not assume that private or non-commercial operation eliminates relevant legal obligations.
+
+Distinguish proportionate initial controls from measures that would become necessary only under wider deployment or commercial operation.
+
+### 9. Operational workflows
+
+Provide concrete ELI18 procedures for:
+
+1. Establishing the initial knowledge environment.
+2. Commissioning new research.
+3. Importing and registering research findings.
+4. Independently reviewing findings.
+5. Recording accepted decisions.
+6. Creating implementation work packages.
+7. Supplying bounded context to AI coding agents.
+8. Validating implementation.
+9. Updating canonical documentation.
+10. Reconciling project-management summaries.
+11. Continuing after interrupted execution.
+12. Recovering from loss of a tool, service or account.
+13. Onboarding another developer.
+14. Transferring project ownership and responsibility.
+
+Identify any steps that cannot be automated reliably.
+
+Prefer explicit, controlled information flows over unnecessary bidirectional synchronisation.
+
+### 10. Required deliverables
+
+Produce:
+
+- Comparative assessment of credible knowledge-management alternatives.
+- Recommended Green Core knowledge architecture.
+- Minimal initial setup and a conditional expansion plan.
+- Concrete repository and documentation structure.
+- Proposed Obsidian configuration, if justified.
+- Proposed ChatGPT Space and Projects structure.
+- Proposed Perplexity research organisation.
+- Canonical information-authority matrix.
+- Document templates and metadata conventions.
+- AI-agent context and continuation protocol.
+- Research provenance and decision-management workflows.
+- Human learning pathway.
+- Security, privacy and information-separation model.
+- Backup, restoration and migration procedures.
+- Ownership-transfer and technical handover checklist.
+- Cost and maintenance assessment.
+- Acceptance criteria for the knowledge environment itself.
+- Sequential first-time setup instructions.
+
+Use annotated diagrams where they materially improve understanding.
+
+### 11. Validation and decision gates
+
+Establish a small practical validation exercise before committing to the full knowledge-management architecture.
+
+The exercise should demonstrate whether:
+
+- The same Markdown knowledge can be accessed through the proposed human-facing tools.
+- A coding agent can retrieve the accepted architectural decision relevant to a task.
+- A superseded decision cannot easily be mistaken for the current decision.
+- Documentation changes remain traceable to implementation revisions.
+- A new agent can resume work without relying on previous conversational memory.
+- The project knowledge can be restored independently of its primary cloud provider.
+- The workflow does not impose disproportionate administrative overhead.
+
+Recommend revisions based on actual evidence.
+
+The final objective is a durable, coherent and transferable engineering environment that makes Green Core easier to understand, develop, validate, maintain and eventually hand over.
+
+Prioritise useful knowledge and practical development capability over elaborate knowledge-management systems.

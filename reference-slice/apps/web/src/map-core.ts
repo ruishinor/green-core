@@ -1,0 +1,132 @@
+// Framework-agnostic map core: MapLibre GL JS renders, Terra Draw draws.
+// Persisted items are rendered by MapLibre layers (fast, data-driven styling).
+// Terra Draw holds ONLY the geometry currently being drawn, then hands it over.
+// MapLibre GL JS 6 is ESM-only with NAMED exports (no default export; `import maplibregl from` fails to build).
+import { Map as MlMap, NavigationControl, addProtocol, setWorkerUrl, type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
+// MapLibre 6 loads its web worker from a separate file resolved next to its own module URL.
+// After bundling that file does not exist (HTTP 404, "Worker failed to load"), so we let Vite
+// emit the worker as an asset and tell MapLibre where it is. Must run before the first Map.
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+setWorkerUrl(maplibreWorkerUrl);
+import { Protocol } from "pmtiles";
+import { layers, namedFlavor } from "@protomaps/basemaps";
+import { TerraDraw, TerraDrawPolygonMode, TerraDrawLineStringMode, TerraDrawPointMode, TerraDrawModeUndoRedo, ValidateNotSelfIntersecting } from "terra-draw";
+import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
+import type { Geometry, Item, Style } from "@gc/domain";
+
+export type DrawKind = "area" | "line" | "point";
+const MODE: Record<DrawKind, string> = { area: "polygon", line: "linestring", point: "point" };
+
+let protocolRegistered = false;
+export function basemapStyle(pmtilesUrl: string): StyleSpecification {
+  if (!protocolRegistered) { addProtocol("pmtiles", new Protocol().tile); protocolRegistered = true; }
+  // Label (symbol) layers need glyph PBFs; they are omitted until glyphs are self-hosted (WP-03.4).
+  const base = layers("protomaps", namedFlavor("light"), { lang: "nb" }).filter((l) => l.type !== "symbol");
+  return {
+    version: 8,
+    sources: { protomaps: { type: "vector", url: `pmtiles://${pmtilesUrl}`, attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bidragsytere</a> · <a href="https://protomaps.com">Protomaps</a>' } },
+    layers: base,
+  } as StyleSpecification;
+}
+
+export interface MapCoreEvents {
+  drawn: (kind: DrawKind, geometry: Geometry) => void;
+  select: (id: string | null) => void;
+  drawingProgress: (committedPoints: number) => void;
+}
+
+export class MapCore {
+  readonly map: MlMap;
+  private draw!: TerraDraw;
+  private handlers: Partial<MapCoreEvents> = {};
+  private drawing: DrawKind | null = null;
+  private drawStyle: Style | null = null;
+  readonly ready: Promise<void>;
+
+  constructor(container: HTMLElement, opts: { pmtilesUrl: string; center: [number, number]; zoom: number }) {
+    this.map = new MlMap({ container, style: basemapStyle(opts.pmtilesUrl), center: opts.center, zoom: opts.zoom, maxZoom: 18, attributionControl: { compact: true } });
+    this.map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    this.ready = new Promise((resolve) => this.map.once("load", () => { this.setupLayers(); this.setupDraw(); resolve(); }));
+  }
+
+  on<K extends keyof MapCoreEvents>(k: K, h: MapCoreEvents[K]) { this.handlers[k] = h; }
+
+  private setupLayers() {
+    const m = this.map;
+    m.addSource("gc-items", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id" });
+    const isPoly = ["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]] as any;
+    m.addLayer({ id: "gc-fill", type: "fill", source: "gc-items", filter: isPoly, paint: { "fill-color": ["get", "fill"], "fill-opacity": ["get", "fillOpacity"] } });
+    m.addLayer({ id: "gc-outline", type: "line", source: "gc-items", filter: ["!=", ["geometry-type"], "Point"],
+      paint: { "line-color": ["get", "stroke"], "line-width": ["case", ["boolean", ["feature-state", "selected"], false], ["+", ["get", "strokeWidth"], 3], ["get", "strokeWidth"]] } });
+    m.addLayer({ id: "gc-point", type: "circle", source: "gc-items", filter: ["==", ["geometry-type"], "Point"],
+      paint: { "circle-color": ["get", "fill"], "circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], 11, 8], "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } });
+    for (const id of ["gc-fill", "gc-outline", "gc-point"]) {
+      m.on("click", id, (e) => { if (!this.drawing && e.features?.[0]) { this.handlers.select?.(String(e.features[0].id)); e.preventDefault(); } });
+      m.on("mouseenter", id, () => { if (!this.drawing) m.getCanvas().style.cursor = "pointer"; });
+      m.on("mouseleave", id, () => { if (!this.drawing) m.getCanvas().style.cursor = ""; });
+    }
+    m.on("click", (e) => { if (!this.drawing && !(e as any).defaultPrevented) this.handlers.select?.(null); });
+  }
+
+  private setupDraw() {
+    const fromStyle = () => this.drawStyle ?? { fill: "#d9480f", fillOpacity: 0.3, stroke: "#d9480f", strokeWidth: 2 };
+    this.draw = new TerraDraw({
+      adapter: new TerraDrawMapLibreGLAdapter({ map: this.map, coordinatePrecision: 7 }),
+      undoRedo: { modeLevel: new TerraDrawModeUndoRedo() },
+      modes: [
+        new TerraDrawPolygonMode({
+          pointerDistance: 30, // generous hit area for closing the ring on touch screens
+          validation: (feature, { updateType }) => updateType === "finish" || updateType === "commit" ? ValidateNotSelfIntersecting(feature) : { valid: true },
+          styles: { fillColor: () => fromStyle().fill as any, fillOpacity: () => fromStyle().fillOpacity, outlineColor: () => fromStyle().stroke as any, outlineWidth: 2 },
+        }),
+        new TerraDrawLineStringMode({ styles: { lineStringColor: () => fromStyle().stroke as any, lineStringWidth: 3 } }),
+        new TerraDrawPointMode({ styles: { pointColor: () => fromStyle().fill as any, pointWidth: 7 } }),
+      ],
+    });
+    this.draw.start();
+    this.draw.on("change", () => {
+      if (!this.drawing) return;
+      const f = this.draw.getSnapshot().find((x) => x.properties.currentlyDrawing);
+      const n = Number(f?.properties.committedCoordinateCount ?? (f ? 1 : 0));
+      this.handlers.drawingProgress?.(n);
+    });
+    this.draw.on("finish", (id, ctx) => {
+      if (ctx.action !== "draw" || !this.drawing) return;
+      const f = this.draw.getSnapshotFeature(id);
+      const kind = this.drawing;
+      this.stopDrawing();
+      if (f) this.handlers.drawn?.(kind, f.geometry as Geometry);
+    });
+  }
+
+  startDrawing(kind: DrawKind, style: Style) {
+    this.drawing = kind; this.drawStyle = style;
+    this.draw.setMode(MODE[kind]);
+    this.handlers.drawingProgress?.(0);
+  }
+  /** Touch-friendly "Finish": Terra Draw finishes polygons/lines on its `finish` key (Enter by default). */
+  finishDrawing() { this.map.getCanvas().dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true })); }
+  undoPoint() { if (this.draw.canUndo()) this.draw.undo(); }
+  cancelDrawing() { this.stopDrawing(); }
+  private stopDrawing() {
+    this.drawing = null;
+    this.draw.setMode("static");
+    this.draw.clear();
+    this.map.getCanvas().style.cursor = "";
+  }
+  isDrawing() { return this.drawing !== null; }
+
+  setItems(items: Item[]) {
+    const src = this.map.getSource("gc-items") as GeoJSONSource | undefined;
+    src?.setData({ type: "FeatureCollection", features: items.filter((i) => i.geometry && !i.deleted).map((i) => ({
+      type: "Feature", id: i.id, geometry: i.geometry as any,
+      properties: { id: i.id, title: i.title, fill: i.style.fill, fillOpacity: i.style.fillOpacity, stroke: i.style.stroke, strokeWidth: i.style.strokeWidth } })) });
+  }
+  private selected: string | null = null;
+  setSelected(id: string | null) {
+    if (this.selected) this.map.setFeatureState({ source: "gc-items", id: this.selected }, { selected: false });
+    this.selected = id;
+    if (id) this.map.setFeatureState({ source: "gc-items", id }, { selected: true });
+  }
+  destroy() { this.draw?.stop(); this.map.remove(); }
+}

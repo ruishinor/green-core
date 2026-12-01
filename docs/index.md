@@ -1,0 +1,21 @@
+# Green Core knowledge index
+
+Canonical project knowledge lives in portable Markdown under this directory. Open this folder in Obsidian or any text editor; Git remains the revision authority.
+
+## Start here
+
+- [Orientation](00-start-here/README.md)
+- [Product scope](01-product/scope.md)
+- [Research intake](02-research/README.md)
+- [GC-M0-R reference intake](02-research/intake-2026-12-01.md)
+- [Knowledge authority](03-architecture/knowledge-authority.md)
+- [GC-ADR-001: canonical knowledge](04-decisions/GC-ADR-001.md)
+- [Source qualification](05-sources/README.md)
+- [Handbook plan](06-handbook/README.md)
+- [Design principles](07-design/README.md)
+- [Assurance baseline](08-assurance/README.md)
+- [Operations and recovery](09-operations/README.md)
+- [Current checkpoint](10-roadmap/checkpoint.md)
+- [Glossary](11-glossary/README.md)
+
+Original research text and selected evidence are preserved under research-archive/ separately from canonical docs; the full original archive and illustrations are retained separately. The initial records summarise agreed direction, not independently verified technical selections.

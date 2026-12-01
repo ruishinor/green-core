@@ -1,0 +1,67 @@
+repo,url,github_licence,stars,last_push,archived,category,role,decision,note
+maplibre/maplibre-gl-js,https://github.com/maplibre/maplibre-gl-js,NOASSERTION,12229,2026-12-01,false,map,Vector map renderer,USE (ADR),GitHub API reports NOASSERTION; npm registry: BSD-3-Clause [O]
+openlayers/openlayers,https://github.com/openlayers/openlayers,BSD-2-Clause,12693,2026-12-01,false,map,Alternative renderer,FALLBACK (EXP-03),Only if MapLibre fails the low-end gate
+Leaflet/Leaflet,https://github.com/Leaflet/Leaflet,BSD-2-Clause,46015,2026-12-01,false,map,Raster-first renderer,NOT CHOSEN,No native vector tiles
+JamesLMilner/terra-draw,https://github.com/JamesLMilner/terra-draw,MIT,1143,2026-11-18,false,drawing,Drawing modes,USE (ADR),Pin version; benchmark on every bump
+geoman-io/maplibre-geoman,https://github.com/geoman-io/maplibre-geoman,MIT,130,2026-11-19,false,drawing,Drawing alternative,NOT CHOSEN,34 npm dependencies vs 0 for Terra Draw [O]; free/pro feature split not reviewed [U]
+mapbox/mapbox-gl-draw,https://github.com/mapbox/mapbox-gl-draw,ISC,1094,2026-11-30,false,drawing,Drawing alternative,NOT CHOSEN,Mapbox-oriented; MapLibre 6 compatibility not tested [U]
+Turfjs/turf,https://github.com/Turfjs/turf,MIT,10560,2026-12-01,false,geo,Client geometry,USE (modules only),Agrees with PostGIS on 222 real pairs [O]
+protomaps/PMTiles,https://github.com/protomaps/PMTiles,NOASSERTION,3297,2026-09-16,false,tiles,Single-file tiles + MapLibre protocol,USE (ADR),
+protomaps/basemaps,https://github.com/protomaps/basemaps,NOASSERTION,782,2026-09-11,false,tiles,Basemap builds and styles,USE (data ODbL; check asset licences for glyphs/sprites),WP-1.7
+protomaps/go-pmtiles,https://github.com/protomaps/go-pmtiles,BSD-3-Clause,645,2026-07-22,false,tiles,CLI extract,USE (tooling),Used to cut the Lillestrøm pack [O]
+jakearchibald/idb,https://github.com/jakearchibald/idb,ISC,7445,2026-10-06,false,storage,IndexedDB wrapper,NOT CHOSEN,Dexie chosen for versioned migrations
+dexie/Dexie.js,https://github.com/dexie/Dexie.js,Apache-2.0,14696,2026-11-28,false,storage,IndexedDB with migrations,USE (ADR),
+GoogleChrome/workbox,https://github.com/GoogleChrome/workbox,MIT,13070,2026-12-01,false,offline,Service-worker toolkit,USE (ADR),Range requests for PMTiles
+vite-pwa/vite-plugin-pwa,https://github.com/vite-pwa/vite-plugin-pwa,MIT,4318,2026-12-01,false,offline,Vite + Workbox integration,USE,
+mourner/flatbush,https://github.com/mourner/flatbush,ISC,1632,2026-11-26,false,geo,Static spatial index,OPTIONAL,If hit-testing gets slow
+mapbox/supercluster,https://github.com/mapbox/supercluster,ISC,2390,2026-09-03,false,geo,Point clustering,OPTIONAL,M3+ if point counts grow
+yjs/yjs,https://github.com/yjs/yjs,NOASSERTION,23129,2026-11-23,false,sync,CRDT,NOT CHOSEN (ADR),"Field-level server-authoritative ops chosen; licence field NOASSERTION on GitHub, MIT on npm"
+automerge/automerge,https://github.com/automerge/automerge,MIT,6769,2026-12-01,false,sync,CRDT,NOT CHOSEN (ADR),
+powersync-ja/powersync-service,https://github.com/powersync-ja/powersync-service,Apache-2.0,410,2026-12-01,false,sync,Sync service,NOT CHOSEN,Service licence not reviewed in this research [U]
+electric-sql/pglite,https://github.com/electric-sql/pglite,Apache-2.0,16396,2026-11-30,false,storage,Postgres in browser,NOT CHOSEN,Bundle size; Dexie sufficient
+hotosm/tasking-manager,https://github.com/hotosm/tasking-manager,BSD-2-Clause,615,2026-12-01,false,reference,Task-area lifecycle,REFERENCE ONLY,Read status model; no code copied
+digidem/comapeo-core,https://github.com/digidem/comapeo-core,MIT,27,2026-12-01,false,reference,Offline community mapping roles,REFERENCE ONLY,Read roles model; no code copied
+umap-project/umap,https://github.com/umap-project/umap,NOASSERTION,1641,2026-11-30,false,reference,Collaborative map UX,REFERENCE ONLY,NOASSERTION on GitHub [O]; licence not reviewed [U]; do not copy
+getodk/central,https://github.com/getodk/central,Apache-2.0,233,2026-12-01,false,reference,Form data collection,REFERENCE ONLY,
+getodk/collect,https://github.com/getodk/collect,NOASSERTION,808,2026-12-01,false,reference,Offline forms,REFERENCE ONLY,
+kobotoolbox/kpi,https://github.com/kobotoolbox/kpi,AGPL-3.0,190,2026-12-01,false,reference,Forms platform,REFERENCE ONLY,AGPL
+ushahidi/platform,https://github.com/ushahidi/platform,NOASSERTION,735,2026-11-27,false,reference,Crisis reports,REFERENCE ONLY,NOASSERTION on GitHub [O]; licence not reviewed [U]
+qgis/QGIS,https://github.com/qgis/QGIS,GPL-2.0,14925,2026-12-01,false,tooling,Desktop GIS for inspecting data,USE AS TOOL,GPL; never linked into Green Core
+opengisch/QField,https://github.com/opengisch/QField,GPL-2.0,1424,2026-12-01,false,reference,Field GIS,REFERENCE ONLY,GPL
+makinacorpus/maplibre-offline-pmtiles,https://github.com/makinacorpus/maplibre-offline-pmtiles,MIT,12,2026-09-29,false,tiles,Offline PMTiles helper,REFERENCE ONLY,Own Workbox route chosen
+onthegomap/planetiler,https://github.com/onthegomap/planetiler,Apache-2.0,2271,2026-12-01,false,tiles,Tile generation,OPTIONAL TOOL,If own tiles are needed
+felt/tippecanoe,https://github.com/felt/tippecanoe,BSD-2-Clause,1643,2026-12-01,false,tiles,Vector tiles from GeoJSON,OPTIONAL TOOL,For large static overlays
+maplibre/martin,https://github.com/maplibre/martin,Apache-2.0,4112,2026-12-01,false,tiles,Tile server,NOT NEEDED,Static PMTiles suffice
+postgis/postgis,https://github.com/postgis/postgis,GPL-2.0,2276,2026-12-01,false,db,Spatial database,USE (ADR),"GPL-2 server extension, used over the network (not distributed with app code) [J]"
+better-auth/better-auth,https://github.com/better-auth/better-auth,MIT,30953,2026-12-01,false,auth,Authentication,USE (ADR),"F-S1/F-S3 in our usage, not library defects"
+fastify/fastify,https://github.com/fastify/fastify,MIT,37483,2026-12-01,false,server,HTTP framework,NOT CHOSEN,Hono chosen
+honojs/hono,https://github.com/honojs/hono,MIT,33201,2026-12-01,false,server,HTTP framework,USE (ADR),
+kysely-org/kysely,https://github.com/kysely-org/kysely,MIT,14390,2026-12-01,false,db,Query builder,TRANSITIVE (better-auth),
+placemark/togeojson,https://github.com/placemark/togeojson,BSD-2-Clause,441,2026-11-27,false,io,KML/GPX → GeoJSON,USE,
+traccar/traccar,https://github.com/traccar/traccar,Apache-2.0,8222,2026-12-01,false,reference,GPS tracking,REFERENCE ONLY,Apache-2.0; M5 tracking reference
+owntracks/frontend,https://github.com/owntracks/frontend,MIT,562,2026-11-19,false,reference,Location sharing UI,REFERENCE ONLY,
+tldraw/tldraw,https://github.com/tldraw/tldraw,NOASSERTION,51691,2026-12-01,false,ux,Canvas interaction reference,REFERENCE ONLY,NOASSERTION on GitHub [O]; licence terms not reviewed, so treat as not reusable [U]
+rocicorp/mono,https://github.com/rocicorp/mono,Apache-2.0,3453,2026-12-01,false,sync,Zero sync,NOT CHOSEN,
+tinyplex/tinybase,https://github.com/tinyplex/tinybase,MIT,5221,2026-11-18,false,storage,Reactive store,NOT CHOSEN,
+meshtastic/firmware,https://github.com/meshtastic/firmware,GPL-3.0,8657,2026-12-01,false,radio,Mesh radio,M5 CONDITIONAL,GPL-3.0; separate program only
+sqlite/sqlite-wasm,https://github.com/sqlite/sqlite-wasm,NOASSERTION,1085,2026-11-06,false,storage,SQLite in browser,NOT CHOSEN,Not needed for the data volumes expected [J]
+rhashimoto/wa-sqlite,https://github.com/rhashimoto/wa-sqlite,MIT,1433,2026-11-18,false,storage,SQLite in browser,NOT CHOSEN,
+maplibre/maplibre-native,https://github.com/maplibre/maplibre-native,BSD-2-Clause,2342,2026-12-01,false,map,Native renderer,M5 CONDITIONAL,
+valhalla/valhalla,https://github.com/valhalla/valhalla,NOASSERTION,6507,2026-12-01,false,routing,Routing engine,M5 CONDITIONAL,
+graphhopper/graphhopper,https://github.com/graphhopper/graphhopper,Apache-2.0,6841,2026-12-01,false,routing,Routing engine,M5 CONDITIONAL,
+komoot/photon,https://github.com/komoot/photon,Apache-2.0,3229,2026-11-23,false,search,Geocoder,NOT NEEDED,Kartverket APIs cover Norway
+pelias/pelias,https://github.com/pelias/pelias,MIT,3609,2026-07-24,false,search,Geocoder,NOT NEEDED,
+adobe/react-spectrum,https://github.com/adobe/react-spectrum,Apache-2.0,16093,2026-12-01,false,ui,React Aria accessible components,USE,
+emilkowalski/vaul,https://github.com/emilkowalski/vaul,MIT,8815,2025-10-03,false,ui,Drawer,NOT CHOSEN,Custom non-modal sheet chosen so the map stays usable (P-2) [J]
+radix-ui/primitives,https://github.com/radix-ui/primitives,MIT,19727,2026-10-14,false,ui,Accessible primitives,NOT CHOSEN,React Aria chosen
+ionic-team/capacitor,https://github.com/ionic-team/capacitor,MIT,17187,2026-11-30,false,native,Native shell,M5 CONDITIONAL,GC-A01
+tauri-apps/tauri,https://github.com/tauri-apps/tauri,Apache-2.0,113385,2026-12-01,false,native,Desktop shell,NOT NEEDED,
+mapbox/geojson-vt,https://github.com/mapbox/geojson-vt,ISC,2083,2026-09-30,false,tiles,GeoJSON tiling,TRANSITIVE (MapLibre),
+mapbox/tippecanoe,https://github.com/mapbox/tippecanoe,BSD-2-Clause,3154,2026-06-29,false,tiles,Older tippecanoe,NOT CHOSEN,Use felt/tippecanoe
+drizzle-team/drizzle-orm,https://github.com/drizzle-team/drizzle-orm,Apache-2.0,36483,2026-12-01,false,db,ORM,TRANSITIVE ONLY,Plain SQL migrations chosen
+logto-io/logto,https://github.com/logto-io/logto,MPL-2.0,15011,2026-12-01,false,auth,Identity service,NOT CHOSEN,Extra service to operate [J]
+zitadel/zitadel,https://github.com/zitadel/zitadel,AGPL-3.0,15689,2026-12-01,false,auth,Identity service,NOT CHOSEN,AGPL
+pocketbase/pocketbase,https://github.com/pocketbase/pocketbase,MIT,61615,2026-10-26,true,backend,BaaS,NOT CHOSEN,Archived on GitHub at research time [O]
+supabase/supabase,https://github.com/supabase/supabase,Apache-2.0,115723,2026-12-01,false,backend,BaaS,NOT CHOSEN,Many services to self-host [J]
+keycloak/keycloak,https://github.com/keycloak/keycloak,Apache-2.0,38161,2026-12-01,false,auth,Identity service,NOT CHOSEN,Separate Java service to operate; heavier than needed for a ≤ 30-person pilot [J]
+ory/kratos,https://github.com/ory/kratos,Apache-2.0,14014,2026-07-29,false,auth,Identity service,NOT CHOSEN,
