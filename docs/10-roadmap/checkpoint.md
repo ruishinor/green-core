@@ -1,12 +1,11 @@
-# Initial checkpoint — GC-M00
+# Current checkpoint — GC-M0-R
 
-Date: 2026-12-01. State: pre-development, foundation candidate in PR #1. No application runtime, deployment, validated source integration or chosen application stack.
+Date: 2026-12-01. Canonical main at intake: a92661626a2bd6491c380e0bb695a500483fb1e3. Controlled research integration candidate on [draft PR #7](https://github.com/ruishinor/green-core/pull/7), not accepted or released.
 
-Next:
-1. Validate and reconcile the initial documentation PR and confirm canonical revision.
-2. Import original research, selected visuals and research prompts with provenance; establish outstanding research tasks.
-3. Qualify reference architecture and reuse options through bounded experiments.
-4. Develop the first geographic vertical slice; prove draw/style/note/persist/reload/undo/export.
-5. Investigate narrow shared-workspace feasibility, qualified source adapters and prepared offline use in dependency order.
+- Research: 14 volumes, reference slice and supporting registers received; selected originals archived separately.
+- Candidate source and lockfile: imported under reference-slice/. Evidence and manifests: research-archive/intake-2026-12-01/. Candidate archive SHA-256 4aec60374ccb3c3fb119f5da6abab337ab05f237100dd1699d258bf87ca1e6bd.
+- Executed: seven isolated probes passed; original negative controls failed; syntax parse only. Offline fixture assembler matched original and rejected corrupt part. See [intake record](../02-research/intake-2026-12-01.md).
+- Pending: full CI reproduction with Node 26, disposable PostgreSQL/PostGIS, typecheck, Vitest, build, Playwright and advisory audit; actual device and licensing qualification. Research decisions are not owner-accepted.
+- No production deployment or real community exposure. Production startup blocked, loopback only.
 
-Record actual main revision, PR/check results, blockers and next tasks at each meaningful milestone; do not predeclare completion. Verify account-level security settings and ruleset enforcement separately.
+Next: retrieve PR #7 validation results, repair failed checks, reconcile candidate decisions against accepted Green Core scope and record the tested revision. Complete remaining local integrity/UX and narrow synthetic collaboration in dependency order. Merge only after appropriate checks and review. Continue independent work if individual dependencies remain blocked.

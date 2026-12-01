@@ -1,6 +1,6 @@
 # Research intake
 
-The prior discovery report, independent greenfield assessment, executive summary, visual concepts and Perplexity commissioning prompts are input material. Archive their original permitted versions separately from interpretation; the originals are not yet imported into this repository.
+The prior discovery report, independent greenfield assessment, executive summary, visual concepts and Perplexity commissioning prompts are input material. Archive their original permitted versions separately from interpretation; selected original text and registers are now preserved under research-archive/. The full original ZIP remains a separate provenance record. See the [GC-M0-R intake record](intake-2026-12-01.md).
 
 For each finding record ID, source link, access date, source version, finding, evidence confidence, applicability confidence, limitations, alternatives and disposition. Mark documentary verification separately from execution. A research recommendation does not establish an accepted architecture.
 

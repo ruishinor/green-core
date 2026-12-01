@@ -1,0 +1,234 @@
+# **CoRe Awareness — Key takeaways**
+
+## **1. Strategic conclusions**
+
+The research supports developing CoRe Awareness, but does not justify implementing its entire proposed capability portfolio.
+
+The strongest product direction is a **geographically grounded workspace for understanding, organising and coordinating real-world situations.**
+
+CoRe should occupy the space between ordinary consumer mapping applications and complex professional emergency-management systems.
+
+Its potential differentiation is not necessarily better maps, more data layers or more advanced coordination tools. It is the integration of geographical information, personal observations, practical plans, collective action and reliable information management within an accessible environment.
+
+## **2. Most valuable research discoveries**
+
+| Discovery                         | Strategic implication                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------- |
+| A map is not a situation picture  | Support interpretation, uncertainty, decisions and actions alongside geography.       |
+| Rapid geographic annotation       | Make drawing, styling and annotating exceptionally intuitive.                         |
+| Information provenance            | Distinguish observations, official information, assumptions and plans.                |
+| Offline resilience                | Treat persistence, recovery and prepared offline access as foundational capabilities. |
+| Norwegian institutional landscape | Complement official systems rather than compete with them.                            |
+| Geographic relevance              | Connect warnings, disruptions and resources to users' actual plans.                   |
+| Privacy risks                     | Minimise collection and sharing of personal information from the outset.              |
+| Cross-industry UX patterns        | Transfer useful mechanisms without importing entire operational systems.              |
+| Physical fallbacks                | Support printable plans and information that remains useful outside the application.  |
+| Software licensing                | Qualify dependencies and data rights before adoption.                                 |
+
+## **3. Where I disagree with the research**
+
+The research is strong at discovering opportunities but considerably weaker at establishing which opportunities deserve implementation.
+
+| Original recommendation                              | Revised recommendation                                                              |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Typed radial observation pings                       | Start with excellent ordinary markers. Introduce specialised gestures if justified. |
+| Separate restricted person records                   | Avoid collecting sensitive person records altogether.                               |
+| Live participant locations as a foundational feature | Defer until demonstrated demand.                                                    |
+| Four-level maritime alert system                     | Transfer the attention-management principle, not the classification system.         |
+| Comprehensive activity lifecycle                     | Introduce progressively as coordination needs emerge.                               |
+| Warning integrations as an immediate priority        | Establish the information and geographic foundations first.                         |
+| Advanced interoperability standards                  | Start with GeoJSON, portable workspace files and printable outputs.                 |
+| Extensive immutable histories                        | Use proportionate, deletion-aware change history.                                   |
+| Native applications and mesh networking              | Remain web-first until concrete requirements justify expansion.                     |
+
+The research should be treated as an **opportunity catalogue, not an implementation specification.**
+
+# **4. Recommended product experience**
+
+Four complementary views of one underlying workspace, rather than numerous disconnected modules.
+
+**Map**
+
+Draw, discover, inspect and understand spatial relationships.
+
+**Items**
+
+Search, filter and organise observations, places, notes and resources.
+
+**Plan**
+
+Establish objectives, arrangements, responsibilities and contingencies.
+
+**Brief**
+
+Communicate shared understanding, changes and next steps.
+
+The map remains the principal interaction environment, but users should not have to interact with the map to accomplish every task.
+
+# **5. Highest-value development priorities**
+
+# **01**
+
+**Exceptional map interaction**
+
+Intuitive markers, polygons, lines, styling, notes, selection and editing.
+
+# **02**
+
+**Reliable information management**
+
+Local persistence, undo, recovery, collections, search and versioned data.
+
+# **03**
+
+**Information integrity**
+
+Provenance, timestamps, geographical meaning, uncertainty and source distinctions.
+
+# **04**
+
+**Portable and offline workspaces**
+
+Prepared offline geography, recoverable exports and printable plans.
+
+# **05**
+
+**Contextual local awareness**
+
+Qualified official information connected to relevant places, plans and activities.
+
+# **06**
+
+**Controlled collaboration**
+
+Shared workspaces, permissions, synchronisation and recoverable conflicts.
+
+# **07**
+
+**Practical coordination**
+
+Assignments, observations, briefings and handover.
+
+# **6. Most promising additional opportunities**
+
+These are the directions I would explore beyond the original research recommendations.
+
+**Geographic relationship analysis**
+
+Understand which warnings, resources, observations and disruptions intersect a user's actual plans. Potentially one of CoRe's strongest differentiators.
+
+**Standalone activity briefs**
+
+One organiser can create useful plans for an entire group without requiring every participant to install CoRe or register an account.
+
+**Information coverage awareness**
+
+Communicate not only what CoRe knows, but what information is missing, outdated or unavailable. An empty map must not imply an absence of problems.
+
+**Exercise and rehearsal workspaces**
+
+Duplicate practical plans into clearly labelled exercise environments for preparedness training, contingency planning and community coordination.
+
+# **7. Recommended technical direction**
+
+Keep the initial architecture deliberately manageable, but establish foundations that do not prevent future expansion.
+
+| Area                     | Recommended direction                                              |
+| ------------------------ | ------------------------------------------------------------------ |
+| Delivery                 | Web-first, progressively offline-capable                           |
+| Application architecture | Modular monolith                                                   |
+| Map rendering            | Evaluate MapLibre, OpenLayers and Leaflet                          |
+| Drawing                  | Evaluate Terra Draw against suitable alternatives                  |
+| Geographic processing    | Selective Turf functionality                                       |
+| Local persistence        | IndexedDB with versioned schemas                                   |
+| Offline mapping          | Regional packages; investigate PMTiles                             |
+| Data exchange            | GeoJSON and portable workspace formats                             |
+| Collaboration            | Server-authorised, versioned operations                            |
+| External information     | Independent, replaceable source adapters                           |
+| CRDTs                    | Introduce only if conventional synchronisation proves insufficient |
+| Native development       | Conditional future expansion                                       |
+
+The technology choices remain candidates. The architectural principles are more important than prematurely committing to specific libraries.
+
+# **8. What I would build first**
+
+## **Proposed first usable release**
+
+Initial capability checklist
+
+0 of 12 capabilities checked
+
+Reset
+
+Interactive map and basemap selection
+
+Address and place search
+
+Typed, customisable markers
+
+Line and polygon drawing
+
+Colour, transparency and notes
+
+Contextual, non-obtrusive editing
+
+Searchable item list and collections
+
+Persistent personal workspace
+
+Undo and recovery
+
+Workspace import and export
+
+Printable map and basic plan
+
+Responsive and accessible interaction
+
+This would already constitute an independently useful product. Everything subsequently developed should strengthen that foundation rather than compensate for deficiencies in it.
+
+# **9. What should not be prioritised**
+
+- Continuous live tracking and participant surveillance.
+- Complex incident-command structures.
+- Sensitive personal-information registries.
+- Public crowdsourced incident reporting.
+- Automated risk and safety determinations.
+- Comprehensive timeline replay.
+- AI-generated operational assessments.
+- Native applications and mesh communications.
+- Direct institutional integrations without confirmed partners.
+- Large numbers of external layers without demonstrated usefulness.
+
+These are not necessarily permanently excluded capabilities. They have insufficient justification for early development.
+
+# **10. Research quality and remaining uncertainty**
+
+The research is particularly strong in breadth, multidisciplinary discovery and Norwegian contextual relevance. Its weakest areas are demonstrated user demand, hands-on comparative testing and empirical validation.
+
+Three questions remain decisive:
+
+1. Who would use CoRe repeatedly, and for what concrete purpose?
+2. Does CoRe make their existing work materially easier than maps, messaging applications and documents already do?
+3. Can CoRe remain dependable without creating an unsustainable technical and administrative burden?
+
+The proposed greenfield direction assumes limited development resources, Norway-first applicability and civilian small-group use. Those are strategic judgments, not validated user requirements. The existing CoRe application was deliberately excluded from this assessment.
+
+# **11. Overall recommendation**
+
+**Initially:** A dependable geographic workspace.
+
+Understand, capture and organise.
+
+**Subsequently:** A contextual awareness platform.
+
+Relate external information to real-world plans.
+
+**Eventually:** A resilient civilian coordination environment.
+
+Develop shared understanding and organise collective action.
+
+The most compelling long-term vision is a product that bridges the gap between **situational awareness and practical action**, equally relevant when organising an ordinary community activity, preparing for disruption or responding to changing local conditions.
+
+Build for that broader vision architecturally, but earn its complexity incrementally.
+
+**Prioritise depth of usefulness over breadth of functionality.**

@@ -1,0 +1,170 @@
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger } from "react-aria-components";
+import { DEFAULT_STYLE, type Style } from "@gc/domain";
+import { MapCore, type DrawKind } from "./map-core.ts";
+import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
+import { createItem, patchItem, deleteItem, undeleteItem, liveItems, type ItemPatch } from "./repo.ts";
+import { toGeoJSON } from "./io.ts";
+import { t } from "./i18n.ts";
+import { DraftField } from "./DraftField.tsx";
+import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
+
+const db = new GreenCoreDB();
+const ACTOR = "local-user"; // replaced by the signed-in user id once accounts exist (WP-08)
+const PERSONAL_WS = "00000000-0000-4000-8000-000000000001";
+const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
+
+export function App() {
+  const mapEl = useRef<HTMLDivElement>(null);
+  const core = useRef<MapCore | null>(null);
+  const [items, setItems] = useState<LocalItem[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [drawing, setDrawing] = useState<DrawKind | null>(null);
+  const [points, setPoints] = useState(0);
+  const [lastStyle, setLastStyle] = useState<Style>(DEFAULT_STYLE);
+  const [online, setOnline] = useState(navigator.onLine);
+  const [persist, setPersist] = useState<string>("unknown");
+  const [basemap, setBasemap] = useState<BasemapState>("checking");
+  const [view, setView] = useState<"map" | "list">("map");
+  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
+  const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId]);
+
+  const reload = useCallback(async () => setItems(await liveItems(db, PERSONAL_WS)), []);
+
+  useEffect(() => {
+    const c = new MapCore(mapEl.current!, { pmtilesUrl: BASEMAP_URL, center: [11.0496, 59.9556], zoom: 14 });
+    core.current = c;
+    c.ready.then(async () => {
+      const style = (await db.meta.get("lastStyle"))?.value as Style | undefined;
+      if (style) setLastStyle(style);
+      await reload();
+      // Test hook for Playwright only. Absent from normal builds (VITE_E2E is set only by playwright.config.ts).
+      if (import.meta.env.VITE_E2E === "1") (window as any).__gc = { core: c, db, ready: true };
+    });
+    requestPersistence().then(setPersist);
+    ensureOfflineBasemap(BASEMAP_URL, setBasemap);
+    const on = () => setOnline(true), off = () => setOnline(false);
+    addEventListener("online", on); addEventListener("offline", off);
+    return () => { removeEventListener("online", on); removeEventListener("offline", off); c.destroy(); };
+  }, [reload]);
+
+  useEffect(() => { core.current?.setItems(items); }, [items]);
+  useEffect(() => { core.current?.setSelected(selectedId); }, [selectedId, items]);
+
+  useEffect(() => {
+    const c = core.current; if (!c) return;
+    c.on("select", (id) => setSelectedId(id));
+    c.on("drawingProgress", setPoints);
+    c.on("drawn", async (kind, geometry) => {
+      // Commit-first: the drawn geometry is saved immediately with the last-used style.
+      const item = await createItem(db, PERSONAL_WS, ACTOR, kind, geometry, lastStyle);
+      setDrawing(null);
+      await reload();
+      setSelectedId(item.id);
+    });
+  }, [lastStyle, reload]);
+
+  const start = (kind: DrawKind) => { setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
+  // `id` is explicit so a field flushing on unmount writes to the item it was editing.
+  const updateById = async (id: string, patch: ItemPatch) => {
+    const next = await patchItem(db, id, ACTOR, patch);
+    setItems((xs) => xs.map((x) => (x.id === next.id ? next : x)));
+    if (patch.style) { setLastStyle(next.style); await db.meta.put({ key: "lastStyle", value: next.style }); }
+  };
+  // Style controls send only the property they change; the repository merges (see repo.ts).
+  const update = (patch: ItemPatch) => { if (selected) return updateById(selected.id, patch); };
+  const remove = async () => {
+    if (!selected) return;
+    const snapshot = selected;
+    await deleteItem(db, snapshot.id, ACTOR);
+    setSelectedId(null); await reload();
+    setToast({ text: t.deleted, undo: async () => { const ok = await undeleteItem(db, snapshot.id); await reload(); setToast(ok ? null : { text: t.undoTooLate }); } });
+  };
+  const download = async () => {
+    const blob = new Blob([JSON.stringify(toGeoJSON(items, { workspaceName: t.workspacePersonal, exportedAt: new Date().toISOString() }), null, 2)], { type: "application/geo+json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "green-core.geojson"; a.click();
+  };
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <strong className="ws-name">{t.workspacePersonal}</strong>
+        {/* Short, always-visible state. Details (storage durability, offline basemap) live behind the chip. */}
+        <DialogTrigger>
+          <Button className={`status-chip ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`} aria-label={t.statusDetails}>
+            <span role="status" aria-live="polite" data-basemap={basemap}>
+              {online ? t.savedLocalShort : t.offlineShort}{basemap === "failed" ? ` · ${t.basemapMissingShort}` : ""}
+            </span>
+          </Button>
+          <Popover placement="bottom start"><Dialog className="details" aria-label={t.statusDetails}>
+            <p>{online ? t.savedLocal : t.offline}</p>
+            {persist === "best-effort" && <p>{t.storageBestEffort}</p>}
+            <p>{t.basemap[basemap]}</p>
+            {basemap === "failed" && online && <Button onPress={() => ensureOfflineBasemap(BASEMAP_URL, setBasemap)}>{t.retry}</Button>}
+          </Dialog></Popover>
+        </DialogTrigger>
+        <span className="spacer" />
+        <Button className="ghost" onPress={() => setView(view === "map" ? "list" : "map")}>{view === "map" ? t.list : t.map}</Button>
+        <MenuTrigger>
+          <Button className="ghost" aria-label={t.more}>{t.more}</Button>
+          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); }}>
+            <MenuItem id="export">{t.exportGeoJSON}</MenuItem>
+          </Menu></Popover>
+        </MenuTrigger>
+      </header>
+      <main className="stage">
+        <div ref={mapEl} className="map" aria-label="Kart" role="application" />
+        {view === "list" && (
+          <section className="list" aria-label={t.list}>
+            {items.length === 0 ? <p>{t.empty}</p> : (
+              <ul>{items.map((i) => (
+                <li key={i.id}><Button className="row" onPress={() => { setSelectedId(i.id); setView("map"); }}>
+                  <span className="dot" style={{ background: i.style.fill }} aria-hidden /> {i.title || t.untitled(i.kind)}
+                  <small>{i.note.slice(0, 60)}</small></Button></li>))}</ul>)}
+          </section>)}
+        {drawing && (
+          <div className="drawbar" role="region" aria-label="Tegning">
+            <p>{drawing === "area" ? t.drawHintArea : drawing === "line" ? t.drawHintLine : t.drawHintPoint} <b>{t.points(points)}</b></p>
+            <div className="row-buttons">
+              {drawing !== "point" && <Button onPress={() => core.current?.undoPoint()} isDisabled={points === 0}>{t.undoPoint}</Button>}
+              {drawing !== "point" && <Button className="primary" onPress={() => core.current?.finishDrawing()} isDisabled={points < (drawing === "area" ? 3 : 2)}>{t.finish}</Button>}
+              <Button onPress={() => { core.current?.cancelDrawing(); setDrawing(null); }}>{t.cancel}</Button>
+            </div>
+          </div>)}
+        {!drawing && (
+          <MenuTrigger>
+            <Button className="fab" aria-label={t.add}>＋ {t.add}</Button>
+            <Popover placement="top end"><Menu onAction={(k) => start(k as DrawKind)} aria-label={t.add}>
+              <MenuItem id="area">{t.area}</MenuItem><MenuItem id="line">{t.line}</MenuItem><MenuItem id="point">{t.point}</MenuItem>
+            </Menu></Popover>
+          </MenuTrigger>)}
+        {selected && !drawing && (
+          <section className="sheet" role="region" aria-label={t.selected}>
+            <div className="sheet-head">
+              <Button onPress={() => setSelectedId(null)}>{t.close}</Button>
+              <span className="sheet-kind">{t.kindName(selected.kind)}</span>
+              <Button className="danger" onPress={remove}>{t.delete}</Button>
+            </div>
+            <DraftField key={`title-${selected.id}`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
+              onCommit={((id) => (v: string) => updateById(id, { title: v }))(selected.id)} />
+            <RadioGroup className="swatches" aria-label={t.colour} value={selected.style.fill} orientation="horizontal"
+              onChange={(fill) => update({ style: { fill, stroke: fill } })}>
+              <Label className="group-label">{t.colour}</Label>
+              {t.swatches.map(([hex, name]) => <Radio key={hex} value={hex} aria-label={name}><span className="swatch" style={{ background: hex }} /></Radio>)}
+            </RadioGroup>
+            {selected.kind === "area" && (
+              <RadioGroup className="opacity" aria-label={t.opacity} value={String(selected.style.fillOpacity)} orientation="horizontal"
+                onChange={(v) => update({ style: { fillOpacity: Number(v) } })}>
+                <Label className="group-label">{t.opacity}</Label>
+                {t.opacities.map(([v, name]) => <Radio key={v} value={String(v)}>{name}</Radio>)}
+              </RadioGroup>)}
+            <DraftField key={`note-${selected.id}`} label={t.note} value={selected.note} multiline
+              onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
+          </section>)}
+        {toast && (
+          <div className="toast" role="status">{toast.text}{toast.undo && <Button onPress={toast.undo}>{t.undo}</Button>}
+            <Button aria-label={t.close} onPress={() => setToast(null)}>×</Button></div>)}
+      </main>
+    </div>
+  );
+}

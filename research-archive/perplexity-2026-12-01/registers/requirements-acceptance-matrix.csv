@@ -1,0 +1,39 @@
+test_id,req_ids,acceptance_check,type,required_evidence_level,automated_location,status_2026_12_01
+AT-01,"GC-R03, GC-R04","Benchmark (draw area, style, note, keep panning, reload) on reference Android without help",manual (device protocol),E5,,planned
+AT-02,"GC-R03, GC-R04",Same benchmark on reference iPhone (Safari tab and Home Screen),manual,E5,,planned
+AT-03,GC-R10,"Offline start on Android, installed and not installed, after 24 h idle",manual,E5,,planned
+AT-04,GC-R10,"Offline start on iPhone, installed and not installed; record eviction after 7 days (EXP-02)",manual,E5,,planned
+AT-05,GC-R03,"Pan p95 frame time <= 50 ms with 2,000 areas on reference Android (remote DevTools trace)",manual + trace,E5,,planned
+AT-06,GC-R03,Ferdig -> sheet visible <= 150 ms on reference Android,manual + trace,E5,,planned
+AT-07,"GC-R03, GC-R04, GC-R01","Benchmark E2E in desktop Chromium, Pixel 7 emulation, WebKit iPhone 15 emulation",automated,E4,e2e/benchmark.spec.ts,tested 2026-12-01 (12/12 suite)
+AT-08,"GC-R09, GC-R31",List/keyboard path reaches and edits items without the map,automated,E4,e2e/benchmark.spec.ts,tested
+AT-09,GC-R04,"Rapid partial style patches both survive (F-W10 regression, negative control done)",automated,E3,tests/client.test.ts,tested
+AT-10,GC-R05,"Undo after unsent delete leaves no ops; sent delete refuses undo; outbox schema-valid (F-W13, negative control done)",automated,E3,tests/client.test.ts,tested
+AT-11,GC-R05,Undelete op after synced delete; per-op server validation,automated,E3,planned,planned
+AT-12,GC-R13,GeoJSON lossless; KML/GPX lossy; foreign GeoJSON reported,automated,E2,tests/client.test.ts,tested
+AT-13,GC-R13,Import UI with report before commit (3 formats),automated,E4,planned,planned
+AT-14,GC-R17,"Offline edits queued, interrupted push, arrive exactly once; retried batch applies once",automated,E3,tests/client.test.ts; tests/server.test.ts,tested
+AT-15,GC-R17,Concurrent puller with 40 writers never misses a change (advisory-lock negative control done),automated,E3,tests/server.test.ts,tested
+AT-16,GC-R18,Overlapping edits recorded as conflict; stale delete becomes conflict,automated,E3,tests/server.test.ts,tested
+AT-17,GC-R18,F-W12: losing value not kept after conflict; conflict chooser UI with two users,automated,E4,planned,planned
+AT-18,GC-R19,Non-member 404; RLS hides other workspaces with WHERE-less query; viewer cannot write,automated,E3,tests/server.test.ts,tested
+AT-19,"GC-R15, GC-R16",Uninvited sign-up refused; invited sign-up gets role,automated,E3,tests/server.test.ts,tested
+AT-20,"GC-R15, GC-R16",F-S1 token invitations; F-S2 acceptance for existing users; F-S3 trustedOrigins from config; rate limit,automated,E3,planned,planned
+AT-21,GC-R11,MET features all parsed; malformed feature isolated; NVE CAP parsed; Update/Cancel applied,automated,E2,tests/sources.test.ts,tested
+AT-22,GC-R11,MET CAP document fixture parsed; NVE RSS listing parsed,automated,E2,planned,planned
+AT-23,GC-R12,"Overlap wording says provider-defined warning area, never affected",automated,E2,tests/sources.test.ts,tested
+AT-24,GC-R12,Turf and PostGIS agree on intersection for real MET polygons,automated,E3,tests/server.test.ts,"tested (222 pairs, 0 disagreements)"
+AT-25,"GC-R11, GC-R12",Notices layer rendered with attribution and staleness; wording snapshot,automated + manual,E4/E5,planned,planned
+AT-26,GC-R22,DSB shelters parsed and reprojected within Norway,automated,E2,tests/sources.test.ts,tested
+AT-27,GC-R22,Shelter snapshot layer with attribution and date,automated,E4,planned,planned
+AT-28,GC-R10,Service-worker update prompt; data intact across versions,automated,E4,planned,planned
+AT-29,GC-R10,Local schema migration v1->v2 keeps all data,automated,E2,tests/client.test.ts,tested
+AT-30,GC-R31,Contrast >= 3:1 for control borders (F-W11); axe no serious/critical,automated,E4,planned,planned
+AT-31,GC-R31,Screen-reader smoke test (TalkBack/VoiceOver),manual,E5,,planned
+AT-32,GC-R08,Address/place search via proxy with fixtures and rate limit,automated,E4,planned,planned
+AT-33,GC-R30,Readback coordinates match PostGIS ST_Transform for 3 points,automated,E2,planned,planned
+AT-34,"GC-R02, GC-R03",Self-intersecting polygon refused; undo point; Esc cancels,automated,E4,planned,planned
+AT-35,GC-R04,"Geometry edit: vertex drag, midpoint insert, cancel",automated + manual,E4/E5,planned,planned
+AT-36,"GC-R14, GC-R20, GC-R21, GC-R23, GC-R24..R29, GC-R32",Defined in the WP when started (Volume 12 §7-8),tbd,tbd,,planned
+AT-37,ops,Backup restore test; backup-age alert,manual,E5,,planned
+AT-38,ops,Windows/PowerShell setup runs README block and npm test,manual,E3,,planned

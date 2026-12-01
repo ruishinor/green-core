@@ -1,0 +1,184 @@
+TAP version 13
+# Subtest: F-W12: a pending local edit cannot advance the cursor beyond skipped server state
+not ok 1 - F-W12: a pending local edit cannot advance the cursor beyond skipped server state
+  ---
+  duration_ms: 2.503944
+  type: 'test'
+  location: '/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:32:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    2 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:35:46)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: partial push response does not delete the queued op
+not ok 2 - partial push response does not delete the queued op
+  ---
+  duration_ms: 0.776289
+  type: 'test'
+  location: '/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:39:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /push results/. Input:
+    
+    'page.items is not iterable'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: 'page.items is not iterable'
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:42:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: CAP cancellation wins independent of identifier and arrival order
+not ok 3 - CAP cancellation wins independent of identifier and arrival order
+  ---
+  duration_ms: 6.350226
+  type: 'test'
+  location: '/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:47:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:47:86)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: upcoming, in effect, expired, test and restricted notices differ
+not ok 4 - upcoming, in effect, expired, test and restricted notices differ
+  ---
+  duration_ms: 0.199313
+  type: 'test'
+  location: '/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:48:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:48:85)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: production config fails closed
+not ok 5 - production config fails closed
+  ---
+  duration_ms: 4.299511
+  type: 'test'
+  location: '/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:49:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /not qualified for production/. Input:
+    
+    'Error: Missing required environment variable GC_APP_DATABASE_URL'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+  error: 'Missing required environment variable GC_APP_DATABASE_URL'
+  stack: |-
+    need (evalmachine.<anonymous>:8:15)
+    evalmachine.<anonymous>:12:21
+    Script.runInContext (node:vm:149:12)
+    Script.runInNewContext (node:vm:154:17)
+    Object.runInNewContext (node:vm:310:38)
+    load (/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:19:6)
+    /mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:49:62
+    getActual (node:assert:531:5)
+    Function.throws (node:assert:677:24)
+    TestContext.<anonymous> (/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:49:51)
+  operator: 'throws'
+  stack: |-
+    TestContext.<anonymous> (/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:49:51)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: server rejects base version ahead of authoritative item
+not ok 6 - server rejects base version ahead of authoritative item
+  ---
+  duration_ms: 0.44745
+  type: 'test'
+  location: '/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:52:1'
+  failureType: 'testCodeFailure'
+  error: 'version guard was skipped'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    conflictingFields (/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:50:201)
+    applyOp (evalmachine.<anonymous>:45:71)
+    async TestContext.<anonymous> (/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:54:11)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: idempotency only returns duplicate for same operation and authorised actor
+not ok 7 - idempotency only returns duplicate for same operation and authorised actor
+  ---
+  duration_ms: 0.383623
+  type: 'test'
+  location: '/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:56:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'duplicate'
+    - 'rejected'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'rejected'
+  actual: 'duplicate'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/mnt/data/gc-intake-work/candidate/reference-slice/scripts/intake-probes.cjs:58:82)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 0
+# fail 7
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 374.502215

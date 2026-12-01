@@ -1,0 +1,69 @@
+{
+  "format": "green-core-test-basemap-parts@1",
+  "filename": "lillestrom.pmtiles",
+  "size": 4623647,
+  "sha256": "c4f4d55433b1724321277a9d2c42c7910b112d6eea3674ead1e0d12a85274ac9",
+  "gitBlobSha1": "a4558b7f505f69b18ef3667aeffae642bcbe8284",
+  "parts": [
+    {
+      "filename": "lillestrom.part-00",
+      "size": 393216,
+      "sha256": "715236316670ad0ccb060e1990f86adbf73d3a8be7cb5ed59ba469bb41a489ce"
+    },
+    {
+      "filename": "lillestrom.part-01",
+      "size": 393216,
+      "sha256": "36df6ddeae08b47f7198535eae78e382affdb8f143e4172ce6d14c6451facac4"
+    },
+    {
+      "filename": "lillestrom.part-02",
+      "size": 393216,
+      "sha256": "c522e31a662857060abda49eadab94fc87b325a84e7528ec466d9235e6571d4d"
+    },
+    {
+      "filename": "lillestrom.part-03",
+      "size": 393216,
+      "sha256": "727e133bb62e592a26e7f196510cbb2eee2f6ce2068ed30a13465ece3b730c2d"
+    },
+    {
+      "filename": "lillestrom.part-04",
+      "size": 393216,
+      "sha256": "3a6fb5728c31b0f5f1896188fc9175e9495d64fb4f911ad97301ea62230d71ef"
+    },
+    {
+      "filename": "lillestrom.part-05",
+      "size": 393216,
+      "sha256": "30527089bfa20dbcc5845b5501198d99dd73d05cca344335214729ee3d725726"
+    },
+    {
+      "filename": "lillestrom.part-06",
+      "size": 393216,
+      "sha256": "831b4f0ad0c3e208ca9443434d1bcccbed5d7181bcb08850dac4fae7fb7a1ea7"
+    },
+    {
+      "filename": "lillestrom.part-07",
+      "size": 393216,
+      "sha256": "7d7118dd23bb93829cc4de02f69b06d1ba2f485c4d0efd594cefd168cf7657b2"
+    },
+    {
+      "filename": "lillestrom.part-08",
+      "size": 393216,
+      "sha256": "114f16ffef77093adc8afeb9b1abe9bb43541ee3ff70ea1a1f480305267b7603"
+    },
+    {
+      "filename": "lillestrom.part-09",
+      "size": 393216,
+      "sha256": "5fdd2e97c2fbe63d3f782f3c68966612c0cb1d6d909e104f04a301d7ace8ed3d"
+    },
+    {
+      "filename": "lillestrom.part-10",
+      "size": 393216,
+      "sha256": "373c09f4f7661497d0673daa950fb09e37ea34b6b42f4b7f796057d397ba40d8"
+    },
+    {
+      "filename": "lillestrom.part-11",
+      "size": 298271,
+      "sha256": "df4a2b90fec7dcf45889ab6bfda86c4a6afecdfdeb8e9d0d0c47b1ec68498040"
+    }
+  ]
+}

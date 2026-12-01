@@ -1,0 +1,112 @@
+// @gc/domain — shared, framework-free domain model for Green Core.
+// Used by the web client, the server and the tests. Keep this package free of
+// browser, Node or database imports so it can run everywhere.
+import { z } from "zod";
+
+// ---------- Geometry (GeoJSON, WGS84 lon/lat, RFC 7946) ----------
+const Position = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]).rest(z.number());
+const Ring = z.array(Position).min(4).refine((ring) => {
+  const first = ring[0], last = ring[ring.length - 1];
+  return !!first && !!last && first.length === last.length && first.every((n, i) => n === last[i]);
+}, "polygon ring must be closed");
+export const Geometry = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("Point"), coordinates: Position }),
+  z.object({ type: z.literal("LineString"), coordinates: z.array(Position).min(2) }),
+  z.object({ type: z.literal("Polygon"), coordinates: z.array(Ring).min(1) }),
+  z.object({ type: z.literal("MultiPolygon"), coordinates: z.array(z.array(Ring).min(1)).min(1) }),
+]);
+export type Geometry = z.infer<typeof Geometry>;
+
+// ---------- Item: the one user-authored record type ----------
+// Orthogonal axes (see Volume 06): kind, verification, sourceType, workStatus.
+export const ItemKind = z.enum(["area", "line", "point", "note", "task", "resource"]);
+export const Verification = z.enum(["unverified", "confirmed", "disputed", "retracted"]);
+export const SourceType = z.enum(["own_observation", "reported_by_other", "external_feed", "inferred", "plan"]);
+export const WorkStatus = z.enum(["none", "open", "in_progress", "done", "cancelled"]);
+
+export const Style = z.object({
+  fill: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  fillOpacity: z.number().min(0).max(1),
+  stroke: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  strokeWidth: z.number().int().min(1).max(12),
+});
+export type Style = z.infer<typeof Style>;
+export const DEFAULT_STYLE: Style = { fill: "#d9480f", fillOpacity: 0.3, stroke: "#d9480f", strokeWidth: 2 };
+
+/** Fields a user can change. Every patch op touches a subset of these. */
+export const ItemFields = z.object({
+  kind: ItemKind,
+  geometry: Geometry.nullable(),
+  title: z.string().max(200),
+  note: z.string().max(20_000),
+  style: Style,
+  verification: Verification,
+  sourceType: SourceType,
+  workStatus: WorkStatus,
+  observedAt: z.iso.datetime({ offset: true }).nullable(),
+  validUntil: z.iso.datetime({ offset: true }).nullable(),
+});
+export type ItemFields = z.infer<typeof ItemFields>;
+export const FIELD_NAMES = Object.keys(ItemFields.shape) as (keyof ItemFields)[];
+
+export const Item = ItemFields.extend({
+  id: z.uuid(),
+  workspaceId: z.uuid(),
+  version: z.number().int().min(0), // server-assigned; 0 = never synced
+  deleted: z.boolean(),
+  createdBy: z.string(),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedBy: z.string(),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+export type Item = z.infer<typeof Item>;
+
+export function newItemFields(kind: z.infer<typeof ItemKind>, geometry: Geometry | null, style: Style = DEFAULT_STYLE): ItemFields {
+  return { kind, geometry, title: "", note: "", style, verification: "unverified",
+    sourceType: kind === "task" ? "plan" : "own_observation", workStatus: kind === "task" ? "open" : "none",
+    observedAt: null, validUntil: null };
+}
+
+// ---------- Operations (the sync unit) ----------
+// An op is an intention recorded on the client, sent to the server, and applied
+// at most once (opId is the idempotency key).
+export const Op = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("create"), opId: z.uuid(), itemId: z.uuid(), fields: ItemFields, clientTime: z.iso.datetime({ offset: true }) }),
+  z.object({ type: z.literal("patch"), opId: z.uuid(), itemId: z.uuid(), baseVersion: z.number().int().min(0),
+    fields: ItemFields.partial().refine((f) => Object.keys(f).length > 0, "empty patch"), clientTime: z.iso.datetime({ offset: true }) }),
+  z.object({ type: z.literal("delete"), opId: z.uuid(), itemId: z.uuid(), baseVersion: z.number().int().min(0), clientTime: z.iso.datetime({ offset: true }) }),
+]);
+export type Op = z.infer<typeof Op>;
+
+export const PushRequest = z.object({ ops: z.array(Op).min(1).max(500) });
+export type OpResult =
+  | { opId: string; status: "applied"; version: number; seq: number }
+  | { opId: string; status: "duplicate"; version: number; seq: number }
+  | { opId: string; status: "conflict"; conflictId: string; conflictingFields: string[]; serverVersion: number }
+  | { opId: string; status: "rejected"; reason: string };
+
+/**
+ * Field-level conflict rule (pure, shared by server and tests).
+ * fieldVersions[field] = item version at which that field last changed; fieldActors[field] = who changed it.
+ * A patch based on baseVersion conflicts only on fields that ANOTHER actor changed after baseVersion.
+ * - Non-overlapping concurrent edits merge silently.
+ * - Overlapping edits by different people are recorded as conflicts, never silently overwritten.
+ * - A person's own queued offline edits apply in order (they are not in conflict with themselves).
+ */
+export function conflictingFields(patchFields: string[], baseVersion: number, fieldVersions: Record<string, number>,
+  fieldActors: Record<string, string> = {}, actor?: string): string[] {
+  return patchFields.filter((f) => (fieldVersions[f] ?? 0) > baseVersion && (actor === undefined || fieldActors[f] !== actor));
+}
+
+// ---------- Workspace roles (adapted in spirit from CoMapeo's role model; no code copied) ----------
+export const Role = z.enum(["owner", "coordinator", "member", "viewer"]);
+export type Role = z.infer<typeof Role>;
+/** Viewers are read-only. Members, coordinators and owners may write shared items.
+ * (A stricter "members edit only their own items" policy is a workspace setting
+ * deferred to WP-08.x; see Volume 08.) */
+export function canWrite(role: Role): boolean {
+  return role !== "viewer";
+}
+export function canManageMembers(role: Role): boolean {
+  return role === "owner" || role === "coordinator";
+}

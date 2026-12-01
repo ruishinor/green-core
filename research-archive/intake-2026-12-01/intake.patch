@@ -1,0 +1,640 @@
+diff --git a/.gitignore b/.gitignore
+index d70b63f..4e06825 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -5,3 +5,4 @@ test-results/
+ e2e-results.json
+ e2e-artifacts/
+ playwright-report/
++validation-output/
+diff --git a/README.md b/README.md
+index 428cdf7..80cd063 100644
+--- a/README.md
++++ b/README.md
+@@ -2,7 +2,11 @@
+ 
+ A small but real implementation of the riskiest parts of Green Core, built to settle architecture questions with evidence. It is **not** the product. Volume 12 of the handbook says how to grow it into the product (or start a clean repository using it as the reference).
+ 
+-What it proves (each item has an automated test that was actually run, see "Evidence"):
++## Intake candidate — not a release
++
++This is the modified GC-M0-R candidate. Perplexity reported passing tests for the original research slice; those results do not qualify this modified revision. The seven dependency-light intake probes were run against the original and the candidate, with original failures and candidate passes. Full dependency installation, typecheck, PostgreSQL/PostGIS tests, build, browser tests and physical-device acceptance remain outstanding. The server is restricted to loopback and rejects production startup. The authentication and same-account replica protocol are not qualified. Do not use actual member data or expose this app to a community.
++
++The following table describes the original research coverage, not proof that this candidate passes the full suite:
+ 
+ | Capability | Where | Test |
+ |---|---|---|
+@@ -10,10 +14,10 @@ What it proves (each item has an automated test that was actually run, see "Evid
+ | Edits survive reload (IndexedDB via Dexie, versioned schema) | `apps/web/src/local-db.ts`, `repo.ts` | `e2e/benchmark.spec.ts`, `tests/client.test.ts` |
+ | Offline start: app shell + regional PMTiles basemap from Cache Storage with HTTP Range | `apps/web/src/sw.ts`, `offline-basemap.ts` | `e2e/benchmark.spec.ts` step 8 |
+ | Keyboard/list alternative to map interaction | `App.tsx` list view, `DraftField.tsx` | `e2e/benchmark.spec.ts` second test |
+-| GeoJSON (lossless), KML/GPX (lossy) export/import round-trips | `apps/web/src/io.ts` | `tests/client.test.ts` |
++| GeoJSON item-field exchange (not a workspace backup), KML/GPX (lossy) round-trips | `apps/web/src/io.ts` | `tests/client.test.ts` |
+ | Invite-only accounts (better-auth), workspaces, roles | `apps/server/src/auth.ts`, `app.ts` | `tests/server.test.ts` |
+ | Server-authoritative operation log: idempotent push, cursor pull, field-level actor-aware conflicts | `apps/server/src/sync.ts`, `apps/web/src/sync-client.ts` | `tests/server.test.ts`, `tests/client.test.ts` |
+-| Interrupted sync (response lost after commit) is retried exactly once | same | "dropped-response" tests |
++| Interrupted sync (response lost after commit): idempotent application under the tested original scenario | same | "dropped-response" tests |
+ | Workspace isolation enforced twice: API checks + PostgreSQL row-level security | `migrations/001_core.sql`, `db.ts` | "RLS raw-SQL isolation" test |
+ | MET MetAlerts + NVE CAP parsing, Update/Cancel reconciliation, "overlaps warning area" relation | `packages/sources/src/index.ts` | `tests/sources.test.ts` |
+ | Turf (client) and PostGIS (server) agree on intersection for real MET polygons | — | `tests/server.test.ts` (222 pairs, 0 disagreements) |
+@@ -25,44 +29,17 @@ What it proves (each item has an automated test that was actually run, see "Evid
+ - PostgreSQL 18 with PostGIS 3.6 (verified 18.6 + 3.6.2). PostgreSQL 16/17 with PostGIS 3.4+ is expected to work but was **not tested**.
+ - For E2E: Playwright's Chromium and WebKit (`npx playwright install chromium webkit`; on Linux also `sudo npx playwright install-deps webkit`). Playwright WebKit on Linux approximates Safari's engine; it is **not** iOS Safari. Firefox was **not tested**.
+ 
+-## Run it (Linux/macOS, bash)
+-
+-```bash
+-npm ci
+-# one-time database bootstrap (needs a PostgreSQL superuser)
+-psql -U postgres -v ON_ERROR_STOP=1 -v dbname=greencore -f scripts/dev-db-setup.sql
+-psql -U postgres -v ON_ERROR_STOP=1 -v dbname=greencore_test -f scripts/dev-db-setup.sql
+-cp .env.example .env            # edit GC_BOOTSTRAP_OWNER_EMAIL
+-npm run migrate
+-npm run typecheck               # TypeScript 7.0.2, 0 errors expected
+-npm test                        # Vitest: 32 tests expected to pass (needs the database)
+-npx playwright install chromium webkit
+-npm run e2e                     # 12 Playwright tests: (benchmark, list/keyboard, perf ×2) × 3 projects
+-npm run dev -w @gc/web          # http://localhost:5173 (map + drawing; no server needed)
+-node --env-file=.env apps/server/src/main.ts   # API on http://localhost:8787
+-```
+-
+-Note: `tests/global-setup.ts` recreates `greencore_test` with `sudo -u postgres psql`. On Windows or without sudo, replace that with the `psql -U postgres` form above (see handbook Volume 00, "Windows").
++## Validate this candidate
+ 
+-## Run it (Windows, PowerShell) — NOT EXECUTED in this research; expected to work
++Use the repository intake CI (isolated PostgreSQL/PostGIS service, Node 26). Inspect the dependency lockfile before installation. The local component probes run with `node --test scripts/intake-probes.cjs` after dependencies are installed, or with `GC_TYPESCRIPT_PATH` pointing at an existing TypeScript module. The probe results are not a typecheck or a real database test.
+ 
+-```powershell
+-winget install OpenJS.NodeJS.LTS
+-winget install PostgreSQL.PostgreSQL.18   # then install PostGIS with the bundled Stack Builder
+-npm ci
+-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -v ON_ERROR_STOP=1 -v dbname=greencore -f scripts\dev-db-setup.sql
+-Copy-Item .env.example .env
+-npm run migrate
+-npm run typecheck
+-npm run dev -w @gc/web
+-```
++For local tests, only use a disposable dedicated PostgreSQL instance on loopback port 5432. Never reuse a service containing real data. `scripts/dev-db-setup.sql` prepares the two development roles and a test database. The global test setup requires explicit `GC_TEST_ADMIN_URL=postgres://postgres:<local-test-password>@127.0.0.1:5432/postgres` and `GC_ALLOW_TEST_DB_RESET=1`; it recreates **greencore_test**. These commands are not independently exercised on Windows or against the actual database here. The GitHub workflow is the intended first full validation path. For UI-only development `npm run dev -w @gc/web` uses localhost and the bundled test region, without starting the API. No deployment is authorised.
+ 
+-## Evidence
++## Evidence and open findings
+ 
+-Results recorded in `../evidence/research-log.md`. Screenshots in `../evidence/e2e-screenshots/`.
+-Nothing here has been deployed. Nothing here has been tested on a physical phone, on real iOS Safari (installed or not) or on Firefox. Playwright WebKit (iPhone 15 profile, Linux) passed the benchmark 10/10 after the lost-update fix (F-W10).
++Original research log, handbook, and registers are preserved separately under `research-archive/perplexity-2026-12-01/` in the integration package. Original source is preserved in the owner's SHA-256-identified archive. New isolated probes and the original-to-candidate patch are recorded under `research-archive/intake-2026-12-01/`. Pending: independent full validation, real-device tests, safe invitations, membership revocation, replica causality, conflicts UI and retention, recovery archive, source qualification, actual pilot. Source warnings are not user-facing features. No original external-data findings have been promoted to accepted product decisions.
+ 
+ ## Licences
+ 
+-Source in this folder: written for Green Core (no third-party code copied). Dependencies: see `../registers/dependency-licensing-register.md`.
++Source in this folder: written for Green Core (no third-party code copied). Dependencies: see the original dependency-licensing register in the research archive.
+ Basemap `apps/web/public/basemap/lillestrom.pmtiles`: © OpenStreetMap contributors (ODbL 1.0), produced with Protomaps; see `ATTRIBUTION.txt`.
+diff --git a/apps/server/src/config.ts b/apps/server/src/config.ts
+index b4daf14..35e2654 100644
+--- a/apps/server/src/config.ts
++++ b/apps/server/src/config.ts
+@@ -4,6 +4,12 @@ function need(name: string, devDefault?: string): string {
+   if (!v) throw new Error(`Missing required environment variable ${name}`);
+   return v;
+ }
++// GC-M0-R: invitation and permission protocol is not qualified for real users.
++// Fail closed before opening any runtime connections. Remove this gate only with
++// revision-linked evidence for the pilot access-control acceptance criteria.
++if (process.env.NODE_ENV === "production") {
++  throw new Error("Green Core research server is not qualified for production");
++}
+ export const config = {
+   appDatabaseUrl: need("GC_APP_DATABASE_URL", "postgres://gc_app:gc_app_dev@localhost:5432/greencore"),
+   ownerDatabaseUrl: need("GC_OWNER_DATABASE_URL", "postgres://gc_owner:gc_owner_dev@localhost:5432/greencore"),
+diff --git a/apps/server/src/main.ts b/apps/server/src/main.ts
+index be9f059..0766d4f 100644
+--- a/apps/server/src/main.ts
++++ b/apps/server/src/main.ts
+@@ -1,4 +1,4 @@
+ import { serve } from "@hono/node-server";
+ import { app } from "./app.ts";
+ import { config } from "./config.ts";
+-serve({ fetch: app.fetch, port: config.port }, (i) => console.log(`green-core server on :${i.port}`));
++serve({ fetch: app.fetch, hostname: "127.0.0.1", port: config.port }, (i) => console.log(`green-core research server on 127.0.0.1:${i.port}`));
+diff --git a/apps/server/src/sync.ts b/apps/server/src/sync.ts
+index fd52bf6..6bf5ae5 100644
+--- a/apps/server/src/sync.ts
++++ b/apps/server/src/sync.ts
+@@ -1,5 +1,6 @@
+ // Server-authoritative op log. One op = one transaction. opId is the idempotency key.
+ import type pg from "pg";
++import { isDeepStrictEqual } from "node:util";
+ import { type Op, type OpResult, FIELD_NAMES, ItemFields, conflictingFields, canWrite, type Role } from "@gc/domain";
+ 
+ export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role: Role, op: Op): Promise<OpResult> {
+@@ -8,13 +9,17 @@ export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role:
+   //    pull cursor already passed the later number would never see the earlier change.
+   await c.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
+   // 1. Idempotency: a retried op returns its original result and changes nothing.
+-  const prior = await c.query("select result from ops where op_id = $1", [op.opId]);
++  // Check current authority before returning any cached outcome.
++  if (!canWrite(role)) return { opId: op.opId, status: "rejected", reason: "role cannot write" };
++  const prior = await c.query("select result, workspace_id, actor, payload from ops where op_id = $1", [op.opId]);
+   if (prior.rowCount) {
+-    const r = prior.rows[0].result;
++    const old = prior.rows[0];
++    if (old.workspace_id !== ws || old.actor !== actor || !isDeepStrictEqual(old.payload, op)) {
++      return { opId: op.opId, status: "rejected", reason: "operation identity mismatch" };
++    }
++    const r = old.result;
+     return r.status === "applied" ? { ...r, status: "duplicate" } : r;
+   }
+-  // Role rejections are not logged (a viewer may not append to the op log; RLS enforces this too).
+-  if (!canWrite(role)) return { opId: op.opId, status: "rejected", reason: "role cannot write" };
+ 
+   const cur = await c.query("select version, deleted, fields, field_versions, field_actors from items where workspace_id=$1 and id=$2 for update", [ws, op.itemId]);
+   const row = cur.rows[0] as undefined | { version: number; deleted: boolean; fields: any; field_versions: Record<string, number>; field_actors: Record<string, string> };
+@@ -31,6 +36,10 @@ export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role:
+   }
+   if (!row) return record(c, ws, actor, op, { opId: op.opId, status: "rejected", reason: "unknown item" }, false);
+ 
++  if (op.baseVersion > row.version) {
++    return record(c, ws, actor, op, { opId: op.opId, status: "rejected", reason: "base version ahead of server" }, false);
++  }
++
+   if (op.type === "delete") {
+     const changedSince = conflictingFields(Object.keys(row.field_versions), op.baseVersion, row.field_versions, row.field_actors, actor);
+     if (changedSince.length) return conflict(c, ws, actor, op, ["deleted"], { deleted: true }, { fields: pick(row.fields, changedSince) }, row.version);
+diff --git a/apps/web/src/i18n.ts b/apps/web/src/i18n.ts
+index 7bc8936..f204bbc 100644
+--- a/apps/web/src/i18n.ts
++++ b/apps/web/src/i18n.ts
+@@ -9,8 +9,8 @@ export const nb = {
+   drawHintPoint: "Trykk på kartet der punktet skal være.",
+   points: (n: number) => `${n} punkt${n === 1 ? "" : "er"}`,
+   undoPoint: "Angre punkt", finish: "Ferdig", cancel: "Avbryt",
+-  savedLocal: "Lagret på denne enheten",
+-  offline: "Frakoblet – endringer lagres lokalt",
++  savedLocal: "Lokal arbeidsflate – ingen deling aktivert",
++  offline: "Frakoblet – lokal arbeidsflate",
+   storageBestEffort: "Nettleseren kan slette lokale data ved plassmangel",
+   selected: "Valgt objekt",
+   title: "Tittel", note: "Notat", colour: "Farge", opacity: "Gjennomsiktighet",
+@@ -19,10 +19,10 @@ export const nb = {
+   untitled: (kind: string) => ({ area: "Område uten navn", line: "Linje uten navn", point: "Punkt uten navn" } as Record<string, string>)[kind] ?? "Uten navn",
+   swatches: [["#d9480f", "Oransje"], ["#c92a2a", "Rød"], ["#1971c2", "Blå"], ["#2f9e44", "Grønn"], ["#7048e8", "Lilla"], ["#495057", "Grå"]] as const,
+   opacities: [[0.15, "Svak"], [0.3, "Middels"], [0.5, "Sterk"]] as const,
+-  exportGeoJSON: "Eksporter GeoJSON",
++  exportGeoJSON: "Eksporter objekter (GeoJSON)",
+   basemap: { checking: "Sjekker frakoblet kart …", downloading: "Laster ned kart for frakoblet bruk …", ready: "Kart tilgjengelig frakoblet", failed: "Frakoblet kart ble ikke lastet ned", unsupported: "Frakoblet kart støttes ikke i denne nettleseren" } as Record<string, string>,
+   retry: "Prøv igjen",
+-  savedLocalShort: "Lagret lokalt", offlineShort: "Frakoblet", basemapMissingShort: "kart mangler",
++  savedLocalShort: "Lokal arbeidsflate", offlineShort: "Frakoblet", basemapMissingShort: "kart mangler",
+   statusDetails: "Lagringsstatus", more: "Mer",
+   kindName: (k: string) => ({ area: "Område", line: "Linje", point: "Punkt" } as Record<string, string>)[k] ?? k,
+ };
+diff --git a/apps/web/src/io.ts b/apps/web/src/io.ts
+index ce16210..064af12 100644
+--- a/apps/web/src/io.ts
++++ b/apps/web/src/io.ts
+@@ -1,4 +1,5 @@
+-// Import/export. GeoJSON is the lossless format (all Green Core fields in properties).
++// Import/export. GeoJSON exchanges visible item fields; it is NOT a workspace backup.
++// Import does not restore identities, history, membership, outbox or conflicts.
+ // GPX and KML are lossy interchange formats: geometry + name + description only.
+ import { gpx as gpxToGeoJSON, kml as kmlToGeoJSON } from "@tmcw/togeojson";
+ import { Geometry, ItemFields, newItemFields, type Item } from "@gc/domain";
+diff --git a/apps/web/src/repo.ts b/apps/web/src/repo.ts
+index cd5ed3b..e27301d 100644
+--- a/apps/web/src/repo.ts
++++ b/apps/web/src/repo.ts
+@@ -1,13 +1,13 @@
+ // Write path: every user change = (1) update local item, (2) append an op to the outbox,
+ // in ONE IndexedDB transaction. The UI never waits for the network.
+-import { type ItemFields, type Op, type Geometry, type Style, newItemFields } from "@gc/domain";
++import { type ItemFields, type Op, type Geometry, type Style, newItemFields, ItemFields as ItemFieldsSchema } from "@gc/domain";
+ import type { GreenCoreDB, LocalItem } from "./local-db.ts";
+ 
+ const iso = () => new Date().toISOString();
+ export function uuid(): string { return crypto.randomUUID(); }
+ 
+ export async function createItem(db: GreenCoreDB, workspaceId: string, actor: string, kind: ItemFields["kind"], geometry: Geometry | null, style?: Style): Promise<LocalItem> {
+-  const fields = newItemFields(kind, geometry, style);
++  const fields = ItemFieldsSchema.parse(newItemFields(kind, geometry, style));
+   const now = iso();
+   const item: LocalItem = { ...fields, id: uuid(), workspaceId, version: 0, deleted: false, createdBy: actor, createdAt: now, updatedBy: actor, updatedAt: now, syncState: "pending" };
+   const op: Op = { type: "create", opId: uuid(), itemId: item.id, fields, clientTime: now };
+@@ -31,6 +31,8 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
+     // F-W13: an empty patch is invalid on the server (zod "empty patch") and would poison the whole push batch.
+     if (Object.keys(patch).length === 0) return cur;
+     const fields: Partial<ItemFields> = patch.style ? { ...patch, style: { ...cur.style, ...patch.style } } : (patch as Partial<ItemFields>);
++    // Validate the complete candidate inside the same transaction as the write.
++    ItemFieldsSchema.parse({ ...cur, ...fields });
+     const now = iso();
+     // Coalesce: if the item has never reached the server, fold the patch into the pending create.
+     const pendingCreate = (await db.outbox.where("workspaceId").equals(cur.workspaceId).toArray()).find((o) => o.op.type === "create" && o.op.itemId === id);
+diff --git a/apps/web/src/sync-client.ts b/apps/web/src/sync-client.ts
+index 192e44c..d5a747b 100644
+--- a/apps/web/src/sync-client.ts
++++ b/apps/web/src/sync-client.ts
+@@ -24,6 +24,15 @@ export async function syncOnce(db: GreenCoreDB, workspaceId: string, deps: SyncD
+         body: JSON.stringify({ ops: batch.map((b) => b.op) }) });
+       if (!res.ok) throw new Error(`push HTTP ${res.status}`);
+       const { results } = (await res.json()) as { results: OpResult[] };
++      if (!Array.isArray(results) || results.some((r) => !r || typeof r.opId !== "string" ||
++        !["applied", "duplicate", "conflict", "rejected"].includes(r.status) ||
++        ((r.status === "applied" || r.status === "duplicate") && (!Number.isSafeInteger(r.version) || r.version < 1)))) {
++        throw new Error("invalid push results");
++      }
++      const resultIds = new Set(results.map((r) => r.opId));
++      if (results.length !== batch.length || resultIds.size !== batch.length || batch.some((b) => !resultIds.has(b.opId))) {
++        throw new Error("incomplete or mismatched push results");
++      }
+       await db.transaction("rw", db.outbox, db.items, async () => {
+         for (const r of results) {
+           const entry = batch.find((b) => b.opId === r.opId)!;
+@@ -45,18 +54,33 @@ export async function syncOnce(db: GreenCoreDB, workspaceId: string, deps: SyncD
+       const res = await deps.fetch(`${deps.baseUrl}/api/workspaces/${workspaceId}/pull?since=${since}`, { headers: deps.headers?.() });
+       if (!res.ok) throw new Error(`pull HTTP ${res.status}`);
+       const page = await res.json();
+-      await db.transaction("rw", db.items, db.outbox, db.meta, async () => {
++      const progress = await db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+         const pendingIds = new Set((await db.outbox.where("workspaceId").equals(workspaceId).toArray()).map((o) => o.op.itemId));
++        // Cursor must describe only the prefix actually applied, not the whole response.
++        // GC-AUD-021: an item skipped while a local edit is pending has to remain retrievable.
++        let appliedCursor = since;
+         for (const it of page.items) {
+-          const { seq: _seq, ...item } = it;
+-          if (pendingIds.has(item.id)) continue; // local edit still in flight; next pull will reconcile
++          const { seq, ...item } = it;
++          if (!Number.isSafeInteger(seq) || seq <= appliedCursor || item.workspaceId !== workspaceId) {
++            throw new Error("invalid pull page order or workspace");
++          }
++          if (pendingIds.has(item.id)) {
++            await db.meta.put({ key, value: appliedCursor });
++            return { cursor: appliedCursor, blocked: true };
++          }
+           const local = await db.items.get(item.id);
+-          await db.items.put({ ...item, syncState: local?.syncState === "conflict" ? "conflict" : "synced" });
+-          rep.pulled++;
++          if (local && local.workspaceId !== workspaceId) throw new Error("local item identity collision");
++          if (!local || item.version >= local.version) {
++            await db.items.put({ ...item, syncState: local?.syncState === "conflict" ? "conflict" : "synced" });
++            rep.pulled++;
++          }
++          appliedCursor = seq;
+         }
+-        await db.meta.put({ key, value: page.cursor });
++        if (page.cursor !== appliedCursor || (page.more && appliedCursor === since)) throw new Error("invalid pull cursor");
++        await db.meta.put({ key, value: appliedCursor });
++        return { cursor: appliedCursor, blocked: false };
+       });
+-      since = page.cursor; more = page.more;
++      since = progress.cursor; more = !progress.blocked && page.more;
+     }
+   } catch (e) { rep.error = String((e as Error).message ?? e); }
+   return rep;
+diff --git a/packages/domain/src/index.ts b/packages/domain/src/index.ts
+index 0a86ad3..5e10fa4 100644
+--- a/packages/domain/src/index.ts
++++ b/packages/domain/src/index.ts
+@@ -5,7 +5,10 @@ import { z } from "zod";
+ 
+ // ---------- Geometry (GeoJSON, WGS84 lon/lat, RFC 7946) ----------
+ const Position = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]).rest(z.number());
+-const Ring = z.array(Position).min(4);
++const Ring = z.array(Position).min(4).refine((ring) => {
++  const first = ring[0], last = ring[ring.length - 1];
++  return !!first && !!last && first.length === last.length && first.every((n, i) => n === last[i]);
++}, "polygon ring must be closed");
+ export const Geometry = z.discriminatedUnion("type", [
+   z.object({ type: z.literal("Point"), coordinates: Position }),
+   z.object({ type: z.literal("LineString"), coordinates: z.array(Position).min(2) }),
+diff --git a/packages/sources/src/index.ts b/packages/sources/src/index.ts
+index b8625a7..9ce0fc3 100644
+--- a/packages/sources/src/index.ts
++++ b/packages/sources/src/index.ts
+@@ -5,7 +5,7 @@ import { z } from "zod";
+ import { XMLParser } from "fast-xml-parser";
+ import booleanIntersects from "@turf/boolean-intersects";
+ import proj4 from "proj4";
+-import type { Geometry } from "@gc/domain";
++import { Geometry } from "@gc/domain";
+ 
+ export type ExtentSemantics = "provider_defined_warning_area" | "administrative" | "observed" | "reported" | "inferred";
+ 
+@@ -13,7 +13,13 @@ export interface ExternalNotice {
+   provider: "met" | "nve";
+   providerId: string;          // CAP identifier
+   msgType: "Alert" | "Update" | "Cancel";
+-  references: string[];        // CAP identifiers this message updates/cancels
++  references: string[];        // CAP identifiers for presentation/traceability
++  status: string | null;        // Actual, Exercise, System, Test, Draft, or unknown
++  scope: string | null;         // Public, Restricted, Private, or unknown
++  sender: string | null;
++  sent: string | null;
++  referenceKeys: string[];      // full sender, identifier, sent triplets for CAP
++  ingestion: "snapshot" | "cap_event";
+   event: string;               // e.g. "wind", "flooding"
+   title: string;
+   level: 1 | 2 | 3 | 4 | null; // 2 yellow, 3 orange, 4 red (MET/NVE awareness_level)
+@@ -35,9 +41,11 @@ export interface ExternalNotice {
+ // ---------- MET MetAlerts 2.0 GeoJSON ----------
+ const MetFeature = z.object({
+   type: z.literal("Feature"),
+-  geometry: z.object({ type: z.enum(["Polygon", "MultiPolygon"]), coordinates: z.array(z.any()) }),
++  geometry: Geometry.refine((g) => g.type === "Polygon" || g.type === "MultiPolygon", "warning area must be polygonal"),
+   properties: z.object({
+     id: z.string(),
++    status: z.string().optional(),
++    scope: z.string().optional(),
+     type: z.enum(["Alert", "Update", "Cancel"]),
+     event: z.string(),
+     title: z.string(),
+@@ -71,10 +79,12 @@ export function parseMetAlerts(json: unknown, retrievedAt: string): ParseReport<
+     const f = r.data, p = f.properties;
+     const { level, colour } = parseAwarenessLevel(p.awareness_level);
+     out.items.push({
+-      provider: "met", providerId: p.id, msgType: p.type, references: [], event: p.event, title: p.title,
++      provider: "met", providerId: p.id, msgType: p.type, references: [], referenceKeys: [],
++      status: p.status ?? null, scope: p.scope ?? null, sender: null, sent: null, ingestion: "snapshot",
++      event: p.event, title: p.title,
+       level, levelColour: colour, severity: p.severity ?? null, certainty: p.certainty ?? null,
+       validFrom: f.when?.interval[0] ?? null, validTo: f.when?.interval[1] ?? null,
+-      municipalities: p.municipality, geometry: f.geometry as Geometry,
++      municipalities: p.municipality, geometry: f.geometry,
+       extentSemantics: "provider_defined_warning_area",
+       description: p.description, instruction: p.instruction, sourceUrl: p.web ?? null,
+       retrievedAt, attribution: "Data from MET Norway (NLOD 2.0 / CC BY 4.0)",
+@@ -109,15 +119,18 @@ export function parseCap(xmlText: string, provider: "met" | "nve", retrievedAt:
+   const polys: [number, number][][][] = [];
+   for (const area of info.area ?? []) for (const poly of area.polygon ?? []) polys.push([capPolygonToRing(String(poly))]);
+   if (polys.length === 0) throw new Error("CAP alert has no polygon (geocode-only areas need a lookup table)");
+-  const geometry: Geometry = polys.length === 1 ? { type: "Polygon", coordinates: polys[0] } : { type: "MultiPolygon", coordinates: polys };
++  const geometry = Geometry.parse(polys.length === 1 ? { type: "Polygon", coordinates: polys[0] } : { type: "MultiPolygon", coordinates: polys });
+   const { level, colour } = parseAwarenessLevel(params["awareness_level"] ?? "");
+   // CAP <references>: space-separated "sender,identifier,sent" triplets.
+-  const references = String(a.references ?? "").trim().split(/\s+/).filter(Boolean).map((t) => t.split(",")[1]).filter(Boolean);
++  const referenceKeys = String(a.references ?? "").trim().split(/\s+/).filter(Boolean);
++  const references = referenceKeys.map((t) => t.split(",")[1]).filter(Boolean);
+   return {
+-    provider, providerId: String(a.identifier), msgType: a.msgType, references,
++    provider, providerId: String(a.identifier), msgType: a.msgType, references, referenceKeys,
++    status: a.status == null ? null : String(a.status), scope: a.scope == null ? null : String(a.scope),
++    sender: a.sender == null ? null : String(a.sender), sent: a.sent == null ? null : String(a.sent), ingestion: "cap_event",
+     event: String(info.event ?? ""), title: String(info.headline ?? info.event ?? ""),
+     level, levelColour: colour, severity: info.severity ?? null, certainty: info.certainty ?? null,
+-    validFrom: info.onset ?? info.effective ?? null, validTo: info.expires ?? null,
++    validFrom: info.onset ?? info.effective ?? (a.sent == null ? null : String(a.sent)), validTo: info.expires ?? null,
+     municipalities: [], geometry, extentSemantics: "provider_defined_warning_area",
+     description: String(info.description ?? ""), instruction: String(info.instruction ?? ""),
+     sourceUrl: info.web ?? null, retrievedAt,
+@@ -130,19 +143,41 @@ export function parseCap(xmlText: string, provider: "met" | "nve", retrievedAt:
+  * Update replaces the referenced notices; Cancel removes them and is itself not shown as active.
+  */
+ export function reconcileNotices(notices: ExternalNotice[]): Map<string, ExternalNotice> {
++  // This function takes a complete retained CAP event set, not a sequence of MET snapshots.
++  // Keep tombstones in that retained set; without them, late-arriving alerts can resurrect.
++  const namespace = (n: ExternalNotice) => JSON.stringify([n.provider, n.status, n.scope]);
+   const active = new Map<string, ExternalNotice>();
+-  const sorted = [...notices].sort((a, b) => (a.retrievedAt + a.providerId).localeCompare(b.retrievedAt + b.providerId));
+-  for (const n of sorted) {
+-    for (const ref of n.references) active.delete(ref);
+-    if (n.msgType !== "Cancel") active.set(n.providerId, n);
++  const suppressed = new Set<string>();
++  for (const n of notices) {
++    if (n.ingestion !== "cap_event") throw new Error("MET snapshots require a separate replacement contract");
++    if (!n.sender || !n.sent || !n.status || !n.scope) throw new Error("incomplete CAP identity");
++    if (n.msgType === "Update" || n.msgType === "Cancel") {
++      for (const ref of n.referenceKeys) suppressed.add(JSON.stringify([namespace(n), ref]));
++    }
++  }
++  for (const n of notices) {
++    const key = JSON.stringify([namespace(n), `${n.sender},${n.providerId},${n.sent}`]);
++    if (n.msgType !== "Cancel" && !suppressed.has(key)) active.set(key, n);
+   }
+   return active;
+ }
+ 
++export type NoticePhase = "cancelled" | "upcoming" | "in_effect" | "expired" | "unknown";
++export function noticePhase(n: ExternalNotice, now: Date): NoticePhase {
++  if (n.msgType === "Cancel") return "cancelled";
++  const from = n.validFrom ? Date.parse(n.validFrom) : NaN;
++  const to = n.validTo ? Date.parse(n.validTo) : NaN;
++  if (!Number.isFinite(from) || !Number.isFinite(to) || !Number.isFinite(now.getTime()) || from >= to) return "unknown";
++  if (now.getTime() < from) return "upcoming";
++  if (now.getTime() >= to) return "expired";
++  return "in_effect";
++}
++
++// Temporal state and disclosure are separate. Do not publish unknown/restricted/test status.
++// MET snapshot scope is absent in the sample; qualify the provider's public-feed contract
++// before using that feed in an ordinary live view. No user-facing integration is enabled.
+ export function isActive(n: ExternalNotice, now: Date): boolean {
+-  if (n.msgType === "Cancel") return false;
+-  if (n.validTo && new Date(n.validTo) < now) return false;
+-  return true;
++  return n.status === "Actual" && n.scope === "Public" && noticePhase(n, now) === "in_effect";
+ }
+ 
+ /** "Does this warning area touch my area?" Answer is phrased as provider-area overlap, never as confirmed impact. */
+diff --git a/scripts/intake-probes.cjs b/scripts/intake-probes.cjs
+new file mode 100644
+index 0000000..2a608bd
+--- /dev/null
++++ b/scripts/intake-probes.cjs
+@@ -0,0 +1,59 @@
++/* Dependency-light component probes. Run with Node + TypeScript; no app imports,
++ * database, browser, network or production data. The mocked paths do not establish
++ * integration correctness. GC_REFERENCE_ROOT can point to the original archive slice
++ * for negative controls; GC_TYPESCRIPT_PATH is an optional local TypeScript module path. */
++const fs = require('node:fs');
++const path = require('node:path');
++const vm = require('node:vm');
++const assert = require('node:assert/strict');
++const { test } = require('node:test');
++const ts = require(process.env.GC_TYPESCRIPT_PATH || 'typescript');
++const root = process.env.GC_REFERENCE_ROOT || path.resolve(__dirname, '..');
++function load(file, selected, imports = {}, extra = {}) {
++  const src = fs.readFileSync(path.join(root, file), 'utf8');
++  const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true);
++  const code = selected ? sf.statements.filter(s => ts.isFunctionDeclaration(s) && selected.includes(s.name?.text)).map(s => s.getText(sf)).join('\n') : src;
++  const out = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }, reportDiagnostics: true });
++  assert.equal(out.diagnostics.filter(d=>d.category === ts.DiagnosticCategory.Error).length, 0);
++  const box = { exports: {}, console, require: name => { if (!Object.hasOwn(imports, name)) throw Error('Unexpected import: '+name); return imports[name]; }, ...extra };
++  vm.runInNewContext(out.outputText, box);
++  return box.exports;
++}
++function table(initial, key) {
++  const m = new Map(initial.map(x => [x[key], structuredClone(x)]));
++  return { m, get: async k => structuredClone(m.get(k)), put: async x => {m.set(x[key], structuredClone(x));}, bulkPut: async xs => {for(const x of xs)m.set(x[key], structuredClone(x));}, update: async(k,p)=>{if(m.has(k))m.set(k,{...m.get(k),...structuredClone(p)});}, delete: async k=>m.delete(k), where: field=>({equals:v=>({toArray:async()=>[...m.values()].filter(x=>x[field]===v).map(x=>structuredClone(x)),sortBy:async s=>[...m.values()].filter(x=>x[field]===v).sort((a,b)=>String(a[s]).localeCompare(String(b[s]))).map(x=>structuredClone(x))})}) };
++}
++const {syncOnce} = load('apps/web/src/sync-client.ts');
++const now = '2026-12-01T10:00:00Z';
++function mockDb() {return {items:table([{id:'i',workspaceId:'w',version:1,note:'initial',syncState:'synced'}],'id'),outbox:table([],'opId'),meta:table([],'key'),transaction:async(...args)=>args.at(-1)()};}
++const response = x => ({ok:true,json:async()=>x});
++const serverRow = {id:'i',workspaceId:'w',version:2,note:'server winning value',seq:2};
++const pending = {opId:'p',workspaceId:'w',attempts:0,createdAt:'1',op:{opId:'p',itemId:'i',baseVersion:1,type:'patch',fields:{note:'local losing value'}}};
++test('F-W12: a pending local edit cannot advance the cursor beyond skipped server state',async()=>{
++  const db=mockDb();
++  const first=await syncOnce(db,'w',{baseUrl:'http://fixture',fetch:async()=>{await db.items.update('i',{note:'local losing value',syncState:'pending'});await db.outbox.put(pending);return response({items:[serverRow],cursor:2,more:false});}});
++  assert.equal(first.error,undefined);assert.equal((await db.meta.get('cursor:w')).value,0);
++  const second=await syncOnce(db,'w',{baseUrl:'http://fixture',fetch:async url=>url.includes('/push')?response({results:[{opId:'p',status:'conflict',conflictId:'c',conflictingFields:['note'],serverVersion:2}]}):response({items:url.endsWith('since=0')?[serverRow]:[],cursor:2,more:false})});
++  assert.equal(second.error,undefined);assert.equal((await db.items.get('i')).note,'server winning value');assert.equal((await db.items.get('i')).syncState,'conflict');assert.equal(db.outbox.m.size,0);
++});
++test('partial push response does not delete the queued op',async()=>{
++  const db=mockDb();await db.outbox.put(pending);
++  const r=await syncOnce(db,'w',{baseUrl:'http://fixture',fetch:async()=>response({results:[]})});
++  assert.match(r.error,/push results/);assert.equal(db.outbox.m.size,1);
++});
++const {reconcileNotices,noticePhase,isActive}=load('packages/sources/src/index.ts',['reconcileNotices','noticePhase','isActive']);
++const alert={provider:'nve',providerId:'z-alert',msgType:'Alert',references:[],referenceKeys:[],retrievedAt:now,ingestion:'cap_event',status:'Actual',scope:'Public',sender:'test@example.invalid',sent:now,validFrom:'2026-12-03T00:00:00Z',validTo:'2026-12-04T00:00:00Z'};
++const cancel={...alert,providerId:'a-cancel',msgType:'Cancel',references:['z-alert'],referenceKeys:[`test@example.invalid,z-alert,${now}`]};
++test('CAP cancellation wins independent of identifier and arrival order',()=>{assert.equal(reconcileNotices([alert,cancel]).size,0);assert.equal(reconcileNotices([cancel,alert]).size,0);assert.equal(reconcileNotices([alert,{...cancel,status:'Test'}]).size,1);});
++test('upcoming, in effect, expired, test and restricted notices differ',()=>{assert.equal(isActive(alert,new Date('2026-12-01')),false);assert.equal(noticePhase(alert,new Date('2026-12-01')),'upcoming');assert.equal(isActive(alert,new Date('2026-12-03T12:00:00Z')),true);assert.equal(isActive(alert,new Date('2026-12-04')),false);assert.equal(isActive({...alert,status:'Test'},new Date('2026-12-03T12:00:00Z')),false);assert.equal(isActive({...alert,scope:'Restricted'},new Date('2026-12-03T12:00:00Z')),false);});
++test('production config fails closed',()=>{assert.throws(()=>load('apps/server/src/config.ts',null,{}, {process:{env:{NODE_ENV:'production'}}}),/not qualified for production/);});
++const {applyOp}=load('apps/server/src/sync.ts',null,{'node:util':require('node:util'),'@gc/domain':{canWrite:role=>role!=='viewer',ItemFields:{partial:()=>({parse:x=>x})},conflictingFields:()=>{throw Error('version guard was skipped');}}});
++const op={type:'patch',opId:'op',itemId:'item',baseVersion:999,fields:{title:'changed'},clientTime:now};
++test('server rejects base version ahead of authoritative item',async()=>{
++  const q=[];const c={query:async(sql,args)=>{q.push(sql); if(sql.includes('from ops'))return {rowCount:0,rows:[]};if(sql.includes('from items'))return {rowCount:1,rows:[{version:2,fields:{},field_versions:{},field_actors:{}}]};if(sql.includes('nextval'))return {rows:[{seq:'3'}]};return {rows:[]};}};
++  const r=await applyOp(c,'w','a','member',op);assert.equal(r.status,'rejected');assert.equal(r.reason,'base version ahead of server');assert.ok(!q.some(s=>s.includes('update items')));
++});
++test('idempotency only returns duplicate for same operation and authorised actor',async()=>{
++  const c={query:async sql=>sql.includes('from ops')?{rowCount:1,rows:[{result:{opId:'op',status:'applied',version:2,seq:3},workspace_id:'w',actor:'a',payload:op}]}:{rows:[]}};
++  assert.equal((await applyOp(c,'w','a','member',op)).status,'duplicate');assert.equal((await applyOp(c,'w','a','member',{...op,fields:{title:'different'}})).status,'rejected');assert.equal((await applyOp(c,'w','b','member',op)).status,'rejected');assert.equal((await applyOp(c,'w','a','viewer',op)).status,'rejected');
++});
+diff --git a/tests/client.test.ts b/tests/client.test.ts
+index e20875b..de45faf 100644
+--- a/tests/client.test.ts
++++ b/tests/client.test.ts
+@@ -5,7 +5,7 @@ import { DOMParser } from "@xmldom/xmldom";
+ import { serve } from "@hono/node-server";
+ import { GreenCoreDB } from "../apps/web/src/local-db.ts";
+ import { createItem, patchItem, deleteItem, undeleteItem, liveItems } from "../apps/web/src/repo.ts";
+-import { PushRequest } from "@gc/domain";
++import { PushRequest, Geometry } from "@gc/domain";
+ import { syncOnce } from "../apps/web/src/sync-client.ts";
+ import { toGeoJSON, fromGeoJSON, toKML, fromKML, toGPX, fromGPX } from "../apps/web/src/io.ts";
+ import type { Item } from "@gc/domain";
+@@ -35,6 +35,14 @@ describe("local schema migration v1 -> v2", () => {
+   });
+ });
+ 
++describe("geometry boundaries", () => {
++  it("rejects an open polygon ring", () => {
++    expect(Geometry.safeParse({ type: "Polygon", coordinates: [[]] }).success).toBe(false);
++    expect(Geometry.safeParse({ type: "Polygon", coordinates: [[[10, 60], [11, 60], [11, 61], [10, 61]]] }).success).toBe(false);
++    expect(Geometry.safeParse({ type: "Polygon", coordinates: [[[10, 60], [11, 60], [11, 61], [10, 60]]] }).success).toBe(true);
++  });
++});
++
+ describe("import/export round trip", () => {
+   const items: Item[] = [
+     { id: crypto.randomUUID(), workspaceId: crypto.randomUUID(), version: 1, deleted: false, createdBy: "u", createdAt: "2026-12-01T10:00:00.000Z", updatedBy: "u", updatedAt: "2026-12-01T10:00:00.000Z",
+diff --git a/tests/fixtures/synthetic_cap_cancel.xml b/tests/fixtures/synthetic_cap_cancel.xml
+index 8128330..0b9c368 100644
+--- a/tests/fixtures/synthetic_cap_cancel.xml
++++ b/tests/fixtures/synthetic_cap_cancel.xml
+@@ -1 +1 @@
+-<?xml version="1.0" encoding="utf-8"?><alert xmlns="urn:oasis:names:tc:emergency:cap:1.2"><identifier>SYN-3</identifier><sender>test@example.invalid</sender><sent>2026-12-01T16:00:00+01:00</sent><status>Test</status><msgType>Cancel</msgType><scope>Public</scope><references>test@example.invalid,SYN-2,2026-12-01T15:00:00+01:00</references><info><language>no</language><category>Met</category><event>Flom</event><severity>Severe</severity><certainty>Likely</certainty><expires>2099-01-01T00:00:00+01:00</expires><headline>Synthetic update</headline><parameter><valueName>awareness_level</valueName><value>3; orange; Severe</value></parameter><area><areaDesc>Test</areaDesc><polygon>59.9,11.0 59.9,11.1 60.0,11.1 60.0,11.0 59.9,11.0</polygon></area></info></alert>
++<?xml version="1.0" encoding="utf-8"?><alert xmlns="urn:oasis:names:tc:emergency:cap:1.2"><identifier>SYN-3</identifier><sender>test@example.invalid</sender><sent>2026-12-01T16:00:00+01:00</sent><status>Test</status><msgType>Cancel</msgType><scope>Public</scope><references>test@example.invalid,SYN-2,2026-12-01T16:00:00+01:00</references><info><language>no</language><category>Met</category><event>Flom</event><severity>Severe</severity><certainty>Likely</certainty><expires>2099-01-01T00:00:00+01:00</expires><headline>Synthetic update</headline><parameter><valueName>awareness_level</valueName><value>3; orange; Severe</value></parameter><area><areaDesc>Test</areaDesc><polygon>59.9,11.0 59.9,11.1 60.0,11.1 60.0,11.0 59.9,11.0</polygon></area></info></alert>
+diff --git a/tests/global-setup.ts b/tests/global-setup.ts
+index 37f1e6e..21e313c 100644
+--- a/tests/global-setup.ts
++++ b/tests/global-setup.ts
+@@ -1,11 +1,27 @@
+-// Recreates the test database from scratch, then applies all migrations.
+-// Requires local superuser access via `sudo -u postgres` (sandbox/dev only).
+-import { execSync } from "node:child_process";
++// Disposable test DB only. No implicit superuser access or production reset.
++import pg from "pg";
+ export default async function setup() {
+-  const psql = (sql: string, db = "postgres") => execSync(`sudo -u postgres psql -q -v ON_ERROR_STOP=1 -d ${db} -c "${sql}"`, { stdio: "pipe" });
+-  psql("drop database if exists greencore_test with (force)");
+-  psql("create database greencore_test owner gc_owner");
+-  psql("create extension postgis", "greencore_test");
++  const raw = process.env.GC_TEST_ADMIN_URL;
++  if (process.env.NODE_ENV === "production" || process.env.GC_ALLOW_TEST_DB_RESET !== "1" || !raw) {
++    throw new Error("Set GC_TEST_ADMIN_URL and GC_ALLOW_TEST_DB_RESET=1 for an isolated test server");
++  }
++  const url = new URL(raw);
++  if (!["postgres:", "postgresql:"].includes(url.protocol) || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) || url.pathname !== "/postgres" || url.search || url.hash || (url.port && url.port !== "5432")) {
++    throw new Error("Test admin URL must target postgres on a dedicated loopback server without URL parameters");
++  }
++  const admin = new pg.Client({ connectionString: raw });
++  await admin.connect();
++  try {
++    await admin.query("drop database if exists greencore_test with (force)");
++    await admin.query("create database greencore_test owner gc_owner");
++  } finally { await admin.end(); }
++  url.pathname = "/greencore_test";
++  const db = new pg.Client({ connectionString: url.toString() });
++  await db.connect();
++  try { await db.query("create extension postgis"); await db.query("create extension pgcrypto"); }
++  finally { await db.end(); }
++  // These fixed local URLs are also used by vitest.config.ts. For the baseline
++  // test server, use exactly the documented disposable roles and port 5432.
+   process.env.GC_APP_DATABASE_URL = "postgres://gc_app:gc_app_dev@localhost:5432/greencore_test";
+   process.env.GC_OWNER_DATABASE_URL = "postgres://gc_owner:gc_owner_dev@localhost:5432/greencore_test";
+   const { migrate } = await import("../apps/server/src/migrate.ts");
+diff --git a/tests/server.test.ts b/tests/server.test.ts
+index 6f677cd..7fd5942 100644
+--- a/tests/server.test.ts
++++ b/tests/server.test.ts
+@@ -111,6 +111,19 @@ describe("two-user collaboration via op log", () => {
+     expect(r.results.map((x: any) => x.status)).toEqual(["applied", "applied"]);
+     expect((await (await bjorn.pull(W)).json()).items.find((i: any) => i.id === itemId).workStatus).toBe("in_progress");
+   });
++  it("rejects a client base version ahead of the server", async () => {
++    const before = (await (await anna.pull(W)).json()).items.find((i: any) => i.id === itemId);
++    const r = await (await anna.push(W, [{ type: "patch", opId: randomUUID(), itemId, baseVersion: before.version + 999, fields: { title: "invalid version" }, clientTime: now() }])).json();
++    expect(r.results[0]).toMatchObject({ status: "rejected", reason: "base version ahead of server" });
++    expect((await (await anna.pull(W)).json()).items.find((i: any) => i.id === itemId)).toEqual(before);
++  });
++  it("binds duplicate operation IDs to the original payload and actor", async () => {
++    const op: Op = { type: "create", opId: randomUUID(), itemId: randomUUID(), fields: newItemFields("note", null), clientTime: now() };
++    expect((await (await anna.push(W, [op])).json()).results[0].status).toBe("applied");
++    expect((await (await anna.push(W, [op])).json()).results[0].status).toBe("duplicate");
++    expect((await (await anna.push(W, [{ ...op, fields: { ...op.fields, title: "changed" } }])).json()).results[0].status).toBe("rejected");
++    expect((await (await bjorn.push(W, [op])).json()).results[0].status).toBe("rejected");
++  });
+   it("viewer cannot write", async () => {
+     const r = await (await dina.push(W, [{ type: "patch", opId: randomUUID(), itemId, baseVersion: 5, fields: { title: "hacked" }, clientTime: now() }])).json();
+     expect(r.results).toHaveLength(1);
+diff --git a/tests/sources.test.ts b/tests/sources.test.ts
+index d3796cc..e23a6ff 100644
+--- a/tests/sources.test.ts
++++ b/tests/sources.test.ts
+@@ -1,6 +1,6 @@
+ import { describe, it, expect } from "vitest";
+ import { readFileSync } from "node:fs";
+-import { parseMetAlerts, parseCap, capPolygonToRing, reconcileNotices, relation, parseDsbShelters, isActive } from "@gc/sources";
++import { parseMetAlerts, parseCap, capPolygonToRing, reconcileNotices, relation, parseDsbShelters, isActive, noticePhase } from "@gc/sources";
+ const fx = (f: string) => readFileSync(new URL(`./fixtures/${f}`, import.meta.url), "utf8");
+ const T = "2026-12-01T18:00:00+01:00";
+ 
+@@ -40,13 +40,28 @@ describe("CAP 1.2 (NVE)", () => {
+     expect(c[1]).toBeGreaterThan(57); expect(c[1]).toBeLessThan(72);
+   });
+   it("applies Update and Cancel via <references>", () => {
+-    const base = { ...parseCap(fx("synthetic_cap_update.xml"), "nve", "2026-12-01T15:00:00+01:00"), providerId: "SYN-1", msgType: "Alert" as const, references: [] };
++    const base = { ...parseCap(fx("synthetic_cap_update.xml"), "nve", "2026-12-01T15:00:00+01:00"), providerId: "SYN-1", sent: "2026-12-01T15:00:00+01:00", msgType: "Alert" as const, references: [], referenceKeys: [] };
+     const upd = parseCap(fx("synthetic_cap_update.xml"), "nve", "2026-12-01T16:00:00+01:00");
+     const can = parseCap(fx("synthetic_cap_cancel.xml"), "nve", "2026-12-01T17:00:00+01:00");
+-    expect([...reconcileNotices([base, upd]).keys()]).toEqual(["SYN-2"]);
++    expect([...reconcileNotices([base, upd]).values()].map(n => n.providerId)).toEqual(["SYN-2"]);
+     expect(reconcileNotices([base, upd, can]).size).toBe(0);
+     expect(isActive(can, new Date())).toBe(false);
+   });
++  it("cancellation is independent of input and retrieval order and does not cross status namespaces", () => {
++    const upd = parseCap(fx("synthetic_cap_update.xml"), "nve", T);
++    const can = parseCap(fx("synthetic_cap_cancel.xml"), "nve", T);
++    expect(reconcileNotices([can, upd]).size).toBe(0);
++    expect(reconcileNotices([upd, can]).size).toBe(0);
++    expect(reconcileNotices([{ ...upd, status: "Actual" }, can]).size).toBe(1);
++  });
++  it("distinguishes temporal state from operational eligibility", () => {
++    const notice = { ...parseCap(fx("synthetic_cap_update.xml"), "nve", T), validFrom: "2026-12-03T00:00:00Z", validTo: "2026-12-04T00:00:00Z" };
++    expect(noticePhase(notice, new Date("2026-12-01T00:00:00Z"))).toBe("upcoming");
++    expect(noticePhase(notice, new Date("2026-12-03T00:00:00Z"))).toBe("in_effect");
++    expect(noticePhase(notice, new Date("2026-12-04T00:00:00Z"))).toBe("expired");
++    expect(isActive(notice, new Date("2026-12-03T12:00:00Z"))).toBe(false);
++    expect(isActive({ ...notice, status: "Actual" }, new Date("2026-12-03T12:00:00Z"))).toBe(true);
++  });
+   it("answers overlap with provider-area wording, not impact", () => {
+     const upd = parseCap(fx("synthetic_cap_update.xml"), "nve", T);
+     const inside = { type: "Polygon" as const, coordinates: [[[11.04, 59.95], [11.06, 59.95], [11.06, 59.96], [11.04, 59.95]]] };

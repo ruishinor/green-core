@@ -1,0 +1,71 @@
+<?xml version='1.0' encoding="UTF-8" ?>
+<wfs:FeatureCollection
+   xmlns:ms="http://mapserver.gis.umn.edu/mapserver"
+   xmlns:gml="http://www.opengis.net/gml/3.2"
+   xmlns:wfs="http://www.opengis.net/wfs/2.0"
+   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+   xsi:schemaLocation="http://mapserver.gis.umn.edu/mapserver https://ogc.dsb.no/wfs.ashx?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=DescribeFeatureType&amp;TYPENAME=layer_340&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B%20version%3D3.2 http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd"
+   timeStamp="2026-12-01T18:43:33" numberMatched="unknown" numberReturned="3"
+   next="https://ogc.dsb.no/wfs.ashx?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;TYPENAMES=layer_340&amp;COUNT=3&amp;STARTINDEX=3">
+      <wfs:boundedBy>
+      	<gml:Envelope srsName="urn:ogc:def:crs:EPSG::32633">
+      		<gml:lowerCorner>242485.000025 6593926.000040</gml:lowerCorner>
+      		<gml:upperCorner>243812.000024 6595282.000042</gml:upperCorner>
+      	</gml:Envelope>
+      </wfs:boundedBy>
+    <wfs:member>
+      <ms:layer_340 gml:id="layer_340.1">
+        <gml:boundedBy>
+        	<gml:Envelope srsName="urn:ogc:def:crs:EPSG::32633">
+        		<gml:lowerCorner>242485.000025 6593926.000040</gml:lowerCorner>
+        		<gml:upperCorner>242485.000025 6593926.000040</gml:upperCorner>
+        	</gml:Envelope>
+        </gml:boundedBy>
+        <ms:msGeometry>
+          <gml:Point gml:id="layer_340.1.1" srsName="urn:ogc:def:crs:EPSG::32633">
+            <gml:pos>242485.000025 6593926.000040</gml:pos>
+          </gml:Point>
+        </ms:msGeometry>
+        <ms:romnr>776</ms:romnr>
+        <ms:plasser>400</ms:plasser>
+        <ms:adresse>Trimv. 09 - Borre Idrettspark (off)</ms:adresse>
+      </ms:layer_340>
+    </wfs:member>
+    <wfs:member>
+      <ms:layer_340 gml:id="layer_340.2">
+        <gml:boundedBy>
+        	<gml:Envelope srsName="urn:ogc:def:crs:EPSG::32633">
+        		<gml:lowerCorner>243812.000024 6595206.000042</gml:lowerCorner>
+        		<gml:upperCorner>243812.000024 6595206.000042</gml:upperCorner>
+        	</gml:Envelope>
+        </gml:boundedBy>
+        <ms:msGeometry>
+          <gml:Point gml:id="layer_340.2.1" srsName="urn:ogc:def:crs:EPSG::32633">
+            <gml:pos>243812.000024 6595206.000042</gml:pos>
+          </gml:Point>
+        </ms:msGeometry>
+        <ms:romnr>777</ms:romnr>
+        <ms:plasser>390</ms:plasser>
+        <ms:adresse>Torget 6</ms:adresse>
+      </ms:layer_340>
+    </wfs:member>
+    <wfs:member>
+      <ms:layer_340 gml:id="layer_340.3">
+        <gml:boundedBy>
+        	<gml:Envelope srsName="urn:ogc:def:crs:EPSG::32633">
+        		<gml:lowerCorner>243543.000024 6595282.000042</gml:lowerCorner>
+        		<gml:upperCorner>243543.000024 6595282.000042</gml:upperCorner>
+        	</gml:Envelope>
+        </gml:boundedBy>
+        <ms:msGeometry>
+          <gml:Point gml:id="layer_340.3.1" srsName="urn:ogc:def:crs:EPSG::32633">
+            <gml:pos>243543.000024 6595282.000042</gml:pos>
+          </gml:Point>
+        </ms:msGeometry>
+        <ms:romnr>785</ms:romnr>
+        <ms:plasser>370</ms:plasser>
+        <ms:adresse>Vestre Braarudgt. 6b - Åsheim</ms:adresse>
+      </ms:layer_340>
+    </wfs:member>
+</wfs:FeatureCollection>
+

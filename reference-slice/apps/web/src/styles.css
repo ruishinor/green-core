@@ -1,0 +1,36 @@
+:root { --bg: #ffffff; --fg: #1b1f23; --muted: #57606a; --line: #d0d7de; --accent: #1f6f43; --danger: #b42318; --radius: 12px;
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fg); }
+* { box-sizing: border-box; } html, body, #root { height: 100%; margin: 0; }
+.app { display: flex; flex-direction: column; height: 100%; }
+.topbar { display: flex; gap: 4px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--bg); min-height: 52px; }
+.ws-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; } .spacer { flex: 1; }
+.status-chip { font-size: 14px; color: var(--muted); border-radius: 999px; padding: 0 12px; white-space: nowrap; }
+.status-chip.offline { color: #7a4100; background: #fff4e5; border-color: #f0b566; font-weight: 600; } .status-chip.warn { border-color: #f0b566; }
+.details { padding: 12px 16px; max-width: 320px; outline: none; } .details p { margin: 0 0 8px; }
+.stage { position: relative; flex: 1; min-height: 0; } .map { position: absolute; inset: 0; }
+button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; cursor: pointer; }
+.react-aria-Button[data-focus-visible] { outline: 3px solid #0969da; outline-offset: 2px; }
+.react-aria-Button[data-disabled] { opacity: .45; cursor: default; }
+.primary { background: var(--accent); color: #fff; border-color: var(--accent); } .danger { color: var(--danger); } .ghost { border-color: transparent; }
+.fab { position: absolute; right: 12px; bottom: 40px; z-index: 2; background: var(--accent); color: #fff; border: 0; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.react-aria-Popover { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+.react-aria-Menu { padding: 4px; outline: none; } .react-aria-MenuItem { padding: 12px 16px; min-height: 44px; border-radius: 8px; cursor: pointer; outline: none; }
+.react-aria-MenuItem[data-focused] { background: #eef2f5; }
+.drawbar, .sheet, .toast { position: absolute; left: 8px; right: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 2px 12px rgba(0,0,0,.18); padding: 12px; }
+.drawbar { top: 8px; } .drawbar p { margin: 0 0 8px; }
+.sheet { bottom: 8px; max-height: 50%; overflow: auto; display: grid; gap: 10px; z-index: 3; padding-top: 0; }
+.sheet-head { position: sticky; top: 0; z-index: 1; background: var(--bg); display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.sheet-kind { flex: 1; text-align: center; color: var(--muted); font-size: 14px; }
+.group-label { flex-basis: 100%; }
+@media (min-width: 900px) { .sheet { left: auto; right: 56px; width: 380px; top: 8px; bottom: auto; max-height: calc(100% - 16px); } .drawbar { right: auto; width: 460px; } }
+.row-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.react-aria-TextField { display: grid; gap: 4px; } .react-aria-Input, .react-aria-TextArea { font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.react-aria-RadioGroup { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .react-aria-RadioGroup > .react-aria-Label { width: 100%; }
+.react-aria-Radio { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; border: 2px solid transparent; border-radius: 10px; padding: 0 8px; cursor: pointer; }
+.react-aria-Radio[data-selected] { border-color: var(--fg); } .react-aria-Radio[data-focus-visible] { outline: 3px solid #0969da; }
+.swatch { width: 28px; height: 28px; border-radius: 50%; display: block; }
+.toast { bottom: 96px; z-index: 4; display: flex; gap: 8px; align-items: center; }
+.list { position: absolute; inset: 0; background: var(--bg); overflow: auto; padding: 8px; z-index: 2; } .list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.row { width: 100%; text-align: left; display: flex; gap: 8px; align-items: center; } .row small { color: var(--muted); margin-left: auto; }
+.dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+.drawbar { z-index: 3; }

@@ -1,0 +1,2 @@
+# Preserve exact offline fixture parts across checkouts.
+test-assets/basemap/*.part-* binary

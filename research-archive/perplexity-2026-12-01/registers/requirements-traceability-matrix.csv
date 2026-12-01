@@ -1,0 +1,39 @@
+req_id,requirement,milestone,slice_status_2026_12_01,work_packages,implementation_in_reference_slice,executed_tests,handbook_volume
+GC-R01,Have a personal workspace that works without an account,M0,Impl+Test (local only),"WP-0.1, WP-1.11",apps/web/src/local-db.ts; repo.ts,e2e/benchmark.spec.ts (reload step),06
+GC-R02,"Create points, lines and areas; annotations (text labels) and routes (ordered lines with waypoints)","M0 (point/line/area), M1 (annotation), M4 (route)",Partial (point/line/area),"WP-0.1, WP-1.6, WP-4.8",apps/web/src/map-core.ts,e2e/benchmark.spec.ts,04
+GC-R03,"Draw with tap/click per vertex while panning/zooming; finish, cancel, undo last vertex",M0,Impl+Test,"WP-0.1, WP-1.1, WP-1.3",apps/web/src/map-core.ts; App.tsx,e2e/benchmark.spec.ts; e2e/perf.spec.ts,"04, 05"
+GC-R04,"Select an item; edit title, note, colour, transparency; move/reshape geometry","M0 (fields), M1 (geometry edit)",Partial (fields),"WP-0.1, WP-1.4",App.tsx; DraftField.tsx; repo.ts (ItemPatch),e2e/benchmark.spec.ts; tests/client.test.ts (rapid partial style patches),"04, 05"
+GC-R05,Delete with undo; recently-deleted list,"M0 (undo toast), M1 (list)",Partial (toast),WP-1.5,repo.ts deleteItem/undeleteItem; App.tsx toast,tests/client.test.ts (F-W13 x2),05
+GC-R06,"Classify items: note, observation, resource, hazard, plan step, task",M1,Design,WP-1.6,packages/domain (kind) — planned extension,,06
+GC-R07,"Record provenance: author, created/updated time, source type (own/relayed/official/imported), verification state","M1 (source, times), M3 (verification)","Partial (times, author)","WP-1.6, WP-3.13",packages/domain (createdBy/updatedAt),,06
+GC-R08,Search my items and Norwegian place names/addresses,"M2 (revised, see note)","Design (APIs verified, Volume 03)",WP-2.10,planned: apps/server/src/search.ts; SearchBox.tsx,,"03, 05"
+GC-R09,See items as Map and as Items list with full parity of essential actions,M0,Impl+Test (list open/edit),WP-0.1,App.tsx list view,e2e/benchmark.spec.ts (accessible alternative),05
+GC-R10,Work fully offline for an area prepared in advance; see what is stored and how large,M1,Partial (one fixed region),"WP-1.2, WP-1.7, WP-1.11, WP-2.6, WP-3.6",apps/web/src/sw.ts; offline-basemap.ts,e2e/benchmark.spec.ts (offline step),07
+GC-R11,"See official MET and NVE warnings as read-only layers with issuer, validity and link","M2 (revised, see note)",Partial (parsers tested; no UI),"WP-2.4, WP-3.1, WP-3.3",packages/sources/src/index.ts,"tests/sources.test.ts (MET, NVE, CAP Update/Cancel)","03, 09"
+GC-R12,"Know whether my items overlap a warning area, worded as ""overlaps provider-defined warning area""","M2 (revised, see note)",Partial (relation function tested),WP-2.4,packages/sources (relation function),tests/sources.test.ts (overlap wording); tests/server.test.ts (Turf vs PostGIS 222 pairs),09
+GC-R13,"Import GeoJSON/KML/GPX; export GeoJSON (lossless), KML/GPX (lossy, with warning)",M1,Impl+Test,"WP-0.1, WP-1.10",apps/web/src/io.ts,tests/client.test.ts (GeoJSON/KML/GPX/foreign GeoJSON),06
+GC-R14,"Print or save a portable brief (PDF/HTML) with ""valid as of"" and attribution",M3,Design,WP-3.10,planned,,"05, 09"
+GC-R15,Create an account only by invitation; sign in; sign out,M2,Impl+Test (server),WP-2.2,apps/server/src/auth.ts,"tests/server.test.ts (uninvited refused, bootstrap owner, invited sign-up)",08
+GC-R16,Create a shared workspace; invite by e-mail with a role; remove members,M2,"Partial (create, invite; no removal)","WP-2.2, WP-2.3",apps/server/src/app.ts,tests/server.test.ts (invited role),08
+GC-R17,Edits sync between devices; offline edits arrive exactly once,M2,Impl+Test,"WP-0.1, WP-2.5",apps/server/src/sync.ts; apps/web/src/sync-client.ts,"tests/server.test.ts (dropped response, 40 writers, cursor); tests/client.test.ts (offline queue, coalescing)","07, 08"
+GC-R18,"Concurrent edits to the same field are shown as a conflict, never silently overwritten","M2 (detect), M3 (resolve UI)",Partial (detect + record),WP-2.5,apps/server/src/sync.ts,"tests/server.test.ts (overlapping edits conflict, stale delete)",08
+GC-R19,"Members cannot read or write workspaces they do not belong to, even through bugs in the API layer",M2,Impl+Test (API + RLS),"WP-0.1, WP-2.3",migrations/001_core.sql (RLS); app.ts,"tests/server.test.ts (non-member 404, RLS raw SQL, viewer cannot write)",10
+GC-R20,"See ""changes since I last looked""",M3,Design,WP-3.9,planned,,08
+GC-R21,"Per-item history (who changed what, when)",M3,Partial (ops log stored; no UI),"WP-2.3, WP-3.9",server ops table (append-only),,06
+GC-R22,"Reference layers: DSB public shelters, Kartverket topographic map (online), address points","M1 (shelter snapshot, Kartverket topo), M2 (address points, live shelter source)",Partial (shelter parser tested),"WP-1.7, WP-1.13, WP-2.4b",packages/sources parseDsbShelters,tests/sources.test.ts (DSB reprojection),"03, 09"
+GC-R23,"Transport and road disruptions (Entur, Statens vegvesen) on the map",M3,Design (Entur verified; Vegvesen needs account),WP-3.12,planned,,"03, 09"
+GC-R24,"Household preparedness: my places, checklist, preparedness friends",M4,Design,WP-4.7,planned,,01 §6
+GC-R25,"Geographic tasks: area → task with status, claim, review",M4,Design,WP-4.1,planned,,08
+GC-R26,Volunteer coordination: join an activity by link/QR as a guest; pause presence,M4,Design,WP-4.2,planned,,08
+GC-R27,"Activity planning with templates (cleanup, search, event, shelter check)",M4,Design,WP-4.4,planned,,08
+GC-R28,"Handover and summaries: brief (what/so what/next), acknowledgement",M4,Design,WP-4.5,planned,,08
+GC-R29,Exercise workspaces clearly separated from real ones,M4,Design,WP-4.6,planned,,08
+GC-R30,"Location readback card (address, decimal degrees, UTM 32/33)",M1,Design,WP-1.12,planned,,04
+GC-R31,"Accessibility: WCAG 2.2 AA target, 44 px targets, screen-reader announcements, keyboard drawing alternative",M0 (targets) → M3 (audit),Partial,"WP-1.8, WP-1.9, WP-3.13","App.tsx (44 px targets, list view); styles.css",e2e/benchmark.spec.ts (keyboard/list path),"05, 10"
+GC-R32,"Public-service disruption items (power, water, mobile coverage) entered by members, with source type",M3,"Design (no open source found, Volume 03 §12)",WP-3.11,planned,,03
+GC-A01,"Native app shell (Capacitor) for background location, push and Bluetooth",M5,Deferred,M5 trigger (Volume 12 §9),,,02 ADR-002
+GC-A02,Location sharing with expiry and one-tap stop,M5,Deferred,M5 trigger (Volume 12 §9),,,10 §4
+GC-A03,Track recording (battery-aware),M5,Deferred,M5 trigger (Volume 12 §9),,,—
+GC-A04,Routing,M5,Deferred (licence notes in OSS register),M5 trigger (Volume 12 §9),,,—
+GC-A05,Mesh radio (Meshtastic) / TAK bridge,M5,Deferred (GPL; native only),M5 trigger (Volume 12 §9),,,—
+GC-A06,"Institutional interoperability (EDXL-SitRep-shaped export, CAP consumption beyond MET/NVE)",M5,Deferred,M5 trigger (Volume 12 §9),,,09

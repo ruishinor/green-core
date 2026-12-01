@@ -1,0 +1,36 @@
+// Local persistence (IndexedDB via Dexie). Every schema change is a new version with an
+// upgrade function; never edit a released version block.
+import Dexie, { type EntityTable } from "dexie";
+import type { Item, Op } from "@gc/domain";
+
+export type SyncState = "local" | "pending" | "synced" | "conflict";
+export type LocalItem = Item & { syncState: SyncState };
+export type OutboxEntry = { opId: string; workspaceId: string; op: Op; createdAt: string; attempts: number; lastError?: string };
+export type MetaEntry = { key: string; value: unknown };
+
+export class GreenCoreDB extends Dexie {
+  items!: EntityTable<LocalItem, "id">;
+  outbox!: EntityTable<OutboxEntry, "opId">;
+  meta!: EntityTable<MetaEntry, "key">;
+  constructor(name = "green-core") {
+    super(name);
+    // v1 (released): no syncState.
+    this.version(1).stores({ items: "id, workspaceId, updatedAt", outbox: "opId, createdAt", meta: "key" });
+    // v2: adds syncState + compound index used by the Items perspective and the sync engine.
+    this.version(2).stores({ items: "id, workspaceId, updatedAt, [workspaceId+syncState]", outbox: "opId, workspaceId, createdAt", meta: "key" })
+      .upgrade(async (tx) => {
+        const pending = new Set((await tx.table("outbox").toArray()).map((o: any) => o.op.itemId));
+        await tx.table("items").toCollection().modify((it: any) => {
+          it.syncState = pending.has(it.id) ? "pending" : it.version > 0 ? "synced" : "local";
+        });
+        await tx.table("outbox").toCollection().modify((o: any) => { o.workspaceId ??= o.op.workspaceId ?? "unknown"; });
+      });
+  }
+}
+
+/** Ask the browser not to evict our data. Returns the decision so the UI can show it honestly. */
+export async function requestPersistence(): Promise<"persisted" | "best-effort" | "unsupported"> {
+  if (!navigator.storage?.persist) return "unsupported";
+  if (await navigator.storage.persisted()) return "persisted";
+  return (await navigator.storage.persist()) ? "persisted" : "best-effort";
+}

@@ -1,0 +1,4 @@
+lillestrom.pmtiles: Protomaps Basemap v4.15.2 extract (build 20261130, bbox 10.98,59.93,11.12,59.99, z0-15),
+produced with `pmtiles extract https://build.protomaps.com/20261130.pmtiles lillestrom.pmtiles --bbox=10.98,59.93,11.12,59.99 --maxzoom=15`.
+Data © OpenStreetMap contributors, ODbL 1.0 (Produced Work). Natural Earth (public domain).
+Display attribution required: "© OpenStreetMap" linking to https://www.openstreetmap.org/copyright
