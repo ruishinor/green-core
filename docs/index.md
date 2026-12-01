@@ -7,6 +7,7 @@ Canonical project knowledge lives in portable Markdown under this directory. Ope
 - [Orientation](00-start-here/README.md)
 - [Product scope](01-product/scope.md)
 - [Research intake](02-research/README.md)
+- [GC-M0-R reference intake](02-research/intake-2026-12-01.md)
 - [Knowledge authority](03-architecture/knowledge-authority.md)
 - [GC-ADR-001: canonical knowledge](04-decisions/GC-ADR-001.md)
 - [Source qualification](05-sources/README.md)
