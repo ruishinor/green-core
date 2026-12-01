@@ -1,11 +1,11 @@
-# Current checkpoint — GC-M0-R
+# Current checkpoint — GC-M1 local integrity
 
-Date: 2026-12-01. Canonical main at intake: a92661626a2bd6491c380e0bb695a500483fb1e3. Controlled research integration candidate on [draft PR #7](https://github.com/ruishinor/green-core/pull/7), not accepted or released.
+Date: 2026-12-01. Last merged implementation revision: 376da79aa231af3a03382e6d2b6f88ca2cb75ce2.
 
-- Research: 14 volumes, reference slice and supporting registers received; selected originals archived separately.
-- Candidate source and lockfile: imported under reference-slice/. Evidence and manifests: research-archive/intake-2026-12-01/. Candidate archive SHA-256 4aec60374ccb3c3fb119f5da6abab337ab05f237100dd1699d258bf87ca1e6bd.
-- Executed: seven isolated probes passed; original negative controls failed; syntax parse only. Offline fixture assembler matched original and rejected corrupt part. See [intake record](../02-research/intake-2026-12-01.md).
-- Pending: full CI reproduction with Node 26, disposable PostgreSQL/PostGIS, typecheck, Vitest, build, Playwright and advisory audit; actual device and licensing qualification. Research decisions are not owner-accepted.
-- No production deployment or real community exposure. Production startup blocked, loopback only.
+- GC-M0-R: [PR #7](https://github.com/ruishinor/green-core/pull/7) merged at a8bdb2b6; exact head d9b63b4 passed [reference intake](https://github.com/ruishinor/green-core/actions/runs/46744095280) and [docs CI](https://github.com/ruishinor/green-core/actions/runs/46744095366). Research reference slice is a development baseline, not a product release or acceptance of all research decisions.
+- GC-M1: [PR #8](https://github.com/ruishinor/green-core/pull/8) merged at 376da79a; exact head fa05d458 passed [reference intake](https://github.com/ruishinor/green-core/actions/runs/46744799066) (7 probes, 41 integration tests, 12 browser tests, build and audit gates) and [docs CI](https://github.com/ruishinor/green-core/actions/runs/46744799070). Original tested base and merged #7 had zero file differences. Repeated local delete is idempotent, with undo regression coverage. Post-merge main CI still to verify.
+- Audit evidence: artifact 15538714340, SHA-256 197709d52e6fdea9ad05b047821b812447b55fbd76b01ff5ebc1357d2aa7e2bb independently matched; production audit 0 findings; full tree 4 moderate package entries, 0 high/critical. Dev-only vite-plugin-pwa -> workbox-build -> glob -> minimatch; three underlying advisories GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4. Do not force downgrade; qualify a compatible correction before external release.
+- Research provenance and archived originals: [intake record](../02-research/intake-2026-12-01.md). Source fixture integrity established; external redistribution/attribution visibility and physical-device behaviour remain to qualify.
+- No public deployment, no real member data. Production server guard remains. Private development baseline only.
 
-Next: retrieve PR #7 validation results, repair failed checks, reconcile candidate decisions against accepted Green Core scope and record the tested revision. Complete remaining local integrity/UX and narrow synthetic collaboration in dependency order. Merge only after appropriate checks and review. Continue independent work if individual dependencies remain blocked.
+Next: verify main workflow and current refs. Qualify durable local drafts/save failures/reload and deletion behaviour, then versioned workspace backup/restore, usable Map–Items–Plan–Brief, synthetic access/replica/collaboration integrity, offline/source and physical-device acceptance. Continue independent bounded work when blocked; do not promote an untested candidate or remove production gates. Reconcile old branding/README PRs against current owner content without silently changing the product identity; see active PRs.
