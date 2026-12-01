@@ -1,12 +1,16 @@
 # Green Core
 
-Independent civilian preparedness, situational awareness, community resilience and geographic coordination.
+<img src="docs/assets/brand/logo.svg" alt="Green Core — connected compass" width="240">
+
+Green Core starts from a simple idea: people are better prepared when they can understand what is happening, organise information and make plans together. It aims to support civilian preparedness, situational awareness and community resilience through practical, map-based tools built around clarity, reliability and responsible information sharing.
 
 **Status:** pre-development; no application, operational capability or deployed service has been validated.
 
 This is a separate greenfield product, initially for a private, closed, non-commercial community. It does not assume the code, architecture or operational authority of existing CoRe implementations. Preserve future transferability without making acquisition the product's purpose.
 
 Start with [the project index](docs/index.md), [product scope](docs/01-product/scope.md) and [engineering instructions](AGENTS.md).
+
+[Visual identity and reusable assets](docs/assets/brand/README.md).
 
 ## Repository map
 
