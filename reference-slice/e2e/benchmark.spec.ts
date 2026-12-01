@@ -78,10 +78,10 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   await expect(sheet.getByRole("button", { name: "Slett" })).toBeInViewport();
   await page.screenshot({ path: `e2e-artifacts/benchmark-${info.project.name}.png` });
 
-  // 6b. Export through the "Mer" menu produces a lossless Green Core GeoJSON file
+  // 6b. Export through the "Mer" menu produces a geographic object exchange file (not a workspace backup)
   const dl = page.waitForEvent("download");
   await page.getByRole("button", { name: "Mer" }).click();
-  await page.getByRole("menuitem", { name: "Eksporter GeoJSON" }).click();
+  await page.getByRole("menuitem", { name: "Eksporter objekter (GeoJSON)", exact: true }).click();
   const file = await (await dl).path();
   const fc = JSON.parse(readFileSync(file, "utf8"));
   expect(fc.features).toHaveLength(1);
