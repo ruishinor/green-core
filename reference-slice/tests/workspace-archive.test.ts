@@ -1,0 +1,102 @@
+import "fake-indexeddb/auto";
+import { describe, expect, it, vi } from "vitest";
+import { GreenCoreDB } from "../apps/web/src/local-db.ts";
+import { createItem, patchItem, deleteItem, undeleteItem } from "../apps/web/src/repo.ts";
+import { PERSONAL_WORKSPACE_ID, exportPersonalArchive, restorePersonalArchive } from "../apps/web/src/workspace-archive.ts";
+
+const point = { type: "Point" as const, coordinates: [11, 60] };
+const db = () => new GreenCoreDB("archive-" + crypto.randomUUID());
+
+async function seed(source: GreenCoreDB) {
+  const a = await createItem(source, PERSONAL_WORKSPACE_ID, "local-user", "point", point);
+  const b = await createItem(source, PERSONAL_WORKSPACE_ID, "local-user", "point", point);
+  const edited = await patchItem(source, a.id, "local-user", { title: "Møtepunkt", note: "Æ ø å", style: { fill: "#1971c2" } });
+  await source.meta.put({ key: "lastStyle", value: edited.style });
+  await deleteItem(source, b.id, "local-user");
+  return { a, b };
+}
+
+describe("local-only personal workspace archive v1", () => {
+  it("restores exact committed identities, tombstones, pending operations and style", async () => {
+    const source = db(), target = db();
+    try {
+      const { b } = await seed(source);
+      await restorePersonalArchive(target, await exportPersonalArchive(source));
+      expect(await target.items.toArray()).toEqual(await source.items.toArray());
+      expect(await target.outbox.toArray()).toEqual(await source.outbox.toArray());
+      expect(await target.meta.toArray()).toEqual(await source.meta.toArray());
+      expect(await undeleteItem(target, b.id)).toBe(true);
+      expect((await target.items.get(b.id))?.deleted).toBe(false);
+    } finally { await source.delete(); await target.delete(); }
+  });
+
+  it("rejects foreign, attempted, duplicate, malformed and inconsistent records before writing", async () => {
+    const source = db(), target = db();
+    try {
+      await seed(source);
+      const text = await exportPersonalArchive(source);
+      const mutations = [
+        (a: any) => { a.format = "unknown@2"; },
+        (a: any) => { a.items[0].workspaceId = crypto.randomUUID(); },
+        (a: any) => { a.items[0].version = 1; },
+        (a: any) => { a.items[0].syncState = "conflict"; },
+        (a: any) => { a.items[0].geometry.coordinates[0] = 999; },
+        (a: any) => { a.items.push(a.items[0]); },
+        (a: any) => { a.outbox[0].attempts = 1; },
+        (a: any) => { a.outbox.push(a.outbox[0]); },
+        (a: any) => { a.outbox[0].op.itemId = crypto.randomUUID(); },
+        (a: any) => { a.outbox.pop(); },
+        (a: any) => { a.items[0].note = "changed without operation"; },
+        (a: any) => { a.meta = [{ key: "cursor", value: 900 }]; },
+      ];
+      for (const mutate of mutations) {
+        const a = JSON.parse(text);
+        mutate(a);
+        await expect(restorePersonalArchive(target, JSON.stringify(a))).rejects.toThrow();
+        expect(await target.items.count()).toBe(0);
+        expect(await target.outbox.count()).toBe(0);
+        expect(await target.meta.count()).toBe(0);
+      }
+    } finally { await source.delete(); await target.delete(); }
+  });
+
+  it("does not overwrite a nonempty destination, even when only metadata is present", async () => {
+    const source = db(), target = db();
+    try {
+      await seed(source);
+      const text = await exportPersonalArchive(source);
+      await target.meta.put({ key: "existing", value: "preserve" });
+      await expect(restorePersonalArchive(target, text)).rejects.toThrow(/empty local database/);
+      expect(await target.meta.toArray()).toEqual([{ key: "existing", value: "preserve" }]);
+      expect(await target.items.count()).toBe(0);
+      expect(await target.outbox.count()).toBe(0);
+    } finally { await source.delete(); await target.delete(); }
+  });
+
+  it("rolls back items if writing pending operations fails", async () => {
+    const source = db(), target = db();
+    try {
+      await seed(source);
+      const text = await exportPersonalArchive(source);
+      const failure = vi.spyOn(target.outbox, "bulkAdd").mockRejectedValueOnce(new Error("synthetic write failure"));
+      try {
+        await expect(restorePersonalArchive(target, text)).rejects.toThrow(/synthetic write failure/);
+      } finally { failure.mockRestore(); }
+      expect(await target.items.count()).toBe(0);
+      expect(await target.outbox.count()).toBe(0);
+      expect(await target.meta.count()).toBe(0);
+    } finally { await source.delete(); await target.delete(); }
+  });
+
+  it("refuses to export mixed workspace or unrecognised metadata", async () => {
+    const source = db();
+    try {
+      await seed(source);
+      await source.meta.put({ key: "cursor:shared", value: 10 });
+      await expect(exportPersonalArchive(source)).rejects.toThrow(/metadata/);
+      await source.meta.delete("cursor:shared");
+      await createItem(source, crypto.randomUUID(), "local-user", "point", point);
+      await expect(exportPersonalArchive(source)).rejects.toThrow(/personal items/);
+    } finally { await source.delete(); }
+  });
+});
