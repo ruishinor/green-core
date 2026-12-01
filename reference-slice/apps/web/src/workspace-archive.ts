@@ -1,0 +1,135 @@
+// Versioned recovery of the current *local-only* personal workspace.
+// Never import shared state, attempted operations, credentials or sync cursors.
+import { Item as ItemSchema, ItemFields, Op as OpSchema, Style as StyleSchema, type Style } from "@gc/domain";
+import type { GreenCoreDB, LocalItem, OutboxEntry } from "./local-db.ts";
+
+export const PERSONAL_WORKSPACE_ID = "00000000-0000-4000-8000-000000000001";
+const ACTOR = "local-user";
+export const PERSONAL_ARCHIVE_FORMAT = "green-core/personal-local@1";
+export const MAX_ARCHIVE_BYTES = 10 * 1024 * 1024;
+const MAX_ITEMS = 5000;
+
+type PersonalArchive = {
+  format: typeof PERSONAL_ARCHIVE_FORMAT;
+  archivedAt: string;
+  items: LocalItem[];
+  outbox: OutboxEntry[];
+  lastStyle: Style | null;
+};
+
+const record = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((v, i) => same(v, b[i]));
+  }
+  if (record(a) && record(b)) {
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length &&
+      keys.every(k => Object.hasOwn(b, k) && same(a[k], b[k]));
+  }
+  return false;
+}
+
+function exact<T>(raw: unknown, parsed: T): T {
+  if (!same(raw, parsed)) throw new Error("Archive contains unexpected or changed fields");
+  return parsed;
+}
+
+function iso(v: unknown): v is string {
+  if (typeof v !== "string") return false;
+  const d = new Date(v);
+  return Number.isFinite(d.getTime()) && d.toISOString() === v;
+}
+
+function parseArchive(text: string): PersonalArchive {
+  if (text.length > MAX_ARCHIVE_BYTES || new TextEncoder().encode(text).length > MAX_ARCHIVE_BYTES)
+    throw new Error("Archive exceeds size limit");
+  const raw: unknown = JSON.parse(text);
+  if (!record(raw) || raw.format !== PERSONAL_ARCHIVE_FORMAT || !iso(raw.archivedAt) ||
+      !Array.isArray(raw.items) || !Array.isArray(raw.outbox) ||
+      raw.items.length > MAX_ITEMS || raw.outbox.length > 2 * MAX_ITEMS)
+    throw new Error("Unsupported or invalid personal archive");
+
+  const items: LocalItem[] = raw.items.map((v: unknown) => {
+    if (!record(v)) throw new Error("Invalid item");
+    const { syncState, ...fields } = v;
+    const item = exact(fields, ItemSchema.parse(fields));
+    if (item.workspaceId !== PERSONAL_WORKSPACE_ID || item.version !== 0 ||
+        item.createdBy !== ACTOR || item.updatedBy !== ACTOR || syncState !== "pending")
+      throw new Error("Only never-synced personal items can be restored");
+    return { ...item, syncState: "pending" };
+  });
+  const byId = new Map(items.map(i => [i.id, i]));
+  if (byId.size !== items.length) throw new Error("Duplicate item identity");
+
+  const outbox: OutboxEntry[] = raw.outbox.map((v: unknown) => {
+    if (!record(v) || v.workspaceId !== PERSONAL_WORKSPACE_ID || v.attempts !== 0 || !iso(v.createdAt))
+      throw new Error("Only unsent personal operations can be restored");
+    const op = exact(v.op, OpSchema.parse(v.op));
+    if (v.opId !== op.opId || !byId.has(op.itemId) || op.type === "patch" ||
+        (op.type === "delete" && op.baseVersion !== 0))
+      throw new Error("Invalid personal operation");
+    return exact(v, { opId: op.opId, workspaceId: PERSONAL_WORKSPACE_ID, op, createdAt: v.createdAt, attempts: 0 });
+  });
+  if (new Set(outbox.map(e => e.opId)).size !== outbox.length)
+    throw new Error("Duplicate operation identity");
+
+  const groups = new Map<string, OutboxEntry[]>();
+  for (const entry of outbox) {
+    const list = groups.get(entry.op.itemId) ?? [];
+    list.push(entry);
+    groups.set(entry.op.itemId, list);
+  }
+  for (const item of items) {
+    const entries = groups.get(item.id) ?? [];
+    const creates = entries.filter(e => e.op.type === "create");
+    const deletes = entries.filter(e => e.op.type === "delete");
+    const create = creates[0];
+    if (creates.length !== 1 || !create || create.op.type !== "create" ||
+        deletes.length !== (item.deleted ? 1 : 0) ||
+        !same(create.op.fields, ItemFields.parse(item)))
+      throw new Error("Personal item and pending operations do not agree");
+  }
+
+  const lastStyle = raw.lastStyle === null ? null : exact(raw.lastStyle, StyleSchema.parse(raw.lastStyle));
+  return exact(raw, { format: PERSONAL_ARCHIVE_FORMAT, archivedAt: raw.archivedAt, items, outbox, lastStyle });
+}
+
+/** Read committed rows and pending operations from one consistent database snapshot. */
+export async function exportPersonalArchive(db: GreenCoreDB): Promise<string> {
+  const snapshot = await db.transaction("r", db.items, db.outbox, db.meta, async () => {
+    if (await db.items.count() > MAX_ITEMS || await db.outbox.count() > 2 * MAX_ITEMS)
+      throw new Error("Personal archive exceeds record limit");
+    const meta = await db.meta.toArray();
+    if (meta.some(m => m.key !== "lastStyle"))
+      throw new Error("Unsupported local metadata; cannot guarantee recovery");
+    return {
+      format: PERSONAL_ARCHIVE_FORMAT,
+      archivedAt: new Date().toISOString(),
+      items: await db.items.toArray(),
+      outbox: await db.outbox.toArray(),
+      lastStyle: meta.length ? meta[0].value : null,
+    };
+  });
+  const text = JSON.stringify(snapshot);
+  parseArchive(text);
+  return text;
+}
+
+/** Validate first, then restore atomically into a completely empty local database.
+ * Never delete, merge or overwrite existing data. A malformed input changes nothing.
+ */
+export async function restorePersonalArchive(db: GreenCoreDB, text: string): Promise<void> {
+  const snapshot = parseArchive(text);
+  await db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+    if (await db.items.count() || await db.outbox.count() || await db.meta.count())
+      throw new Error("Restore requires an empty local database");
+    await db.items.bulkAdd(snapshot.items);
+    await db.outbox.bulkAdd(snapshot.outbox);
+    if (snapshot.lastStyle !== null)
+      await db.meta.add({ key: "lastStyle", value: snapshot.lastStyle });
+  });
+}
