@@ -135,7 +135,8 @@ export function App() {
         {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || taskBusy} onPress={() => { setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
       </nav>
       <main className="stage">
-        <div ref={mapEl} className="map" aria-label="Kart" role="application" />
+        {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
+        <div ref={mapEl} className="map" aria-label="Kart" role="application" inert={view !== "map"} />
         {view === "list" && (
           <section className="list" aria-label={t.list}>
             {items.length === 0 ? <p>{t.empty}</p> : (
