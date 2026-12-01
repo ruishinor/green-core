@@ -74,6 +74,7 @@ agents.md+1
 - `docs/` — canonical Markdown knowledge, optionally opened as an Obsidian vault.
 - `reference-slice/` — research-derived application candidate, isolated from canonical documentation until qualified.
 - `research-archive/` — original research text and intake evidence; not accepted implementation instructions.
+- `docs/assets/brand/` — preserved scalable visual identity candidates (see [brand asset record](docs/assets/brand/README.md)); the owner-selected README image remains unchanged.
 - `src/`, `schemas/`, `fixtures/`, `tests/`, `prototypes/` — future product contracts, synthetic data, executable tests and experiments.
 - `.github/` — workflows and dependency update configuration.
 
@@ -92,7 +93,7 @@ Currently, we are also considering Obsidian for a knowledgebase vault. While our
 
 Run `python tests/check_docs.py` with Python 3 (or `python3 tests/check_docs.py`). This is a documentation baseline check, not an application or security test.
 
-**Status:** GC-M0-R research reference candidate under validation. The original research reported successful tests; independent full application qualification and release acceptance are outstanding. See the [intake record](docs/02-research/intake-2026-12-01.md).
+**Status:** GC-M0-R research reference intake and initial local integrity correction merged. The reference slice passed integrated CI on the reviewed candidates; post-merge verification, physical-device qualification and release acceptance remain outstanding. See the [intake record](docs/02-research/intake-2026-12-01.md).
 
 
 This is a separate greenfield product, initially for a private, closed, non-commercial community. It does not assume the code, architecture or operational authority of existing CoRe implementations. Preserve future transferability without making acquisition the product's purpose.
