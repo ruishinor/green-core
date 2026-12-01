@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger } from "react-aria-components";
-import { DEFAULT_STYLE, type Style } from "@gc/domain";
+import { DEFAULT_STYLE, type Style, type ItemFields } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
 import { createItem, patchItem, deleteItem, undeleteItem, liveItems, type ItemPatch } from "./repo.ts";
@@ -27,7 +27,7 @@ export function App() {
   const [online, setOnline] = useState(navigator.onLine);
   const [persist, setPersist] = useState<string>("unknown");
   const [basemap, setBasemap] = useState<BasemapState>("checking");
-  const [view, setView] = useState<"map" | "list">("map");
+  const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId]);
@@ -67,7 +67,7 @@ export function App() {
     });
   }, [lastStyle, reload]);
 
-  const start = (kind: DrawKind) => { setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
+  const start = (kind: DrawKind) => { setView("map"); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
   // `id` is explicit so a field flushing on unmount writes to the item it was editing.
   const updateById = async (id: string, patch: ItemPatch) => {
     const next = await patchItem(db, id, ACTOR, patch);
@@ -76,6 +76,22 @@ export function App() {
   };
   // Style controls send only the property they change; the repository merges (see repo.ts).
   const update = (patch: ItemPatch) => { if (selected) return updateById(selected.id, patch); };
+  const taskCreation = useRef(false);
+  const [taskBusy, setTaskBusy] = useState(false);
+  const addTask = async () => {
+    if (taskCreation.current) return;
+    taskCreation.current = true; setTaskBusy(true);
+    try {
+      const item = await createItem(db, PERSONAL_WS, ACTOR, "task", null, lastStyle);
+      await reload(); setSelectedId(item.id);
+    } catch { setToast({ text: t.actionFailed }); }
+    finally { taskCreation.current = false; setTaskBusy(false); }
+  };
+  const setTaskStatus = async (status: ItemFields["workStatus"]) => {
+    try { await update({ workStatus: status }); }
+    catch { setToast({ text: t.actionFailed }); }
+  };
+  const tasks = items.filter(i => i.kind === "task");
   const remove = async () => {
     if (!selected) return;
     const snapshot = selected;
@@ -107,7 +123,6 @@ export function App() {
           </Dialog></Popover>
         </DialogTrigger>
         <span className="spacer" />
-        <Button className="ghost" onPress={() => setView(view === "map" ? "list" : "map")}>{view === "map" ? t.list : t.map}</Button>
         <MenuTrigger>
           <Button className="ghost" aria-label={t.more}>{t.more}</Button>
           <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); }}>
@@ -116,6 +131,9 @@ export function App() {
           </Menu></Popover>
         </MenuTrigger>
       </header>
+      <nav className="perspectives" aria-label={t.perspectives}>
+        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || taskBusy} onPress={() => { setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
+      </nav>
       <main className="stage">
         <div ref={mapEl} className="map" aria-label="Kart" role="application" />
         {view === "list" && (
@@ -126,6 +144,24 @@ export function App() {
                   <span className="dot" style={{ background: i.style.fill }} aria-hidden /> {i.title || t.untitled(i.kind)}
                   <small>{i.note.slice(0, 60)}</small></Button></li>))}</ul>)}
           </section>)}
+        {view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
+          <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
+          <Button isDisabled={taskBusy} onPress={addTask}>{t.addTask}</Button>
+          {tasks.length === 0 ? <p>{t.noTasks}</p> : <ul>{tasks.map(i =>
+            <li key={i.id}><Button className="row" onPress={() => setSelectedId(i.id)}>
+              {i.title || t.untitled(i.kind)}<small>{t.workStatuses[i.workStatus]}</small>
+            </Button></li>)}</ul>}
+        </section>}
+        {view === "brief" && <section className="list perspective-panel" aria-label={t.brief}>
+          <h2>{t.brief}</h2><p>{t.briefDisclosure}</p>
+          <p>{t.briefCounts(items.length, tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress").length)}</p>
+          <ul>{items.map(i => <li key={i.id} className="brief-item">
+            <Button className="row" onPress={() => setSelectedId(i.id)}>{i.title || t.untitled(i.kind)}</Button>
+            <p>{t.kindName(i.kind)} · {t.verifications[i.verification]} · {t.sources[i.sourceType]}</p>
+            {i.kind === "task" && <p>{t.workStatuses[i.workStatus]}</p>}
+            {i.note && <p className="brief-note">{i.note}</p>}
+          </li>)}</ul>
+        </section>}
         {drawing && (
           <div className="drawbar" role="region" aria-label="Tegning">
             <p>{drawing === "area" ? t.drawHintArea : drawing === "line" ? t.drawHintLine : t.drawHintPoint} <b>{t.points(points)}</b></p>
@@ -135,7 +171,7 @@ export function App() {
               <Button onPress={() => { core.current?.cancelDrawing(); setDrawing(null); }}>{t.cancel}</Button>
             </div>
           </div>)}
-        {!drawing && (
+        {!drawing && view === "map" && (
           <MenuTrigger>
             <Button className="fab" aria-label={t.add}>＋ {t.add}</Button>
             <Popover placement="top end"><Menu onAction={(k) => start(k as DrawKind)} aria-label={t.add}>
@@ -151,11 +187,14 @@ export function App() {
             </div>
             <DraftField key={`title-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
               onCommit={((id) => (v: string) => updateById(id, { title: v }))(selected.id)} />
-            <RadioGroup className="swatches" aria-label={t.colour} value={selected.style.fill} orientation="horizontal"
+            {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
+              {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
+            </select></label>}
+            {selected.geometry && <RadioGroup className="swatches" aria-label={t.colour} value={selected.style.fill} orientation="horizontal"
               onChange={(fill) => update({ style: { fill, stroke: fill } })}>
               <Label className="group-label">{t.colour}</Label>
               {t.swatches.map(([hex, name]) => <Radio key={hex} value={hex} aria-label={name}><span className="swatch" style={{ background: hex }} /></Radio>)}
-            </RadioGroup>
+            </RadioGroup>}
             {selected.kind === "area" && (
               <RadioGroup className="opacity" aria-label={t.opacity} value={String(selected.style.fillOpacity)} orientation="horizontal"
                 onChange={(v) => update({ style: { fillOpacity: Number(v) } })}>
