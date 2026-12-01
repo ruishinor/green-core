@@ -149,7 +149,7 @@ export function App() {
               <span className="sheet-kind">{t.kindName(selected.kind)}</span>
               <Button className="danger" onPress={remove}>{t.delete}</Button>
             </div>
-            <DraftField key={`title-${selected.id}`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
+            <DraftField key={`title-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
               onCommit={((id) => (v: string) => updateById(id, { title: v }))(selected.id)} />
             <RadioGroup className="swatches" aria-label={t.colour} value={selected.style.fill} orientation="horizontal"
               onChange={(fill) => update({ style: { fill, stroke: fill } })}>
@@ -162,7 +162,7 @@ export function App() {
                 <Label className="group-label">{t.opacity}</Label>
                 {t.opacities.map(([v, name]) => <Radio key={v} value={String(v)}>{name}</Radio>)}
               </RadioGroup>)}
-            <DraftField key={`note-${selected.id}`} label={t.note} value={selected.note} multiline
+            <DraftField key={`note-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
               onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
           </section>)}
         {toast && (
