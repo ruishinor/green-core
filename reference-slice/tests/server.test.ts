@@ -178,6 +178,28 @@ describe("workspace isolation", () => {
     expect((await cato.pull(W)).status).toBe(404);
     expect((await cato.push(W, [{ type: "patch", opId: randomUUID(), itemId, baseVersion: 1, fields: { title: "x" }, clientTime: now() }])).status).toBe(404);
   });
+  it("database: coordinators cannot create owners and viewers cannot insert conflicts", async () => {
+    const c = new pg.Client({ connectionString: process.env.GC_APP_DATABASE_URL });
+    await c.connect();
+    try {
+      const coordinator = new Client("coordinator-rls@example.test");
+      expect((await anna.req(`/api/workspaces/${W}/invitations`, { method: "POST", json: { email: coordinator.email, role: "coordinator" } })).status).toBe(201);
+      expect((await coordinator.signUp()).ok).toBe(true);
+      const users = await c.query('select id, email from "user"');
+      const coordId = users.rows.find(u => u.email === coordinator.email).id;
+      const viewerId = users.rows.find(u => u.email === dina.email).id;
+      await c.query("begin");
+      await c.query("select set_config('app.user_id', $1, true)", [coordId]);
+      await expect(c.query("insert into memberships (workspace_id,user_id,role,added_by) values ($1,$2,'owner',$3)", [W, randomUUID(), coordId])).rejects.toThrow(/row-level security/);
+      await c.query("rollback");
+      await c.query("begin");
+      await c.query("select set_config('app.user_id', $1, true)", [viewerId]);
+      await expect(c.query("insert into conflicts (workspace_id,item_id,op_id,actor,fields,proposed,server_values,server_version) values ($1,$2,$3,$4,array['title'],'{}','{}',1)", [W,itemId,randomUUID(),viewerId])).rejects.toThrow(/row-level security/);
+      await c.query("rollback");
+      // Positive control: the coordinator's intended invitation operation still works.
+      expect((await coordinator.req(`/api/workspaces/${W}/invitations`, { method: "POST", json: { email: "new-member-rls@example.test", role: "member" } })).status).toBe(201);
+    } finally { await c.end(); }
+  });
   it("database: RLS hides other workspaces even with a query that forgets WHERE", async () => {
     const c = new pg.Client({ connectionString: process.env.GC_APP_DATABASE_URL });
     await c.connect();
