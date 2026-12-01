@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+import subprocess
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +43,27 @@ class EngineeringTools(unittest.TestCase):
     def test_unknown_route(self):
         with self.assertRaises(ValueError):
             context.plan("../secret")
+
+    def test_resume_cli_and_archive_boundary(self):
+        result = subprocess.run([sys.executable, str(ROOT / "agents/context.py"), "resume-project"],
+                                cwd=ROOT, capture_output=True, text=True, check=True, timeout=15)
+        plan = json.loads(result.stdout)
+        self.assertEqual(plan["task"], "resume-project")
+        self.assertIn("AGENTS.md", plan["levels"]["0"])
+        self.assertIn("docs/10-roadmap/checkpoint.md", plan["levels"]["1"])
+        self.assertIn("docs/03-architecture/knowledge-authority.md", plan["levels"]["1"])
+        self.assertIn("agents/skills/resume-project/SKILL.md", plan["levels"]["2"])
+        for level in ("0", "1", "2", "3"):
+            self.assertFalse(any(p.startswith("research-archive/") for p in plan["levels"][level]))
+        self.assertIn("Current main and task refs", plan["live_checks"])
+        self.assertIn("no freshness", plan["limits"])
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, timeout=5)
+        if head.returncode == 0:
+            self.assertEqual(plan["local_head"], head.stdout.strip())
+        bad = subprocess.run([sys.executable, str(ROOT / "agents/context.py"), "../secret"],
+                             cwd=ROOT, capture_output=True, text=True, timeout=15)
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertEqual(bad.stdout, "")
 
     def test_manifest_disabled(self):
         manifest = json.loads((ROOT / "agents/environment.json").read_text())
