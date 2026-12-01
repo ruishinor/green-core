@@ -22,6 +22,8 @@ export const nb = {
   exportGeoJSON: "Eksporter objekter (GeoJSON)",
   basemap: { checking: "Sjekker frakoblet kart …", downloading: "Laster ned kart for frakoblet bruk …", ready: "Kart tilgjengelig frakoblet", failed: "Frakoblet kart ble ikke lastet ned", unsupported: "Frakoblet kart støttes ikke i denne nettleseren" } as Record<string, string>,
   retry: "Prøv igjen",
+  draftSaveFailed: (label: string) => `${label}: Kunne ikke lagre. Behold feltet åpent og prøv igjen.`,
+  draftRetry: (label: string) => `Prøv å lagre ${label} igjen`,
   savedLocalShort: "Lokal arbeidsflate", offlineShort: "Frakoblet", basemapMissingShort: "kart mangler",
   statusDetails: "Lagringsstatus", more: "Mer",
   kindName: (k: string) => ({ area: "Område", line: "Linje", point: "Punkt" } as Record<string, string>)[k] ?? k,

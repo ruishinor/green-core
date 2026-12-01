@@ -131,3 +131,33 @@ test("accessible alternative: list perspective reaches and edits items without t
   await page.keyboard.press("End"); await page.keyboard.type(" (sjekket)");
   await expect.poll(async () => (await stored(page))[0]?.title).toMatch(/\(sjekket\)$/);
 });
+
+test("failed local draft write remains visible and can be retried", async ({ page, isMobile }) => {
+  await page.goto("/"); await ready(page);
+  await page.getByRole("button", { name: "Legg til" }).click();
+  await page.getByRole("menuitem", { name: "Punkt" }).click();
+  await tapMap(page, 0.45, 0.45, isMobile);
+  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  await expect(sheet).toBeVisible();
+  await expect.poll(async () => (await stored(page)).length).toBe(1);
+  // One-shot failure on the actual repository transaction; restore the original method
+  // immediately so retry traverses the ordinary IndexedDB transaction.
+  await page.evaluate(() => {
+    const db = (window as any).__gc.db;
+    const original = db.transaction;
+    db.transaction = function () {
+      db.transaction = original;
+      return Promise.reject(new Error("synthetic local write failure"));
+    };
+  });
+  const note = sheet.getByRole("textbox", { name: "Notat" });
+  await note.fill("Ulagret prøve");
+  await expect(sheet.getByRole("alert")).toContainText("Kunne ikke lagre");
+  await expect(note).toHaveValue("Ulagret prøve");
+  expect((await stored(page))[0].note).not.toBe("Ulagret prøve");
+  await sheet.getByRole("button", { name: "Prøv å lagre Notat igjen" }).click();
+  await expect.poll(async () => (await stored(page))[0]?.note).toBe("Ulagret prøve");
+  await expect(sheet.getByRole("alert")).toHaveCount(0);
+  await page.reload(); await ready(page);
+  expect((await stored(page))[0].note).toBe("Ulagret prøve");
+});
