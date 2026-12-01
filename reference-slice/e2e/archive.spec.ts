@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
-test("personal archive interface restores into fresh browser and refuses overwrite", async ({ page, browser }) => {
+test("personal archive interface restores into fresh browser and refuses overwrite", async ({ page, browser, isMobile }) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.getByRole("button", { name: "Legg til" }).click();
   await page.getByRole("menuitem", { name: "Punkt" }).click();
-  const canvas = page.locator(".maplibregl-canvas");
-  await canvas.click({ position: { x: 120, y: 120 } });
+  const box = (await page.locator(".maplibregl-canvas").boundingBox())!;
+  const x = box.x + box.width * 0.45, y = box.y + box.height * 0.45;
+  if (isMobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
   await page.getByRole("textbox", { name: "Tittel" }).fill("Arkivprøve");
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Arkivprøve");
   await page.getByRole("region", { name: "Valgt objekt" }).getByRole("button", { name: "Lukk" }).click();
