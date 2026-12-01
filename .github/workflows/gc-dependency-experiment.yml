@@ -49,12 +49,12 @@ jobs:
       - name: Generate experimental lock without lifecycle scripts
         run: |
           set -o pipefail
-          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("package.json","utf8")); p.overrides={...p.overrides,"glob":{".":"14.0.3","minimatch":"11.0.8"}}; fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n");'
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("package.json","utf8")); p.overrides={...p.overrides,"glob":{".":"14.0.6","minimatch":"11.0.8"}}; fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n");'
           npm update glob minimatch --package-lock-only --ignore-scripts --no-audit --no-fund 2>&1 | tee validation-output/lock-generation.log
           cp package.json validation-output/experimental-package.json
           cp package-lock.json validation-output/experimental-package-lock.json
           node -e 'const p=require("./package-lock.json").packages; for(const [k,v] of Object.entries(p)) if(/(?:^|\/)(glob|minimatch)$/.test(k)) console.log(k,v.version);' | tee validation-output/experimental-versions.txt
-          node -e 'const p=require("./package-lock.json").packages; const g=Object.entries(p).filter(([k])=>k.endsWith("/glob")); if(!g.length || g.some(([,v])=>v.version!=="14.0.3")) throw new Error("Expected glob 14.0.3 was not resolved"); const m=Object.entries(p).filter(([k])=>k.endsWith("/minimatch")); if(!m.some(([,v])=>v.version==="11.0.8") || m.some(([,v])=>Number(v.version.split(".")[0])>=7 && v.version!=="11.0.8")) throw new Error("Expected patched minimatch was not resolved");'
+          node -e 'const p=require("./package-lock.json").packages; const g=Object.entries(p).filter(([k])=>k.endsWith("/glob")); if(!g.length || g.some(([,v])=>v.version!=="14.0.6")) throw new Error("Expected glob 14.0.6 was not resolved"); const m=Object.entries(p).filter(([k])=>k.endsWith("/minimatch")); if(!m.some(([,v])=>v.version==="11.0.8") || m.some(([,v])=>Number(v.version.split(".")[0])>=7 && v.version!=="11.0.8")) throw new Error("Expected patched minimatch was not resolved");'
       - name: Install frozen dependencies without lifecycle scripts
         run: |
           set -o pipefail

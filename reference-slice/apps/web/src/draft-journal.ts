@@ -1,0 +1,29 @@
+// Separate records per editing instance avoid silently overwriting another tab's draft.
+// Local browser persistence only; this is not a shared-workspace or cross-device protocol.
+const PREFIX = "gc-draft-v1:";
+export type JournalEntry = { key: string; value: string; raw: string };
+type Store = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
+const prefix = (scope: string) => PREFIX + scope + ":";
+export function writeDraft(store: Store, scope: string, id: string, value: string): JournalEntry {
+  const key = prefix(scope) + id;
+  const raw = JSON.stringify({ value, revision: crypto.randomUUID() });
+  store.setItem(key, raw);
+  if (store.getItem(key) !== raw) throw new Error("draft acknowledgement failed");
+  return { key, value, raw };
+}
+export function readDrafts(store: Store, scope: string): JournalEntry[] {
+  const entries: JournalEntry[] = [];
+  for (let i = 0; i < store.length; i++) {
+    const key = store.key(i);
+    if (!key?.startsWith(prefix(scope))) continue;
+    const raw = store.getItem(key);
+    if (raw === null) continue;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.value !== "string" || typeof parsed?.revision !== "string") throw new Error("invalid draft journal");
+    entries.push({ key, value: parsed.value, raw });
+  }
+  return entries;
+}
+export function removeMatchingDraft(store: Store, entry: JournalEntry): void {
+  if (store.getItem(entry.key) === entry.raw) store.removeItem(entry.key);
+}
