@@ -34,3 +34,5 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .row { width: 100%; text-align: left; display: flex; gap: 8px; align-items: center; } .row small { color: var(--muted); margin-left: auto; }
 .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
 .drawbar { z-index: 3; }
+
+.archive-dialog { max-width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; color: var(--fg); } .archive-dialog::backdrop { background: #0006; } .archive-dialog label, .archive-dialog input { display: block; max-width: 100%; margin: 12px 0; } .archive-dialog button { margin-bottom: 8px; } .archive-dialog h2 { font-size: 20px; margin-top: 0; }

@@ -6,12 +6,14 @@ import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
 import { createItem, patchItem, deleteItem, undeleteItem, liveItems, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
 import { t } from "./i18n.ts";
+import { ArchiveDialog } from "./ArchiveDialog.tsx";
+import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField } from "./DraftField.tsx";
 import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
 
 const db = new GreenCoreDB();
 const ACTOR = "local-user"; // replaced by the signed-in user id once accounts exist (WP-08)
-const PERSONAL_WS = "00000000-0000-4000-8000-000000000001";
+const PERSONAL_WS = PERSONAL_WORKSPACE_ID;
 const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
 
 export function App() {
@@ -26,6 +28,7 @@ export function App() {
   const [persist, setPersist] = useState<string>("unknown");
   const [basemap, setBasemap] = useState<BasemapState>("checking");
   const [view, setView] = useState<"map" | "list">("map");
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId]);
 
@@ -107,8 +110,9 @@ export function App() {
         <Button className="ghost" onPress={() => setView(view === "map" ? "list" : "map")}>{view === "map" ? t.list : t.map}</Button>
         <MenuTrigger>
           <Button className="ghost" aria-label={t.more}>{t.more}</Button>
-          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); }}>
+          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); }}>
             <MenuItem id="export">{t.exportGeoJSON}</MenuItem>
+            <MenuItem id="archive" isDisabled={!!selected || !!drawing}>{t.archiveTitle}</MenuItem>
           </Menu></Popover>
         </MenuTrigger>
       </header>
@@ -165,6 +169,7 @@ export function App() {
           <div className="toast" role="status">{toast.text}{toast.undo && <Button onPress={toast.undo}>{t.undo}</Button>}
             <Button aria-label={t.close} onPress={() => setToast(null)}>×</Button></div>)}
       </main>
+      {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div>
   );
 }

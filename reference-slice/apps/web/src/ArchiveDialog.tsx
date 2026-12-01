@@ -1,0 +1,47 @@
+import { useEffect, useRef, useState } from "react";
+import type { GreenCoreDB } from "./local-db.ts";
+import { exportPersonalArchive, restorePersonalArchive, MAX_ARCHIVE_BYTES } from "./workspace-archive.ts";
+import { t } from "./i18n.ts";
+
+export function ArchiveDialog({ db, onClose, onRestored }: { db: GreenCoreDB; onClose: () => void; onRestored: () => Promise<void> }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const lock = useRef(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState(false);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  async function run(action: "export" | "restore") {
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setMessage(""); setError(false);
+    try {
+      if (action === "export") {
+        const text = await exportPersonalArchive(db);
+        const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+        const a = document.createElement("a");
+        a.href = url; a.download = "green-core-workspace.json";
+        document.body.append(a);
+        try { a.click(); } finally { a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); }
+        setMessage(t.archiveDownloaded);
+      } else {
+        if (!file || file.size > MAX_ARCHIVE_BYTES) throw new Error("invalid file size");
+        await restorePersonalArchive(db, await file.text());
+        setFile(null);
+        try { await onRestored(); setMessage(t.archiveRestored); }
+        catch { setMessage(t.archiveRestoreRefresh); }
+      }
+    } catch { setError(true); setMessage(t.archiveError); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  return <dialog ref={dialog} className="archive-dialog" aria-labelledby="archive-title"
+    onCancel={e => { e.preventDefault(); if (!lock.current) onClose(); }}>
+    <h2 id="archive-title">{t.archiveTitle}</h2>
+    <p>{t.archiveDisclosure}</p><p>{t.archiveEmptyOnly}</p>
+    <button disabled={busy} onClick={() => void run("export")}>{t.archiveExport}</button>
+    <label>{t.archiveFile}<input type="file" accept=".json,application/json" disabled={busy}
+      onChange={e => { setFile(e.currentTarget.files?.[0] ?? null); setMessage(""); }} /></label>
+    <button disabled={busy || !file} onClick={() => void run("restore")}>{t.archiveRestore}</button>
+    <p role={error ? "alert" : "status"}>{busy ? t.archiveBusy : message}</p>
+    <button disabled={busy} onClick={onClose}>{t.close}</button>
+  </dialog>;
+}
