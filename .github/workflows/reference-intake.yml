@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - 'reference-slice/**'
+      - '.github/workflows/reference-intake.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -89,6 +90,16 @@ jobs:
             npm audit --omit=dev --audit-level=high --json > validation-output/npm-audit.json
           else
             echo 'Audit not executed: dependencies unavailable'
+            exit 1
+          fi
+      - name: Audit complete dependency tree
+        if: ${{ always() }}
+        run: |
+          if test -d node_modules; then
+            npm audit --include=dev --include=optional --include=peer --audit-level=high --json > validation-output/npm-audit-full.json
+            node -e 'const r = require("./validation-output/npm-audit-full.json"); if (r.error || !r.metadata?.vulnerabilities || !r.vulnerabilities) throw new Error("Incomplete dependency audit report"); console.log(JSON.stringify(r.metadata.vulnerabilities))'
+          else
+            echo 'Full-tree audit not executed: dependencies unavailable'
             exit 1
           fi
       - name: Preserve validation evidence
