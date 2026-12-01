@@ -34,3 +34,9 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .row { width: 100%; text-align: left; display: flex; gap: 8px; align-items: center; } .row small { color: var(--muted); margin-left: auto; }
 .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
 .drawbar { z-index: 3; }
+
+.archive-dialog { max-width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; color: var(--fg); } .archive-dialog::backdrop { background: #0006; } .archive-dialog label, .archive-dialog input { display: block; max-width: 100%; margin: 12px 0; } .archive-dialog button { margin-bottom: 8px; } .archive-dialog h2 { font-size: 20px; margin-top: 0; }
+
+.perspectives { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.perspectives button { min-width: 0; padding: 0 4px; } .perspectives button[aria-pressed="true"] { background: var(--accent); color: white; border-color: var(--accent); }
+.perspective-panel { padding: 16px; } .perspective-panel h2 { margin-top: 0; } .brief-item { border-bottom: 1px solid var(--line); padding-bottom: 8px; } .brief-item p { margin: 6px 0; overflow-wrap: anywhere; } .brief-note { white-space: pre-wrap; } .sheet select { display: block; width: 100%; min-height: 44px; font: inherit; }
