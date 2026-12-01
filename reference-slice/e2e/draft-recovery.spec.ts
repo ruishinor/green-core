@@ -1,10 +1,12 @@
 import { test, expect } from "@playwright/test";
-test("failed uncommitted text is recoverable after reload", async ({ page }) => {
+test("failed uncommitted text is recoverable after reload", async ({ page, isMobile }) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.getByRole("button", { name: "Legg til" }).click();
   await page.getByRole("menuitem", { name: "Punkt" }).click();
-  await page.locator(".maplibregl-canvas").click({ position: { x: 120, y: 120 } });
+  const box = (await page.locator(".maplibregl-canvas").boundingBox())!;
+  const x = box.x + box.width * 0.45, y = box.y + box.height * 0.45;
+  if (isMobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   await expect(sheet).toBeVisible();
   await page.evaluate(() => {
