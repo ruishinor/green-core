@@ -19,3 +19,10 @@ Canonical project knowledge lives in portable Markdown under this directory. Ope
 - [Glossary](11-glossary/README.md)
 
 Original research text and selected evidence are preserved under research-archive/ separately from canonical docs; the full original archive and illustrations are retained separately. The initial records summarise agreed direction, not independently verified technical selections.
+
+## Engineering execution
+
+- [Engineering workflows and skill routing](../agents/README.md)
+- [GC-ADR-002: portable execution layer](04-decisions/GC-ADR-002.md)
+- [Upstream asset qualification and research audit](../research/agent-skills-audit.md)
+- [Synthetic relationship graph experiment](../data/graph_memory/README.md)
