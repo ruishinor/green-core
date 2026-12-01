@@ -1,6 +1,6 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
-Observed 2026-12-02 (Norway local date). Verified application-bearing main at time of this record: `c3942f0cb6c850168478e9df9e2ca5fe368cc328`. This is an observed revision, not a claim that this document records its own commit or that remote state has not changed. Reconcile live refs before resuming.
+Observed 2026-12-02 (Norway local date). Verified application-bearing main at time of this record: `da423e3fa16b1ae7c9f41a1b39d2230481084f24`. This is an observed revision, not a claim that this document records its own commit or that remote state has not changed. Reconcile live refs before resuming.
 
 ## Verified landed work
 
@@ -14,15 +14,15 @@ Observed 2026-12-02 (Norway local date). Verified application-bearing main at ti
 | PR | Candidate head | Observed validation / disposition |
 | --- | --- | --- |
 | [12](https://github.com/ruishinor/green-core/pull/12) | 135a5ae0319d8e4c7f5da0dc2f9d683acef836d3 | Merged 778a112e6e34f0c408687bc865c9a6e1cfe45df4; application 46768484853 (46 integration, 18 browser) and post-merge 46769411164 succeeded; docs 46769411170 succeeded. |
-| [13](https://github.com/ruishinor/green-core/pull/13) | 1a0d2af0a2a67b6dacfeccb12bbc5ae798756a72 | Merged ab049c159849925007aaa51b773d2a2fead09cdf; equivalent candidate 46768792509 (47 integration, 21 browser) and final candidate 46769482998 succeeded; post-merge docs 46769799877 succeeded; application 46769800015 pending. |
-| [14](https://github.com/ruishinor/green-core/pull/14) | de2e6e787e4594f1ad6550a56378c367c2143902 | Merged c3942f0cb6c850168478e9df9e2ca5fe368cc328; equivalent candidate 46768810740 (47 integration, 24 browser) and final candidate 46769860562 succeeded; post-merge docs 46769928808 succeeded; application 46769928844 pending. |
-| [15](https://github.com/ruishinor/green-core/pull/15) | 66768992adce9d6b67f83d661ab56cd8dc85c5f3 | Ready; includes merged workspace stack; docs 46769999544 succeeded; application 46769999592 pending. Require integrated application success. |
+| [13](https://github.com/ruishinor/green-core/pull/13) | 1a0d2af0a2a67b6dacfeccb12bbc5ae798756a72 | Merged ab049c159849925007aaa51b773d2a2fead09cdf; equivalent candidate 46768792509 (47 integration, 21 browser) and final candidate 46769482998 succeeded; post-merge docs 46769799877 succeeded; application 46769800015 succeeded. |
+| [14](https://github.com/ruishinor/green-core/pull/14) | de2e6e787e4594f1ad6550a56378c367c2143902 | Merged c3942f0cb6c850168478e9df9e2ca5fe368cc328; equivalent candidate 46768810740 (47 integration, 24 browser) and final candidate 46769860562 succeeded; post-merge docs 46769928808 succeeded; application 46769928844 succeeded. |
+| [15](https://github.com/ruishinor/green-core/pull/15) | 8abc1c3f038aaedaf49d09fbab0a51d5b8cc9427 | Merged a043d35b87b5f7ca2e69535aa0062e7be356f0ec; integrated app 46769999592 passed; subsequent reconciliation changed only engineering docs/test files; fresh docs 46770894404 passed; post-merge docs 46770993725 passed; application 46770993785 pending at observation. |
 | [16](https://github.com/ruishinor/green-core/pull/16) | 8c621679c49e70950bc934d18beac12259a30cbd | Draft experiment only; never merge workflow. Revised run 46768683633 pending; version assertion, installation, probes, typecheck, integration and build steps succeeded; browser and audit qualification outstanding. |
-| [17](https://github.com/ruishinor/green-core/pull/17) | b37e4eac6ef74f38e5ad4906bb6b1b622f39b6ca | Draft temporarily stacked on #15 for combined qualification; docs 46770080091 succeeded; application 46770078871 and 46770079383 pending. Retarget after #15 merge and reconcile current main without rewriting history. |
+| [17](https://github.com/ruishinor/green-core/pull/17) | 399ee17f4e551f45759eb952ecd1fefdda1d8061 | Merged da423e3fa16b1ae7c9f41a1b39d2230481084f24; combined app 46770078871 passed; subsequent reconciliation changed only engineering docs/test files; docs 46771034817 passed; post-merge application 46771099456 and docs 46771099530 pending at observation. |
 
 PRs 12–14 preserved feature patches and ancestry. For 13 and 14, verified identical trees to successful candidates before integration; exact final candidate application runs subsequently passed. Artifact 15552365325 matched SHA-256 `319787f2d07aea686c87829bd614c06fbe1393f418ddd5c21919569b055ff5a9`; actual tested virtual merge, earlier head and merged #14 share Git tree `47899b54f4852ac6125df28c7cde00189f99e0a8`. Four moderate development-tree audit entries remained. Mobile Chromium benchmark image shows a large white region obscuring the map editor; cause unqualified. This is a visual follow-up, not proof of a functional defect or physical-device acceptance. Dedicated Plan/Brief visual acceptance remains open.
 
-PR #20 is the checkpoint/continuation candidate; initial six deterministic tool tests passed in 46769146292. Recheck live refs, merge eligible work through existing protections, and refresh this snapshot when material state changes. No deployment.
+PR #20 merged at 88adef27f650b259cd14bec2b039622d7634444b; initial six deterministic tool tests passed in 46769146292; candidate docs 46770771276 and post-merge docs 46770825005 passed. All five non-experimental app candidates are merged. The only original open candidate is experimental #16; do not merge it. Recheck live refs, merge eligible work through existing protections, and refresh this snapshot when material state changes. No deployment.
 
 ## Dependency experiment
 
