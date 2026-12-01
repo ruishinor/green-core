@@ -20,3 +20,11 @@
 - Record accepted decisions with stable IDs, rationale, alternatives and supersession; preserve original research separately. Never invent evidence or silently treat proposals as accepted.
 - Record source URL, version/date, semantics, licence, permitted uses and verification limits before integrating external sources.
 - Distinguish planned, implemented, tested, accepted, released, blocked and deferred. Checkpoint work with commit/PR, actual checks, limitations and next actionable tasks; reconcile Space after milestones when access permits.
+
+## Task execution and progressive context
+- Use [the engineering skill index](agents/README.md) to select the smallest relevant playbook from ordinary requests; do not require the owner to remember slash commands. Skills are subordinate to these standing rules and accepted project decisions.
+- Load Level 0: standing rules; Level 1: current checkpoint, live refs, open PRs and exact-revision validation; Level 2: relevant requirements, glossary, source records and accepted decisions; Level 3: affected code, tests and artifacts; Level 4: historical research only as needed. These are retrieval priorities, not an inflexible sequence.
+- Use the local, read-only context planner where useful. Inspect live state independently; a generated plan is not proof that its documents were read or are current.
+- For significant ambiguity, resolve what can be resolved from existing evidence before asking the owner. Use the clarification skill only for unresolved material choices. No automatic scaffold or dependency installation.
+- Complete the selected workflow with a revision-bound evidence record: actual checks and outcomes, missing checks, scope/risks, PR disposition and next action. Reconcile after a merge; a green badge alone is not release evidence. Never infer a merge from a request or a research report.
+- Keep AI assistance in development by default. The synthetic graph is a research experiment, not an operational resource inventory, and cannot override canonical documents. Do not load secrets or real operational records into agent context. No autonomous runtime, external model transmission or deployment without a separately qualified environment and explicit release policy.
