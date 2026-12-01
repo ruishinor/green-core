@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "status": "preparation-only",
+  "enabled": false,
+  "provider": null,
+  "model": null,
+  "host": null,
+  "canonical_skills": "agents/skills",
+  "context_command": [
+    "python3",
+    "agents/context.py"
+  ],
+  "working_directory": "repository checkout",
+  "network": "deny-by-default; separately authorize required GitHub and model endpoints",
+  "data": "synthetic and qualified development data only; no real member, operational or secret material",
+  "credentials": "runtime secret store; never committed or printed",
+  "permissions": {
+    "repository_read": true,
+    "write": "task branch only with authorization",
+    "merge": "validated authorized PR only through existing protections",
+    "deploy": false
+  },
+  "sandbox_requirements": [
+    "isolated checkout",
+    "non-root process",
+    "no host home mount",
+    "bounded execution and retention",
+    "redacted logs"
+  ],
+  "activation_requirements": [
+    "select and qualify host/model",
+    "verify sandbox and egress controls",
+    "confirm tool discovery",
+    "test fresh-agent continuation",
+    "approve operational cost and privacy",
+    "document rollback"
+  ]
+}
