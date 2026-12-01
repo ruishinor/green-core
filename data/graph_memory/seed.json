@@ -1,0 +1,50 @@
+{
+  "classification": "synthetic-only",
+  "nodes": [
+    {
+      "id": "demo-hub",
+      "kind": "place",
+      "label": "Fictional community hub"
+    },
+    {
+      "id": "demo-kit",
+      "kind": "equipment",
+      "label": "Fictional supply kit"
+    },
+    {
+      "id": "demo-shelter",
+      "kind": "place",
+      "label": "Fictional exercise shelter"
+    },
+    {
+      "id": "demo-hazard",
+      "kind": "hazard-type",
+      "label": "Exercise flood scenario"
+    },
+    {
+      "id": "demo-team",
+      "kind": "team-type",
+      "label": "Fictional exercise support team"
+    }
+  ],
+  "edges": [
+    {
+      "source": "demo-hub",
+      "target": "demo-kit",
+      "relation": "stores-example",
+      "provenance": "synthetic exercise seed; not verified resource availability"
+    },
+    {
+      "source": "demo-team",
+      "target": "demo-hub",
+      "relation": "assigned-example",
+      "provenance": "synthetic exercise seed; not a real assignment"
+    },
+    {
+      "source": "demo-hazard",
+      "target": "demo-shelter",
+      "relation": "scenario-reference",
+      "provenance": "synthetic exercise seed; not an impact or safety assessment"
+    }
+  ]
+}
