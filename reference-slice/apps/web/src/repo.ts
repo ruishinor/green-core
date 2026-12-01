@@ -63,7 +63,9 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
 export async function deleteItem(db: GreenCoreDB, id: string, actor: string): Promise<void> {
   await db.transaction("rw", db.items, db.outbox, async () => {
     const cur = await db.items.get(id);
-    if (!cur) return;
+    // The tombstone and its delete operation were written atomically. Repeated
+    // deletion must not enqueue another operation or make undo incomplete.
+    if (!cur || cur.deleted) return;
     const now = iso();
     const op: Op = { type: "delete", opId: uuid(), itemId: id, baseVersion: cur.version, clientTime: now };
     await db.outbox.add({ opId: op.opId, workspaceId: cur.workspaceId, op, createdAt: now, attempts: 0 });
