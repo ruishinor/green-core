@@ -61,7 +61,9 @@ jobs:
       - name: Component regression probes
         run: |
           set -o pipefail
-          node --test scripts/intake-probes.cjs 2>&1 | tee validation-output/probes.log
+          # The probe harness uses the legacy TypeScript JS compiler API, not the app's TS 7 compiler.
+          npm install --prefix "$RUNNER_TEMP/gc-probe-tools" --no-save --ignore-scripts --no-audit --no-fund typescript@5.8.3
+          GC_TYPESCRIPT_PATH="$RUNNER_TEMP/gc-probe-tools/node_modules/typescript" node --test scripts/intake-probes.cjs 2>&1 | tee validation-output/probes.log
       - name: Typecheck
         run: |
           set -o pipefail
