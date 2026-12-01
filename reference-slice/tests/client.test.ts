@@ -171,10 +171,10 @@ describe("style edits (regression for EXP-01 lost update)", () => {
 });
 
 describe("F-W13: undo after delete must not poison the outbox", () => {
-  const fields = { kind: "area", title: "A", note: "", geometry: { type: "Point", coordinates: [11, 60] }, style: { fill: "#2f8f5b", fillOpacity: 0.35, stroke: "#2f8f5b", strokeWidth: 2 }, verification: "unverified", status: "active" } as any;
+  const geometry = { type: "Point" as const, coordinates: [11, 60] };
   it("unsent delete + undo leaves no ops and a valid outbox; empty patch is a no-op", async () => {
     const db = new GreenCoreDB("fw13-" + Math.random());
-    const it0 = await createItem(db, "ws1", "u1", fields);
+    const it0 = await createItem(db, "ws1", "u1", "point", geometry);
     await db.outbox.clear(); await db.items.update(it0.id, { version: 1, syncState: "synced" });
     await deleteItem(db, it0.id, "u1");
     expect(await undeleteItem(db, it0.id)).toBe(true);
@@ -186,7 +186,7 @@ describe("F-W13: undo after delete must not poison the outbox", () => {
   });
   it("after the delete was sent, undo is refused and the outbox stays schema-valid", async () => {
     const db = new GreenCoreDB("fw13b-" + Math.random());
-    const it0 = await createItem(db, "ws1", "u1", fields);
+    const it0 = await createItem(db, "ws1", "u1", "point", geometry);
     await db.outbox.clear(); await db.items.update(it0.id, { version: 1, syncState: "synced" });
     await deleteItem(db, it0.id, "u1");
     const [e] = await db.outbox.toArray(); await db.outbox.put({ ...e, attempts: 1 });
