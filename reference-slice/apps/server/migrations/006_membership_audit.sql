@@ -32,8 +32,8 @@ begin
       values (OLD.workspace_id, OLD.user_id, public.gc_current_user(), 'removed', OLD.role);
   end if;
   return null;
-end
-$$;
+end;
+$;
 revoke all on function gc_record_membership_audit() from public;
 create trigger membership_audit_change after insert or update or delete on memberships
 for each row execute function gc_record_membership_audit();
