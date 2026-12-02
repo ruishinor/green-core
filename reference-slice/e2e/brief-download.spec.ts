@@ -14,7 +14,19 @@ test("brief downloads committed text locally", async ({ page }) => {
   await editor.getByRole("button", { name: "Lukk", exact: true }).click();
   await nav.getByRole("button", { name: "Oversikt", exact: true }).click();
   const brief = page.getByRole("region", { name: "Oversikt" });
-  await expect(brief.getByText(/Filene inneholder lagrede notater/)).toBeVisible();
+  const title = brief.getByRole("button", { name: "Kontroller møteplass", exact: true });
+  const warning = brief.getByText(/Filene inneholder lagrede notater/);
+  await expect(title).toBeVisible();
+  await expect(warning).toBeVisible();
+  expect(await title.evaluate((el) => {
+    const warning = document.querySelector(".overview-export");
+    return !!warning && !!(el.compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING);
+  })).toBe(true);
+  const missing = brief.getByText("Observert: Ikke registrert", { exact: true });
+  await expect(missing).not.toBeVisible();
+  await brief.getByText("Notat og detaljer", { exact: true }).click();
+  await expect(missing).toBeVisible();
+  await expect(brief.getByText("Gyldig til: Ikke registrert", { exact: true })).toBeVisible();
   const download = page.waitForEvent("download");
   await brief.getByRole("button", { name: "Last ned oversikt (tekst)" }).click();
   const file = await download;
