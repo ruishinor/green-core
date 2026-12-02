@@ -24,6 +24,12 @@ export function App() {
   const core = useRef<MapCore | null>(null);
   const [items, setItems] = useState<LocalItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [preview, setPreview] = useState(false);
+  const [search, setSearch] = useState("");
+  const [kindFilter, setKindFilter] = useState<"all" | ItemFields["kind"]>("all");
+  const [outsideCoverage, setOutsideCoverage] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const sourcesDialog = useRef<HTMLDialogElement>(null);
   const [drawing, setDrawing] = useState<DrawKind | null>(null);
   const [points, setPoints] = useState(0);
   const [pendingDrawings, setPendingDrawings] = useState<PendingDrawing[]>([]);
@@ -49,7 +55,15 @@ export function App() {
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId]);
 
+  const visibleItems = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase("nb");
+    return items.filter(i => (kindFilter === "all" || i.kind === kindFilter) &&
+      (!query || [i.title, i.note, t.kindName(i.kind)].some(v => v.toLocaleLowerCase("nb").includes(query))));
+  }, [items, search, kindFilter]);
   const reload = useCallback(async () => setItems(await liveItems(db, PERSONAL_WS)), []);
+  useEffect(() => {
+    if (sourcesOpen && sourcesDialog.current && !sourcesDialog.current.open) sourcesDialog.current.showModal();
+  }, [sourcesOpen]);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -132,6 +146,7 @@ export function App() {
       // The returned item is committed; a separate read failure must not cause
       // retrying the create and producing a duplicate.
       setItems(xs => item.deleted ? xs.filter(x => x.id !== item.id) : [...xs.filter(x => x.id !== item.id), item]);
+      setPreview(false);
       setSelectedId(item.deleted ? null : item.id);
       try { if (pending.journal) clearDrawing(localStorage, pending); } catch { setDrawingJournalFailed(true); }
       setPendingDrawings(xs => xs.filter(x => x.id !== pending.id));
@@ -145,7 +160,8 @@ export function App() {
 
   useEffect(() => {
     const c = core.current; if (!c) return;
-    c.on("select", (id) => setSelectedId(id));
+    c.on("select", (id) => { setPreview(!!id); setSelectedId(id); });
+    c.on("outsideCoverage", setOutsideCoverage);
     c.on("drawingProgress", setPoints);
     c.on("drawn", (kind, geometry) => {
       let pending: PendingDrawing = { id: crypto.randomUUID(), kind, geometry, style: lastStyle };
@@ -157,7 +173,7 @@ export function App() {
     });
   }, [lastStyle, saveDrawing]);
 
-  const start = (kind: DrawKind) => { setView("map"); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
+  const start = (kind: DrawKind) => { setView("map"); setPreview(false); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
   // `id` is explicit so a field flushing on unmount writes to the item it was editing.
   const updateById = async (id: string, patch: ItemPatch) => {
     const next = await patchItem(db, id, ACTOR, patch);
@@ -207,6 +223,7 @@ export function App() {
       const item = await createItem(db, PERSONAL_WS, ACTOR, "task", null, lastStyle);
       // The transaction result is the acknowledgement, not a second read.
       setItems(xs => [...xs.filter(x => x.id !== item.id), item]);
+      setPreview(false);
       setSelectedId(item.id);
     } catch { setToast({ text: t.actionFailed }); }
     finally { taskCreation.current = false; setTaskBusy(false); }
@@ -268,13 +285,14 @@ export function App() {
         <DialogTrigger>
           <Button className={`status-chip ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`} aria-label={t.statusDetails}>
             <span role="status" aria-live="polite" data-basemap={basemap}>
-              {online ? t.savedLocalShort : t.offlineShort}{basemap === "failed" ? ` · ${t.basemapMissingShort}` : ""}{updateWaiting ? ` · ${t.updateWaitingShort}` : ""}
+              {online ? t.savedLocalShort : t.offlineShort}{basemap === "failed" ? ` · ${t.basemapMissingShort}` : ""}{view === "map" && outsideCoverage ? ` · ${t.outsideCoverage}` : ""}{updateWaiting ? ` · ${t.updateWaitingShort}` : ""}
             </span>
           </Button>
           <Popover placement="bottom start"><Dialog className="details" aria-label={t.statusDetails}>
             <p>{online ? t.savedLocal : t.offline}</p>
             {(persist === "best-effort" || persist === "unsupported") && <p>{t.storageBestEffort}</p>}
             <p>{t.basemap[basemap]}</p>
+            <p>{t.coverage}</p>
             {updateWaiting && <p>{t.updateWaiting}</p>}
             {drawingJournalFailed && <p role="status">{t.drawingJournalFailed}</p>}
             {basemap === "failed" && online && <Button onPress={() => ensureOfflineBasemap(BASEMAP_URL, setBasemap)}>{t.retry}</Button>}
@@ -283,14 +301,15 @@ export function App() {
         <span className="spacer" />
         <MenuTrigger>
           <Button className="ghost" aria-label={t.more}>{t.more}</Button>
-          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); }}>
+          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "sources") setSourcesOpen(true); }}>
             <MenuItem id="export" isDisabled={workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
+            <MenuItem id="sources">{t.officialSources}</MenuItem>
             <MenuItem id="archive" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
           </Menu></Popover>
         </MenuTrigger>
       </header>
       <nav className="perspectives" aria-label={t.perspectives}>
-        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || taskBusy} onPress={() => { setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
+        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || taskBusy} onPress={() => { setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
       </nav>
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
@@ -315,16 +334,25 @@ export function App() {
                 <Button onPress={() => setView("plan")}>{t.goToPlan}</Button>
               </div>
             </div> : (
-              <ul>{items.map((i) => (
-                <li key={i.id}><Button className="row" onPress={() => setSelectedId(i.id)}>
+              <>
+              <div className="item-filters">
+                <label>{t.searchItems}<input type="search" value={search} onChange={e => setSearch(e.target.value)}/></label>
+                <label>{t.filterKind}<select value={kindFilter} onChange={e => setKindFilter(e.target.value as typeof kindFilter)}>
+                  <option value="all">{t.allKinds}</option>
+                  {(["area", "line", "point", "task", "note", "resource"] as const).map(kind => <option key={kind} value={kind}>{t.kindName(kind)}</option>)}
+                </select></label>
+              </div>
+              {visibleItems.length === 0 ? <p role="status">{t.noMatches}</p> : null}
+              <ul>{visibleItems.map((i) => (
+                <li key={i.id}><Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}>
                   <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span></span>
-                  <small>{i.note.slice(0, 60)}</small></Button></li>))}</ul>)}
+                  <small>{i.kind === "task" ? t.workStatuses[i.workStatus] : i.note.slice(0, 60)}</small></Button></li>))}</ul></>)}
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
           <Button isDisabled={taskBusy} onPress={addTask}>{t.addTask}</Button>
           {tasks.length === 0 ? <p>{t.noTasks}</p> : <ul>{tasks.map(i =>
-            <li key={i.id} className="task-row"><Button className="row" onPress={() => setSelectedId(i.id)}>
+            <li key={i.id} className="task-row"><Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}>
               <KindIcon kind="task"/><span className="row-title">{i.title || t.untitled(i.kind)}</span>
             </Button>
             <select className="quick-status" aria-label={t.statusFor(i.title || t.untitled(i.kind))}
@@ -337,7 +365,7 @@ export function App() {
           <h2>{t.brief}</h2><p>{t.briefDisclosure}</p>
           <p>{t.briefCounts(items.length, tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress").length)}</p>
           <ul>{items.map(i => <li key={i.id} className="brief-item">
-            <Button className="row" onPress={() => setSelectedId(i.id)}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
+            <Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
             <p>{t.kindName(i.kind)} · {t.verifications[i.verification]} · {t.sources[i.sourceType]}</p>
             {i.kind === "task" && <p>{t.workStatuses[i.workStatus]}</p>}
             {i.note && <details><summary>{t.note}</summary><p className="brief-note">{i.note}</p></details>}
@@ -345,10 +373,10 @@ export function App() {
         </section>}
         {drawing && (
           <div className="drawbar" role="region" aria-label="Tegning">
-            <p>{drawing === "area" ? t.drawHintArea : drawing === "line" ? t.drawHintLine : t.drawHintPoint} <b>{t.points(points)}</b></p>
+            <p>{drawing === "area" ? t.drawHintArea : drawing === "line" ? t.drawHintLine : drawing === "task" ? t.drawHintTask : t.drawHintPoint} <b>{t.points(points)}</b></p>
             <div className="row-buttons">
-              {drawing !== "point" && <Button onPress={() => core.current?.undoPoint()} isDisabled={points === 0}>{t.undoPoint}</Button>}
-              {drawing !== "point" && <Button className="primary" onPress={() => core.current?.finishDrawing()} isDisabled={points < (drawing === "area" ? 3 : 2)}>{t.finish}</Button>}
+              {drawing !== "point" && drawing !== "task" && <Button onPress={() => core.current?.undoPoint()} isDisabled={points === 0}>{t.undoPoint}</Button>}
+              {drawing !== "point" && drawing !== "task" && <Button className="primary" onPress={() => core.current?.finishDrawing()} isDisabled={points < (drawing === "area" ? 3 : 2)}>{t.finish}</Button>}
               <Button onPress={() => { core.current?.cancelDrawing(); setDrawing(null); }}>{t.cancel}</Button>
             </div>
           </div>)}
@@ -370,10 +398,26 @@ export function App() {
           <MenuTrigger>
             <Button className="fab" aria-label={t.add}>＋ {t.add}</Button>
             <Popover placement="top end"><Menu onAction={(k) => start(k as DrawKind)} aria-label={t.add}>
-              <MenuItem id="area"><KindIcon kind="area"/>{t.area}</MenuItem><MenuItem id="line"><KindIcon kind="line"/>{t.line}</MenuItem><MenuItem id="point"><KindIcon kind="point"/>{t.point}</MenuItem>
+              <MenuItem id="area"><KindIcon kind="area"/>{t.area}</MenuItem><MenuItem id="line"><KindIcon kind="line"/>{t.line}</MenuItem><MenuItem id="point"><KindIcon kind="point"/>{t.point}</MenuItem><MenuItem id="task"><KindIcon kind="task"/>{t.taskOnMap}</MenuItem>
             </Menu></Popover>
           </MenuTrigger>)}
-        {selected && !drawing && (
+        {selected && !drawing && preview && view === "map" && (
+          <section className="sheet map-card" role="region" aria-label={t.itemInfo}>
+            <div className="sheet-head">
+              <KindIcon kind={selected.kind}/><strong className="row-title">{selected.title || t.untitled(selected.kind)}</strong>
+              <Button className="primary" onPress={() => setPreview(false)}>{t.edit}</Button>
+              <Button onPress={() => { setPreview(false); setSelectedId(null); }}>{t.close}</Button>
+            </div>
+            <div className="sheet-body">
+              <div className="row-kind">{t.kindName(selected.kind)} · {t.sources[selected.sourceType]} · {t.verifications[selected.verification]}</div>
+              {selected.note && <p className="card-note">{selected.note.slice(0, 240)}{selected.note.length > 240 ? "…" : ""}</p>}
+              {selected.kind === "task" && <label>{t.workStatus}<select className="quick-status" value={selected.workStatus} disabled={statusBusy.includes(selected.id)}
+                onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"], selected.id)}>
+                {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
+              </select></label>}
+            </div>
+          </section>)}
+        {selected && !drawing && !preview && (
           <section className="sheet" role="region" aria-label={t.selected}>
             <div className="sheet-head">
               <Button onPress={() => setSelectedId(null)}>{t.close}</Button>
@@ -382,6 +426,11 @@ export function App() {
               <Button className="danger" isDisabled={deleting} onPress={remove}>{t.delete}</Button>
             </div>
             <div className="sheet-body">
+            {view !== "map" && mapState === "ready" && selected.geometry && <Button onPress={() => {
+              if (!selected.geometry) return;
+              core.current?.focusGeometry(selected.geometry);
+              setView("map"); setPreview(true);
+            }}>{t.showOnMap}</Button>}
             <DraftField saveRef={titleSave} key={`title-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
               onCommit={((id) => (v: string) => updateById(id, { title: v }))(selected.id)} />
             {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} disabled={statusBusy.includes(selected.id)} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
@@ -415,6 +464,14 @@ export function App() {
       <footer className="map-attribution" aria-label={t.mapAttribution}>
         {t.mapAttribution}: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>
       </footer>
+      {sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
+        onClose={() => setSourcesOpen(false)}>
+        <h2 id="official-source-title">{t.officialSources}</h2>
+        <p>{t.sourcesNotFetched}</p>
+        <a href="https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler" target="_blank" rel="noopener noreferrer">{t.metSource}</a>
+        <a href="https://www.varsom.no/flom-og-jordskred/varsling/" target="_blank" rel="noopener noreferrer">{t.nveSource}</a>
+        <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
+      </dialog>}
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div>
   );

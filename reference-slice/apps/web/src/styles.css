@@ -81,3 +81,11 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .task-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: stretch; }
 .quick-status { min-height: 44px; max-width: 116px; min-width: 0; font: inherit; font-size: 14px; color: var(--fg); background: var(--bg); border: 1px solid #6e7781; border-radius: 10px; padding: 4px; }
 .quick-status:focus-visible { outline: 3px solid #0969da; outline-offset: 2px; }
+
+.item-filters { display: grid; grid-template-columns: minmax(0,1fr) minmax(90px, 30%); gap: 6px; margin-bottom: 8px; }
+.item-filters label { display: grid; gap: 4px; font-size: 14px; min-width: 0; }
+.item-filters input, .item-filters select { width: 100%; min-width: 0; min-height: 44px; padding: 6px; border: 1px solid #6e7781; border-radius: 8px; font: inherit; color: var(--fg); background: var(--bg); }
+.map-card { max-height: 45%; }
+.card-note { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.map-card .sheet-head strong { font-size: 14px; }
+.source-directory a { display: flex; min-height: 44px; align-items: center; color: #174d87; }

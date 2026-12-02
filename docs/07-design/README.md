@@ -66,3 +66,29 @@ unrelated geometry. A contextual map card, geographic task association,
 settings/FAQ, complete language selection and validated light/dark theme
 are further additive requirements in the recording audit, not replaced
 by this slice.
+
+Line drawing progress uses the pinned Terra Draw 1.40.0 line geometry snapshot
+(minus its one provisional trailing coordinate; insertion is disabled), not
+the polygon-only committedCoordinateCount property. See the upstream
+[versioned line implementation](https://github.com/JamesLMilner/terra-draw/blob/terra-draw%401.40.0/packages/terra-draw/src/modes/linestring/linestring.mode.ts).
+The original [first-tap regression](https://github.com/ruishinor/green-core/actions/runs/46853639547)
+failed at two line vertices across all three browser profiles. The previous
+fallback remained at one, disabling Finish; repeated taps were not a valid
+workaround. Independently test point capture, and line count, undo, Finish
+and the exact stored coordinates. The owner's physical-device symptom still
+requires device verification; no claim about every missed tap or latency.
+
+Local map tasks use the ordinary point drawing mode but keep task identity,
+plan provenance, status and stable completed-drawing journal. No schema
+migration or automatic location lookup. The task's geographic location is
+an independent authored point, not a relationship to another item or a route.
+Ordinary selection of an existing map object opens a compact non-modal card;
+newly created objects still open the editor. Only task objects have task
+status. List supports local title/note/kind search and kind filtering; a
+geographic editor can explicitly show its geometry on Map. The task glyph
+is generated from original local primitives, not a reused symbol library.
+The local fixture's recorded coverage and acquisition date are disclosed;
+centre outside the recorded extraction bounds is not a surveyed absence of
+all tiles. Manual official-source links in More do not retrieve or display
+warnings, send authored coordinates or imply that no reports exist. Live
+provider ingestion remains behind GC-SRC-002/003 qualification gates.

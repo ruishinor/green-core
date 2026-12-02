@@ -14,8 +14,8 @@ import { TerraDraw, TerraDrawPolygonMode, TerraDrawLineStringMode, TerraDrawPoin
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { Geometry, Item, Style } from "@gc/domain";
 
-export type DrawKind = "area" | "line" | "point";
-const MODE: Record<DrawKind, string> = { area: "polygon", line: "linestring", point: "point" };
+export type DrawKind = "area" | "line" | "point" | "task";
+const MODE: Record<DrawKind, string> = { area: "polygon", line: "linestring", point: "point", task: "point" };
 
 let protocolRegistered = false;
 export function basemapStyle(pmtilesUrl: string): StyleSpecification {
@@ -33,6 +33,7 @@ export interface MapCoreEvents {
   drawn: (kind: DrawKind, geometry: Geometry) => void;
   select: (id: string | null) => void;
   drawingProgress: (committedPoints: number) => void;
+  outsideCoverage: (outside: boolean) => void;
 }
 
 export class MapCore {
@@ -46,6 +47,11 @@ export class MapCore {
   constructor(container: HTMLElement, opts: { pmtilesUrl: string; center: [number, number]; zoom: number }) {
     this.map = new MlMap({ container, style: basemapStyle(opts.pmtilesUrl), center: opts.center, zoom: opts.zoom, maxZoom: 18, attributionControl: false });
     this.map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    // Recorded reference-fixture extraction bounds, not a surveyed coverage polygon.
+    this.map.on("moveend", () => {
+      const c = this.map.getCenter();
+      this.handlers.outsideCoverage?.(c.lng < 10.98 || c.lng > 11.12 || c.lat < 59.93 || c.lat > 59.99);
+    });
     this.ready = new Promise((resolve, reject) => this.map.once("load", () => {
       try { this.setupLayers(); this.setupDraw(); resolve(); }
       catch (error) { reject(error); }
@@ -62,7 +68,20 @@ export class MapCore {
     m.addLayer({ id: "gc-outline", type: "line", source: "gc-items", filter: ["!=", ["geometry-type"], "Point"],
       paint: { "line-color": ["get", "stroke"], "line-width": ["case", ["boolean", ["feature-state", "selected"], false], ["+", ["get", "strokeWidth"], 3], ["get", "strokeWidth"]] } });
     m.addLayer({ id: "gc-point", type: "circle", source: "gc-items", filter: ["==", ["geometry-type"], "Point"],
-      paint: { "circle-color": ["get", "fill"], "circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], 11, 8], "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } });
+      paint: { "circle-color": ["get", "fill"], "circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], ["case", ["==", ["get", "kind"], "task"], 15, 11], ["==", ["get", "kind"], "task"], 12, 8], "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } });
+    // A task carries a distinct square/check glyph over the user's coloured point.
+    // Generate the tiny original icon locally; no fonts or external assets.
+    const icon = document.createElement("canvas");
+    icon.width = icon.height = 32;
+    const ctx = icon.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "#fff"; ctx.fillRect(3, 3, 26, 26);
+      ctx.strokeStyle = "#1b1f23"; ctx.lineWidth = 3; ctx.strokeRect(3, 3, 26, 26);
+      ctx.beginPath(); ctx.moveTo(8, 16); ctx.lineTo(13, 21); ctx.lineTo(24, 10); ctx.stroke();
+      m.addImage("gc-task-mark", ctx.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
+      m.addLayer({ id: "gc-task-markers", type: "symbol", source: "gc-items", filter: ["all", ["==", ["geometry-type"], "Point"], ["==", ["get", "kind"], "task"]],
+        layout: { "icon-image": "gc-task-mark", "icon-allow-overlap": true, "icon-ignore-placement": true } });
+    }
     for (const id of ["gc-fill", "gc-outline", "gc-point"]) {
       m.on("click", id, (e) => { if (!this.drawing && e.features?.[0]) { this.handlers.select?.(String(e.features[0].id)); e.preventDefault(); } });
       m.on("mouseenter", id, () => { if (!this.drawing) m.getCanvas().style.cursor = "pointer"; });
@@ -90,7 +109,12 @@ export class MapCore {
     this.draw.on("change", () => {
       if (!this.drawing) return;
       const f = this.draw.getSnapshot().find((x) => x.properties.currentlyDrawing);
-      const n = Number(f?.properties.committedCoordinateCount ?? (f ? 1 : 0));
+      // Terra Draw 1.40.0 publishes committedCoordinateCount for polygons,
+      // not lines. Our line mode has no inserted coordinates: its snapshot
+      // contains one trailing provisional coordinate, including after undo.
+      const n = !f ? 0 : f.geometry.type === "LineString"
+        ? Math.max(0, f.geometry.coordinates.length - 1)
+        : Number(f.properties.committedCoordinateCount ?? 1);
       this.handlers.drawingProgress?.(n);
     });
     this.draw.on("finish", (id, ctx) => {
@@ -123,7 +147,18 @@ export class MapCore {
     const src = this.map.getSource("gc-items") as GeoJSONSource | undefined;
     src?.setData({ type: "FeatureCollection", features: items.filter((i) => i.geometry && !i.deleted).map((i) => ({
       type: "Feature", id: i.id, geometry: i.geometry as any,
-      properties: { id: i.id, title: i.title, fill: i.style.fill, fillOpacity: i.style.fillOpacity, stroke: i.style.stroke, strokeWidth: i.style.strokeWidth } })) });
+      properties: { id: i.id, title: i.title, kind: i.kind, fill: i.style.fill, fillOpacity: i.style.fillOpacity, stroke: i.style.stroke, strokeWidth: i.style.strokeWidth } })) });
+  }
+  focusGeometry(g: Geometry) {
+    if (g.type === "Point") {
+      this.map.jumpTo({ center: [g.coordinates[0], g.coordinates[1]], zoom: Math.max(14, this.map.getZoom()) });
+      return;
+    }
+    const coords = g.type === "LineString" ? g.coordinates : g.type === "Polygon" ? g.coordinates.flat() : g.coordinates.flat(2);
+    let west = 180, east = -180, south = 90, north = -90;
+    for (const c of coords) { west = Math.min(west, c[0]); east = Math.max(east, c[0]); south = Math.min(south, c[1]); north = Math.max(north, c[1]); }
+    const canvas = this.map.getCanvas();
+    this.map.fitBounds([[west, south], [east, north]], { duration: 0, padding: Math.min(32, canvas.clientWidth / 8, canvas.clientHeight / 8), maxZoom: 16 });
   }
   private selected: string | null = null;
   setSelected(id: string | null) {
