@@ -1,5 +1,17 @@
 // Norwegian bokmål is the default UI language. Keep every user-facing string here.
 export const nb = {
+  locationSearch: "Søk sted eller adresse", locationSearchKind: "Søk etter", placeName: "Sted", address: "Adresse",
+  locationQuery: "Stedsnavn eller adresse", search: "Søk", searching: "Søker …", searchOffline: "Søk krever nett.",
+  locationSearchDisclosure: "Søkeordet sendes til Kartverket. Velg et treff for å vise stedet på Norgeskart. Ikke bruk søket til private notater.",
+  locationSearchFailed: "Kunne ikke hente treff. Prøv igjen.", locationNoResults: "Ingen treff.",
+  locationDiscarded: "Noen treff manglet gyldige koordinater.", locationFirstResults: "Opptil 10 treff. Avgrens søket ved behov.",
+  showSearchResult: (title:string,detail:string) => `Vis på Norgeskart: ${title}${detail?" · "+detail:""}`,
+  mapLayers: "Velg kartgrunnlag", localMap: "Lokalt kart", onlineTopo: "Norgeskart (nett)", onlineGray: "Gråtonekart (nett)",
+  mapNetworkDisclosure: "Norgeskart hentes fra Kartverket. Kartverket mottar IP-adressen din og kartutsnittet du ser på, ikke objekter eller notater.",
+  localMapDetails: "Lokalt kart: Lillestrøm og omegn, 30.11.2026. Ikke landsdekkende.",
+  localOutside: "Utenfor det lokale kartutsnittet.",
+  onlineMapError: "Noen kartfliser kunne ikke lastes. Bytt kartgrunnlag eller prøv igjen.",
+  onlineMapThemeIndependent: "Nettkartet bruker leverandørens originale farger. Det lokale kartet følger utseendevalget ditt.",
   editOnMap:"Rediger på kartet", editGeometry:"Rediger geometri", vertex:"Punkt", moveVertex:"Flytt valgt punkt", insertVertex:"Sett inn etter valgt punkt", removeVertex:"Fjern valgt punkt", undoGeometry:"Angre siste endring", geometryInstructions:"Velg et punkt på kartet eller i listen. Trykk et annet sted på kartet for å flytte det. Ved innsetting, velg en ny posisjon. Lagre for å bruke endringene.", geometryInvalid:"Endringen gir ugyldig geometri. Velg en annen posisjon.", geometrySaveFailed:"Endringen ble ikke lagret. Utkastet er beholdt. Ved endring i en annen fane: avbryt og last inn siden på nytt.", geometrySave:"Lagre geometri", geometryCancel:"Avbryt geometriendring",
   shapeCoordinateCreate:"Legg til linje eller område med koordinater", shapeCoordinateEdit:"Rediger formens koordinater", shapeCoordinatePairs:"Koordinater (lengdegrad breddegrad)",
   shapeCoordinateHelp:"WGS84 i desimalgrader, lengdegrad først, så mellomrom og breddegrad. Ett punkt per linje, f.eks. 11.05 59.95. For område: minst tre hjørner, ikke gjenta første. Maks 200 punkter.",
@@ -167,6 +179,18 @@ export const nb = {
 // Structural parity: no untranslated fallback for an application-owned key.
 type Catalog<T> = T extends (...args: infer A) => infer R ? (...args: A) => Catalog<R> : T extends string ? string : T extends object ? { [K in keyof T]: Catalog<T[K]> } : T;
 export const en: Catalog<typeof nb> = {
+  locationSearch: "Search place or address", locationSearchKind: "Search for", placeName: "Place", address: "Address",
+  locationQuery: "Place name or address", search: "Search", searching: "Searching …", searchOffline: "Search requires an internet connection.",
+  locationSearchDisclosure: "Your search phrase is sent to Kartverket. Choose a result to show it on the Norwegian map. Do not use search for private notes.",
+  locationSearchFailed: "Could not retrieve results. Try again.", locationNoResults: "No results.",
+  locationDiscarded: "Some results lacked valid coordinates.", locationFirstResults: "Up to 10 results. Refine your search if needed.",
+  showSearchResult: (title:string,detail:string) => `Show on Norwegian map: ${title}${detail?" · "+detail:""}`,
+  mapLayers: "Choose basemap", localMap: "Local map", onlineTopo: "Norwegian map (online)", onlineGray: "Greyscale map (online)",
+  mapNetworkDisclosure: "The Norwegian map comes from Kartverket. Kartverket receives your IP address and viewed map extent, not items or notes.",
+  localMapDetails: "Local map: Lillestrøm and surroundings, 30 November 2026. Not nationwide.",
+  localOutside: "Outside the local map area.",
+  onlineMapError: "Some map tiles could not load. Switch basemap or try again.",
+  onlineMapThemeIndependent: "The online map uses the provider’s original colours. Local map appearance follows your preference.",
   editOnMap:"Edit on map", editGeometry:"Edit geometry", vertex:"Vertex", moveVertex:"Move selected vertex", insertVertex:"Insert after selected vertex", removeVertex:"Remove selected vertex", undoGeometry:"Undo last change", geometryInstructions:"Select a vertex on the map or in the list. Tap another position on the map to move it. In insert mode, choose a new position. Save to apply the changes.", geometryInvalid:"This change would make the geometry invalid. Choose another position.", geometrySaveFailed:"Could not save. Your draft is kept. If another tab changed the item, cancel and reload.", geometrySave:"Save geometry", geometryCancel:"Cancel geometry edit",
   shapeCoordinateCreate: "Add line or area using coordinates", shapeCoordinateEdit: "Edit shape coordinates", shapeCoordinatePairs: "Coordinates (longitude latitude)",
   shapeCoordinateHelp: "WGS84 decimal degrees, longitude first, then a space and latitude. One point per line, e.g. 11.05 59.95. For an area: at least three corners, do not repeat the first. Maximum 200 points.",

@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider } from "react-aria-components";
 import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
+import type { MapMode } from "./map-sources.ts";
+import { LocationSearch } from "./LocationSearch.tsx";
+import type { SearchResult } from "./location-search.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
 import { createItem, commitPersonalDrawing, patchItem, movePersonalPoint, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
@@ -72,6 +75,8 @@ export function App() {
   const [updateWaiting, setUpdateWaiting] = useState(false);
   const [persist, setPersist] = useState<string>("unknown");
   const [basemap, setBasemap] = useState<BasemapState>("checking");
+  const [mapMode,setMapMode]=useState<MapMode>("local");
+  const [onlineMapFailed,setOnlineMapFailed]=useState(false);
   const [workspaceState, setWorkspaceState] = useState<"loading" | "ready" | "failed">("loading");
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
@@ -242,11 +247,31 @@ export function App() {
     c.on("select", (id) => { setOverlapIds([]); setPreview(!!id); setSelectedId(id); });
     c.on("selectOverlaps", ids => { setSelectedId(null); setPreview(false); setOverlapIds(ids); });
     c.on("outsideCoverage", setOutsideCoverage);
+    c.on("onlineMapError",()=>setOnlineMapFailed(true));
     c.on("drawingProgress", setPoints);
     c.on("drawingValidity", valid => setInvalidDrawing(!valid));
     c.on("drawn", queueCompletedDrawing);
   }, [queueCompletedDrawing]);
 
+  const chooseMap = (mode: MapMode) => {
+    if (mapState !== "ready" || (mode !== "local" && !online)) return;
+    setOnlineMapFailed(false);
+    try { core.current?.setBasemap(mode, onlineMapFailed); setMapMode(mode); }
+    catch { setMapMode("local"); setOnlineMapFailed(true); }
+  };
+  useEffect(() => {
+    if (!online && mapMode !== "local") {
+      try { core.current?.setBasemap("local"); setOnlineMapFailed(false); }
+      catch { setOnlineMapFailed(true); }
+      setMapMode("local");
+    }
+  }, [online, mapMode]);
+  const showLocation = (result:SearchResult) => {
+    if (!online || !core.current || mapState!=="ready") return;
+    if(mapMode==="local") chooseMap("topo");
+    // An address is a point; a named place may represent a large area.
+    core.current.map.jumpTo({ center:[result.lon,result.lat], zoom:result.kind==="address"?16:13 });
+  };
   const start = (kind: DrawKind) => { setOverlapIds([]); setView("map"); setPreview(false); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
   // `id` is explicit so a field flushing on unmount writes to the item it was editing.
   const updateById = async (id: string, patch: ItemPatch) => {
@@ -388,14 +413,15 @@ export function App() {
         <DialogTrigger>
           <Button className={`status-chip ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`} aria-label={t.statusDetails}>
             <span role="status" aria-live="polite" data-basemap={basemap}>
-              {online ? t.savedLocalShort : t.offlineShort}{basemap === "failed" ? ` · ${t.basemapMissingShort}` : ""}{view === "map" && outsideCoverage ? ` · ${t.outsideCoverage}` : ""}{updateWaiting ? ` · ${t.updateWaitingShort}` : ""}{view === "map" && hiddenKinds.length > 0 ? ` · ${t.hiddenMapItems}` : ""}
+              {online ? t.savedLocalShort : t.offlineShort}{basemap === "failed" ? ` · ${t.basemapMissingShort}` : ""}{view === "map" && mapMode === "local" && outsideCoverage ? ` · ${t.outsideCoverage}` : ""}{updateWaiting ? ` · ${t.updateWaitingShort}` : ""}{view === "map" && hiddenKinds.length > 0 ? ` · ${t.hiddenMapItems}` : ""}
             </span>
           </Button>
           <Popover placement="bottom start"><Dialog className="details" aria-label={t.statusDetails}>
             <p>{online ? t.savedLocal : t.offline}</p>
             <StorageStatus persistence={persist} hasItems={items.length > 0}/>
             <p>{t.basemap[basemap]}</p>
-            <p>{t.coverage}</p>
+            <p>{t.localMapDetails}</p>
+            {mapMode !== "local" && <p>{t.onlineMapThemeIndependent}</p>}
             {mapAppearanceFailed && <p role="status">{t.mapAppearanceFailed}</p>}
             {updateWaiting && <p>{t.updateWaiting}</p>}
             {drawingJournalFailed && <p role="status">{t.drawingJournalFailed}</p>}
@@ -425,6 +451,28 @@ export function App() {
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
         <div ref={mapEl} className="map" aria-label={t.map} role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready"} />
+        {workspaceState === "ready" && mapState === "ready" && view === "map" && !drawing && !pendingDrawing && !graphicalEdit && !selected && (
+          <div className="map-switch">
+            <div className="map-switch-actions">
+            <DialogTrigger>
+              <Button className="map-switch-button" aria-label={t.mapLayers}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></svg>
+                {mapMode === "local" ? t.localMap : mapMode === "topo" ? t.onlineTopo : t.onlineGray}
+              </Button>
+              <Popover placement="bottom start"><Dialog className="details map-choices" aria-label={t.mapLayers}>{({close}) => <>
+                <p>{t.mapNetworkDisclosure}</p>
+                <Button aria-pressed={mapMode === "topo"} isDisabled={!online} onPress={() => {chooseMap("topo"); close();}}>{t.onlineTopo}</Button>
+                <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online} onPress={() => {chooseMap("topograatone"); close();}}>{t.onlineGray}</Button>
+                <Button aria-pressed={mapMode === "local"} onPress={() => {chooseMap("local"); close();}}>{t.localMap}</Button>
+                <p>{t.localMapDetails}</p>
+              </>}</Dialog></Popover>
+            </DialogTrigger>
+            <LocationSearch online={online} onSelect={showLocation}/>
+            </div>
+            {mapMode === "local" && outsideCoverage && <p className="map-coverage-warning">{t.localOutside}</p>}
+            {onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
+          </div>
+        )}
         {workspaceState !== "ready" && <section className="list" aria-label={t.statusDetails}>
           {workspaceState === "loading" ? <p role="status">{t.workspaceLoading}</p> : <>
             <p role="alert">{t.workspaceReadFailed}</p>
@@ -690,7 +738,7 @@ export function App() {
             <Button aria-label={t.close} onPress={() => setToast(null)}>×</Button></div>)}
       </main>
       <footer className="map-attribution" aria-label={t.mapAttribution}>
-        {t.mapAttribution}: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>
+        {t.mapAttribution}: {mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a></> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}
       </footer>
       {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility" aria-labelledby="map-visibility-title" onClose={() => setVisibilityOpen(false)}>
         <h2 id="map-visibility-title">{t.visibleMapItems}</h2>
