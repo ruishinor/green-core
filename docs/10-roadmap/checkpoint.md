@@ -458,3 +458,22 @@ Base `ad3948e91350acf92e23c50b8044619e2c6ce080` includes merged #144 (required [
 - #138 [46925944043](https://github.com/ruishinor/green-core/actions/runs/46925944043) passed 195 integration tests; browser result 216 passed, one failed, two skipped. Downloaded exact evidence artifact 15634035716 and inspected WebKit trace/error context: the stored-point test received the actual Geonorge HTTP 200 response (16-byte empty address result) rather than the mocked response. The UI correctly displayed no nearby addresses; UTM/copy assertions had passed. The same test blob was present on #145. Apply established provider-test isolation (`serviceWorkers: "block"`, context-level route and exact path assertions) to that test, assert interception count before result, and retain separate real worker/cache suites. This is an evidence-supported harness correction; not a claim of repaired runtime or successful new CI.
 - [Kartverket probe 46927010504](https://github.com/ruishinor/green-core/actions/runs/46927010504) passed on actual virtual merge `94cffcf0` of head `d34ebe32` and main `ad3948e9`: bounded Norway/rural/city map samples, text search and fixed-point address query/CORS. Source inputs unchanged by the test correction; fresh applicable gates required. [Integrated CI 46927010668](https://github.com/ruishinor/green-core/actions/runs/46927010668) was still running browser tests when the sibling trace was inspected; no final outcome claimed.
 - Independently downloaded and verified actual four-pack staging archive, decoded directories and seven sample tiles; see [regional package measurement](../05-sources/regional-package-measurement.md). No regional runtime installation or new publication. Physical-device, accessibility, source coverage and actual owner acceptance remain separate. No Vercel write. Owner requests one consolidated release once eligible and one integrated acceptance session. Do not claim acceptance before real observations.
+
+
+### Separate regional runtime qualification candidate
+
+After #145 correction, prepare a separate stacked draft against its exact
+head `1bab8b338ea07e4c45756c9b9662260d4f038fc2`. The previously acquired
+Bergen detail map is used in a dedicated test-only build, not distributed or
+enabled in the public registry. Generalize trusted local coverage and switch
+the vector source in place, verify whole package before independent cache
+write, block Range network fallback for the optional region, preserve the
+fixture and workspace, and exercise actual offline restart, wrong bytes and
+missing cache. The qualification job is bounded to the recorded artifact,
+no raw package/trace uploads, and may fail after the artifact expires. See
+[regional measurement](../05-sources/regional-package-measurement.md).
+Existing Lillestrøm behavior and publication allowlist remain; no claim
+that the candidate passes, no owner approval of live regional publication.
+Local checkout unavailable. Do not merge before #145, current required CI
+and actual staged regional browser qualification pass; reassess the final
+public region registry and device lifecycle separately.

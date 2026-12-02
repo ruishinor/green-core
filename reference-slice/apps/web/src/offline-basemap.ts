@@ -7,6 +7,7 @@
 // A region download is a user-visible, retryable job; the app shell install must stay small.
 import { BASEMAP_CACHE, LEGACY_BASEMAP_CACHE, FIXTURE_IDENTITY, matchesBasemap } from "./basemap-identity.ts";
 import { verifiedPackBytes } from "./offline-pack.ts";
+import { EXTRA_OFFLINE_REGIONS, regionCacheName, type OfflineRegion } from "./region-catalog.ts";
 export { BASEMAP_CACHE };
 
 export type BasemapState = "checking" | "downloading" | "ready" | "failed" | "unsupported";
@@ -49,4 +50,27 @@ export async function ensureOfflineBasemap(url: string, onState: (s: BasemapStat
     console.warn("[gc] basemap download failed", e);
     onState("failed"); return "failed";
   }
+}
+
+// Optional regions are explicitly chosen, never downloaded on app startup.
+// Verify the whole same-origin pack before the atomic cache put. An invalid
+// candidate cannot replace a verified package of this or another region.
+export async function ensureRegionalPack(region:OfflineRegion,allowDownload:boolean,onState:(s:BasemapState)=>void):Promise<BasemapState>{
+  if(!EXTRA_OFFLINE_REGIONS.includes(region))throw Error("Unknown offline region");
+  if(!("caches" in self)){onState("unsupported");return "unsupported";}
+  onState("checking");
+  try{
+    const url=new URL(region.path,location.origin).href;
+    const cache=await caches.open(regionCacheName(region));
+    const current=await cache.match(url);
+    if(current&&await verifiedPackBytes(current.clone(),region)){onState("ready");return "ready";}
+    if(!allowDownload){onState("failed");return "failed";}
+    if(current)await cache.delete(url);
+    onState("downloading");
+    const response=await fetch(url,{cache:"no-store",redirect:"error",credentials:"same-origin",referrerPolicy:"no-referrer"});
+    const bytes=await verifiedPackBytes(response,region);
+    if(!bytes)throw Error("Regional map identity mismatch");
+    await cache.put(url,new Response(bytes,{status:200,headers:{"content-type":"application/octet-stream","content-length":String(bytes.byteLength)}}));
+    onState("ready");return "ready";
+  }catch{onState("failed");return "failed";}
 }

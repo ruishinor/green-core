@@ -3,6 +3,7 @@ import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio,
 import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import { LOCAL_REGION, type MapMode } from "./map-sources.ts";
+import { EXTRA_OFFLINE_REGIONS, type OfflineRegion } from "./region-catalog.ts";
 import { LocationSearch } from "./LocationSearch.tsx";
 import type { SearchResult } from "./location-search.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
@@ -47,7 +48,7 @@ import { PointCoordinatesDialog } from "./PointCoordinatesDialog.tsx";
 import type { CoordinatePair } from "./point-coordinates.ts";
 
 import { journalDrawing, recoverDrawings, clearDrawing, type PendingDrawing } from "./drawing-journal.ts";
-import { basemapCached, ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
+import { basemapCached, ensureOfflineBasemap, ensureRegionalPack, type BasemapState } from "./offline-basemap.ts";
 
 const MODE = workspaceMode(location.search);
 const EXERCISE = MODE === "exercise";
@@ -85,6 +86,8 @@ export function App() {
   const [mapMode, setMapMode] = useState<MapMode>("local");
   const [regionChecking,setRegionChecking]=useState(false);
   const regionCheckLock=useRef(false);
+  const [activeRegion,setActiveRegion]=useState<OfflineRegion>(LOCAL_REGION);
+  const [regionalState,setRegionalState]=useState<BasemapState|null>(null);
   const [onlineMapFailed, setOnlineMapFailed] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const sourcesDialog = useRef<HTMLDialogElement>(null);
@@ -332,10 +335,26 @@ export function App() {
       const cached=await basemapCached(BASEMAP_URL);
       if(!cached){setBasemap("failed");return false;}
       if(core.current!==map)return false;
-      map.setBasemap("local");setMapMode("local");setOnlineMapFailed(false);setBasemap("ready");
+      map.setBasemap("local");map.setOfflineRegion(LOCAL_REGION);setActiveRegion(LOCAL_REGION);setMapMode("local");setOnlineMapFailed(false);setBasemap("ready");
       map.map.jumpTo({center:LOCAL_REGION.center,zoom:LOCAL_REGION.zoom});
       return true;
     }catch{setBasemap("failed");return false;}
+    finally{regionCheckLock.current=false;setRegionChecking(false);}
+  };
+  const focusExtraRegion=async(region:OfflineRegion)=>{
+    const map=core.current;
+    if(EXERCISE||!map||mapState!=="ready"||regionCheckLock.current||!EXTRA_OFFLINE_REGIONS.includes(region))return false;
+    // A controlling worker is needed for the verified cache-only range path.
+    if(!navigator.serviceWorker?.controller){setRegionalState("unsupported");return false;}
+    regionCheckLock.current=true;setRegionChecking(true);
+    try{
+      const ready=await ensureRegionalPack(region,online,setRegionalState);
+      if(ready!=="ready"||core.current!==map)return false;
+      map.setBasemap("local");setMapMode("local");setOnlineMapFailed(false);
+      map.setOfflineRegion(region);setActiveRegion(region);
+      map.map.jumpTo({center:region.center,zoom:region.zoom});
+      return true;
+    }catch{setRegionalState("failed");return false;}
     finally{regionCheckLock.current=false;setRegionChecking(false);}
   };
   const showLocation = (result: SearchResult) => {
@@ -566,7 +585,7 @@ export function App() {
             <DialogTrigger>
               <Button className="map-switch-button" aria-label={t.mapLayers}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></svg>
-                {mapMode === "local" ? t.localMap : mapMode === "topo" ? t.onlineTopo : t.onlineGray}
+                {mapMode === "local" ? (activeRegion.id==="lillestrom"?t.localMap:t.regionalPilotName) : mapMode === "topo" ? t.onlineTopo : t.onlineGray}
               </Button>
               <Popover placement="bottom start"><Dialog className="details map-choices" aria-label={t.mapLayers}>{({close}) => <>
                 <p>{t.mapNetworkDisclosure}</p>
@@ -575,8 +594,12 @@ export function App() {
                 <Button aria-pressed={mapMode === "local"} isDisabled={regionChecking} onPress={() => {chooseMap("local"); close();}}>{t.localMap}</Button>
                 <p role="status">{regionChecking?t.basemap.checking:t.basemap[basemap]}</p>
                 <Button isDisabled={regionChecking || basemap==="checking" || basemap==="downloading"} onPress={()=>{void focusOfflineRegion().then(ok=>{if(ok)close();});}}>{t.focusOfflineRegion}</Button>
-                <p>{t.onlyOfflineRegion}</p>
-                <p>{t.localMapDetails}</p>
+                {EXTRA_OFFLINE_REGIONS.length===0?<p>{t.onlyOfflineRegion}</p>:<>
+                  {EXTRA_OFFLINE_REGIONS.map(region=><Button key={region.id} isDisabled={regionChecking} onPress={()=>{void focusExtraRegion(region).then(ok=>{if(ok)close();});}}>{t.regionalPilotAction}</Button>)}
+                  <p>{t.regionalPilotDisclosure}</p>
+                  {regionalState!==null&&<p role="status" data-regional-state={regionalState}>{t.basemap[regionalState]}</p>}
+                </>}
+                <p>{activeRegion.id==="lillestrom"?t.localMapDetails:t.regionalPilotDetails}</p>
               </>}</Dialog></Popover>
             </DialogTrigger>
             <LocationSearch online={online && !regionChecking} onSelect={showLocation}/>

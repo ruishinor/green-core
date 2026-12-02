@@ -2,7 +2,7 @@
 // Persisted items are rendered by MapLibre layers (fast, data-driven styling).
 // Terra Draw holds ONLY the geometry currently being drawn, then hands it over.
 // MapLibre GL JS 6 is ESM-only with NAMED exports (no default export; `import maplibregl from` fails to build).
-import { Map as MlMap, NavigationControl, addProtocol, setWorkerUrl, type GeoJSONSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
+import { Map as MlMap, NavigationControl, addProtocol, setWorkerUrl, type GeoJSONSource, type VectorTileSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
 // MapLibre 6 loads its web worker from a separate file resolved next to its own module URL.
 // After bundling that file does not exist (HTTP 404, "Worker failed to load"), so we let Vite
 // emit the worker as an asset and tell MapLibre where it is. Must run before the first Map.
@@ -16,6 +16,7 @@ import type { Geometry, Item, Style } from "@gc/domain";
 import type { ShelterReferenceSnapshot } from "./shelter-reference.ts";
 import { GeometryPointerHandles } from "./geometry-pointer-handles.ts";
 import { KARTVERKET_LAYER, KARTVERKET_SOURCE, kartverketTiles, outsideLocalCoverage, type MapMode } from "./map-sources.ts";
+import { FIXTURE_REGION, EXTRA_OFFLINE_REGIONS, type OfflineRegion } from "./region-catalog.ts";
 
 export type DrawKind = "area" | "line" | "point" | "task" | "note" | "resource";
 const MODE: Record<DrawKind, string> = { area: "polygon", line: "linestring", point: "point", task: "point", note: "point", resource: "point" };
@@ -56,6 +57,7 @@ export class MapCore {
   readonly ready: Promise<void>;
   private basemapTheme: "light" | "dark" = "light";
   private basemapMode: MapMode = "local";
+  private localRegion:OfflineRegion=FIXTURE_REGION;
   private localLayers: {id: string; visibility: "visible" | "none"}[] = [];
 
   constructor(container: HTMLElement, opts: { pmtilesUrl: string; center: [number, number]; zoom: number }) {
@@ -64,7 +66,7 @@ export class MapCore {
     // Recorded reference-fixture extraction bounds, not a surveyed coverage polygon.
     this.map.on("moveend", () => {
       const c = this.map.getCenter();
-      this.handlers.outsideCoverage?.(outsideLocalCoverage(c.lng,c.lat));
+      this.handlers.outsideCoverage?.(outsideLocalCoverage(c.lng,c.lat,this.localRegion));
     });
     this.map.on("error", event => {
       const e = event as typeof event & {sourceId?: string; error: Error & {url?: string}};
@@ -126,6 +128,25 @@ export class MapCore {
       if (m.getSource(KARTVERKET_SOURCE)) m.removeSource(KARTVERKET_SOURCE);
       for (const layer of this.localLayers) m.setLayoutProperty(layer.id, "visibility", layer.visibility);
       this.basemapMode = "local";
+      throw error;
+    }
+  }
+
+  // Only select a trusted, already verified local package. The caller must
+  // recheck cache identity before switching. No style/adapter reconstruction.
+  setOfflineRegion(region:OfflineRegion){
+    if(region!==FIXTURE_REGION&&!EXTRA_OFFLINE_REGIONS.includes(region))throw Error("Unknown offline region");
+    if(region===this.localRegion)return;
+    const source=this.map.getSource("protomaps") as VectorTileSource|undefined;
+    if(!source)throw Error("Missing local vector source");
+    const old=this.localRegion;
+    try{
+      source.setUrl(`pmtiles://${location.origin}${region.path}`);
+      this.localRegion=region;
+      const c=this.map.getCenter();
+      this.handlers.outsideCoverage?.(outsideLocalCoverage(c.lng,c.lat,region));
+    }catch(error){
+      try{source.setUrl(`pmtiles://${location.origin}${old.path}`);}catch{/* failure stays visible */}
       throw error;
     }
   }
