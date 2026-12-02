@@ -113,6 +113,6 @@ figure { margin: 1rem 0; break-inside: avoid; }
 @media print { body { font-size: 11pt; margin: 0; padding: 0; max-width: none; } .print-hint { display: none; } }
 </style>
 </head>
-<body><main><p class="print-hint">${hint}</p>${handoverSummary(items, exportedAt)}${map}<h2>${escapeHtml(t.handoverDetails)}</h2><pre>${content}</pre></main></body>
+<body><main><h1>${heading}</h1><p>${escapeHtml(t.exportedAt + exportedAt)}</p><p>${escapeHtml(t.briefUnverified)}</p><p>${escapeHtml(t.briefPrivacy)}</p><p class="print-hint">${hint}</p>${handoverSummary(items, exportedAt)}${map}<h2>${escapeHtml(t.handoverDetails)}</h2><pre>${content}</pre></main></body>
 </html>`;
 }

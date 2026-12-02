@@ -74,6 +74,9 @@ describe("structured printable handover", () => {
         {...record,title:"Current record",workStatus:"done",verification:"confirmed"},
         {...record,title:"Deleted private record",deleted:true},
       ],stamp);
+      expect(html.indexOf("<h1>Green Core – local brief</h1>")).toBeGreaterThan(0);
+      expect(html.indexOf("Private, unencrypted text file.")).toBeGreaterThan(0);
+      expect(html.indexOf("Private, unencrypted text file.")).toBeLessThan(html.indexOf("<section>"));
       const summary = html.slice(html.indexOf("<section>"),html.indexOf("</section>"));
       expect(summary).toContain("What is recorded?");
       expect(summary).toContain("What needs checking?");
