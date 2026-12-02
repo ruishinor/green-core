@@ -8,6 +8,8 @@ No source is approved for production integration yet.
 - [GC-SRC-004: DSB public shelter WFS](GC-SRC-004-dsb-public-shelter-fixture.md) — sample and unresolved distribution terms.
 - [GC-SRC-005: Kartverket online topographic background](GC-SRC-005-kartverket-online-basemap.md) — documented display-use candidate, no bulk/offline rights or live sample clearance.
 
+- [GC-SRC-006: Kartverket address and place lookup](GC-SRC-006-kartverket-place-address.md) — documented interactive search candidate; live sample and browser acceptance outstanding.
+
 Candidate research: Kartverket/Geonorge, MET, NVE/Varsom, DSB, Vegvesen, Entur, municipalities and appropriately licensed map data. These are candidates, not verified live integrations.
 
 Each source record should state ID, publisher, canonical documentation/endpoint, access method, sample evidence, schema, CRS, geographic meaning, coverage, licence/attribution, caching and redistribution conditions, rate limits, updates/cancellation, freshness, failure behaviour, transformations, test cases and decision. Public availability is not sufficient permission. Store acquisition scripts and checksums rather than unnecessary large datasets.

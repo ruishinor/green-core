@@ -5,6 +5,7 @@ import { MapCore, type DrawKind } from "./map-core.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
 import { createItem, commitPersonalDrawing, patchItem, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
+import { toBriefText } from "./brief-export.ts";
 import { t } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
@@ -277,6 +278,18 @@ export function App() {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "green-core.geojson"; a.click();
   };
 
+  const downloadBrief = async () => {
+    // Read committed rows rather than a possibly stale rendered list.
+    try {
+      const committed = await liveItems(db, PERSONAL_WS);
+      const url = URL.createObjectURL(new Blob([toBriefText(committed, new Date().toISOString())], { type: "text/plain;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url; link.download = "green-core-oversikt.txt";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { setToast({ text: t.briefExportFailed }); }
+  };
+
   return (
     <div className="app">
       <header className="topbar">
@@ -367,6 +380,8 @@ export function App() {
         </section>}
         {workspaceState === "ready" && view === "brief" && <section className="list perspective-panel" aria-label={t.brief}>
           <h2>{t.brief}</h2><p>{t.briefDisclosure}</p>
+          <p>{t.briefExportDisclosure}</p>
+          <Button onPress={() => void downloadBrief()} isDisabled={!!selected || taskBusy}>{t.briefExport}</Button>
           <p>{t.briefCounts(items.length, tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress").length)}</p>
           <ul>{items.map(i => <li key={i.id} className="brief-item">
             <Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
@@ -483,7 +498,7 @@ export function App() {
             </dialog>
           </section>)}
         {toast && (
-          <div className="toast" role="status">{toast.text}{toast.undo && <Button onPress={toast.undo}>{t.undo}</Button>}
+          <div className="toast" role="status"><span>{toast.text}</span>{toast.undo && <Button onPress={toast.undo}>{t.undo}</Button>}
             <Button aria-label={t.close} onPress={() => setToast(null)}>×</Button></div>)}
       </main>
       <footer className="map-attribution" aria-label={t.mapAttribution}>

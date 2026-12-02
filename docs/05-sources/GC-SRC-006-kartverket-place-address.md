@@ -1,0 +1,38 @@
+# GC-SRC-006 — explicit place and address lookup
+
+Kartverket developer guidance updated 14 July 2026 and OpenAPI address
+1.2.0 at [address schema](https://ws.geonorge.no/adresser/v1/openapi.json)
+document indexed address query `/adresser/v1/sok`. Address page is
+zero-based; `sok` accepts a normal search string; `treffPerSide` bounds
+the page; `utkoordsys` specifies coordinate reference. Results are
+`adresser[]`, with `adressetekst`, municipality/post place and
+`representasjonspunkt.{epsg,lat,lon}`. Do not return dwelling unit
+numbers or use address lookup as a person directory.
+
+[SSR OpenAPI 1.1](https://ws.geonorge.no/stedsnavn/v1/openapi.json)
+documents `/navn`, first page 1, `sok`, `treffPerSide`, `utkoordsys`,
+`navn[]`, `skrivemåte`, municipality/type and
+`representasjonspunkt.{koordsys,nord,øst}`. Its documented canonical
+server is `https://api.kartverket.no/stedsnavn/v1`; the older ws.geonorge
+host is a proxy. A representation point is not a parcel, building
+entrance, exact route, or evidence of current access. Preserve name
+variants and distinguishing context rather than merging names by string.
+
+[Provider terms](https://kartverket.no/api-og-data/vilkar-for-bruk):
+free products CC BY 4.0 with attribution; systematic SSR extraction
+requires SSR credit. Use bounded interactive lookups only with visible
+Kartverket credit. No bulk acquisition or redistribution; no login/key.
+Explicit query submit, no geolocation or workspace content transmitted
+automatically. Only entered search phrase leaves device; provider sees
+IP. No search history, telemetry or caching by application, and no
+result is automatically added to the workspace. Ask for EPSG:4326 and
+validate returned CRS and coordinate bounds. Timeout, cancellation,
+malformed and empty response remain distinct. Limit to first 10 results,
+indicate that further matches may exist; no automatic paging.
+
+Reviewed 2 December 2026. OpenAPI documents obtained; live query bodies
+inaccessible in web tool. Candidate independent bounded hosted probe
+uses fixed public city names/address, two results, no retained bodies.
+Check CORS and actual schemas at the intended browser origin. Browser
+tests use synthetic fixtures only. Do not declare live service
+qualification until actual results and browser smoke are observed.

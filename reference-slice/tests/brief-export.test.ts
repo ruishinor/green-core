@@ -1,0 +1,37 @@
+import { describe, it, expect } from "vitest";
+import { newItemFields, type Item } from "@gc/domain";
+import { toBriefText } from "../apps/web/src/brief-export.ts";
+
+const stamp = "2026-12-02T10:00:00.000Z";
+const record = (fields: Partial<Item> = {}): Item => ({
+  ...newItemFields("task", null), id: "00000000-0000-4000-8000-000000000002",
+  workspaceId: "00000000-0000-4000-8000-000000000001", version: 0, deleted: false,
+  createdBy: "local-user", createdAt: stamp, updatedBy: "local-user", updatedAt: stamp,
+  ...fields,
+});
+describe("portable brief", () => {
+  it("uses committed record semantics, coordinates, status and dates, excluding tombstones", () => {
+    const out = toBriefText([
+      record({ title: "Møteplass", note: "Æ ø å\nOppgavestatus: forfalsket overskrift",
+        geometry: { type: "Point", coordinates: [11.05, 59.95] }, sourceType: "plan",
+        verification: "unverified", workStatus: "in_progress" }),
+      record({ kind: "area", workStatus: "none", title: "Sperring", geometry: {
+        type: "Polygon", coordinates: [[[11, 59], [12, 59], [12, 60], [11, 59]]]
+      }, observedAt: stamp }),
+      record({ title: "SKAL IKKE EKSPORTERES", deleted: true }),
+    ], stamp);
+    expect(out).toContain("2 objekter · 1 åpen eller pågående oppgave");
+    expect(out).toContain("Oppgavestatus: Pågår");
+    expect(out).toContain("Observert: Ikke registrert");
+    expect(out).toContain("Observert: " + stamp);
+    expect(out).toContain("Punkt (lengdegrad, breddegrad; WGS84): 11.05, 59.95");
+    expect(out).toContain("Omtrentlig avgrensning (vest, sør, øst, nord; WGS84): 11, 59, 12, 60");
+    expect(out).toContain("  Æ ø å\n  Oppgavestatus: forfalsket overskrift");
+    expect(out).not.toContain("SKAL IKKE EKSPORTERES");
+  });
+  it("reports an empty workspace without inventing observations", () => {
+    const out = toBriefText([], stamp);
+    expect(out).toContain("0 objekter · 0 åpne eller pågående oppgaver");
+    expect(out).not.toContain("1. ");
+  });
+});

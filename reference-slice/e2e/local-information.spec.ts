@@ -10,7 +10,7 @@ test("local notes and resources use committed writes and preserve provenance", a
   const rows = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).filter((i: any) => !i.deleted));
   await page.evaluate(() => { const db = (window as any).__gcWorkspace.db; (window as any).__gcOriginalTransaction = db.transaction; db.transaction = () => Promise.reject(new Error("synthetic write failure")); });
   await list.getByRole("button", { name: "Legg til notat" }).click();
-  await expect(page.getByText("Endringen kunne ikke lagres. Prøv igjen.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Endringen kunne ikke lagres. Prøv igjen." })).toBeVisible();
   await expect(sheet).toHaveCount(0);
   expect(await rows()).toHaveLength(0);
   await page.evaluate(() => { (window as any).__gcWorkspace.db.transaction = (window as any).__gcOriginalTransaction; });
