@@ -72,6 +72,12 @@ test("continuous vertex movement is staged, cancellable, one undo and offline du
     await expect.poll(async()=>Math.abs((await center(page,0)).x-from.x)).toBeLessThan(3);
     await expect(undo).toBeDisabled();
     expect(await committed(page)).toEqual(before);
+    // A release over the editor must cancel, not place a hidden vertex.
+    const panel=(await editor.boundingBox())!;
+    await down(from);await move({x:panel.x+panel.width/2,y:panel.y+Math.min(20,panel.height/2)});await up();
+    await expect.poll(async()=>Math.abs((await center(page,0)).x-from.x)).toBeLessThan(3);
+    await expect(undo).toBeDisabled();
+    expect(await committed(page)).toEqual(before);
     // A second, completed drag must create exactly one undo step, not one
     // step per intermediate pointer movement.
     await down(from);await move({x:from.x+25,y:from.y});await move(to);await up();
