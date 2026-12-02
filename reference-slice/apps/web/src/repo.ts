@@ -2,7 +2,7 @@ import { isExerciseDatabase } from "./workspace-mode.ts";
 import { isTemplateSeedId } from "./template-identities.ts";
 // Write path: every user change = (1) update local item, (2) append an op to the outbox,
 // in ONE IndexedDB transaction. The UI never waits for the network.
-import { type ItemFields, type Op, type Geometry, type Style, newItemFields, PERSONAL_WORKSPACE_ID, ItemFields as ItemFieldsSchema } from "@gc/domain";
+import { type ItemFields, type Op, type Geometry, type Style, newItemFields, PERSONAL_WORKSPACE_ID, ItemFields as ItemFieldsSchema, assertWaypointNames } from "@gc/domain";
 import type { GreenCoreDB, LocalItem, OutboxEntry } from "./local-db.ts";
 import {assertTaskGraph,hasSchedule} from "./task-planning.ts";
 import { validCoordinatePair, type CoordinatePair } from "./point-coordinates.ts";
@@ -70,7 +70,8 @@ export async function importPersonalItems(db: GreenCoreDB, input: ItemFields[]):
   const fields = input.map(value => {
     const {relatedItemId,prerequisiteTaskIds,priority,dueAt,...rest}=value;
     const schedule=value.kind==="task"?{...(priority!==undefined?{priority}:{}),...(dueAt!==undefined?{dueAt}:{})}:{};
-    return ItemFieldsSchema.parse({...rest,...schedule,sourceType:"reported_by_other",verification:"unverified"});
+    const parsed=ItemFieldsSchema.parse({...rest,...schedule,sourceType:"reported_by_other",verification:"unverified"});
+    assertWaypointNames(parsed);return parsed;
   });
   const now = iso();
   return db.transaction("rw", db.items, db.outbox, async () => {
@@ -162,7 +163,9 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
     if (Object.keys(patch).length === 0) return cur;
     const fields: Partial<ItemFields> = patch.style ? { ...patch, style: { ...cur.style, ...patch.style } } : (patch as Partial<ItemFields>);
     // Validate the complete candidate inside the same transaction as the write.
-    ItemFieldsSchema.parse({ ...cur, ...fields });
+    const candidate=ItemFieldsSchema.parse({ ...cur, ...fields });
+    if(candidate.waypointNames!==undefined&&cur.workspaceId!==PERSONAL_WORKSPACE_ID)throw Error("Waypoint names require a local workspace");
+    assertWaypointNames(candidate);
     const now = iso();
     const identity = await replica(db, cur.workspaceId);
     const baseVersion = observed(cur);

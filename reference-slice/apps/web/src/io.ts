@@ -2,7 +2,7 @@
 // Import does not restore identities, history, membership, outbox or conflicts.
 // GPX and KML are lossy interchange formats: geometry + name + description only.
 import { gpx as gpxToGeoJSON, kml as kmlToGeoJSON } from "@tmcw/togeojson";
-import { Geometry, ItemFields, newItemFields, type Item } from "@gc/domain";
+import { Geometry, ItemFields, newItemFields, assertWaypointNames, type Item } from "@gc/domain";
 
 export const EXPORT_FORMAT = "green-core/items@1";
 
@@ -41,7 +41,8 @@ export function fromGeoJSON(json: any): ImportReport {
       // to a possibly unrelated item in the destination workspace.
       for(const id of [relatedItemId,...(prerequisiteTaskIds??[])])if(id)rep.unresolvedLinks.push({index,sourceItemId:id});
       const schedule=fields.kind==="task"?{...(priority!==undefined?{priority}:{}),...(dueAt!==undefined?{dueAt}:{})}:{};
-      rep.fields.push(ItemFields.parse({ ...newItemFields(kind, geom), ...fields, ...schedule, geometry: geom }));
+      try {const parsed=ItemFields.parse({ ...newItemFields(kind, geom), ...fields, ...schedule, geometry: geom });assertWaypointNames(parsed);rep.fields.push(parsed);}
+      catch {rep.skipped.push({index,reason:"invalid Green Core waypoint or item fields"});}
       return;
     }
     const p = f.properties ?? {};

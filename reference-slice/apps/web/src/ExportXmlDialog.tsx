@@ -22,6 +22,7 @@ export function ExportXmlDialog({items,onClose}:{items:LocalItem[];onClose:()=>v
   return <dialog ref={dialog} className="archive-dialog" aria-labelledby="export-xml-title" onCancel={e=>{e.preventDefault();onClose();}}>
     <h2 id="export-xml-title">{t.exportXml}</h2>
     <p>{t.exportXmlDisclosure}</p>
+    {supported.some(item=>item.waypointNames?.length)&&<p role="status">{t.waypointXmlLoss}</p>}
     <label>{t.exportXmlFormat}<select value={format} onChange={e=>{setFormat(e.target.value==="gpx"?"gpx":"kml");setFailed(false);}}>
       <option value="kml">KML</option><option value="gpx">GPX</option>
     </select></label>

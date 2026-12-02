@@ -1,7 +1,8 @@
-import { PERSONAL_WORKSPACE_ID, type Geometry, type Item } from "@gc/domain";
+import { PERSONAL_WORKSPACE_ID, positionKey, waypointName, type WaypointName, type Geometry, type Item } from "@gc/domain";
 import type { GreenCoreDB } from "./local-db.ts";
 import { patchItem } from "./repo.ts";
 import { t } from "./i18n.ts";
+import { coordinateText, replacePersonalGeometry } from "./coordinate-geometry.ts";
 
 export const MAX_EDITABLE_WAYPOINTS=100;
 export type Line = Extract<Geometry, { type: "LineString" }>;
@@ -28,7 +29,32 @@ export async function movePersonalWaypoint(db: GreenCoreDB, id: string, actor: s
         current.kind !== "line" || current.geometry?.type !== "LineString" ||
         JSON.stringify(current.geometry.coordinates) !== JSON.stringify(expected.coordinates))
       throw new Error("Route changed or unavailable");
-    return patchItem(db, id, actor, { geometry: moveWaypoint(current.geometry, from, to) });
+    const next=moveWaypoint(current.geometry, from, to);
+    if(coordinateText(current.geometry)!==null&&actor==="local-user") return replacePersonalGeometry(db,id,current.geometry,next);
+    // Preserve the existing ordinate-aware reorder for imported non-2D lines.
+    return patchItem(db, id, actor, { geometry: next });
+  });
+}
+
+export async function namePersonalWaypoint(db:GreenCoreDB,id:string,expected:Line,expectedNames:readonly WaypointName[],position:WaypointName["position"],name:string){
+  return db.transaction("rw",db.items,db.outbox,db.meta,async()=>{
+    const row=await db.items.get(id);
+    if(!row||row.deleted||row.workspaceId!==PERSONAL_WORKSPACE_ID||row.kind!=="line"||row.geometry?.type!=="LineString"||
+       JSON.stringify(row.geometry)!==JSON.stringify(expected)||JSON.stringify(row.waypointNames??[])!==JSON.stringify(expectedNames))
+      throw Error("Route changed or unavailable");
+    const key=positionKey(position);
+    if(row.geometry.coordinates.filter(point=>positionKey(point)===key).length!==1)throw Error("Ambiguous waypoint");
+    const names=(row.waypointNames??[]).filter(entry=>positionKey(entry.position)!==key);
+    const cleaned=name.trim();
+    if(cleaned)names.push({position,name:cleaned});
+    return patchItem(db,id,"local-user",{waypointNames:names});
+  });
+}
+export function orderedWaypointLines(item:Item):string[]{
+  if(item.kind!=="line"||item.geometry?.type!=="LineString")return [];
+  return item.geometry.coordinates.map((point,index)=>{
+    const name=waypointName(item,point);
+    return (index+1)+". "+point.join(", ")+(name?" — "+name:"");
   });
 }
 
@@ -38,5 +64,5 @@ export function routeText(item: Item): string {
   const title = (item.title || t.untitled("line")).replace(/\r\n?/g, "\n").split("\n").map(s => "  " + s).join("\n");
   return [t.routeHeading, t.routeDisclosure, t.routePrivate, t.routeTitle + ":", title,
     item.updatedAt, t.routeCoordinates,
-    ...item.geometry.coordinates.map((point, index) => (index + 1) + ". " + point.join(", "))].join("\n") + "\n";
+    ...orderedWaypointLines(item)].join("\n") + "\n";
 }

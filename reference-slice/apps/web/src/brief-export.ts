@@ -1,5 +1,6 @@
 import type { Item, Geometry } from "@gc/domain";
 import { t, catalogLabel } from "./i18n.ts";
+import {orderedWaypointLines} from "./route-waypoints.ts";
 import { linkTarget } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 
@@ -46,7 +47,7 @@ export function toBriefText(items: Item[], exportedAt: string): string {
     t.validUntil+": " + (item.validUntil ?? t.notRecorded),
     t.updatedAt+": " + item.updatedAt,
     positionSummary(item.geometry),
-    ...(item.kind === "line" && item.geometry?.type === "LineString" ? [t.orderedWaypoints + " (WGS84):", t.routeBriefDisclosure, ...item.geometry.coordinates.map((p,i)=>`  ${i+1}. ${p.slice(0,2).join(", ")}`)] : []),
+    ...(item.kind === "line" && item.geometry?.type === "LineString" ? [t.orderedWaypoints + " (WGS84):", t.routeBriefDisclosure, ...orderedWaypointLines(item).map(row=>"  "+row)] : []),
     t.note+":",
     indented(item.note || t.noNote),
   ].join("\n"); });
