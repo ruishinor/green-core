@@ -26,3 +26,6 @@ Original research text and selected evidence are preserved under research-archiv
 - [GC-ADR-002: portable execution layer](04-decisions/GC-ADR-002.md)
 - [Upstream asset qualification and research audit](../research/agent-skills-audit.md)
 - [Synthetic relationship graph experiment](../data/graph_memory/README.md)
+
+- [Qualification register](08-assurance/qualification-register.md)
+- [Transferable engineering lessons](08-assurance/lessons-learned.md)

@@ -1,6 +1,6 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
-Observed 2026-12-02 (Norway local date). Verified main before this documentation candidate: `20978a0b68e70a60c309888a2db33b88b2c610b0`; application-bearing revision is the same. PR #22 merged; its tree equals the successful tested virtual merge. This is an observed revision, not a claim that this document records its own commit or that remote state has not changed. Reconcile live refs before resuming.
+Observed 2026-12-02 (Norway local date). Verified main before this documentation candidate: `7d6c9db5849c6736a5b4322e4a5ad5c777b5c6df`; previous application-bearing revision was `20978a0b68e70a60c309888a2db33b88b2c610b0`. PR #22 merged; its tree equals the successful tested virtual merge. This is an observed revision, not a claim that this document records its own commit or that remote state has not changed. Reconcile live refs before resuming.
 
 ## Verified landed work
 
@@ -17,12 +17,12 @@ Observed 2026-12-02 (Norway local date). Verified main before this documentation
 | [13](https://github.com/ruishinor/green-core/pull/13) | 1a0d2af0a2a67b6dacfeccb12bbc5ae798756a72 | Merged ab049c159849925007aaa51b773d2a2fead09cdf; equivalent candidate 46768792509 (47 integration, 21 browser) and final candidate 46769482998 succeeded; post-merge docs 46769799877 succeeded; application 46769800015 succeeded. |
 | [14](https://github.com/ruishinor/green-core/pull/14) | de2e6e787e4594f1ad6550a56378c367c2143902 | Merged c3942f0cb6c850168478e9df9e2ca5fe368cc328; equivalent candidate 46768810740 (47 integration, 24 browser) and final candidate 46769860562 succeeded; post-merge docs 46769928808 succeeded; application 46769928844 succeeded. |
 | [15](https://github.com/ruishinor/green-core/pull/15) | 8abc1c3f038aaedaf49d09fbab0a51d5b8cc9427 | Merged a043d35b87b5f7ca2e69535aa0062e7be356f0ec; integrated app 46769999592 passed; subsequent reconciliation changed only engineering docs/test files; fresh docs 46770894404 passed; post-merge docs 46770993725 passed; application 46770993785 succeeded. |
-| [16](https://github.com/ruishinor/green-core/pull/16) | 1b54eaf3d7410049d018e13db39e9c00acb3e2b0 | Draft experiment only; never merge workflow. Run 46768683633 failed moderate gate; new experiment 46773646129 in progress. |
+| [16](https://github.com/ruishinor/green-core/pull/16) | 1b54eaf3d7410049d018e13db39e9c00acb3e2b0 | Draft experiment only; never merge workflow. Run 46768683633 failed moderate gate; new experiment 46773646129 completed successfully. |
 | [17](https://github.com/ruishinor/green-core/pull/17) | 399ee17f4e551f45759eb952ecd1fefdda1d8061 | Merged da423e3fa16b1ae7c9f41a1b39d2230481084f24; combined app 46770078871 passed; subsequent reconciliation changed only engineering docs/test files; docs 46771034817 passed; post-merge application 46771099456 and docs 46771099530 succeeded. |
 
 PRs 12–14 preserved feature patches and ancestry. For 13 and 14, verified identical trees to successful candidates before integration; exact final candidate application runs subsequently passed. Artifact 15552365325 matched SHA-256 `319787f2d07aea686c87829bd614c06fbe1393f418ddd5c21919569b055ff5a9`; actual tested virtual merge, earlier head and merged #14 share Git tree `47899b54f4852ac6125df28c7cde00189f99e0a8`. Four moderate development-tree audit entries remained. Mobile Chromium benchmark image shows a large white region obscuring the map editor; cause unqualified. This is a visual follow-up, not proof of a functional defect or physical-device acceptance. Dedicated Plan/Brief screenshots subsequently retrieved and inspected for PR #22; comprehensive visual acceptance remains open.
 
-PR #20 merged at 88adef27f650b259cd14bec2b039622d7634444b; initial six deterministic tool tests passed in 46769146292; candidate docs 46770771276 and post-merge docs 46770825005 passed. All five original non-experimental app candidates are merged. PR #21 merged at `06cda8c4a77c20671a0bc4fc1805f45f18d9df3d` (checkpoint only); post-merge docs 46771276221 passed. The remaining original open candidate is experimental #16; do not merge it. New candidates below. Recheck live refs and exact outcomes before integrating. No deployment.
+PR #20 merged at 88adef27f650b259cd14bec2b039622d7634444b; initial six deterministic tool tests passed in 46769146292; candidate docs 46770771276 and post-merge docs 46770825005 passed. All five original non-experimental app candidates are merged. PR #21 merged at `06cda8c4a77c20671a0bc4fc1805f45f18d9df3d` (checkpoint only); post-merge docs 46771276221 passed. The remaining original open candidate is experimental #16; do not merge it. New candidates below. Recheck live refs and exact outcomes before integrating. No operational release established.
 
 ## Current continuation candidates
 
@@ -39,7 +39,7 @@ PR #20 merged at 88adef27f650b259cd14bec2b039622d7634444b; initial six determini
 
 ## Governance and acceptance
 
-Active ruleset [28481248](https://github.com/ruishinor/green-core/rules/28481248) requires PRs, strict up-to-date docs check, thread resolution and prohibits deletion/non-fast-forward on default branch. Application validation is not a required ruleset status; manually require actual successful application CI before app merges. Classic branch protection detail returned 403. No changes to protections. No production deployment or operational data authorized. Physical-device, shared replica, identity/revocation, offline/source and release acceptance remain open.
+Active ruleset [28481248](https://github.com/ruishinor/green-core/rules/28481248) requires PRs, strict up-to-date docs check, thread resolution and prohibits deletion/non-fast-forward on default branch. Application validation is not a required ruleset status; manually require actual successful application CI before app merges. Classic branch protection detail returned 403. No changes to protections. No operational data authorized; web deployment metadata is separate from operational acceptance. Physical-device, shared replica, identity/revocation, offline/source and release acceptance remain open.
 
 ## Engineering work packages
 
@@ -59,3 +59,15 @@ Active ruleset [28481248](https://github.com/ruishinor/green-core/rules/28481248
 - GC-M1: [PR #8](https://github.com/ruishinor/green-core/pull/8) merged at 376da79a; exact head fa05d458 passed [reference intake](https://github.com/ruishinor/green-core/actions/runs/46744799066) (7 probes, 41 integration tests, 12 browser tests, build and audit gates) and [docs CI](https://github.com/ruishinor/green-core/actions/runs/46744799070). Original tested base and merged #7 had zero file differences. Repeated local delete is idempotent, with undo regression coverage. This was an earlier checkpoint; see later revision-bound evidence above.
 - Audit evidence: artifact 15538714340, SHA-256 197709d52e6fdea9ad05b047821b812447b55fbd76b01ff5ebc1357d2aa7e2bb independently matched; production audit 0 findings; full tree 4 moderate package entries, 0 high/critical. Dev-only vite-plugin-pwa -> workbox-build -> glob -> minimatch; three underlying advisories GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4. Do not force downgrade; qualify a compatible correction before external release.
 - Research provenance and archived originals: [intake record](../02-research/intake-2026-12-01.md). Source fixture integrity established; external redistribution/attribution visibility and physical-device behaviour remain to qualify.
+
+## Engineering reconciliation and outstanding qualification
+
+PR #25 merged at `7d6c9db5849c6736a5b4322e4a5ad5c777b5c6df`.
+[Engineering validation 46781838008](https://github.com/ruishinor/green-core/actions/runs/46781838008)
+and [docs validation 46781837993](https://github.com/ruishinor/green-core/actions/runs/46781837993)
+passed after merge. Twelve skills, 22 playbooks, synthetic CSV graph and
+context router were verified present. The owner-supplied ProgressPal
+lessons are adapted in the [transfer record](../08-assurance/lessons-learned.md).
+See the [qualification register](../08-assurance/qualification-register.md)
+for open acceptance and the [operations record](../09-operations/README.md)
+for observed provider state. Do not infer operational readiness.

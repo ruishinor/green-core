@@ -38,3 +38,27 @@ For each material change: task, base/head, scope, actual checks (command or run 
 ## Fresh-agent continuation qualification (GC-E05)
 
 Use an isolated checkout at an explicitly recorded commit. Give a new agent only the repository identity, standing authorization, and an ordinary bounded task (for example, reconcile the currently open workspace PRs without merging). Do not provide earlier chat conclusions or archived instructions. Require the agent to identify main, current PR heads and dependencies, applicable skills, source files and tests, actual CI results, authorization and a safe next action. Compare its evidence against GitHub and the task-specific contract. Negative controls: an archived false merge claim, an outdated checkpoint and an unknown task route must not override live evidence or grant permission. Run the existing deterministic tests and the CLI route; these establish path/metadata and output behavior only, not semantic task selection or independent model compliance. Record agent/host, revision, input, observed failures, unauthorized actions, owner interventions and limitations; no operational data or secret-bearing logs. Until an isolated agent actually performs this task, label independent evaluation outstanding.
+
+## Explicit commands and playbooks
+
+Use [the command router](context.mjs) with Node.js and Python 3.10 or newer.
+For example, `node agents/context.mjs /context-check resume-project 0,1`
+reports the declared layers and the available reading plan; it does not infer
+actual model context. `node agents/context.mjs /code-review 2 0,1` emits the
+review route's Level 2 paths only after explicit Level 0 and 1 acknowledgement.
+Start with level 0, then level 1; retrieve individual files as needed.
+The router cannot constrain tools outside its own interface.
+
+Use [the playbook index](playbooks/README.md) for explicit engineering roles
+and evidence gates. These are original task-specific compositions of the
+existing skills, not upstream installers or new mandatory rituals.
+Use [the prompt templates](templates/README.md) for bounded task input and
+[the qualification record](field-pilot.md) for observed skill limitations.
+
+## Recurrence prevention
+
+Use [candidate preflight](playbooks/candidate-preflight.md) before material
+changes and the [qualification register](../docs/08-assurance/qualification-register.md)
+when following up outstanding acceptance. The
+[lessons-learned transfer](../docs/08-assurance/lessons-learned.md) records
+source provenance and product-specific exclusions.

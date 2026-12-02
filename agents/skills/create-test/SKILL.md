@@ -13,6 +13,8 @@ Read [standing rules](../../../AGENTS.md), [knowledge authority](../../../docs/0
 
 Identify observable seam and independent expected result. Prefer existing harness and synthetic inputs. Demonstrate a relevant failure before correction when practical. Cover invalid/denied/edge cases that matter, not arbitrary coverage targets. Avoid assertions that duplicate implementation or mock away the failure. Run targeted tests then necessary integration checks. Report actual commands, revision and results; distinguish fixtures from production.
 
+Identify all affected consumers and test oracles before the first push. Keep functional, accessible-name, data integrity, permission and recovery assertions; do not turn them into mere element existence checks. Exact approved prose is not by itself a behaviour oracle. Await observable readiness rather than fixed delays. For generated assets verify identity, manifests and cache compatibility where relevant.
+
 ## Completion
 
 Tests, red/green evidence or stated limits, scope and gaps. Never claim unexecuted checks or unavailable artifacts.

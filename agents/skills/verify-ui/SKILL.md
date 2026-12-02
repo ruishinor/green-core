@@ -13,6 +13,8 @@ Read [standing rules](../../../AGENTS.md), [knowledge authority](../../../docs/0
 
 Read design principles and affected components. Establish user task and viewport/device/input conditions. Use actual running UI if available; capture evidence and test selection, focus, keyboard/touch, contrast, error recovery, map/list equivalence and persistence as applicable. Separate observed defects from heuristics. Do not claim physical-device testing from emulation. Reuse existing UI patterns before adding new ones.
 
+For affected flows, distinguish empty, loading, error and retry; verify semantic status and actual focus return. Check narrow-screen scroll and clipping, native zoom, keyboard and relevant touch. An emulated screenshot, automated accessibility scan or absence of horizontal scroll cannot establish full accessibility or device acceptance.
+
 ## Completion
 
 Reproduction, evidence, acceptance outcome and remaining device gaps. Never claim unexecuted checks or unavailable artifacts.

@@ -41,3 +41,23 @@ Existing docs CI should exercise new local validation (skill metadata, routing p
 ## Verified implementation outcome
 
 [PR #18](https://github.com/ruishinor/green-core/pull/18) merged at caae45f9462b98ac698ec2ab6d4edb1e10f37275. Candidate [docs CI](https://github.com/ruishinor/green-core/actions/runs/46766737033) passed (job log records five tests OK plus docs link check); [post-merge docs CI](https://github.com/ruishinor/green-core/actions/runs/46766857117) succeeded. Main tree matches candidate tree. No application source or workflow definition changed. Host adoption and comparative evaluation remain outstanding; no production deployment.
+
+## Reconciliation addendum — 2 December 2026
+
+The supplied follow-up assignment explicitly requests standalone playbooks,
+command aliases, CSV ingestion and stronger validation. The existing twelve
+skills and source audit are retained. The Pstack playbook directory was
+re-inspected and contains 22 named templates; the new playbook set maps their
+categories to original bounded workflows without importing upstream scripts.
+The Agent Skills specification defines file format and optional resources,
+not portable command registration or host enforcement. The cited survey
+identifies unresolved verification and security challenges.
+
+The new router gates its own layer selection, not external agent tools.
+The graph adds the requested third table and CSV ingestion while retaining
+the existing no-persistence boundary. Encryption of a future persistent
+store and real geospatial resource ingestion remain unqualified. The
+deployment example exercises tools only, not an autonomous agent platform.
+See [field pilot](../agents/field-pilot.md) for a bounded static application;
+independent host effectiveness remains untested. CI results must be obtained
+for the actual candidate, not inferred from historical passing runs.
