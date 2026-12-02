@@ -28,3 +28,7 @@ operations remain ordered across clock ties and backwards clock changes.
 Older archives with tied create and delete operations can be read without
 changing their format; the push orders the creation first. Historical ties
 between patches cannot be reconstructed from the stored timestamps alone.
+
+## Shared replica candidate boundary
+
+Shared writes carry a durable, workspace-scoped replica UUID, allocated in the same IndexedDB transaction as the write. The UUID is not an authorization credential. The server tracks last actor and replica per field; the stale same-writer exception requires both identities to match. Historical untagged operations retain their original retry semantics; tagged/untagged field origins do not match. Existing operation IDs and attempted payloads are not rewritten. A push acknowledgement advances server version but not the separately recorded observation version, which advances only when a complete pulled item is materialized. Unknown legacy observation defaults to zero, so a legacy transition may conservatively report a conflict rather than overwrite unseen data. Personal archive v1 excludes replica metadata. Mixed client/server versions, copied databases, shared recovery UX and real-device/account lifecycle are not qualified by this candidate.

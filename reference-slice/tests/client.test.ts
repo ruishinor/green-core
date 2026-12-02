@@ -6,7 +6,7 @@ import { serve } from "@hono/node-server";
 import { GreenCoreDB } from "../apps/web/src/local-db.ts";
 import { createItem, patchItem, deleteItem, undeleteItem, liveItems } from "../apps/web/src/repo.ts";
 import { PushRequest, Geometry } from "@gc/domain";
-import { syncOnce } from "../apps/web/src/sync-client.ts";
+import { syncOnce, listSyncRecovery } from "../apps/web/src/sync-client.ts";
 import { toGeoJSON, fromGeoJSON, toKML, fromKML, toGPX, fromGPX } from "../apps/web/src/io.ts";
 import type { Item } from "@gc/domain";
 
@@ -130,6 +130,44 @@ describe("offline client -> server sync (fake-indexeddb + real server)", () => {
     expect(rep2.pulled).toBe(1);
     expect((await liveItems(laptop, W)).map((i) => i.title)).toEqual(["Oversvømt kjeller"]);
   });
+  it("preserves same-account independent replica edits and rejects stale overlapping intent", async () => {
+    const one = new GreenCoreDB("replica-one-" + crypto.randomUUID());
+    const two = new GreenCoreDB("replica-two-" + crypto.randomUUID());
+    const deps = { baseUrl: BASE, fetch: f("anna") };
+    try {
+      const item = await createItem(one, W, "anna", "note", null);
+      expect((await syncOnce(one, W, deps)).error).toBeUndefined();
+      expect((await syncOnce(two, W, deps)).error).toBeUndefined();
+      await patchItem(one, item.id, "anna", { title: "one title" });
+      await patchItem(two, item.id, "anna", { note: "two note" });
+      const [op1] = await one.outbox.toArray(), [op2] = await two.outbox.toArray();
+      expect(op1.op.replicaId).toBeTruthy();
+      expect(op2.op.replicaId).toBeTruthy();
+      expect(op1.op.replicaId).not.toBe(op2.op.replicaId);
+      expect(await syncOnce(one, W, deps)).toMatchObject({ pushed: 1, conflicts: 0 });
+      expect(await syncOnce(two, W, deps)).toMatchObject({ pushed: 1, conflicts: 0 });
+      // one still has not observed two's note. A lost pull must not turn an
+      // unrelated successful push acknowledgement into an observation.
+      await patchItem(one, item.id, "anna", { title: "one newer title" });
+      const interrupted = (async (url: any, init: any) => {
+        if (String(url).includes("/pull?")) throw new Error("synthetic interrupted pull");
+        return f("anna")(url, init);
+      }) as typeof fetch;
+      expect(await syncOnce(one, W, { ...deps, fetch: interrupted })).toMatchObject({ pushed: 1, error: "synthetic interrupted pull" });
+      expect((await one.items.get(item.id))?.observedVersion).toBe(2);
+      await patchItem(one, item.id, "anna", { note: "unseen conflicting note" });
+      expect(await syncOnce(one, W, deps)).toMatchObject({ conflicts: 1 });
+      expect(await one.items.get(item.id)).toMatchObject({ title: "one newer title", note: "two note" });
+      expect(await listSyncRecovery(one, W)).toEqual([expect.objectContaining({ op: expect.objectContaining({ fields: { note: "unseen conflicting note" } }) })]);
+      // Same replica's next offline intention remains ordered even before a pull.
+      await patchItem(two, item.id, "anna", { note: "two next note" });
+      const [next] = await two.outbox.toArray();
+      expect(next.op.replicaId).toBe(op2.op.replicaId);
+      expect(await syncOnce(two, W, deps)).toMatchObject({ pushed: 1, conflicts: 0 });
+      expect(await two.items.get(item.id)).toMatchObject({ note: "two next note" });
+    } finally { await one.delete(); await two.delete(); }
+  });
+
   it("keystroke bursts coalesce into one op, and an edit made while a push is in flight is never lost", async () => {
     const phone = new GreenCoreDB("phone2"), laptop = new GreenCoreDB("laptop2");
     const a = await createItem(phone, W, "anna", "area", { type: "Polygon", coordinates: [[[11.04, 59.95], [11.06, 59.95], [11.06, 59.96], [11.04, 59.95]]] });

@@ -4,7 +4,8 @@ import Dexie, { type EntityTable } from "dexie";
 import type { Item, Op, OpResult } from "@gc/domain";
 
 export type SyncState = "local" | "pending" | "synced" | "conflict";
-export type LocalItem = Item & { syncState: SyncState };
+// observedVersion is the last fully materialised server row, not an acknowledgement.
+export type LocalItem = Item & { syncState: SyncState; observedVersion?: number };
 export type OutboxEntry = { opId: string; workspaceId: string; op: Op; createdAt: string; attempts: number; lastError?: string };
 // Terminal outcomes are not queued retries. Preserve exactly the submitted
 // operation and server acknowledgement until an explicit recovery decision.
