@@ -130,10 +130,14 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   const canvasData = await page.evaluate(async () => {
     const map = (window as any).__gc.core.map;
     return await new Promise<string>(resolve => {
-      map.once("render", () => {
+      const onRender = () => {
+        clearTimeout(deadline);
         try { resolve(map.getCanvas().toDataURL("image/png")); }
         catch { resolve(""); }
-      });
+      };
+      // This optional diagnostic must not hang the functional benchmark.
+      const deadline = setTimeout(() => { map.off("render", onRender); resolve(""); }, 3000);
+      map.once("render", onRender);
       map.triggerRepaint();
     });
   });
@@ -146,7 +150,8 @@ test("benchmark: draw area → style → note → keep using map → reload → 
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     await page.screenshot({ path: `e2e-artifacts/benchmark-editor-hidden-${info.project.name}.png` });
   } finally {
-    await sheet.evaluate(el => { (el as HTMLElement).style.removeProperty("visibility"); });
+    // The role locator excludes hidden elements; restore through the stable DOM class.
+    await page.locator(".sheet").evaluate(el => { (el as HTMLElement).style.removeProperty("visibility"); });
   }
   await expect(sheet).toBeVisible();
 
