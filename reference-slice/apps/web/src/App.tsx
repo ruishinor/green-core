@@ -6,6 +6,7 @@ import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
 import { createItem, commitPersonalDrawing, patchItem, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
 import { toBriefText } from "./brief-export.ts";
+import { linkTarget, linkChoices } from "./task-links.ts";
 import { t } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
@@ -58,6 +59,11 @@ export function App() {
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId]);
 
+  const linkedObject = selected ? linkTarget(selected, items) : undefined;
+  const linkLabel = (item: LocalItem) => {
+    const target = linkTarget(item, items);
+    return target ? target.title || t.untitled(target.kind) : t.linkUnavailable;
+  };
   const visibleItems = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("nb");
     return items.filter(i => (kindFilter === "all" || i.kind === kindFilter) &&
@@ -382,7 +388,7 @@ export function App() {
           </select></label></div>}
           {tasks.length === 0 ? <p>{t.noTasks}</p> : visibleTasks.length === 0 ? <p role="status">{t.noMatches}</p> : <ul>{visibleTasks.map(i =>
             <li key={i.id} className="task-row"><Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}>
-              <KindIcon kind="task"/><span className="row-title">{i.title || t.untitled(i.kind)}</span>
+              <KindIcon kind="task"/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}</span>
             </Button>
             <select className="quick-status" aria-label={t.statusFor(i.title || t.untitled(i.kind))}
               value={i.workStatus} disabled={statusBusy.includes(i.id)}
@@ -400,6 +406,7 @@ export function App() {
             <p>{t.kindName(i.kind)} · {t.verifications[i.verification]} · {t.sources[i.sourceType]}</p>
             <p>{t.observedAt}: {i.observedAt ? <time dateTime={i.observedAt}>{new Date(i.observedAt).toLocaleString("nb-NO")}</time> : t.notRecorded}</p>
             {i.kind === "task" && <p>{t.workStatuses[i.workStatus]}</p>}
+            {i.kind === "task" && i.relatedItemId && <p>{t.relatedObject}: {linkLabel(i)}</p>}
             {i.note && <details><summary>{t.note}</summary><p className="brief-note">{i.note}</p></details>}
           </li>)}</ul>
         </section>}
@@ -442,6 +449,7 @@ export function App() {
             </div>
             <div className="sheet-body">
               <div className="row-kind">{t.kindName(selected.kind)} · {t.sources[selected.sourceType]} · {t.verifications[selected.verification]}</div>
+              {selected.kind === "task" && selected.relatedItemId && <p>{t.relatedObject}: {linkLabel(selected)}</p>}
               {selected.note && <p className="card-note">{selected.note.slice(0, 240)}{selected.note.length > 240 ? "…" : ""}</p>}
               {selected.kind === "task" && <label>{t.workStatus}<select aria-label={t.workStatus} className="quick-status" value={selected.workStatus} disabled={statusBusy.includes(selected.id)}
                 onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"], selected.id)}>
@@ -468,6 +476,20 @@ export function App() {
             {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} disabled={statusBusy.includes(selected.id)} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
               {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
             </select></label>}
+            {selected.kind === "task" && <div className="task-link">
+              <label>{t.relatedObject}<select aria-label={t.relatedObject} value={selected.relatedItemId ?? ""}
+                onChange={e => void updateSetting(selected.id, { relatedItemId: e.target.value || null }).catch(() => setToast({ text: t.actionFailed }))}>
+                <option value="">{t.noRelatedObject}</option>
+                {selected.relatedItemId && !linkedObject && <option value={selected.relatedItemId}>{t.linkUnavailable}</option>}
+                {linkChoices(selected, items).map(item => <option key={item.id} value={item.id}>{item.title || t.untitled(item.kind)} · {t.kindName(item.kind)}</option>)}
+              </select></label>
+              {selected.relatedItemId && !linkedObject && <p>{t.linkUnavailable}</p>}
+              {linkedObject?.geometry && mapState === "ready" && <Button onPress={() => {
+                if (!linkedObject.geometry) return;
+                core.current?.focusGeometry(linkedObject.geometry);
+                setSelectedId(linkedObject.id); setView("map"); setPreview(true);
+              }}>{t.showRelatedObject}</Button>}
+            </div>}
             {selected.geometry && <RadioGroup className="swatches" aria-label={t.colour} value={selected.style.fill} orientation="horizontal"
               onChange={(fill) => void setStyle({ fill, stroke: fill })}>
               <Label className="group-label">{t.colour}</Label>

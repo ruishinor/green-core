@@ -6,11 +6,12 @@ import type { GreenCoreDB, LocalItem, OutboxEntry } from "./local-db.ts";
 export { PERSONAL_WORKSPACE_ID };
 const ACTOR = "local-user";
 export const PERSONAL_ARCHIVE_FORMAT = "green-core/personal-local@1";
+export const PERSONAL_LINK_ARCHIVE_FORMAT = "green-core/personal-local@2";
 export const MAX_ARCHIVE_BYTES = 10 * 1024 * 1024;
 const MAX_ITEMS = 5000;
 
 type PersonalArchive = {
-  format: typeof PERSONAL_ARCHIVE_FORMAT;
+  format: typeof PERSONAL_ARCHIVE_FORMAT | typeof PERSONAL_LINK_ARCHIVE_FORMAT;
   archivedAt: string;
   items: LocalItem[];
   outbox: OutboxEntry[];
@@ -48,7 +49,7 @@ function parseArchive(text: string): PersonalArchive {
   if (text.length > MAX_ARCHIVE_BYTES || new TextEncoder().encode(text).length > MAX_ARCHIVE_BYTES)
     throw new Error("Archive exceeds size limit");
   const raw: unknown = JSON.parse(text);
-  if (!record(raw) || raw.format !== PERSONAL_ARCHIVE_FORMAT || !iso(raw.archivedAt) ||
+  if (!record(raw) || (raw.format !== PERSONAL_ARCHIVE_FORMAT && raw.format !== PERSONAL_LINK_ARCHIVE_FORMAT) || !iso(raw.archivedAt) ||
       !Array.isArray(raw.items) || !Array.isArray(raw.outbox) ||
       raw.items.length > MAX_ITEMS || raw.outbox.length > 2 * MAX_ITEMS)
     throw new Error("Unsupported or invalid personal archive");
@@ -57,6 +58,8 @@ function parseArchive(text: string): PersonalArchive {
     if (!record(v)) throw new Error("Invalid item");
     const { syncState, ...fields } = v;
     const item = exact(fields, ItemSchema.parse(fields));
+    if (Object.hasOwn(fields, "relatedItemId") && (raw.format !== PERSONAL_LINK_ARCHIVE_FORMAT || item.kind !== "task" || item.relatedItemId === item.id))
+      throw new Error("Invalid or unsupported personal task link");
     if (item.workspaceId !== PERSONAL_WORKSPACE_ID || item.version !== 0 ||
         item.createdBy !== ACTOR || item.updatedBy !== ACTOR || syncState !== "pending")
       throw new Error("Only never-synced personal items can be restored");
@@ -64,6 +67,11 @@ function parseArchive(text: string): PersonalArchive {
   });
   const byId = new Map(items.map(i => [i.id, i]));
   if (byId.size !== items.length) throw new Error("Duplicate item identity");
+  for (const item of items) {
+    const target = item.relatedItemId ? byId.get(item.relatedItemId) : undefined;
+    if (target && target.kind === "task") throw new Error("Task links cannot target tasks");
+    // Missing/deleted targets remain unresolved, not silently rewritten.
+  }
 
   const outbox: OutboxEntry[] = raw.outbox.map((v: unknown) => {
     if (!record(v) || v.workspaceId !== PERSONAL_WORKSPACE_ID || v.attempts !== 0 || !iso(v.createdAt))
@@ -95,7 +103,7 @@ function parseArchive(text: string): PersonalArchive {
   }
 
   const lastStyle = raw.lastStyle === null ? null : exact(raw.lastStyle, StyleSchema.parse(raw.lastStyle));
-  return exact(raw, { format: PERSONAL_ARCHIVE_FORMAT, archivedAt: raw.archivedAt, items, outbox, lastStyle });
+  return exact(raw, { format: raw.format, archivedAt: raw.archivedAt, items, outbox, lastStyle });
 }
 
 /** Read committed rows and pending operations from one consistent database snapshot. */
@@ -111,7 +119,7 @@ export async function exportPersonalArchive(db: GreenCoreDB): Promise<string> {
     if (meta.some(m => m.key !== "lastStyle"))
       throw new Error("Unsupported local metadata; cannot guarantee recovery");
     return {
-      format: PERSONAL_ARCHIVE_FORMAT,
+      format: items.some(i => Object.hasOwn(i, "relatedItemId")) ? PERSONAL_LINK_ARCHIVE_FORMAT : PERSONAL_ARCHIVE_FORMAT,
       archivedAt: new Date().toISOString(),
       items,
       outbox: await db.outbox.toArray(),

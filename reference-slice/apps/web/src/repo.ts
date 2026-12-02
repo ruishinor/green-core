@@ -84,6 +84,18 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
   return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
     const cur = await db.items.get(id);
     if (!cur) throw new Error(`unknown item ${id}`);
+    if (Object.hasOwn(patch, "relatedItemId")) {
+      if (cur.deleted || cur.workspaceId !== PERSONAL_WORKSPACE_ID || (patch.kind ?? cur.kind) !== "task")
+        throw new Error("Task links require a live personal task");
+      if (patch.relatedItemId !== null) {
+        if (typeof patch.relatedItemId !== "string" || patch.relatedItemId === id)
+          throw new Error("Invalid task link");
+        const target = await db.items.get(patch.relatedItemId);
+        if (!target || target.deleted || target.workspaceId !== cur.workspaceId || target.kind === "task" || !target.geometry)
+          throw new Error("Task link requires a live geographic object in the same workspace");
+      }
+    }
+    if (cur.relatedItemId && patch.kind && patch.kind !== "task") throw new Error("Clear the task link before changing kind");
     // F-W13: an empty patch is invalid on the server (zod "empty patch") and would poison the whole push batch.
     if (Object.keys(patch).length === 0) return cur;
     const fields: Partial<ItemFields> = patch.style ? { ...patch, style: { ...cur.style, ...patch.style } } : (patch as Partial<ItemFields>);

@@ -1,5 +1,6 @@
 import type { Item, Geometry } from "@gc/domain";
 import { t } from "./i18n.ts";
+import { linkTarget } from "./task-links.ts";
 
 // Plain text only, no external transmission. Indent user text so it does not
 // masquerade as a generated record heading. Retain Norwegian characters.
@@ -25,7 +26,9 @@ export function toBriefText(items: Item[], exportedAt: string): string {
     "Privat, ukryptert tekstfil. Kontroller før deling.",
     t.briefCounts(live.length, live.filter(i => i.kind === "task" && (i.workStatus === "open" || i.workStatus === "in_progress")).length),
   ];
-  const entries = live.map((item, index) => [
+  const entries = live.map((item, index) => {
+    const linked = linkTarget(item, live);
+    return [
     "",
     (index + 1) + ". " + t.kindName(item.kind),
     "Tittel:",
@@ -33,12 +36,13 @@ export function toBriefText(items: Item[], exportedAt: string): string {
     "Kildetype: " + t.sources[item.sourceType],
     "Vurdering: " + t.verifications[item.verification],
     ...(item.kind === "task" ? ["Oppgavestatus: " + t.workStatuses[item.workStatus]] : []),
+    ...(item.kind === "task" && item.relatedItemId ? [t.relatedObject + ":", indented(linked ? linked.title || t.untitled(linked.kind) : t.linkUnavailable)] : []),
     "Observert: " + (item.observedAt ?? "Ikke registrert"),
     "Gyldig til: " + (item.validUntil ?? "Ikke registrert"),
     "Sist endret: " + item.updatedAt,
     positionSummary(item.geometry),
     "Notat:",
     indented(item.note || "Ingen notattekst"),
-  ].join("\n"));
+  ].join("\n"); });
   return [...header, ...entries].join("\n") + "\n";
 }

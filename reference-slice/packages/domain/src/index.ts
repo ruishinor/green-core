@@ -45,6 +45,8 @@ export const ItemFields = z.object({
   workStatus: WorkStatus,
   observedAt: z.iso.datetime({ offset: true }).nullable(),
   validUntil: z.iso.datetime({ offset: true }).nullable(),
+  // Optional for exact compatibility with existing stored items and operations.
+  relatedItemId: z.uuid().nullable().optional(),
 });
 export type ItemFields = z.infer<typeof ItemFields>;
 export const FIELD_NAMES = Object.keys(ItemFields.shape) as (keyof ItemFields)[];

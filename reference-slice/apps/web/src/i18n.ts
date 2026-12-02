@@ -11,6 +11,8 @@ export const nb = {
   itemInfo: "Objektinformasjon", edit: "Rediger", showOnMap: "Vis på kart",
   searchItems: "Søk i objekter", filterKind: "Type", allKinds: "Alle", noMatches: "Ingen treff",
   filterStatus: "Filtrer oppgavestatus",
+  relatedObject: "Tilknyttet kartobjekt", noRelatedObject: "Ingen tilknytning",
+  linkUnavailable: "Tilknyttet objekt er ikke tilgjengelig", showRelatedObject: "Vis tilknyttet objekt på kartet",
   coverage: "Kartutsnitt: Lillestrøm og omegn, 30.11.2026. Kartet dekker ikke hele Norge.",
   outsideCoverage: "utenfor kartutsnitt",
   officialSources: "Offisielle kilder", sourcesNotFetched: "Varsler er ikke hentet inn her. Åpne kildene for oppdatert informasjon.",

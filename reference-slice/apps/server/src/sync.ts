@@ -11,6 +11,9 @@ export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role:
   // 1. Idempotency: a retried op returns its original result and changes nothing.
   // Check current authority before returning any cached outcome.
   if (!canWrite(role)) return { opId: op.opId, status: "rejected", reason: "role cannot write" };
+  // Shared task-link semantics are not enabled by the local-only feature.
+  if (op.type !== "delete" && Object.hasOwn(op.fields, "relatedItemId"))
+    return { opId: op.opId, status: "rejected", reason: "personal-only task link" };
   const prior = await c.query("select result, workspace_id, actor, payload from ops where op_id = $1", [op.opId]);
   if (prior.rowCount) {
     const old = prior.rows[0];
@@ -27,9 +30,10 @@ export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role:
   if (op.type === "create") {
     if (row) return record(c, ws, actor, op, { opId: op.opId, status: "rejected", reason: "item already exists" }, false);
     const fields = ItemFields.parse(op.fields);
-    const fv = Object.fromEntries(FIELD_NAMES.map((f) => [f, 1]));
-    const fa = Object.fromEntries(FIELD_NAMES.map((f) => [f, actor]));
-    const fr = op.replicaId ? Object.fromEntries(FIELD_NAMES.map(f => [f, op.replicaId])) : {};
+    const presentFields = FIELD_NAMES.filter(f => Object.hasOwn(fields, f));
+    const fv = Object.fromEntries(presentFields.map((f) => [f, 1]));
+    const fa = Object.fromEntries(presentFields.map((f) => [f, actor]));
+    const fr = op.replicaId ? Object.fromEntries(presentFields.map(f => [f, op.replicaId])) : {};
     const seq = await nextSeq(c, ws, actor, op);
     await c.query(`insert into items (workspace_id,id,version,fields,field_versions,field_actors,field_replicas,last_seq,created_by,updated_by) values ($1,$2,1,$3,$4,$5,$6,$7,$8,$8)`,
       [ws, op.itemId, fields, fv, fa, fr, seq, actor]);
