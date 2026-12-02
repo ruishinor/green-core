@@ -2,7 +2,7 @@
 // Persisted items are rendered by MapLibre layers (fast, data-driven styling).
 // Terra Draw holds ONLY the geometry currently being drawn, then hands it over.
 // MapLibre GL JS 6 is ESM-only with NAMED exports (no default export; `import maplibregl from` fails to build).
-import { Map as MlMap, NavigationControl, addProtocol, setWorkerUrl, type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
+import { Map as MlMap, NavigationControl, addProtocol, setWorkerUrl, type GeoJSONSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
 // MapLibre 6 loads its web worker from a separate file resolved next to its own module URL.
 // After bundling that file does not exist (HTTP 404, "Worker failed to load"), so we let Vite
 // emit the worker as an asset and tell MapLibre where it is. Must run before the first Map.
@@ -23,7 +23,7 @@ export function basemapStyle(pmtilesUrl: string): StyleSpecification {
   // MapLibre 6.20 renders text with local fonts when no glyph URL is set.
   // Keep only road/place text labels from the existing tile extract; no sprites,
   // remote fonts or additional network sources. Preserve provider zoom/filter rules.
-  const base = layers("protomaps", namedFlavor("light"), { lang: "nb" }).flatMap((l) => {
+  const base = layers("protomaps", namedFlavor("light"), { lang: "nb" }).flatMap<LayerSpecification>((l) => {
     if (l.type !== "symbol") return [l];
     if (!["roads", "places"].includes(l["source-layer"] ?? "") || !l.layout?.["text-field"]) return [];
     const layout = Object.fromEntries(Object.entries(l.layout).filter(([k]) => !k.startsWith("icon-")));
