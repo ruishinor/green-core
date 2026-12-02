@@ -7,7 +7,7 @@ export function utcMinuteField(value: string | null): string {
 }
 export function parseUtcMinute(value: string): string | null {
   if (value === "") return null;
-  if (!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(value) || value.startsWith("0000-")) throw new Error("Invalid UTC minute");
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$/.test(value) || value.startsWith("0000-")) throw new Error("Invalid UTC minute");
   const date = new Date(value + ":00.000Z");
   if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 16) !== value) throw new Error("Invalid UTC minute");
   return date.toISOString();
