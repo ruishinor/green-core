@@ -21,7 +21,7 @@ jobs:
           python3 -m flake8 data/graph_memory tests/test_graph_csv.py
           python3 -m pytest -q tests/test_graph_csv.py
           python3 data/graph_memory/load_data.py demo-hub
-      - name: Node routing and scaffold syntax
+      - name: Node routing and scaffold verification
         run: |
           node --test agents/context.test.mjs
           node --check agents/setup-new.mjs

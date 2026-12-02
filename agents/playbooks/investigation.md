@@ -10,4 +10,4 @@ State question and competing hypotheses; inspect authoritative sources and actua
 
 ## Verification and handoff
 
-Reviewer challenges assumptions and scope; verifier records actual results. Required evidence: Citations, counterevidence, confidence limits and no unsupported causal claims.
+Reviewer challenges assumptions and scope; verifier records actual results. Required evidence: Citations, contrary evidence, confidence limits and no unsupported causal claims.
