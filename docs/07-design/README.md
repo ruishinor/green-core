@@ -360,3 +360,23 @@ Move existing geometry actions directly after the note and title (preserving not
 P1.2/P1.3: keep local default and current camera, map instance, appearance, authored features and editing. Source selection in the personal map is explicit and session-only; provider sees IP and viewed tile extent; no app-managed cache or bulk download. Offline reverts to local and shows outside-coverage disclosure. Colour and grey topography are not distinct street datasets. Search submits only the entered phrase; selecting a result focuses its representation point before enabling the online map so initial requests do not target the previous private extent. No automatic import; no exercise-mode network lookup. Retain source-specific credit, bounded results, cancellation and distinct failure. See [GC-SRC-005](../05-sources/GC-SRC-005-kartverket-online-basemap.md) and [GC-SRC-006](../05-sources/GC-SRC-006-kartverket-place-address.md). Live browser and physical-device acceptance pending.
 
 - Offline-region focus reconciled from #136: explicitly recheck the pinned Lillestrøm archive before switching/focusing; stale ready state cannot override missing bytes. No additional regional package claim. Original cache-loss and record-integrity scenario transferred.
+
+
+
+### Explicit cached map for printable personal brief
+
+An optional separate HTML download renders only the pinned local fixture with the exact committed personal records. Preserve the existing geometry sketch, all named waypoints, provenance, private/exercise transfer restrictions and plain HTML option. No live canvas screenshot, tile fetch or cache repair; missing/corrupt cache, unsupported bounds or render error yields a visible omission message and unchanged text/sketch. Attribution, source date and extent accompany the static raster; physical print and live device acceptance remain open. See [GC-SRC-001](../05-sources/GC-SRC-001-protomaps-basemap.md). Current-base regression is required before merge.
+
+
+
+### Location readback and separate reference visibility
+
+WP-1.12: WGS84 stored point and copied UTM metres are distinct from live position or survey accuracy. Use the already locked proj4 version. Nearby-address search is an explicit personal-workspace action: disclose transfer of stored coordinates and IP to Kartverket before submitting; limit radius/results/response, no history or auto-persistence; cancellation and failure do not change records. Exercise mode retains offline coordinate readback only. Live API/browser acceptance remains outstanding. WP-1.13: independently controlled default-off reference layer; no qualified shelter snapshot is registered, so control is disabled and official information remains linked. Synthetic test injection only in E2E build, no dataset publication or operational availability inference. Authored visibility, preparation overlays and editing remain independent.
+
+
+## Owner mobile feedback — 2 December 2026
+
+The supplied production screenshots show a persistent deletion notice obscuring the selected-object card and other perspectives. Success feedback belongs above the active work panel, not on top of its controls; dismiss successful deletion after one second without requiring a close action. A short undo shortcut is not the sole recovery mechanism: keep Deleted Items and failed-restore retry. Do not auto-dismiss errors. Explicit map reset returns to the current local region's reference view without modifying records; ordinary map shortcuts select their exact geographic target, reveal its kind and switch perspective before fitting it in the uncovered map area. List, Plan and Brief offer direct map shortcuts for geographic rows (and linked geographic targets where applicable); retain editor entry and do not silently turn on a network provider. Validate on the three emulated profiles and recheck physical device. No screenshot or personal record stored in public repository.
+
+
+Saved preparedness places have the same direct Map shortcut as authored geographic rows. Explicit navigation enables only the existing read-only overlay of the active workspace and fits the stored coordinates; it does not select/create an authored object, persist map preferences, enable an online provider, expose record labels/contact methods to the renderer or copy between private and exercise workspaces. Keep the action disabled during unfinished preparedness edits, pending writes and unavailable map interaction. Exercise and private overlay separation remains mandatory.

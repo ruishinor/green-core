@@ -13,6 +13,7 @@ import { localBasemapLayers, basemapPaintChanges } from "./basemap-palette.ts";
 import { TerraDraw, TerraDrawPolygonMode, TerraDrawLineStringMode, TerraDrawPointMode, TerraDrawModeUndoRedo, ValidateNotSelfIntersecting } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { Geometry, Item, Style } from "@gc/domain";
+import type { ShelterReferenceSnapshot } from "./shelter-reference.ts";
 import { GeometryPointerHandles } from "./geometry-pointer-handles.ts";
 import { KARTVERKET_LAYER, KARTVERKET_SOURCE, kartverketTiles, outsideLocalCoverage, type MapMode } from "./map-sources.ts";
 
@@ -131,6 +132,10 @@ export class MapCore {
 
   private setupLayers() {
     const m = this.map;
+    // Independently controlled reference source, below authored objects. Never selectable as an item.
+    m.addSource("gc-shelter-reference", {type:"geojson", data:{type:"FeatureCollection",features:[]}});
+    m.addLayer({id:"gc-shelter-reference",type:"circle",source:"gc-shelter-reference",layout:{visibility:"none"},paint:{"circle-color":"#65439b","circle-radius":8,"circle-stroke-color":"#ffffff","circle-stroke-width":2}});
+    m.addLayer({id:"gc-shelter-reference-label",type:"symbol",source:"gc-shelter-reference",layout:{visibility:"none","text-field":"S","text-font":["sans-serif"],"text-size":11,"text-allow-overlap":true},paint:{"text-color":"#ffffff"}});
     m.addSource("gc-items", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id" });
     const isPoly = ["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]] as any;
     m.addLayer({ id: "gc-fill", type: "fill", source: "gc-items", filter: isPoly, paint: { "fill-color": ["get", "fill"], "fill-opacity": ["get", "fillOpacity"] } });
@@ -284,22 +289,39 @@ export class MapCore {
     this.map.fitBounds([[west, south], [east, north]], { duration: 0, padding, maxZoom: g.type === "Point" ? Math.max(14, this.map.getZoom()) : 16 });
   }
 
+  setShelterReference(snapshot: ShelterReferenceSnapshot | null) {
+    const src = this.map.getSource("gc-shelter-reference") as GeoJSONSource | undefined;
+    if (!src) return;
+    src.setData({type:"FeatureCollection",features:(snapshot?.rows ?? []).map(row => ({
+      type:"Feature",id:row.id,geometry:{type:"Point",coordinates:[row.lon,row.lat]},properties:{places:row.places}
+    }))});
+    for (const id of ["gc-shelter-reference", "gc-shelter-reference-label"])
+      this.map.setLayoutProperty(id,"visibility",snapshot ? "visible" : "none");
+  }
+
   setItems(items: Item[]) {
     const src = this.map.getSource("gc-items") as GeoJSONSource | undefined;
     src?.setData({ type: "FeatureCollection", features: items.filter((i) => i.geometry && !i.deleted).map((i) => ({
       type: "Feature", id: i.id, geometry: i.geometry as any,
       properties: { id: i.id, title: i.title, label: Array.from(i.title.trim()).slice(0,80).join(""), kind: i.kind, fill: i.style.fill, fillOpacity: i.style.fillOpacity, stroke: i.style.stroke, strokeWidth: i.style.strokeWidth } })) });
   }
-  focusGeometry(g: Geometry) {
-    if (g.type === "Point") {
-      this.map.jumpTo({ center: [g.coordinates[0], g.coordinates[1]], zoom: Math.max(14, this.map.getZoom()) });
-      return;
-    }
-    const coords = g.type === "LineString" ? g.coordinates : g.type === "Polygon" ? g.coordinates.flat() : g.coordinates.flat(2);
+  focusGeometry(g: Geometry, card?:HTMLElement) {
+    const coords = g.type === "Point" ? [g.coordinates] : g.type === "LineString" ? g.coordinates : g.type === "Polygon" ? g.coordinates.flat() : g.coordinates.flat(2);
     let west = 180, east = -180, south = 90, north = -90;
     for (const c of coords) { west = Math.min(west, c[0]); east = Math.max(east, c[0]); south = Math.min(south, c[1]); north = Math.max(north, c[1]); }
-    const canvas = this.map.getCanvas();
-    this.map.fitBounds([[west, south], [east, north]], { duration: 0, padding: Math.min(32, canvas.clientWidth / 8, canvas.clientHeight / 8), maxZoom: 16 });
+    const canvas = this.map.getCanvas(), rect=canvas.getBoundingClientRect(), box=card?.getBoundingClientRect();
+    const margin=Math.min(32,canvas.clientWidth/8,canvas.clientHeight/8);
+    const padding={top:margin,bottom:margin,left:margin,right:margin};
+    if(box&&box.width>0&&box.height>0){
+      if(box.width<rect.width*.65&&box.left>rect.left+rect.width*.35)padding.right=Math.min(rect.width*.75,Math.max(margin,rect.right-box.left+margin));
+      else padding.bottom=Math.min(rect.height*.75,Math.max(margin,rect.bottom-box.top+margin));
+    }
+    // Clear any padding left by the graphical editor; calculate the new
+    // camera without retaining card-specific padding on later map actions.
+    this.map.setPadding({top:0,bottom:0,left:0,right:0});
+    const camera=this.map.cameraForBounds([[west,south],[east,north]],{padding,maxZoom:g.type==="Point"?Math.max(14,Math.min(16,this.map.getZoom())):16});
+    if(camera)this.map.jumpTo(camera);
+    else this.map.jumpTo({center:[(west+east)/2,(south+north)/2],zoom:g.type==="Point"?14:10});
   }
   private selected: string | null = null;
   setSelected(id: string | null) {

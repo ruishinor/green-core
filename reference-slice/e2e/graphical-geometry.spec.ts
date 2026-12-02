@@ -19,21 +19,36 @@ test("graphical point correction stages, cancels, saves and survives offline rel
   await sheet.getByRole("button",{name:"Rediger på kartet"}).click();
   const editor=page.getByRole("region",{name:"Rediger geometri"});
   await expect(editor).toBeVisible();
-  const tap=async()=>{
+  // Two independent edit attempts must not synthesize a double tap at the
+  // same screen coordinate. Verify the hit target and the saved location.
+  const tap=async(fraction:number)=>{
+    await expect(editor).toBeVisible();
     const canvas=(await page.locator(".maplibregl-canvas").boundingBox())!;
-    const x=canvas.x+canvas.width*.42,y=canvas.y+canvas.height*.75;
+    const x=canvas.x+canvas.width*fraction,y=canvas.y+canvas.height*.75;
+    const expected=await page.evaluate(({x,y})=>{
+      const map=(window as any).__gc.core.map;
+      const rect=map.getCanvas().getBoundingClientRect();
+      const p=map.unproject([x-rect.left,y-rect.top]).wrap();
+      return {canvas:document.elementFromPoint(x,y)===map.getCanvas(),coordinates:[p.lng,p.lat]};
+    },{x,y});
+    expect(expected.canvas).toBe(true);
     if(isMobile)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
+    return expected.coordinates;
   };
-  await tap();await expect(editor.getByRole("button",{name:"Angre siste endring"})).toBeEnabled();
+  await tap(.42);await expect(editor.getByRole("button",{name:"Angre siste endring"})).toBeEnabled();
   expect((await rows())[0].geometry).toEqual(before.geometry);
   await editor.getByRole("button",{name:"Avbryt geometriendring"}).click();
   expect((await rows())[0].geometry).toEqual(before.geometry);
   await expect(sheet.getByRole("button",{name:"Rediger på kartet"})).toBeFocused();
   await sheet.getByRole("button",{name:"Rediger på kartet"}).click();
-  await tap();await expect(editor.getByRole("button",{name:"Angre siste endring"})).toBeEnabled();
+  const destination=await tap(.78);await expect(editor.getByRole("button",{name:"Angre siste endring"})).toBeEnabled();
+  expect((await rows())[0].geometry).toEqual(before.geometry);
   await editor.getByRole("button",{name:"Lagre geometri"}).click();
   await expect(editor).toHaveCount(0);
   const after=(await rows())[0];expect(after.id).toBe(before.id);expect(after.geometry).not.toEqual(before.geometry);
+  expect(after.geometry.type).toBe("Point");
+  expect(after.geometry.coordinates[0]).toBeCloseTo(destination[0],4);
+  expect(after.geometry.coordinates[1]).toBeCloseTo(destination[1],4);
   await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
   expect(await rows()).toEqual([after]);
  }finally{await context.setOffline(false);}

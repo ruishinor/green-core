@@ -4,7 +4,7 @@ import {PreparednessDB,readPreparedness,savePreparedness,removePreparedness,type
 import type {WorkspaceMode} from "./workspace-mode.ts";
 import {t} from "./i18n.ts";
 
-export function PreparednessPanel({mode,onBusy}:{mode:WorkspaceMode;onBusy?:(busy:boolean)=>void}){
+export function PreparednessPanel({mode,onBusy,canFocus,onFocus}:{mode:WorkspaceMode;onBusy?:(busy:boolean)=>void;canFocus:boolean;onFocus:(place:Extract<PreparednessRecord,{kind:"place"}>)=>void}){
  const [db]=useState(()=>new PreparednessDB(mode));
  const [records,setRecords]=useState<PreparednessRecord[]>([]),[ready,setReady]=useState(false);
  const [kind,setKind]=useState<"place"|"contact">("place"),[editing,setEditing]=useState<PreparednessRecord>();
@@ -40,7 +40,7 @@ export function PreparednessPanel({mode,onBusy}:{mode:WorkspaceMode;onBusy?:(bus
    <button onClick={()=>void save()}>{t.save}</button>{editing&&<button onClick={reset}>{t.cancel}</button>}
   </fieldset>
   <ul>{records.map(row=><li key={row.id}><strong>{row.label}</strong><p>{row.kind==="place"?t.preparednessPlace+": "+row.longitude+", "+row.latitude:t.preparednessContact+": "+row.method}</p>
-   <div className="row-buttons"><button disabled={busy} onClick={()=>edit(row)}>{t.edit}</button><button disabled={busy} onClick={()=>setRemoveId(row.id)}>{t.delete}</button>
+   <div className="row-buttons">{row.kind==="place"&&<button disabled={!canFocus||busy||!!editing||!!label||!!longitude||!!latitude||!!method||!!removeId} onClick={()=>onFocus(row)}>{t.showOnMap}</button>}<button disabled={busy} onClick={()=>edit(row)}>{t.edit}</button><button disabled={busy} onClick={()=>setRemoveId(row.id)}>{t.delete}</button>
    {removeId===row.id&&<><button className="danger" disabled={busy} onClick={()=>void remove(row)}>{t.preparednessConfirmDelete}</button><button disabled={busy} onClick={()=>setRemoveId(undefined)}>{t.cancel}</button></>}</div></li>)}</ul>
   {message&&<p role={failed?"alert":"status"}>{message}</p>}
  </details>;

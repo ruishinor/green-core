@@ -1,4 +1,5 @@
-import type { Item, Geometry } from "@gc/domain";
+import { PERSONAL_WORKSPACE_ID, type Item, type Geometry } from "@gc/domain";
+import { BRIEF_FIXTURE_CREDIT, snapshotCoversRecords, validBriefPng, type BriefMapSnapshot } from "./brief-map-contract.ts";
 import { t, catalogLabel, getLanguage } from "./i18n.ts";
 import { buildBriefDiagram } from "./brief-diagram.ts";
 import {orderedWaypointLines} from "./route-waypoints.ts";
@@ -92,7 +93,7 @@ function handoverSummary(items: Item[], exportedAt: string): string {
     "<h2>"+e(t.handoverNext)+"</h2><p>"+e(t.handoverNextNotice)+"</p>"+list(activeLines)+"</section>";
 }
 
-export function toBriefHtml(items: Item[], exportedAt: string): string {
+export function toBriefHtml(items: Item[], exportedAt: string, snapshot?: BriefMapSnapshot): string {
   const content = escapeHtml(toBriefText(items, exportedAt));
   const heading = escapeHtml(t.briefHeading);
   const hint = escapeHtml(t.briefPrintHint);
@@ -100,22 +101,27 @@ export function toBriefHtml(items: Item[], exportedAt: string): string {
   const map = "svg" in diagram
     ? `<figure><figcaption>${escapeHtml(t.briefDiagramTitle)} — ${escapeHtml(t.briefDiagramNotice)}</figcaption>${diagram.svg}<p>${escapeHtml(t.boundsPosition)}${diagram.bounds.join(", ")}</p></figure>`
     : `<p>${escapeHtml(diagram.reason === "empty" ? t.briefDiagramEmpty : t.briefDiagramUnsupported)}</p>`;
+  const printableMap = snapshot === undefined ? "" : "image" in snapshot && validBriefPng(snapshot.image) && "bounds" in diagram &&
+    items.every(i=>i.deleted || i.workspaceId===PERSONAL_WORKSPACE_ID) && snapshotCoversRecords(snapshot.bounds, diagram.bounds)
+    ? `<figure><figcaption>${escapeHtml(t.briefMapTitle)} — ${escapeHtml(t.briefMapNotice)}</figcaption><img class="brief-basemap" alt="${escapeHtml(t.briefMapTitle)}" src="${escapeHtml(snapshot.image)}"><p>${escapeHtml(t.boundsPosition)}${snapshot.bounds.join(", ")}</p><p class="map-credit">${escapeHtml(BRIEF_FIXTURE_CREDIT)}</p></figure>`
+    : `<p>${escapeHtml(t.briefMapUnavailable)}</p>`;
   return `<!doctype html>
 <html lang="${getLanguage()}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>${heading}</title>
 <style>
 body { font: 16px/1.5 system-ui, sans-serif; color: #171717; background: #fff; margin: 2rem auto; padding: 0 1rem; max-width: 75ch; }
 pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 figure { margin: 1rem 0; break-inside: avoid; }
-.brief-diagram { display: block; width: 100%; height: auto; }
+.brief-diagram, .brief-basemap { display: block; width: 100%; height: auto; }
+.map-credit { font-size: 0.9em; overflow-wrap: anywhere; }
 @page { margin: 16mm; }
 @media print { body { font-size: 11pt; margin: 0; padding: 0; max-width: none; } .print-hint { display: none; } }
 </style>
 </head>
-<body><main><h1>${heading}</h1><p>${escapeHtml(t.exportedAt + exportedAt)}</p><p>${escapeHtml(t.briefUnverified)}</p><p>${escapeHtml(t.briefPrivacy)}</p><p class="print-hint">${hint}</p>${handoverSummary(items, exportedAt)}${map}<h2>${escapeHtml(t.handoverDetails)}</h2><pre>${content}</pre></main></body>
+<body><main><h1>${heading}</h1><p>${escapeHtml(t.exportedAt + exportedAt)}</p><p>${escapeHtml(t.briefUnverified)}</p><p>${escapeHtml(t.briefPrivacy)}</p><p class="print-hint">${hint}</p>${handoverSummary(items, exportedAt)}${printableMap}${map}<h2>${escapeHtml(t.handoverDetails)}</h2><pre>${content}</pre></main></body>
 </html>`;
 }

@@ -32,11 +32,15 @@ jobs:
           }
           echo "agents=$(changed agents AGENTS.md docs tests/test_agent_tools.py .github/workflows/engineering-tools.yml)" >> "$GITHUB_OUTPUT"
           echo "graph=$(changed data/graph_memory tests/test_agent_tools.py tests/test_graph_csv.py .flake8 .github/workflows/engineering-tools.yml)" >> "$GITHUB_OUTPUT"
+          echo "shelter=$(changed reference-slice/scripts/prepare-shelter-snapshot.py tests/test_shelter_staging.py .github/workflows/engineering-tools.yml)" >> "$GITHUB_OUTPUT"
       - name: Agent metadata, routes and scaffold
         if: steps.scope.outputs.agents == 'true'
         run: |
           python3 tests/test_agent_tools.py EngineeringTools
           node --test agents/context.test.mjs
+      - name: Public shelter staging checks
+        if: steps.scope.outputs.shelter == 'true'
+        run: python3 tests/test_shelter_staging.py
       - name: Optional graph experiment checks
         if: steps.scope.outputs.graph == 'true'
         run: |

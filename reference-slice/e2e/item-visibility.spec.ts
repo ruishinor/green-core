@@ -40,3 +40,29 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   await expect(page.getByText("Noen objekttyper er skjult",{exact:false})).toHaveCount(0);
   expect((await rows())[0]).toMatchObject({kind:"task",workStatus:"open",geometry:{type:"Point"}});
 });
+
+test("reference visibility is independent, unavailable without a snapshot and does not write workspace records", async ({page}) => {
+  await page.goto("/");
+  await page.waitForFunction(() => (window as any).__gc?.ready === true);
+  const open=async()=>{await page.getByRole("button",{name:"Mer",exact:true}).click();await page.getByRole("menuitem",{name:"Vis objekttyper på kartet"}).click();};
+  const dialog=page.getByRole("dialog",{name:"Vis objekttyper på kartet"});
+  const shelter=dialog.getByRole("checkbox",{name:"Offentlige tilfluktsrom"});
+  const rows=()=>page.evaluate(async()=>{const db=(window as any).__gcWorkspace.db;return {items:await db.items.toArray(),outbox:await db.outbox.toArray()};});
+  const visible=()=>page.evaluate(()=>(window as any).__gc.core.map.getLayoutProperty("gc-shelter-reference","visibility"));
+  const rendered=()=>page.evaluate(()=>(window as any).__gc.core.map.queryRenderedFeatures({layers:["gc-shelter-reference"]}).length);
+  const before=await rows();
+  await open();await expect(shelter).toBeDisabled();await expect(shelter).not.toBeChecked();
+  await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
+  await page.evaluate(()=> (window as any).__gcWorkspace.setSyntheticShelters({source:"synthetic-test",sourceDate:"2026-12-02",sha256:"a".repeat(64),rows:[{id:"synthetic-1",lon:11.0496,lat:59.9556,places:null}]}));
+  await open();await expect(shelter).toBeEnabled();await expect(shelter).not.toBeChecked();
+  await dialog.getByRole("checkbox",{name:"Punkt",exact:true}).uncheck();
+  await shelter.check();
+  await dialog.getByRole("button",{name:"Vis alle",exact:true}).click();
+  await expect(shelter).toBeChecked();
+  await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
+  await expect.poll(visible).toBe("visible");await expect.poll(rendered).toBeGreaterThan(0);
+  expect(await rows()).toEqual(before);
+  await open();await shelter.uncheck();await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
+  await expect.poll(visible).toBe("none");await expect.poll(rendered).toBe(0);
+  expect(await rows()).toEqual(before);
+});
