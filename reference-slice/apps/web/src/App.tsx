@@ -367,7 +367,7 @@ export function App() {
     }catch{setRegionalState("failed");return false;}
     finally{regionCheckLock.current=false;setRegionChecking(false);}
   };
-  const showItemOnMap=(item:LocalItem)=>{
+  const showItemOnMap=(item:Pick<LocalItem,"id"|"kind"|"geometry">)=>{
     if(!item.geometry||!core.current||mapState!=="ready"||drawing||pendingDrawing||graphicalEdit||regionChecking||deleting)return;
     setHiddenKinds(xs=>xs.filter(kind=>kind!==item.kind));
     setOverlapIds([]);setSelectedId(item.id);setPreview(true);setView("map");
@@ -619,7 +619,7 @@ export function App() {
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
         <div ref={mapEl} className="map" aria-label={t.map} role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready" || regionChecking} />
         {view==="map"&&mapState==="ready"&&workspaceState==="ready"&&!drawing&&!pendingDrawing&&!graphicalEdit&&!regionChecking&&
-          <Button className="map-reset" aria-label={t.resetMapView} title={t.resetMapView} onPress={resetMapView}>
+          <Button className="map-reset" aria-label={t.resetMapView} onPress={resetMapView}>
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 10a9 9 0 1 1 2.6 8.5M3 4v6h6"/></svg>
           </Button>}
         {!EXERCISE && view === "map" && mapState === "ready" && workspaceState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && !selected && !overlapIds.length && <div className="map-switch">

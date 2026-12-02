@@ -486,3 +486,6 @@ and actual staged regional browser qualification pass; reassess the final
 public region registry and device lifecycle separately.
 
 Reconciled stacked candidate with #145 owner-feedback head `2771d05e853e9063a5616d956c39ee44e1c1ee50`. Preserved regional acquisition test and nonoverlapping blobs, retained new map navigation and notice behavior; reset/focus uses selected regional center and clears stale camera padding. Test-only staging, no data publication. Fresh required and regional-specific validation needed.
+
+
+Regional qualification preflight: reconciled the two-line direct-navigation type correction from #145 head `022817c2c2a80ab3af76f927970015bda6827dcd` without changing regional selection behavior. The dedicated regional workflow omitted reconstruction of the pinned Lillestrøm fixture (the generated PMTiles is gitignored); now runs the existing deterministic assembly script before the frozen install/browser exercise. The staged test now creates a committed point and outbox entry before acquisition, checks unchanged rows and verifies reset to Bergen's active center. Static review only; local GitHub DNS unavailable. Fresh hosted required CI and regional browser evidence remain mandatory. No public source bytes, provider write or release.

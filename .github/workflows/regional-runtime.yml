@@ -48,6 +48,7 @@ jobs:
           CI: 'true'
         run: |
           set -euo pipefail
+          node scripts/assemble-basemap.mjs
           npm ci --ignore-scripts
           npm run typecheck
           npx --no-install playwright install --with-deps chromium webkit

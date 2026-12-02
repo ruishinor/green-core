@@ -46,7 +46,21 @@ test("explicit verified second region survives offline restart and rejects missi
       const key="gc-basemaps-v2-c4f4d55433b1724321277a9d2c42c7910b112d6eea3674ead1e0d12a85274ac9";
       return !!await (await caches.open(key)).match(location.origin+"/basemap/lillestrom.pmtiles");
     });
+    // Preserve an actual committed item and outbox entry, not an empty workspace.
+    const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+    await nav.getByRole("button",{name:"Liste",exact:true}).click();
+    await page.getByRole("button",{name:"Legg til punkt med koordinater"}).click();
+    const point=page.getByRole("dialog",{name:"Legg til punkt med koordinater"});
+    await point.getByLabel("Breddegrad (WGS84)").fill("59.95");
+    await point.getByLabel("Lengdegrad (WGS84)").fill("11.05");
+    await point.getByRole("button",{name:"Lagre",exact:true}).click();
+    await expect(page.getByRole("region",{name:"Valgt objekt"})).toBeVisible();
+    await page.getByRole("region",{name:"Valgt objekt"}).getByRole("button",{name:"Lukk",exact:true}).click();
+    await nav.getByRole("button",{name:"Kart",exact:true}).click();
     const before=await rows();
+    expect(before.items).toHaveLength(1);
+    expect(before.items[0].geometry).toEqual({type:"Point",coordinates:[11.05,59.95]});
+    expect(before.outbox).toHaveLength(1);
     expect(bergenRequests).toBe(0);
     await trigger.click();
     await dialog.getByRole("button",{name:"Last ned eller vis Bergen (test)"}).click();
@@ -63,6 +77,12 @@ test("explicit verified second region survives offline restart and rejects missi
       const map=(window as any).__gc.core.map;
       return map.isSourceLoaded("protomaps")&&map.queryRenderedFeatures().some((f:any)=>f.source==="protomaps"&&["roads","places","buildings"].includes(f.sourceLayer));
     }),{timeout:20000}).toBe(true);
+    // Reset follows the active verified region, not the initial local fixture.
+    await page.evaluate(()=> (window as any).__gc.core.map.jumpTo({center:[5.30,60.40],zoom:12}));
+    await page.getByRole("button",{name:"Tilbakestill kartvisning"}).click();
+    await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.getCenter().lng)).toBeCloseTo(5.3221,4);
+    await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.getCenter().lat)).toBeCloseTo(60.393,4);
+    expect(await rows()).toEqual(before);
     const packDigest=()=>page.evaluate(async()=>{
       const cache=await caches.open("gc-basemaps-v2-d157a026b77a47555a2dc4582c886e0f009403cebcee8585ddbba12d5fc2b3ce");
       const res=await cache.match(location.origin+"/basemap/bergen-detail.pmtiles");
