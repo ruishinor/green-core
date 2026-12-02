@@ -9,12 +9,25 @@ import { toBriefText } from "./brief-export.ts";
 import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t, catalogLabel, getLanguage, setLanguage, type Language } from "./i18n.ts";
+import { PreparednessPanel } from "./PreparednessPanel.tsx";
+import { ExercisePlanningPanel } from "./ExercisePlanningPanel.tsx";
+import { applyExerciseTemplate } from "./exercise-planning.ts";
+import { usePreparednessOverlay } from "./use-preparedness-overlay.ts";
+import { RouteWaypoints } from "./RouteWaypoints.tsx";
+import { movePersonalWaypoint, routeText, type Line } from "./route-waypoints.ts";
+import { ActivityTemplates } from "./ActivityTemplates.tsx";
+import { applyActivityTemplate, type TemplateId } from "./activity-templates.ts";
+import { CoordinationOverview } from "./CoordinationOverview.tsx";
+import { HouseholdPlaces } from "./HouseholdPlaces.tsx";
+import { linkHouseholdPlace } from "./household-places.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { DeletedItemsDialog } from "./DeletedItemsDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
 import { ExportXmlDialog } from "./ExportXmlDialog.tsx";
 import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
 import { useAppearance } from "./appearance.ts";
+import { workspaceMode, workspaceDbName, workspaceModeUrl, journalNamespace } from "./workspace-mode.ts";
+import { ExerciseDataDialog } from "./ExerciseDataDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
@@ -30,9 +43,13 @@ import type { CoordinatePair } from "./point-coordinates.ts";
 import { journalDrawing, recoverDrawings, clearDrawing, type PendingDrawing } from "./drawing-journal.ts";
 import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
 
-const db = new GreenCoreDB();
+const MODE = workspaceMode(location.search);
+const EXERCISE = MODE === "exercise";
+const db = new GreenCoreDB(workspaceDbName(MODE));
+export function closeExerciseDatabase() { if (EXERCISE) db.close(); }
 const ACTOR = "local-user"; // replaced by the signed-in user id once accounts exist (WP-08)
 const PERSONAL_WS = PERSONAL_WORKSPACE_ID;
+const JOURNAL_WS = journalNamespace(MODE, PERSONAL_WS);
 const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
 
 
@@ -74,8 +91,14 @@ export function App() {
   const [basemap, setBasemap] = useState<BasemapState>("checking");
   const [workspaceState, setWorkspaceState] = useState<"loading" | "ready" | "failed">("loading");
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
+  const [showPlaces,setShowPlaces]=useState(false);
+  const [showExercise,setShowExercise]=useState(false);
+  const overlayFailed=usePreparednessOverlay(core.current,mapState==="ready",MODE,showPlaces,showExercise);
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [exerciseDataOpen, setExerciseDataOpen] = useState(false);
+  const [exerciseDataEpoch,setExerciseDataEpoch]=useState(0);
+
   const [deletedItemsOpen, setDeletedItemsOpen] = useState(false);
   const [graphicalEdit,setGraphicalEdit]=useState<LocalItem|null>(null);
   const [shapeCoordinates,setShapeCoordinates]=useState<"create"|LocalItem|null>(null);
@@ -139,7 +162,7 @@ export function App() {
         if (style) setLastStyle(style);
         setItems(stored);
         try {
-          const drafts = recoverDrawings(localStorage, () => setDrawingJournalFailed(true));
+          const drafts = recoverDrawings(localStorage, () => setDrawingJournalFailed(true), JOURNAL_WS);
           const pending: PendingDrawing[] = [];
           for (const draft of drafts) {
             try {
@@ -231,7 +254,7 @@ export function App() {
 
   const queueCompletedDrawing = useCallback((kind: DrawKind, geometry: Geometry) => {
     let pending: PendingDrawing = { id: crypto.randomUUID(), kind, geometry, style: lastStyle };
-    try { pending = journalDrawing(localStorage, pending); }
+    try { pending = journalDrawing(localStorage, pending, JOURNAL_WS); }
     catch { setDrawingJournalFailed(true); }
     setPendingDrawings(xs => [...xs, pending]);
     setDrawing(null);
@@ -260,8 +283,8 @@ export function App() {
     }
   };
   // Style controls send only the property they change; the repository merges (see repo.ts).
-  const updateSetting = (id: string, patch: ItemPatch) => {
-    const work = updateById(id, patch);
+  const updateSetting = (id: string, patch: ItemPatch, operation?: () => Promise<void>) => {
+    const work = operation ? operation() : updateById(id, patch);
     const acknowledged = work.then(() => true, () => false);
     // A rejected setting must not disappear before the user asks to save.
     // A later selection of the same setting supersedes its earlier result.
@@ -301,6 +324,15 @@ export function App() {
       setSelectedId(item.id);
     } catch { setToast({ key: "actionFailed" }); }
     finally { taskCreation.current = false; setTaskBusy(false); }
+  };
+  const addTemplate = async (id: TemplateId, indices: number[]) => {
+    if (taskCreation.current || selected) throw Error("Workspace busy");
+    taskCreation.current = true; setTaskBusy(true);
+    try {
+      const result = await applyActivityTemplate(db,id,indices,lastStyle);
+      setItems(xs=>[...xs,...result.present.filter(row=>!xs.some(x=>x.id===row.id))]);
+      return result;
+    } finally { taskCreation.current=false;setTaskBusy(false); }
   };
   const statusWrites = useRef(new Set<string>());
   const [statusBusy, setStatusBusy] = useState<string[]>([]);
@@ -364,11 +396,13 @@ export function App() {
     finally { deletionInFlight.current = false; setDeleting(false); }
   };
   const download = async () => {
+    if (EXERCISE) return;
     const blob = new Blob([JSON.stringify(toGeoJSON(items, { workspaceName: t.workspacePersonal, exportedAt: new Date().toISOString() }), null, 2)], { type: "application/geo+json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "green-core.geojson"; a.click();
   };
 
   const downloadBrief = async () => {
+    if (EXERCISE) return;
     // Read committed rows rather than a possibly stale rendered list.
     try {
       const committed = await liveItems(db, PERSONAL_WS);
@@ -383,7 +417,7 @@ export function App() {
   return (
     <I18nProvider locale={language === "en" ? "en-GB" : "nb-NO"}><div className="app">
       <header className="topbar">
-        <strong className="ws-name">{t.workspacePersonal}</strong>
+        <strong className="ws-name">{EXERCISE ? t.workspaceExercise : t.workspacePersonal}</strong>
         {/* Short, always-visible state. Details (storage durability, offline basemap) live behind the chip. */}
         <DialogTrigger>
           <Button className={`status-chip ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`} aria-label={t.statusDetails}>
@@ -407,24 +441,47 @@ export function App() {
         <SettingsPanel appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
         <MenuTrigger>
           <Button className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit}>{t.more}</Button>
-          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "deleted") setDeletedItemsOpen(true); if (k === "import") setImportOpen("geojson"); if (k === "import-xml") setImportOpen("xml"); if (k === "export-xml") setExportXmlOpen(true); if (k === "sources") setSourcesOpen(true); if (k === "visibility") setVisibilityOpen(true); }}>
-            <MenuItem id="export" isDisabled={workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
-            <MenuItem id="import" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
-            <MenuItem id="import-xml" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importXml}</MenuItem>
-            <MenuItem id="export-xml" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.exportXml}</MenuItem>
+          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => {
+            if (k === "workspaceMode") {
+              if (!selected && !drawing && !pendingDrawing && !taskBusy && !statusBusy.length)
+                location.assign(workspaceModeUrl(location.href, EXERCISE ? "personal" : "exercise"));
+              return;
+            }
+            if(k==="preparednessPlaces"){setShowPlaces(v=>!v);return;}
+            if(k==="exercisePreview"&&!EXERCISE){setShowExercise(v=>!v);return;}
+            if(k==="visibility"){setVisibilityOpen(true);return;}
+            if(k==="deleted" && workspaceState==="ready" && !selected && !drawing && !pendingDrawing && !deleting && !taskBusy){setDeletedItemsOpen(true);return;}
+            if (EXERCISE) {
+              if(k==="exerciseData" && workspaceState==="ready" && !selected && !drawing && !savingDrawing && !taskBusy && !statusBusy.length && !deleting) setExerciseDataOpen(true);
+              return;
+            }
+            if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "import") setImportOpen("geojson"); if (k === "import-xml") setImportOpen("xml"); if (k === "export-xml") setExportXmlOpen(true); if (k === "sources") setSourcesOpen(true);
+          }}>
+            <MenuItem id="workspaceMode" isDisabled={!!selected || !!drawing || !!pendingDrawing || taskBusy || !!statusBusy.length}>{EXERCISE ? t.openPersonalWorkspace : t.openExerciseWorkspace}</MenuItem>
+            {EXERCISE && <MenuItem id="exerciseData" isDisabled={workspaceState!=="ready"||!!selected||!!drawing||savingDrawing||taskBusy||!!statusBusy.length||deleting}>{t.exerciseDataTitle}</MenuItem>}
+            <MenuItem id="preparednessPlaces" isDisabled={mapState!=="ready"}>{showPlaces?t.hidePreparednessPlaces:t.showPreparednessPlaces}</MenuItem>
+            {!EXERCISE&&<MenuItem id="exercisePreview" isDisabled={mapState!=="ready"}>{showExercise?t.hideExercisePreview:t.showExercisePreview}</MenuItem>}
+            <MenuItem id="export" isDisabled={EXERCISE || workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
+            <MenuItem id="import" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
+            <MenuItem id="sources" isDisabled={EXERCISE}>{t.officialSources}</MenuItem>
+            <MenuItem id="archive" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
+            <MenuItem id="import-xml" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importXml}</MenuItem>
+            <MenuItem id="export-xml" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.exportXml}</MenuItem>
             <MenuItem id="visibility" isDisabled={view !== "map" || workspaceState !== "ready" || mapState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.visibleMapItems}</MenuItem>
-            <MenuItem id="sources">{t.officialSources}</MenuItem>
             <MenuItem id="deleted" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || deleting || taskBusy}>{t.deletedItemsTitle}</MenuItem>
-            <MenuItem id="archive" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
           </Menu></Popover>
         </MenuTrigger>
       </header>
+      {EXERCISE && <p className="exercise-banner">{t.exerciseDisclosure}</p>}
       <nav className="perspectives" aria-label={t.perspectives}>
         {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || !!graphicalEdit || taskBusy} onPress={() => { setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
       </nav>
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
         <div ref={mapEl} className="map" aria-label={t.map} role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready"} />
+        {view==="map"&&mapState==="ready"&&(showPlaces||showExercise)&&<div className="preview-legend" role="status">
+          {overlayFailed?t.preparednessOverlayFailed:<>{showPlaces&&(EXERCISE?t.exercisePreviewLegend:t.preparednessLegend)}{showPlaces&&showExercise?" · ":""}{showExercise&&t.exercisePreviewLegend}</>}
+        </div>}
         {workspaceState !== "ready" && <section className="list" aria-label={t.statusDetails}>
           {workspaceState === "loading" ? <p role="status">{t.workspaceLoading}</p> : <>
             <p role="alert">{t.workspaceReadFailed}</p>
@@ -472,7 +529,26 @@ export function App() {
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
+          <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
+          <PreparednessPanel key={exerciseDataEpoch} mode={MODE}/>
+          {EXERCISE&&<ExercisePlanningPanel key={exerciseDataEpoch} db={db} items={items} disabled={taskBusy||!!selected} onBusy={busy=>{taskCreation.current=busy;setTaskBusy(busy);}} onApply={async(prep,row)=>{
+            const result=await applyExerciseTemplate(prep,db,row,lastStyle);
+            setItems(xs=>[...xs,...result.added.filter(item=>!xs.some(x=>x.id===item.id))]);return result;
+          }}/> }
           <Button isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
+          <ActivityTemplates disabled={taskBusy||!!selected} onApply={addTemplate}/>
+          {!EXERCISE && <HouseholdPlaces items={items} disabled={taskBusy||!!selected} canFocus={mapState==="ready"}
+            onLink={(taskId,expected,targetId)=>updateSetting(taskId,{relatedItemId:targetId},async()=>{
+              const next=await linkHouseholdPlace(db,taskId,expected,targetId);
+              setItems(xs=>xs.map(x=>x.id===next.id?next:x));
+            })}
+            onFocus={item=>{
+              if(!item.geometry)return;
+              setHiddenKinds(xs=>xs.filter(k=>k!==item.kind));setOverlapIds([]);
+              core.current?.focusGeometry(item.geometry);
+              setSelectedId(item.id);setView("map");setPreview(true);
+            }}/>}
+
           {tasks.length > 0 && <div className="item-filters"><label>{t.filterStatus}<select aria-label={t.filterStatus} value={planStatusFilter} onChange={e => setPlanStatusFilter(e.target.value as typeof planStatusFilter)}>
             <option value="all">{t.allKinds}</option>
             {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
@@ -489,8 +565,8 @@ export function App() {
         </section>}
         {workspaceState === "ready" && view === "brief" && <section className="list perspective-panel" aria-label={t.brief}>
           <h2>{t.brief}</h2><p>{t.briefDisclosure}</p>
-          <p>{t.briefExportDisclosure}</p>
-          <Button onPress={() => void downloadBrief()} isDisabled={!!selected || taskBusy}>{t.briefExport}</Button>
+          <p>{EXERCISE ? t.exerciseNoTransfer : t.briefExportDisclosure}</p>
+          {!EXERCISE && <Button onPress={() => void downloadBrief()} isDisabled={!!selected || taskBusy}>{t.briefExport}</Button>}
           <p>{t.briefCounts(items.length, tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress").length)}</p>
           <ul>{items.map(i => <li key={i.id} className="brief-item">
             <Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
@@ -588,9 +664,9 @@ export function App() {
               core.current?.focusGeometry(selected.geometry);
               setView("map"); setPreview(true);
             }}>{t.showOnMap}</Button>}
-            <DraftField saveRef={noteSave} key={`note-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
+            <DraftField saveRef={noteSave} key={`note-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
               onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
-            <DraftField saveRef={titleSave} key={`title-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
+            <DraftField saveRef={titleSave} key={`title-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
               onCommit={((id) => (v: string) => updateById(id, { title: v }))(selected.id)} />
             {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} disabled={statusBusy.includes(selected.id)} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
               {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
@@ -601,7 +677,7 @@ export function App() {
                 <option value="">{t.notRecorded}</option>
                 {(["low","normal","high"] as const).map(value=><option key={value} value={value}>{t.priorities[value]}</option>)}
               </select></label>
-              <DraftField key={`due-${selected.id}`} saveRef={dueSave} journalScope={`${PERSONAL_WS}:${selected.id}:dueAt`}
+              <DraftField key={`due-${selected.id}`} saveRef={dueSave} journalScope={`${JOURNAL_WS}:${selected.id}:dueAt`}
                 label={t.deadlineUtc} value={utcMinuteField(selected.dueAt??null)} inputType="datetime-local" manualSave
                 onCommit={((id)=>(value:string)=>updateById(id,{dueAt:parseUtcMinute(value)}))(selected.id)} />
               <p>{t.deadlineDisclosure}</p>
@@ -629,6 +705,16 @@ export function App() {
                 setSelectedId(linkedObject.id); setView("map"); setPreview(true);
               }}>{t.showRelatedObject}</Button>}
             </div>}
+            {selected.kind === "line" && selected.geometry?.type === "LineString" && <RouteWaypoints key={selected.id} item={selected}
+              onMove={(expected:Line,from,to)=>updateSetting(selected.id,{geometry:expected},async()=>{
+                const next=await movePersonalWaypoint(db,selected.id,ACTOR,expected,from,to);
+                setItems(xs=>xs.map(x=>x.id===next.id?{...x,geometry:next.geometry,updatedAt:x.updatedAt>next.updatedAt?x.updatedAt:next.updatedAt}:x));
+              })}
+              onDownload={EXERCISE?undefined:async()=>{
+                const current=await db.items.get(selected.id);
+                if(!current)throw Error("Route unavailable");
+                return routeText(current);
+              }}/>}
             {selected.geometry && <RadioGroup className="swatches" aria-label={t.colour} value={selected.style.fill} orientation="horizontal"
               onChange={(fill) => void setStyle({ fill, stroke: fill })}>
               <Label className="group-label">{t.colour}</Label>
@@ -669,10 +755,10 @@ export function App() {
               <p>{t.createdAt}: <time dateTime={selected.createdAt}>{new Date(selected.createdAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></p>
               <p>{t.updatedAt}: <time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></p>
               <p>{t.timeEditingDisclosure}</p>
-              <DraftField key={`observed-${selected.id}`} saveRef={observedSave} journalScope={`${PERSONAL_WS}:${selected.id}:observedAt`}
+              <DraftField key={`observed-${selected.id}`} saveRef={observedSave} journalScope={`${JOURNAL_WS}:${selected.id}:observedAt`}
                 label={t.observedAtUtc} value={utcMinuteField(selected.observedAt)} inputType="datetime-local" manualSave
                 onCommit={((id) => (value: string) => updateById(id, { observedAt: parseUtcMinute(value) }))(selected.id)} />
-              <DraftField key={`validity-${selected.id}`} saveRef={validitySave} journalScope={`${PERSONAL_WS}:${selected.id}:validUntil`}
+              <DraftField key={`validity-${selected.id}`} saveRef={validitySave} journalScope={`${JOURNAL_WS}:${selected.id}:validUntil`}
                 label={t.validUntilUtc} value={utcMinuteField(selected.validUntil)} inputType="datetime-local" manualSave
                 onCommit={((id) => (value: string) => updateById(id, { validUntil: parseUtcMinute(value) }))(selected.id)} />
               <p>{t.validityDisclosure}</p>
@@ -700,7 +786,7 @@ export function App() {
         </fieldset>
         <div className="row-buttons"><Button onPress={() => setHiddenKinds([])}>{t.showAllMapItems}</Button><Button className="primary" onPress={() => visibilityDialog.current?.close()}>{t.close}</Button></div>
       </dialog>}
-      {sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
+      {!EXERCISE && sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
         onClose={() => setSourcesOpen(false)}>
         <h2 id="official-source-title">{t.officialSources}</h2>
         <p>{t.sourcesNotFetched}</p>
@@ -726,12 +812,20 @@ export function App() {
             setItems(xs => xs.map(row => row.id === next.id ? next : row));
           }
         }}/>}
-      {exportXmlOpen && <ExportXmlDialog items={items} onClose={() => setExportXmlOpen(false)} />}
-      {importOpen && <ImportDialog db={db} format={importOpen} onClose={() => setImportOpen(null)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
+      {EXERCISE && exerciseDataOpen && <ExerciseDataDialog db={db} onClose={()=>setExerciseDataOpen(false)} onChanged={async (erased)=>{
+        if (erased) { setExerciseDataEpoch(v=>v+1);setItems([]); setPendingDrawings([]); setDrawingJournalFailed(false); setToast(null); pendingSettings.current.clear(); }
+        try {
+          await reload();
+          const style = (await db.meta.get("lastStyle"))?.value as Style | undefined;
+          setLastStyle(style ?? DEFAULT_STYLE);
+        } catch (error) { setWorkspaceState("failed"); throw error; }
+      }}/>}
+      {!EXERCISE && exportXmlOpen && <ExportXmlDialog items={items} onClose={() => setExportXmlOpen(false)} />}
+      {!EXERCISE && importOpen && <ImportDialog db={db} format={importOpen} onClose={() => setImportOpen(null)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
       {deletedItemsOpen && <DeletedItemsDialog db={db} onClose={() => setDeletedItemsOpen(false)} onRestored={item => {
         setItems(xs => [...xs.filter(x => x.id !== item.id), item]); setToast(null);
       }} />}
-      {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
+      {!EXERCISE && archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div></I18nProvider>
   );
 }
