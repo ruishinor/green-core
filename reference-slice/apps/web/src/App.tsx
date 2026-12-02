@@ -11,6 +11,7 @@ import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t, getLanguage, setLanguage, type Language } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
+import { ExportXmlDialog } from "./ExportXmlDialog.tsx";
 import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
 import { useAppearance } from "./appearance.ts";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
@@ -63,7 +64,8 @@ export function App() {
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState<"geojson" | "xml" | null>(null);
+  const [exportXmlOpen, setExportXmlOpen] = useState(false);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
   const observedSave = useRef<DraftFieldHandle>(null);
@@ -376,9 +378,11 @@ export function App() {
         <SettingsPanel appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
         <MenuTrigger>
           <Button className="ghost more-menu" aria-label={t.more}>{t.more}</Button>
-          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true); if (k === "visibility") setVisibilityOpen(true); }}>
+          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "import") setImportOpen("geojson"); if (k === "import-xml") setImportOpen("xml"); if (k === "export-xml") setExportXmlOpen(true); if (k === "sources") setSourcesOpen(true); if (k === "visibility") setVisibilityOpen(true); }}>
             <MenuItem id="export" isDisabled={workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
             <MenuItem id="import" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
+            <MenuItem id="import-xml" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importXml}</MenuItem>
+            <MenuItem id="export-xml" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.exportXml}</MenuItem>
             <MenuItem id="visibility" isDisabled={view !== "map" || workspaceState !== "ready" || mapState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.visibleMapItems}</MenuItem>
             <MenuItem id="sources">{t.officialSources}</MenuItem>
             <MenuItem id="archive" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
@@ -638,7 +642,8 @@ export function App() {
         <a href="https://www.varsom.no/flom-og-jordskred/varsling/" target="_blank" rel="noopener noreferrer">{t.nveSource}</a>
         <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
       </dialog>}
-      {importOpen && <ImportDialog db={db} onClose={() => setImportOpen(false)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
+      {exportXmlOpen && <ExportXmlDialog items={items} onClose={() => setExportXmlOpen(false)} />}
+      {importOpen && <ImportDialog db={db} format={importOpen} onClose={() => setImportOpen(null)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div></I18nProvider>
   );

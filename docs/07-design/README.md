@@ -134,3 +134,7 @@ A one-tap appearance switch and gear open a compact settings/FAQ interface. Defa
 ## Local map item visibility (P2 candidate)
 
 More → Show item types on map controls only rendered geographic items for the current session. Hidden types are disclosed in the map status; all records remain available in List, Plan, Brief, export and storage. Explicit Show on map, linked-object focus and committed new drawings restore the applicable type. No persistence schema, source-provider or basemap change; controls are unavailable during selection/drawing to avoid hiding active work. Bokmål/English strings are kept in the existing catalog. Physical-device and integrated contrast acceptance remain separate.
+
+## KML/GPX local interchange (P2 candidate)
+
+The existing conversion library is reused without a new dependency. Import is local-only, bounded to 2 MiB and 500 converted features, rejects XML declarations containing DTD/entities, wrong roots and malformed XML, and uses the same preview, provenance reset and atomic persistence as GeoJSON. Unsupported XML elements may not produce features; the user is warned. KML/GPX export explicitly reports supported/omitted item counts before download; only geometry/name/note are exchanged, GPX omits areas, and neither format is a backup. No network fetch or shared workspace operation is introduced. File picker/device and hosted browser acceptance remain separate.
