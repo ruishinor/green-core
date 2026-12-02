@@ -353,6 +353,13 @@ export function App() {
     setOverlapIds([]);setSelectedId(item.id);setPreview(true);setView("map");
     setMapFocus({geometry:item.geometry});
   };
+  const showPreparednessOnMap=(place:{longitude:number;latitude:number})=>{
+    if(!core.current||mapState!=="ready"||selected||drawing||pendingDrawing||graphicalEdit||regionChecking||deleting||taskBusy||preparednessBusy)return;
+    // The explicit action enables only the existing read-only projection for
+    // this workspace; never create a map item or switch the basemap provider.
+    setShowPlaces(true);setOverlapIds([]);setSelectedId(null);setPreview(false);setView("map");
+    setMapFocus({geometry:{type:"Point",coordinates:[place.longitude,place.latitude]}});
+  };
   // Run after the map is the active perspective and the contextual card is
   // laid out. Fit the target to the unobstructed canvas, not the hidden map.
   useEffect(()=>{
@@ -676,7 +683,8 @@ export function App() {
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
           <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
-          <PreparednessPanel key={`preparedness-${exerciseDataEpoch}`} mode={MODE} onBusy={setPreparednessBusy}/>
+          <PreparednessPanel key={`preparedness-${exerciseDataEpoch}`} mode={MODE} onBusy={setPreparednessBusy}
+            canFocus={mapState==="ready"&&!selected&&!taskBusy&&!preparednessBusy&&!regionChecking&&!deleting&&!drawing&&!pendingDrawing&&!graphicalEdit} onFocus={showPreparednessOnMap}/>
           {EXERCISE&&<ExercisePlanningPanel key={`planning-${exerciseDataEpoch}`} db={db} items={items} disabled={taskBusy||!!selected} onBusy={busy=>{taskCreation.current=busy;setTaskBusy(busy);}} onApply={async(prep,row)=>{
             const result=await applyExerciseTemplate(prep,db,row,lastStyle);
             setItems(xs=>[...xs,...result.added.filter(item=>!xs.some(x=>x.id===item.id))]);return result;

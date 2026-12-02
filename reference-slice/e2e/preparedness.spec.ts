@@ -5,15 +5,35 @@ test("private places and contacts are editable, exercise records stay separate a
  const plan=page.getByRole("region",{name:"Plan"});
  const open=async()=>{await nav.getByRole("button",{name:"Plan",exact:true}).click();await plan.getByText("Beredskapssteder og kontaktpersoner",{exact:true}).click();};
  const addPlace=async(name:string)=>{await plan.getByLabel("Kort navn").fill(name);await plan.getByLabel("Lengdegrad (WGS84)").fill("11.05");await plan.getByLabel("Breddegrad (WGS84)").fill("59.95");await plan.getByRole("button",{name:"Lagre",exact:true}).click();await expect(plan.getByText(name,{exact:true})).toBeVisible();};
+ const focusPlace=async(name:string,source:string)=>{
+  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
+  const row=plan.locator("li").filter({hasText:name});
+  await row.getByRole("button",{name:"Vis på kart",exact:true}).click();
+  await expect(nav.getByRole("button",{name:"Kart",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.getCenter().lng)).toBeCloseTo(11.05,4);
+  await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.getCenter().lat)).toBeCloseTo(59.95,4);
+  await expect.poll(()=>page.evaluate((id)=>{
+   const map=(window as any).__gc.core.map;
+   const layer=id+"-point";
+   return !!map.getLayer(layer)&&map.queryRenderedFeatures({layers:[layer]}).some((feature:any)=>
+    feature.properties.kind==="place"&&Object.keys(feature.properties).length===1);
+  },source),{timeout:15000}).toBe(true);
+  expect(await page.evaluate(async()=>({items:await (window as any).__gcWorkspace.db.items.count(),outbox:await (window as any).__gcWorkspace.db.outbox.count()}))).toEqual({items:0,outbox:0});
+ };
  await page.goto("/");await ready();await open();await addPlace("Privat møtested");
  await plan.getByLabel("Type beredskapsopplysning").selectOption("contact");
  await plan.getByLabel("Kort navn").fill("Fiktiv kontakt");
  await plan.getByLabel("Avtalt kontaktmåte (valgfritt)").fill("Avtalt møte");
  await plan.getByRole("button",{name:"Lagre",exact:true}).click();
  await expect(plan.getByText("Fiktiv kontakt",{exact:true})).toBeVisible();
+ await expect(plan.locator("li").filter({hasText:"Fiktiv kontakt"}).getByRole("button",{name:"Vis på kart",exact:true})).toHaveCount(0);
+ await focusPlace("Privat møtested","gc-private-places");
+ await expect(page.getByText("Blå stiplet/ring: private beredskapssteder (kun visning)")).toBeVisible();
  await page.goto("/?gc-workspace=exercise");await ready();await open();
  await expect(plan.getByText("Privat møtested",{exact:true})).toHaveCount(0);
  await addPlace("Øvingsmøtested");
+ await focusPlace("Øvingsmøtested","gc-exercise-preview");
+ await expect(page.getByText(/Blå stiplet\/ring/)).toHaveCount(0);
  await page.goto("/");await ready();await open();
  await expect(plan.getByText("Privat møtested",{exact:true})).toBeVisible();
  await expect(plan.getByText("Øvingsmøtested",{exact:true})).toHaveCount(0);
