@@ -30,7 +30,9 @@ export class GreenCoreDB extends Dexie {
 
 /** Ask the browser not to evict our data. Returns the decision so the UI can show it honestly. */
 export async function requestPersistence(): Promise<"persisted" | "best-effort" | "unsupported"> {
-  if (!navigator.storage?.persist) return "unsupported";
-  if (await navigator.storage.persisted()) return "persisted";
-  return (await navigator.storage.persist()) ? "persisted" : "best-effort";
+  try {
+    if (!navigator.storage?.persist) return "unsupported";
+    if (await navigator.storage.persisted()) return "persisted";
+    return (await navigator.storage.persist()) ? "persisted" : "best-effort";
+  } catch { return "best-effort"; }
 }

@@ -31,6 +31,8 @@ export function App() {
   const [online, setOnline] = useState(navigator.onLine);
   const [persist, setPersist] = useState<string>("unknown");
   const [basemap, setBasemap] = useState<BasemapState>("checking");
+  const [workspaceState, setWorkspaceState] = useState<"loading" | "ready" | "failed">("loading");
+  const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
@@ -38,25 +40,44 @@ export function App() {
 
   const reload = useCallback(async () => setItems(await liveItems(db, PERSONAL_WS)), []);
 
+  // Local information must remain available even if WebGL or the basemap cannot load.
   useEffect(() => {
-    const c = new MapCore(mapEl.current!, { pmtilesUrl: BASEMAP_URL, center: [11.0496, 59.9556], zoom: 14 });
-    core.current = c;
-    c.ready.then(async () => {
-      const style = (await db.meta.get("lastStyle"))?.value as Style | undefined;
-      if (style) setLastStyle(style);
-      await reload();
-      // Test hook for Playwright only. Absent from normal builds (VITE_E2E is set only by playwright.config.ts).
-      if (import.meta.env.VITE_E2E === "1") (window as any).__gc = { core: c, db, ready: true };
-    });
-    requestPersistence().then(setPersist);
-    ensureOfflineBasemap(BASEMAP_URL, setBasemap);
+    let active = true;
+    void (async () => {
+      try {
+        const style = (await db.meta.get("lastStyle"))?.value as Style | undefined;
+        const stored = await liveItems(db, PERSONAL_WS);
+        if (!active) return;
+        if (style) setLastStyle(style);
+        setItems(stored);
+        setWorkspaceState("ready");
+      } catch { if (active) setWorkspaceState("failed"); }
+    })();
+    void requestPersistence().then(s => { if (active) setPersist(s); });
+    void ensureOfflineBasemap(BASEMAP_URL, s => { if (active) setBasemap(s); });
     const on = () => setOnline(true), off = () => setOnline(false);
     addEventListener("online", on); addEventListener("offline", off);
-    return () => { removeEventListener("online", on); removeEventListener("offline", off); c.destroy(); };
-  }, [reload]);
+    return () => { active = false; removeEventListener("online", on); removeEventListener("offline", off); };
+  }, []);
 
-  useEffect(() => { core.current?.setItems(items); }, [items]);
-  useEffect(() => { core.current?.setSelected(selectedId); }, [selectedId, items]);
+  useEffect(() => {
+    let active = true;
+    let c: MapCore | undefined;
+    try {
+      c = new MapCore(mapEl.current!, { pmtilesUrl: BASEMAP_URL, center: [11.0496, 59.9556], zoom: 14 });
+      core.current = c;
+      void c.ready.then(() => { if (active) setMapState("ready"); }, () => { if (active) setMapState("failed"); });
+    } catch { setMapState("failed"); }
+    return () => { active = false; core.current = null; c?.destroy(); };
+  }, []);
+
+  useEffect(() => { if (mapState === "ready") core.current?.setItems(items); }, [items, mapState]);
+  useEffect(() => { if (mapState === "ready") core.current?.setSelected(selectedId); }, [selectedId, items, mapState]);
+  useEffect(() => {
+    // Preserve the existing combined-readiness test hook, not a product runtime API.
+    if (import.meta.env.VITE_E2E === "1" && workspaceState === "ready" && mapState === "ready")
+      (window as any).__gc = { core: core.current, db, ready: true };
+  }, [workspaceState, mapState]);
 
   // Terra Draw has already cleared the completed shape. Keep its payload until
   // the atomic item/outbox transaction acknowledges it, including after a failure.
@@ -141,7 +162,7 @@ export function App() {
           </Button>
           <Popover placement="bottom start"><Dialog className="details" aria-label={t.statusDetails}>
             <p>{online ? t.savedLocal : t.offline}</p>
-            {persist === "best-effort" && <p>{t.storageBestEffort}</p>}
+            {(persist === "best-effort" || persist === "unsupported") && <p>{t.storageBestEffort}</p>}
             <p>{t.basemap[basemap]}</p>
             {basemap === "failed" && online && <Button onPress={() => ensureOfflineBasemap(BASEMAP_URL, setBasemap)}>{t.retry}</Button>}
           </Dialog></Popover>
@@ -150,8 +171,8 @@ export function App() {
         <MenuTrigger>
           <Button className="ghost" aria-label={t.more}>{t.more}</Button>
           <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); }}>
-            <MenuItem id="export">{t.exportGeoJSON}</MenuItem>
-            <MenuItem id="archive" isDisabled={!!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
+            <MenuItem id="export" isDisabled={workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
+            <MenuItem id="archive" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
           </Menu></Popover>
         </MenuTrigger>
       </header>
@@ -160,16 +181,27 @@ export function App() {
       </nav>
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
-        <div ref={mapEl} className="map" aria-label="Kart" role="application" inert={view !== "map"} />
-        {view === "list" && (
+        <div ref={mapEl} className="map" aria-label="Kart" role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready"} />
+        {workspaceState !== "ready" && <section className="list" aria-label={t.statusDetails}>
+          {workspaceState === "loading" ? <p role="status">{t.workspaceLoading}</p> : <>
+            <p role="alert">{t.workspaceReadFailed}</p>
+            <Button onPress={() => location.reload()}>{t.retry}</Button>
+          </>}
+        </section>}
+        {workspaceState === "ready" && view === "map" && mapState !== "ready" &&
+          <section className="drawbar" aria-label={t.map}>
+            <p role={mapState === "failed" ? "alert" : "status"}>{mapState === "failed" ? t.mapUnavailable : t.mapLoading}</p>
+            <Button onPress={() => setView("list")}>{t.list}</Button>
+          </section>}
+        {workspaceState === "ready" && view === "list" && (
           <section className="list" aria-label={t.list}>
             {items.length === 0 ? <p>{t.empty}</p> : (
               <ul>{items.map((i) => (
-                <li key={i.id}><Button className="row" onPress={() => { setSelectedId(i.id); setView("map"); }}>
+                <li key={i.id}><Button className="row" onPress={() => { setSelectedId(i.id); if (mapState === "ready") setView("map"); }}>
                   <span className="dot" style={{ background: i.style.fill }} aria-hidden /> {i.title || t.untitled(i.kind)}
                   <small>{i.note.slice(0, 60)}</small></Button></li>))}</ul>)}
           </section>)}
-        {view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
+        {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
           <Button isDisabled={taskBusy} onPress={addTask}>{t.addTask}</Button>
           {tasks.length === 0 ? <p>{t.noTasks}</p> : <ul>{tasks.map(i =>
@@ -177,7 +209,7 @@ export function App() {
               {i.title || t.untitled(i.kind)}<small>{t.workStatuses[i.workStatus]}</small>
             </Button></li>)}</ul>}
         </section>}
-        {view === "brief" && <section className="list perspective-panel" aria-label={t.brief}>
+        {workspaceState === "ready" && view === "brief" && <section className="list perspective-panel" aria-label={t.brief}>
           <h2>{t.brief}</h2><p>{t.briefDisclosure}</p>
           <p>{t.briefCounts(items.length, tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress").length)}</p>
           <ul>{items.map(i => <li key={i.id} className="brief-item">
@@ -204,7 +236,7 @@ export function App() {
               <Button isDisabled={savingDrawing} onPress={() => { if (!drawingSaveInFlight.current) setPendingDrawing(null); }}>{t.discardDrawing}</Button>
             </div>
           </div>)}
-        {!drawing && !pendingDrawing && view === "map" && (
+        {workspaceState === "ready" && mapState === "ready" && !drawing && !pendingDrawing && view === "map" && (
           <MenuTrigger>
             <Button className="fab" aria-label={t.add}>＋ {t.add}</Button>
             <Popover placement="top end"><Menu onAction={(k) => start(k as DrawKind)} aria-label={t.add}>

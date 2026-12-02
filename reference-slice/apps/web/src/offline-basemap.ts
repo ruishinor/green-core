@@ -18,10 +18,10 @@ export async function basemapCached(url: string): Promise<boolean> {
 export async function ensureOfflineBasemap(url: string, onState: (s: BasemapState) => void): Promise<BasemapState> {
   if (!("caches" in self)) { onState("unsupported"); return "unsupported"; }
   onState("checking");
-  const cache = await caches.open(BASEMAP_CACHE);
-  if (await cache.match(url)) { onState("ready"); return "ready"; }
-  onState("downloading");
   try {
+    const cache = await caches.open(BASEMAP_CACHE);
+    if (await cache.match(url)) { onState("ready"); return "ready"; }
+    onState("downloading");
     // No Range header: we want the full 200 body. `cache: "no-store"` bypasses the HTTP cache.
     const res = await fetch(url, { cache: "no-store" });
     if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
