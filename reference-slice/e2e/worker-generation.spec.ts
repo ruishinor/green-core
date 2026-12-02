@@ -1,10 +1,32 @@
-import { test, expect } from "@playwright/test";
+import { test as base, expect, type BrowserContext } from "@playwright/test";
 import { createServer, request } from "node:http";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, resolve, sep, extname } from "node:path";
 import { tmpdir } from "node:os";
 import type { AddressInfo } from "node:net";
+
+// Installed/ordinary PWA storage is the contract under exercise. Playwright's
+// default WebKit context is ephemeral, where Cache Storage can disappear on
+// reload (upstream microsoft/playwright#41618 and #41701). Use a fresh,
+// disposable persistent profile; retain the same device emulation settings.
+// Other specs still exercise ordinary isolated contexts and storage failures.
+const test = base.extend({
+  context: async ({ playwright, browserName }, use, info) => {
+    const profile = mkdtempSync(join(tmpdir(), "gc-worker-profile-"));
+    const { viewport, screen, deviceScaleFactor, isMobile, hasTouch, userAgent } = info.project.use;
+    let context: BrowserContext | undefined;
+    try {
+      context = await playwright[browserName].launchPersistentContext(profile, {
+        viewport, screen, deviceScaleFactor, isMobile, hasTouch, userAgent,
+      });
+      await use(context);
+    } finally {
+      try { await context?.close(); }
+      finally { rmSync(profile, { recursive: true, force: true }); }
+    }
+  },
+});
 
 // Independently build B from the same source with a different test-only JS
 // marker. Serve the real A and B emitted HTML, worker and hashed assets;
@@ -165,6 +187,7 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     await expect(page.locator("[data-basemap]")).toContainText("oppdatering klar");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-gc-test-generation", "A");
+    await expectRetainedMap(page, "A-waiting-B");
     await page.close();
     // A navigation that still gets A must release its controlled client again.
     // Repeated reloads of the same A client can prevent waiting B from activating.
