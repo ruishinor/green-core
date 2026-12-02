@@ -38,3 +38,32 @@ it("recovers valid entries beside unreadable records without deleting evidence",
   expect(s.getItem(malformed)).toBe('{"value":5,"revision":"x"}');
   expect(() => readDrafts(s, "item:note")).toThrow();
 });
+
+it("continues past inaccessible entries and reports when the journal cannot be enumerated", () => {
+  const s = store();
+  const first = writeDraft(s, "item:note", "first", "first");
+  const unreadable = writeDraft(s, "item:note", "bad", "inaccessible");
+  writeDraft(s, "item:note", "last", "last");
+  writeDraft(s, "item:title", "other", "unrelated");
+  const partial = { ...s, get length() { return s.length; },
+    getItem(key: string) {
+      if (key === unreadable.key) throw new Error("synthetic read denial");
+      return s.getItem(key);
+    } };
+  let failures = 0;
+  expect(readDrafts(partial, "item:note", () => failures++).map(x => x.value)).toEqual(["first", "last"]);
+  expect(failures).toBe(1);
+  expect(s.getItem(unreadable.key)).toBe(unreadable.raw);
+  expect(s.getItem(first.key)).toBe(first.raw);
+  expect(() => readDrafts(partial, "item:note")).toThrow("synthetic read denial");
+  const keyDenied = { ...s, get length() { return s.length; },
+    key(i: number) { if (i === 1) throw new Error("synthetic key denial"); return s.key(i); } };
+  failures = 0;
+  expect(readDrafts(keyDenied, "item:note", () => failures++).map(x => x.value)).toEqual(["first", "last"]);
+  expect(failures).toBe(1);
+  const denied = { ...s, get length(): number { throw new Error("synthetic enumeration denial"); } };
+  failures = 0;
+  expect(readDrafts(denied, "item:note", () => failures++)).toEqual([]);
+  expect(failures).toBe(1);
+  expect(() => readDrafts(denied, "item:note")).toThrow("synthetic enumeration denial");
+});
