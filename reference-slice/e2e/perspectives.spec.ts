@@ -3,6 +3,10 @@ test("one workspace supports task creation, status changes, list and local brief
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   const map = page.locator(".map");
+  const credit = page.getByRole("link", { name: "© OpenStreetMap", exact: true });
+  await expect(credit).toBeVisible();
+  await expect(credit).toBeInViewport();
+  await expect(credit).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
   const canFocusMapControl = () => map.evaluate(el => {
     const control = el.querySelector<HTMLButtonElement>("button");
     if (!control) throw new Error("Map control missing");
@@ -22,6 +26,11 @@ test("one workspace supports task creation, status changes, list and local brief
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.note)).toBe("Sjekk at alle har kommet fram.");
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Kontroller møteplass");
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.workStatus)).toBe("done");
+  await expect(credit).toBeInViewport();
+  expect(await credit.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  })).toBe(true);
   await page.screenshot({ path: `e2e-artifacts/plan-editor-${info.project.name}.png` });
   await sheet.getByRole("button", { name: "Lukk" }).click();
   await page.screenshot({ path: `e2e-artifacts/plan-${info.project.name}.png` });
@@ -49,4 +58,53 @@ test("one workspace supports task creation, status changes, list and local brief
   await page.getByRole("button", { name: "Plan", exact: true }).click();
   await expect(page.getByRole("region", { name: "Plan" }).getByText("Kontroller møteplass")).toBeVisible();
   expect(await page.evaluate(() => (window as any).__gc.db.items.count())).toBe(1);
+});
+
+
+test("320 CSS pixel workspace supports long text and keyboard navigation without horizontal overflow", async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addInitScript(() => {
+    const original = CacheStorage.prototype.open;
+    CacheStorage.prototype.open = function (name: string) {
+      if (name.startsWith("gc-basemaps-v2-")) return Promise.reject(new DOMException("synthetic denial", "SecurityError"));
+      return original.call(this, name);
+    };
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "failed");
+  const fits = async (selector: string) => {
+    await expect.poll(() => page.locator(selector).evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  };
+  const keyboard = async (button: ReturnType<typeof page.getByRole>) => {
+    await button.focus();
+    await expect(button).toBeFocused();
+    await button.press("Enter");
+  };
+  await fits(".topbar");
+  await expect(page.getByRole("button", { name: "Mer", exact: true })).toBeInViewport();
+  await keyboard(page.getByRole("button", { name: "Plan", exact: true }));
+  await keyboard(page.getByRole("button", { name: "Legg til oppgave" }));
+  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const title = "Møteplass" + "X".repeat(100), note = "Observasjon" + "Y".repeat(110);
+  await sheet.getByRole("textbox", { name: "Tittel" }).fill(title);
+  await sheet.getByRole("textbox", { name: "Notat" }).fill(note);
+  await sheet.getByLabel("Oppgavestatus").selectOption("done");
+  await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.note)).toBe(note);
+  await fits(".sheet-body");
+  await keyboard(sheet.getByRole("button", { name: "Lukk" }));
+  const plan = page.getByRole("region", { name: "Plan" });
+  await expect(plan.getByRole("button", { name: new RegExp(title) })).toBeVisible();
+  await fits(".perspective-panel");
+  await keyboard(page.getByRole("button", { name: "Liste", exact: true }));
+  await expect(page.getByRole("region", { name: "Liste" }).getByRole("button", { name: new RegExp(title) })).toBeVisible();
+  await fits(".list");
+  await keyboard(page.getByRole("button", { name: "Oversikt", exact: true }));
+  const brief = page.getByRole("region", { name: "Oversikt" });
+  await expect(brief.getByRole("button", { name: title })).toBeVisible();
+  await brief.locator("summary").focus();
+  await brief.locator("summary").press("Enter");
+  await expect(brief.getByText(note)).toBeVisible();
+  await fits(".perspective-panel");
+  await fits(".app");
+  await page.screenshot({ path: `e2e-artifacts/brief-320-${info.project.name}.png` });
 });

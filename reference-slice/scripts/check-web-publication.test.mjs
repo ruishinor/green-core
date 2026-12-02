@@ -17,6 +17,8 @@ test("publication allowlist and exact map bytes", () => {
     for (const name of ["index.html", "manifest.webmanifest", "sw.js", "favicon.svg",
       "basemap/ATTRIBUTION.txt", "assets/index-Abc12345.js"]) put(name);
     put("basemap/lillestrom.pmtiles", map);
+    assert.throws(() => inspectPublication(root, expected), /Missing basemap attribution/);
+    put("basemap/ATTRIBUTION.txt", "OpenStreetMap · Protomaps https://www.openstreetmap.org/copyright https://opendatacommons.org/licenses/odbl/1-0/");
     assert.equal(inspectPublication(root, expected).length, 7);
     put("basemap/lillestrom.pmtiles", "x".repeat(map.length));
     assert.throws(() => inspectPublication(root, expected), /identity mismatch/);

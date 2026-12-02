@@ -44,7 +44,7 @@ export class MapCore {
   readonly ready: Promise<void>;
 
   constructor(container: HTMLElement, opts: { pmtilesUrl: string; center: [number, number]; zoom: number }) {
-    this.map = new MlMap({ container, style: basemapStyle(opts.pmtilesUrl), center: opts.center, zoom: opts.zoom, maxZoom: 18, attributionControl: { compact: true } });
+    this.map = new MlMap({ container, style: basemapStyle(opts.pmtilesUrl), center: opts.center, zoom: opts.zoom, maxZoom: 18, attributionControl: false });
     this.map.addControl(new NavigationControl({ showCompass: false }), "top-right");
     this.ready = new Promise((resolve, reject) => this.map.once("load", () => {
       try { this.setupLayers(); this.setupDraw(); resolve(); }

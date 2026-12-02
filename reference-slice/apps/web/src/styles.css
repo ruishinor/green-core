@@ -44,3 +44,22 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 
 .brief-item summary { min-height: 44px; display: list-item; padding: 10px 0; cursor: pointer; }
 .brief-item summary:focus-visible { outline: 3px solid #0969da; outline-offset: 2px; }
+
+.map-attribution { flex: 0 0 auto; padding: 3px 8px; border-top: 1px solid var(--line); background: var(--bg); color: var(--muted); font-size: 12px; line-height: 1.4; text-align: right; }
+.map-attribution a { color: #174d87; text-decoration: underline; }
+.map-attribution a:focus-visible { outline: 2px solid #0969da; outline-offset: 1px; }
+
+/* Long field values must wrap rather than push non-map work beyond the viewport. */
+.row { min-width: 0; }
+.row-title { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.row small { flex: 0 1 45%; min-width: 0; overflow-wrap: anywhere; }
+.row .dot { flex: 0 0 14px; }
+.sheet-body > * { min-width: 0; }
+.react-aria-Input, .react-aria-TextArea { min-width: 0; width: 100%; }
+@media (max-width: 360px) {
+  .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .ws-name { grid-column: 1 / -1; max-width: none; }
+  .topbar .spacer { display: none; }
+  .topbar .status-chip { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .perspectives button { overflow-wrap: anywhere; }
+}
