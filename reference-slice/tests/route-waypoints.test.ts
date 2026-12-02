@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { PERSONAL_WORKSPACE_ID as ws } from "@gc/domain";
 import { GreenCoreDB } from "../apps/web/src/local-db.ts";
 import { createItem, deleteItem, patchItem } from "../apps/web/src/repo.ts";
+import { getLanguage, setLanguage, t } from "../apps/web/src/i18n.ts";
 import { movePersonalWaypoint, moveWaypoint, routeText, type Line } from "../apps/web/src/route-waypoints.ts";
 import { exportPersonalArchive, restorePersonalArchive } from "../apps/web/src/workspace-archive.ts";
 const line: Line = { type: "LineString", coordinates: [[11, 60, 3], [12, 61, 4], [13, 62, 5]] };
@@ -37,3 +38,24 @@ test("reordering preserves coordinates and identity, persists to archive and rej
 });
 
 test("large lines cannot be reordered through the bounded editor",()=>{expect(()=>moveWaypoint({type:"LineString",coordinates:Array.from({length:101},()=>[10,60])},0,1)).toThrow();});
+
+test("route handover keeps full coordinates and provenance in both languages",async()=>{
+ const db=new GreenCoreDB("route-language-"+crypto.randomUUID());
+ const before=getLanguage();
+ try {
+  const row=await createItem(db,ws,"local-user","line",line);
+  const stamp="2026-12-03T09:00:00.000Z";
+  const saved=await patchItem(db,row.id,"local-user",{title:"Øvingsrute",validUntil:stamp,verification:"confirmed"});
+  setLanguage("nb");
+  expect(t.routeFilename).toBe("green-core-rutepunkter.txt");
+  expect(routeText(saved)).toContain("Gyldig til: "+stamp);
+  setLanguage("en");
+  expect(t.routeFilename).toBe("green-core-waypoints.txt");
+  const text=routeText(saved);
+  expect(text).toContain("Øvingsrute");
+  expect(text).toContain(t.verification+": "+t.verifications.confirmed);
+  expect(text).toContain(t.validUntil+": "+stamp);
+  expect(text).toContain("1. 11, 60, 3");
+  expect(text).toContain("2. 12, 61, 4");
+ } finally {setLanguage(before);await db.delete();}
+});

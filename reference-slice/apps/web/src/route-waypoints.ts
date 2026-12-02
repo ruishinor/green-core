@@ -37,6 +37,10 @@ export function routeText(item: Item): string {
     throw new Error("Route unavailable");
   const title = (item.title || t.untitled("line")).replace(/\r\n?/g, "\n").split("\n").map(s => "  " + s).join("\n");
   return [t.routeHeading, t.routeDisclosure, t.routePrivate, t.routeTitle + ":", title,
-    item.updatedAt, t.routeCoordinates,
+    t.sourceType + ": " + t.sources[item.sourceType],
+    t.verification + ": " + t.verifications[item.verification],
+    t.observedAt + ": " + (item.observedAt ?? t.notRecorded),
+    t.validUntil + ": " + (item.validUntil ?? t.notRecorded),
+    t.updatedAt + ": " + item.updatedAt, t.routeCoordinates,
     ...item.geometry.coordinates.map((point, index) => (index + 1) + ". " + point.join(", "))].join("\n") + "\n";
 }

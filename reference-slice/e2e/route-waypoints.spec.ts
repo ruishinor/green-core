@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-test("personal route reorders waypoints and survives reload", async ({ page, isMobile }) => {
+import { readFile } from "node:fs/promises";
+test("personal route reorders waypoints and survives reload", async ({ page, context, isMobile }) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
@@ -13,7 +14,7 @@ test("personal route reorders waypoints and survives reload", async ({ page, isM
   await page.getByRole("button", { name: "Ferdig", exact: true }).click();
   const editor = page.getByRole("region", { name: "Valgt objekt" });
   await expect(editor).toBeVisible();
-  const rows = () => page.evaluate(async () => (await (window as any).__gc.db.items.toArray()).filter((i:any) => !i.deleted));
+  const rows = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).filter((i:any) => !i.deleted));
   const original = (await rows())[0].geometry.coordinates;
   expect(original).toHaveLength(3);
   await editor.getByRole("textbox", {name:"Tittel"}).fill("Øvingsrute");
@@ -33,4 +34,17 @@ test("personal route reorders waypoints and survives reload", async ({ page, isM
   await expect(editor.getByRole("button",{name:"Flytt punkt 1 opp",exact:true})).toBeDisabled();
   await expect(editor.getByRole("button",{name:"Last ned rutepunkter (tekst)",exact:true})).toBeVisible();
   expect((await rows())[0].geometry.coordinates).toEqual(expected);
+  await context.setOffline(true);
+  try {
+    const download = page.waitForEvent("download");
+    await editor.getByRole("button",{name:"Last ned rutepunkter (tekst)",exact:true}).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("green-core-rutepunkter.txt");
+    const path = await file.path(); expect(path).not.toBeNull();
+    const text = await readFile(path!, "utf8");
+    expect(text).toContain("Øvingsrute");
+    expect(text).toContain("Vurdering:");
+    expect(text).toContain("Gyldig til:");
+    expect(text).toContain(expected.map((p:number[],i:number)=>`${i+1}. ${p.join(", ")}`).join("\n"));
+  } finally { await context.setOffline(false); }
 });
