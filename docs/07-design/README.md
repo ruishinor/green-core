@@ -92,3 +92,7 @@ centre outside the recorded extraction bounds is not a surveyed absence of
 all tiles. Manual official-source links in More do not retrieve or display
 warnings, send authored coordinates or imply that no reports exist. Live
 provider ingestion remains behind GC-SRC-002/003 qualification gates.
+
+## Offline geographic labels (P1 candidate)
+
+MapLibre GL JS 6.20.0 generates local font glyphs when the style has no glyph URL. The existing Protomaps road/place text layers can therefore use the browser's sans-serif font without downloading font PBFs or sprites. Preserve provider zoom and feature filters, existing tile attribution, and user geometry. Exclude sprite-only symbols and unrelated label categories. The benchmark must demonstrate named rendered road and place features after offline reload, not merely populated vector tiles. See the [pinned renderer source](https://github.com/maplibre/maplibre-gl-js/blob/v6.20.0/src/render/glyph_manager.ts). This is not a new geographic dataset, wider coverage, or a qualified real-device cartographic review. Browser font and placement differences remain subject to visual acceptance.

@@ -337,7 +337,7 @@ export function App() {
               <>
               <div className="item-filters">
                 <label>{t.searchItems}<input type="search" value={search} onChange={e => setSearch(e.target.value)}/></label>
-                <label>{t.filterKind}<select value={kindFilter} onChange={e => setKindFilter(e.target.value as typeof kindFilter)}>
+                <label>{t.filterKind}<select aria-label={t.filterKind} value={kindFilter} onChange={e => setKindFilter(e.target.value as typeof kindFilter)}>
                   <option value="all">{t.allKinds}</option>
                   {(["area", "line", "point", "task", "note", "resource"] as const).map(kind => <option key={kind} value={kind}>{t.kindName(kind)}</option>)}
                 </select></label>
@@ -411,7 +411,7 @@ export function App() {
             <div className="sheet-body">
               <div className="row-kind">{t.kindName(selected.kind)} · {t.sources[selected.sourceType]} · {t.verifications[selected.verification]}</div>
               {selected.note && <p className="card-note">{selected.note.slice(0, 240)}{selected.note.length > 240 ? "…" : ""}</p>}
-              {selected.kind === "task" && <label>{t.workStatus}<select className="quick-status" value={selected.workStatus} disabled={statusBusy.includes(selected.id)}
+              {selected.kind === "task" && <label>{t.workStatus}<select aria-label={t.workStatus} className="quick-status" value={selected.workStatus} disabled={statusBusy.includes(selected.id)}
                 onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"], selected.id)}>
                 {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
               </select></label>}
