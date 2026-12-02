@@ -21,7 +21,8 @@ test("stored point readback, explicit copy, fallback and unchanged local rows", 
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   await page.getByRole("button", { name: "Mer", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Importer objekter (GeoJSON)" }).click();
+  await page.getByRole("menuitem", { name: "Importer objekter", exact: true }).click();
+  await page.getByRole("dialog",{name:"Importer objekter",exact:true}).getByRole("button",{name:"GeoJSON",exact:true}).click();
   const dialog = page.getByRole("dialog", { name: "Importer objekter (GeoJSON)" });
   await dialog.getByLabel("Velg GeoJSON-fil").setInputFiles({
     name: "readback.geojson", mimeType: "application/geo+json",
