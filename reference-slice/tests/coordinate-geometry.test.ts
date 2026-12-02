@@ -59,6 +59,7 @@ test("graphical editor accepts only an unchanged valid bounded representation",(
  expect(graphicalGeometrySupported(parseCoordinates("LineString","11 60\n12 61"))).toBe(true);
  expect(graphicalGeometrySupported(parseCoordinates("Polygon","11 60\n12 60\n12 61"))).toBe(true);
  expect(graphicalGeometrySupported({type:"Point",coordinates:[11,60,42]})).toBe(false);
+ expect(graphicalGeometrySupported({type:"LineString",coordinates:[[11,60],[11,60]]})).toBe(false);
  expect(graphicalGeometrySupported({type:"Polygon",coordinates:[[[11,60],[12,61],[11,61],[12,60],[11,60]]]})).toBe(false);
  expect(graphicalGeometrySupported({type:"LineString",coordinates:Array.from({length:201},(_,i): [number,number] => [11+i/1000,60])})).toBe(false);
  expect(graphicalGeometrySupported({type:"Polygon",coordinates:[[[11,60],[12,60],[12,61],[11,60]],[[11.5,60.1],[11.6,60.1],[11.6,60.2],[11.5,60.1]]]})).toBe(false);

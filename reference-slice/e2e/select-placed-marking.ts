@@ -33,7 +33,7 @@ export async function selectPlacedMarking(page: Page, kind: string, mobile: bool
   },kind);
   const p=await target.jsonValue() as {x:number;y:number};
   if(mobile){await page.waitForTimeout(500);await page.touchscreen.tap(p.x,p.y);}else await page.mouse.click(p.x,p.y);
-  const chooser = page.getByRole("region",{name:"Velg objekt"});
+  const chooser = page.getByRole("region",{name:"Velg kartobjekt"});
   await expect(card.or(chooser)).toBeVisible();
   if(await chooser.isVisible()){
     const title:Record<string,string>={point:"Punkt uten navn",task:"Oppgave uten navn",area:"Område uten navn",line:"Linje uten navn",note:"Notat uten navn",resource:"Ressurs uten navn"};

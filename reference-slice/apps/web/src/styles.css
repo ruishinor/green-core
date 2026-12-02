@@ -311,3 +311,6 @@ a { color: var(--link); }
 button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--muted);}
 .help-trigger > span {display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border:1px solid currentColor;border-radius:50%;font-weight:650;font-size:13px;}
 .help-bubble {position:fixed;visibility:hidden;z-index:10000;width:max-content;white-space:normal;overflow-wrap:anywhere;overflow:auto;padding:10px 12px;background:var(--bg);color:var(--fg);border:1px solid var(--control-border);border-radius:8px;box-shadow:0 4px 18px #0003;font-size:.875rem;line-height:1.45;}
+
+.help-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.help-heading h2 {margin:0;}

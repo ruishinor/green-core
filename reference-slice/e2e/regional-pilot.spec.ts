@@ -49,6 +49,7 @@ test("explicit verified second region survives offline restart and rejects missi
     // Preserve an actual committed item and outbox entry, not an empty workspace.
     const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
     await nav.getByRole("button",{name:"Liste",exact:true}).click();
+    await page.getByText("Legg til med koordinater",{exact:true}).click();
     await page.getByRole("button",{name:"Legg til punkt med koordinater"}).click();
     const point=page.getByRole("dialog",{name:"Legg til punkt med koordinater"});
     await point.getByLabel("Breddegrad (WGS84)").fill("59.95");
