@@ -27,3 +27,24 @@ provider request. No automatic activation, global/multi-process rate limiter,
 restart-persistent retry floor, operator notification or qualified live
 transport is provided. The synthetic timer exercise is
 [here](../../reference-slice/tests/source-scheduler.test.ts).
+
+## Persistent last-known reference cache
+
+[Source cache](../../reference-slice/packages/sources/src/source-cache.ts)
+uses an explicitly supplied Web Storage-compatible port, separate from
+workspace archives, items, outbox and metadata. It requires a qualified
+public source/profile/scope, contract version, retention ceiling and byte
+limit, plus a validator for normalized records. No raw bodies, private
+coordinates, default policy or actual browser binding is enabled. One
+complete snapshot is replaced in one storage write; invalid or incomplete
+retrievals do not overwrite it. Restored data is always last-known until
+a new successful check. A matching conditional 304 can revalidate the
+snapshot but does not extend retention from the original retrieval. On
+access, expired data is withheld even if storage cleanup fails. Storage
+failure is separately reported from retrieval success. This is bounded
+access-time expiry, not a background erasure guarantee, encryption,
+multi-tab coordination or resistance to hostile same-origin scripts.
+Actual storage rights, host singleton, cross-process retry persistence,
+browser eviction and integrated UI remain unqualified.
+[Tests](../../reference-slice/tests/source-cache.test.ts) exercise the
+storage port and session together using synthetic records.
