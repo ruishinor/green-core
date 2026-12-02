@@ -85,6 +85,10 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
   return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
     const cur = await db.items.get(id);
     if (!cur) throw new Error(`unknown item ${id}`);
+    // A delayed editor flush must not mutate a tombstone or append a patch
+    // after its delete. Keep empty patches as harmless no-ops (F-W13).
+    if (cur.deleted && Object.keys(patch).length !== 0)
+      throw new Error("Restore the deleted item before editing");
     if (Object.hasOwn(patch, "relatedItemId")) {
       if (cur.deleted || cur.workspaceId !== PERSONAL_WORKSPACE_ID || (patch.kind ?? cur.kind) !== "task")
         throw new Error("Task links require a live personal task");

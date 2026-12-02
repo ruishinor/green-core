@@ -164,3 +164,9 @@ corrects it with undo and finishes exactly one triangle. The pinned
 returns without updating when validation rejects. This changes feedback, not
 validation rules, renderer, schema or persistence. Actual phone interaction
 and complete language parity remain separately qualified.
+
+
+A non-empty late editor patch to a deleted item is rejected before changing
+its tombstone or outbox. The existing field journal retains a rejected draft;
+restore the item before applying that draft. Empty patches remain no-ops,
+and the shared server conflict contract is unchanged.
