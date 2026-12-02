@@ -17,8 +17,10 @@ export function StorageStatus({ persistence, hasItems, exercise=false }: { persi
   return <>
     <p>{persistence === "persisted" ? t.storagePersisted :
       persistence === "best-effort" || persistence === "unsupported" ? t.storageBestEffort : t.storageUnknown}</p>
-    <p>{estimate === "checking" ? t.storageEstimateChecking : estimate === null ?
+    <details className="storage-estimate"><summary>{t.storageDetails}</summary>
+      <p>{estimate === "checking" ? t.storageEstimateChecking : estimate === null ?
       t.storageEstimateUnavailable : t.storageEstimate(estimate.usedMiB, estimate.quotaMiB)}</p>
+    </details>
     {hasItems && <p>{exercise?t.exerciseStorageReminder:t.storageBackupReminder}</p>}
   </>;
 }
