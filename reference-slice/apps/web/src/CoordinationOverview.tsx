@@ -6,7 +6,7 @@ export function CoordinationOverview({workspaceId,items}:{workspaceId:string;ite
  let counts;
  try{counts=coordinationCounts(workspaceId,items);}
  catch{return <p role="alert">{t.coordinationUnavailable}</p>;}
- return <details>
+ return <details className="task-counts">
    <summary>{t.coordinationOverview}</summary>
    <p>{t.coordinationDisclosure}</p>
    <dl>{(["open","in_progress","done","cancelled","none"] as const).map(status=>
