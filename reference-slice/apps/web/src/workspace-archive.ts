@@ -1,9 +1,9 @@
 // Versioned recovery of the current *local-only* personal workspace.
 // Never import shared state, attempted operations, credentials or sync cursors.
-import { Item as ItemSchema, ItemFields, Op as OpSchema, Style as StyleSchema, type Style } from "@gc/domain";
+import { Item as ItemSchema, ItemFields, Op as OpSchema, Style as StyleSchema, PERSONAL_WORKSPACE_ID, type Style } from "@gc/domain";
 import type { GreenCoreDB, LocalItem, OutboxEntry } from "./local-db.ts";
 
-export const PERSONAL_WORKSPACE_ID = "00000000-0000-4000-8000-000000000001";
+export { PERSONAL_WORKSPACE_ID };
 const ACTOR = "local-user";
 export const PERSONAL_ARCHIVE_FORMAT = "green-core/personal-local@1";
 export const MAX_ARCHIVE_BYTES = 10 * 1024 * 1024;
@@ -69,7 +69,7 @@ function parseArchive(text: string): PersonalArchive {
     if (!record(v) || v.workspaceId !== PERSONAL_WORKSPACE_ID || v.attempts !== 0 || !iso(v.createdAt))
       throw new Error("Only unsent personal operations can be restored");
     const op = exact(v.op, OpSchema.parse(v.op));
-    if (v.opId !== op.opId || !byId.has(op.itemId) || op.type === "patch" ||
+    if (v.opId !== op.opId || !byId.has(op.itemId) || op.replicaId !== undefined || op.type === "patch" ||
         (op.type === "delete" && op.baseVersion !== 0))
       throw new Error("Invalid personal operation");
     return exact(v, { opId: op.opId, workspaceId: PERSONAL_WORKSPACE_ID, op, createdAt: v.createdAt, attempts: 0 });
@@ -104,13 +104,16 @@ export async function exportPersonalArchive(db: GreenCoreDB): Promise<string> {
     if (await db.recovery.count()) throw new Error("Shared recovery records are not supported by personal archive");
     if (await db.items.count() > MAX_ITEMS || await db.outbox.count() > 2 * MAX_ITEMS)
       throw new Error("Personal archive exceeds record limit");
+    const items = await db.items.toArray();
+    if (items.some(item => item.workspaceId !== PERSONAL_WORKSPACE_ID))
+      throw new Error("Only never-synced personal items can be exported");
     const meta = await db.meta.toArray();
     if (meta.some(m => m.key !== "lastStyle"))
       throw new Error("Unsupported local metadata; cannot guarantee recovery");
     return {
       format: PERSONAL_ARCHIVE_FORMAT,
       archivedAt: new Date().toISOString(),
-      items: await db.items.toArray(),
+      items,
       outbox: await db.outbox.toArray(),
       lastStyle: meta.length ? meta[0].value : null,
     };

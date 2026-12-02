@@ -220,6 +220,51 @@ describe("workspace isolation", () => {
 });
 
 describe("workspace access changes", () => {
+  it("rechecks authority after waiting behind an existing workspace writer", async () => {
+    const created = await anna.req("/api/workspaces", { method: "POST", json: { name: "Queued access exercise", kind: "exercise" } });
+    expect(created.status).toBe(201);
+    const ws = (await created.json()).id as string;
+    const member = new Client("queued-access@example.test");
+    expect((await anna.req(`/api/workspaces/${ws}/invitations`, { method: "POST", json: { email: member.email, role: "member" } })).status).toBe(201);
+    expect((await member.signUp()).ok).toBe(true);
+    const op: Op = { type: "create", opId: randomUUID(), itemId: randomUUID(), fields: newItemFields("note", null), clientTime: now() };
+    expect((await (await member.push(ws, [op])).json()).results[0].status).toBe("applied");
+    const before = await (await anna.pull(ws)).json();
+    const admin = new pg.Client({ connectionString: process.env.GC_OWNER_DATABASE_URL });
+    await admin.connect();
+    let queued: Promise<Response> | undefined;
+    try {
+      await admin.query("begin");
+      await admin.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
+      queued = member.push(ws, [op]);
+      // Observe an actual waiter on this exact lock, rather than relying on a sleep.
+      const deadline = Date.now() + 5000;
+      let waiting = false;
+      do {
+        const { rows } = await admin.query(`select exists (
+          select 1 from pg_locks h join pg_locks w on w.locktype = h.locktype
+            and w.database = h.database and w.classid = h.classid and w.objid = h.objid
+            and w.objsubid = h.objsubid
+          where h.pid = pg_backend_pid() and h.locktype = 'advisory' and h.granted and not w.granted
+        ) as waiting`);
+        waiting = rows[0].waiting;
+        if (!waiting) await new Promise(r => setTimeout(r, 20));
+      } while (!waiting && Date.now() < deadline);
+      expect(waiting).toBe(true);
+      expect((await admin.query(`update memberships set role = 'viewer' where workspace_id = $1
+        and user_id = (select id from "user" where email = $2)`, [ws, member.email])).rowCount).toBe(1);
+      await admin.query("commit");
+      const response = await queued;
+      expect(response.status).toBe(200);
+      expect((await response.json()).results).toEqual([{ opId: op.opId, status: "rejected", reason: "role cannot write" }]);
+      expect(await (await anna.pull(ws)).json()).toEqual(before);
+    } finally {
+      await admin.query("rollback");
+      if (queued) await queued.catch(() => undefined);
+      await admin.end();
+    }
+  }, 15000);
+
   it("rechecks an existing session and cached operation after role downgrade and membership removal", async () => {
     // Isolated synthetic workspace. The disposable database owner changes the
     // fixture membership; this does not exercise a product revocation endpoint.

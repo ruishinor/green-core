@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
 import { newItemFields } from "@gc/domain";
 import { GreenCoreDB } from "../apps/web/src/local-db.ts";
-import { createItem, patchItem } from "../apps/web/src/repo.ts";
+import { createItem, patchItem, deleteItem } from "../apps/web/src/repo.ts";
 import { syncOnce, listSyncRecovery } from "../apps/web/src/sync-client.ts";
 
 const response = (value: unknown) => new Response(JSON.stringify(value), { headers: { "content-type": "application/json" } });
@@ -107,6 +107,49 @@ describe("terminal sync outcome recovery", () => {
       expect(await syncOnce(db, ws, { baseUrl, fetch: retry })).toMatchObject({ rejected: 1, pulled: 0 });
       expect(await db.recovery.count()).toBe(1);
       expect(await db.outbox.count()).toBe(0);
+    } finally { await db.delete(); }
+  });
+});
+
+describe("durable outbox order", () => {
+  it("preserves creation and deletion order when the clock moves backwards", async () => {
+    const db = new GreenCoreDB("queue-clock-" + crypto.randomUUID()), ws = crypto.randomUUID();
+    try {
+      const item = await createItem(db, ws, "fixture", "task", null);
+      const [create] = await db.outbox.toArray();
+      const future = "2099-01-01T00:00:00.000Z";
+      await db.outbox.put({ ...create, createdAt: future });
+      await deleteItem(db, item.id, "fixture");
+      const entries = await db.outbox.where("workspaceId").equals(ws).sortBy("createdAt");
+      expect(entries.map(e => e.op.type)).toEqual(["create", "delete"]);
+      expect(entries[1].createdAt).toBe("2099-01-01T00:00:00.001Z");
+      expect(entries[1].op.clientTime < future).toBe(true);
+    } finally { await db.delete(); }
+  });
+
+  it("sends a legacy tied create before its tombstone, irrespective of UUID order", async () => {
+    const db = new GreenCoreDB("queue-tie-" + crypto.randomUUID()), ws = crypto.randomUUID();
+    try {
+      const item = await createItem(db, ws, "fixture", "task", null);
+      await deleteItem(db, item.id, "fixture");
+      const entries = await db.outbox.toArray();
+      const createdAt = "2026-12-02T00:00:00.000Z";
+      await db.transaction("rw", db.outbox, async () => {
+        await db.outbox.clear();
+        for (const e of entries) {
+          const opId = e.op.type === "create" ? "ffffffff-ffff-4fff-8fff-ffffffffffff" : "00000000-0000-4000-8000-000000000002";
+          await db.outbox.add({ ...e, opId, createdAt, op: { ...e.op, opId } });
+        }
+      });
+      const f = (async (url: RequestInfo | URL, init?: RequestInit) => {
+        if (!String(url).includes("/push")) return response({ items: [], cursor: 0, more: false });
+        const { ops } = JSON.parse(String(init?.body));
+        expect(ops.map((op: { type: string }) => op.type)).toEqual(["create", "delete"]);
+        return response({ results: ops.map((op: { opId: string }, i: number) => ({ opId: op.opId, status: "applied", version: i + 1, seq: i + 1 })) });
+      }) as typeof fetch;
+      expect(await syncOnce(db, ws, { baseUrl, fetch: f })).toMatchObject({ pushed: 2 });
+      expect(await db.outbox.count()).toBe(0);
+      expect(await db.items.get(item.id)).toMatchObject({ deleted: true, version: 2 });
     } finally { await db.delete(); }
   });
 });

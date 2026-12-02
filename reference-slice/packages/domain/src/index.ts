@@ -67,14 +67,16 @@ export function newItemFields(kind: z.infer<typeof ItemKind>, geometry: Geometry
     observedAt: null, validUntil: null };
 }
 
+export const PERSONAL_WORKSPACE_ID = "00000000-0000-4000-8000-000000000001";
+
 // ---------- Operations (the sync unit) ----------
 // An op is an intention recorded on the client, sent to the server, and applied
 // at most once (opId is the idempotency key).
 export const Op = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("create"), opId: z.uuid(), itemId: z.uuid(), fields: ItemFields, clientTime: z.iso.datetime({ offset: true }) }),
-  z.object({ type: z.literal("patch"), opId: z.uuid(), itemId: z.uuid(), baseVersion: z.number().int().min(0),
+  z.object({ type: z.literal("create"), opId: z.uuid(), replicaId: z.uuid().optional(), itemId: z.uuid(), fields: ItemFields, clientTime: z.iso.datetime({ offset: true }) }),
+  z.object({ type: z.literal("patch"), opId: z.uuid(), replicaId: z.uuid().optional(), itemId: z.uuid(), baseVersion: z.number().int().min(0),
     fields: ItemFields.partial().refine((f) => Object.keys(f).length > 0, "empty patch"), clientTime: z.iso.datetime({ offset: true }) }),
-  z.object({ type: z.literal("delete"), opId: z.uuid(), itemId: z.uuid(), baseVersion: z.number().int().min(0), clientTime: z.iso.datetime({ offset: true }) }),
+  z.object({ type: z.literal("delete"), opId: z.uuid(), replicaId: z.uuid().optional(), itemId: z.uuid(), baseVersion: z.number().int().min(0), clientTime: z.iso.datetime({ offset: true }) }),
 ]);
 export type Op = z.infer<typeof Op>;
 
@@ -97,14 +99,16 @@ export const PullResponse = z.object({
 /**
  * Field-level conflict rule (pure, shared by server and tests).
  * fieldVersions[field] = item version at which that field last changed; fieldActors[field] = who changed it.
- * A patch based on baseVersion conflicts only on fields that ANOTHER actor changed after baseVersion.
- * - Non-overlapping concurrent edits merge silently.
- * - Overlapping edits by different people are recorded as conflicts, never silently overwritten.
- * - A person's own queued offline edits apply in order (they are not in conflict with themselves).
+ * A stale edit conflicts unless the last field writer was the same authenticated actor
+ * AND the same replica. Two explicitly legacy (untagged) operations retain the historical
+ * actor-only rule; tagged and untagged operations never share that exception.
+ * Replica identity is a causality hint, not a credential.
  */
 export function conflictingFields(patchFields: string[], baseVersion: number, fieldVersions: Record<string, number>,
-  fieldActors: Record<string, string> = {}, actor?: string): string[] {
-  return patchFields.filter((f) => (fieldVersions[f] ?? 0) > baseVersion && (actor === undefined || fieldActors[f] !== actor));
+  fieldActors: Record<string, string> = {}, actor?: string,
+  fieldReplicas: Record<string, string> = {}, replicaId?: string): string[] {
+  return patchFields.filter((f) => (fieldVersions[f] ?? 0) > baseVersion &&
+    (actor === undefined || fieldActors[f] !== actor || fieldReplicas[f] !== replicaId));
 }
 
 // ---------- Workspace roles (adapted in spirit from CoMapeo's role model; no code copied) ----------

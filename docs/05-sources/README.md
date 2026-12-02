@@ -17,3 +17,9 @@ network request, while older cache generations are preserved. An invalid
 current entry is removed and the download can be retried. This does not
 qualify source rights, live network tiles, concurrent worker transitions,
 cache corruption after startup or physical-device offline behaviour.
+
+The missing-current-generation browser exercise uses a synthetic previous
+cache name with the same fixture bytes. It checks explicit offline failure,
+continued local Plan access, retention of the previous cache and online
+repair. This is not a two-build service worker transition or a physical
+device exercise.

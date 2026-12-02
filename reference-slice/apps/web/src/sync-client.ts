@@ -1,5 +1,5 @@
 // Client half of the op-log protocol. Safe to call repeatedly; safe to interrupt at any point.
-import { PushResponse, PullResponse } from "@gc/domain";
+import { PushResponse, PullResponse, PERSONAL_WORKSPACE_ID } from "@gc/domain";
 import type { GreenCoreDB, SyncRecoveryEntry } from "./local-db.ts";
 
 export interface SyncDeps { baseUrl: string; fetch: typeof fetch; headers?: () => Record<string, string> }
@@ -32,7 +32,12 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
     // if reading and marking were separate, an edit merged in between would be overwritten by the
     // bulkPut below and silently lost (latent race found in code review, Volume 07 §race-1).
     const batch = await db.transaction("rw", db.outbox, async () => {
-      const b = (await db.outbox.where("workspaceId").equals(workspaceId).sortBy("createdAt")).slice(0, 200)
+      // Older personal archives can contain equal timestamps. At a tie, a
+      // create must precede patches and tombstones. The relative order of
+      // indistinguishable legacy patches cannot be reconstructed.
+      const rank = { create: 0, patch: 1, delete: 2 } as const;
+      const b = (await db.outbox.where("workspaceId").equals(workspaceId).sortBy("createdAt"))
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || rank[a.op.type] - rank[b.op.type]).slice(0, 200)
         .map((e) => ({ ...e, attempts: e.attempts + 1 }));
       await db.outbox.bulkPut(b);
       return b;
@@ -124,7 +129,7 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
           const local = await db.items.get(item.id);
           if (local && local.workspaceId !== workspaceId) throw new Error("local item identity collision");
           if (!local || item.version >= local.version) {
-            await db.items.put({ ...item, syncState: local?.syncState === "conflict" ? "conflict" : "synced" });
+            await db.items.put({ ...item, ...(workspaceId === PERSONAL_WORKSPACE_ID ? {} : { observedVersion: item.version }), syncState: local?.syncState === "conflict" ? "conflict" : "synced" });
             pulled++;
           }
           appliedCursor = seq;

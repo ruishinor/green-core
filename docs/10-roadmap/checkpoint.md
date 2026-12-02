@@ -231,3 +231,12 @@ Hosted workflow execution is a separate check. No ruleset change.
   semantics without a compatible protocol), interrupted offline generation
   changes, source rights, physical-device acceptance and release review.
   No deployment requested; quota hold remains in force.
+
+
+## Continuation reconciliation — 2 December 2026
+
+- PR #38 was already merged at `7c52e75add67597b4973bf8ff63d0eca5ab964d7` when this continuation began; its post-merge [run 46799470803](https://github.com/ruishinor/green-core/actions/runs/46799470803) completed successfully.
+- [PR #40](https://github.com/ruishinor/green-core/pull/40) passed all five GitHub jobs in [46800175133](https://github.com/ruishinor/green-core/actions/runs/46800175133) at `71bf933e0803f54b09889070b535dda69b474b35`; merged `e3e484a98714c94f06b0fbdf820bc4f33c12fc99`. Both commits point to tree `aebb7551ab3bd1dad94defb87cfd433a5b4fbe6b`. Provider status was quota-limited; no deployment requested. Post-merge run 46801181985 requires reconciliation.
+- Candidates #39 (durable queue ordering and missing-cache generation), #41 (queued authorization), #42 (same-account replica and observed version) and #43 (320 CSS px task flow) are being combined preserving all candidate ancestry. The sole overlapping source README change consists of disjoint additions, both retained. See each PR for the original head, scope and test limitations. This integrated candidate requires fresh complete application and docs validation; it is not yet a merge or release claim.
+- GC-Q10 negative evidence: [run 46800855763](https://github.com/ruishinor/green-core/actions/runs/46800855763) at `b1c6c289dc42abf8c6b490e9b552a6a251a29cc2` failed one of 62 integration tests (mixed-workspace archive error precedence). Its application aggregation and required docs job failed as designed. Current ruleset 28481248 requires strict up-to-date docs. The first failure was classified and corrected at `62e5e3cc2ed32224f80960c6709de96cea8da8c9` without weakening the archive rejection or test; no merge bypass attempted. Effective failure propagation observed; no separate intentionally failing merge request needed.
+- Remaining: actual A-to-B worker deployment lifecycle, real device/native zoom, independent reviewer, source coverage and rights outside bounded fixture, account lifecycle/shared recovery, release qualification. Optional host/graph experiments remain conditional on demonstrated value. Do not equate synthetic tests or emulated browser success with operational acceptance.

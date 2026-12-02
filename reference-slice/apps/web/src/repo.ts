@@ -1,19 +1,57 @@
 // Write path: every user change = (1) update local item, (2) append an op to the outbox,
 // in ONE IndexedDB transaction. The UI never waits for the network.
-import { type ItemFields, type Op, type Geometry, type Style, newItemFields, ItemFields as ItemFieldsSchema } from "@gc/domain";
-import type { GreenCoreDB, LocalItem } from "./local-db.ts";
+import { type ItemFields, type Op, type Geometry, type Style, newItemFields, PERSONAL_WORKSPACE_ID, ItemFields as ItemFieldsSchema } from "@gc/domain";
+import type { GreenCoreDB, LocalItem, OutboxEntry } from "./local-db.ts";
 
 const iso = () => new Date().toISOString();
 export function uuid(): string { return crypto.randomUUID(); }
+
+// Same database/workspace shares one identity across tabs and restarts.
+// Keep personal archive v1 free of shared collaboration metadata.
+async function replica(db: GreenCoreDB, workspaceId: string): Promise<{ replicaId?: string }> {
+  if (workspaceId === PERSONAL_WORKSPACE_ID) return {};
+  const key = "replica:" + workspaceId;
+  const stored = await db.meta.get(key);
+  if (stored) {
+    if (typeof stored.value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(stored.value))
+      throw new Error("Invalid local replica identity");
+    return { replicaId: stored.value };
+  }
+  const replicaId = uuid();
+  await db.meta.add({ key, value: replicaId });
+  return { replicaId };
+}
+function observed(cur: LocalItem): number {
+  // Unknown legacy observations are conservative, not inferred from push acks.
+  return cur.workspaceId === PERSONAL_WORKSPACE_ID ? cur.version : (cur.observedVersion ?? 0);
+}
+
+// The outbox timestamp is a durable ordering key, not the observation time.
+// Allocate it inside the same write transaction as the operation, so rapid
+// writes and a clock moving backwards cannot invert pending intentions.
+// Keep clientTime and the item timestamps as the actual wall-clock values.
+function nextQueueTime(pending: OutboxEntry[], now: string): string {
+  let next = Date.parse(now);
+  for (const entry of pending) {
+    const previous = Date.parse(entry.createdAt);
+    if (!Number.isFinite(previous)) throw new Error("Invalid pending operation time");
+    next = Math.max(next, previous + 1);
+  }
+  return new Date(next).toISOString();
+}
+async function queueTime(db: GreenCoreDB, workspaceId: string, now: string): Promise<string> {
+  return nextQueueTime(await db.outbox.where("workspaceId").equals(workspaceId).toArray(), now);
+}
 
 export async function createItem(db: GreenCoreDB, workspaceId: string, actor: string, kind: ItemFields["kind"], geometry: Geometry | null, style?: Style): Promise<LocalItem> {
   const fields = ItemFieldsSchema.parse(newItemFields(kind, geometry, style));
   const now = iso();
   const item: LocalItem = { ...fields, id: uuid(), workspaceId, version: 0, deleted: false, createdBy: actor, createdAt: now, updatedBy: actor, updatedAt: now, syncState: "pending" };
-  const op: Op = { type: "create", opId: uuid(), itemId: item.id, fields, clientTime: now };
-  await db.transaction("rw", db.items, db.outbox, async () => {
+  await db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+    const identity = await replica(db, workspaceId);
+    const op: Op = { type: "create", opId: uuid(), itemId: item.id, fields, clientTime: now, ...identity };
     await db.items.add(item);
-    await db.outbox.add({ opId: op.opId, workspaceId, op, createdAt: now, attempts: 0 });
+    await db.outbox.add({ opId: op.opId, workspaceId, op, createdAt: await queueTime(db, workspaceId, now), attempts: 0 });
   });
   return item;
 }
@@ -25,7 +63,7 @@ export async function createItem(db: GreenCoreDB, workspaceId: string, actor: st
 export type ItemPatch = Partial<Omit<ItemFields, "style">> & { style?: Partial<Style> };
 
 export async function patchItem(db: GreenCoreDB, id: string, actor: string, patch: ItemPatch): Promise<LocalItem> {
-  return db.transaction("rw", db.items, db.outbox, async () => {
+  return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
     const cur = await db.items.get(id);
     if (!cur) throw new Error(`unknown item ${id}`);
     // F-W13: an empty patch is invalid on the server (zod "empty patch") and would poison the whole push batch.
@@ -34,25 +72,27 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
     // Validate the complete candidate inside the same transaction as the write.
     ItemFieldsSchema.parse({ ...cur, ...fields });
     const now = iso();
+    const identity = await replica(db, cur.workspaceId);
+    const baseVersion = observed(cur);
     // Coalesce: if the item has never reached the server, fold the patch into the pending create.
     const pendingCreate = (await db.outbox.where("workspaceId").equals(cur.workspaceId).toArray()).find((o) => o.op.type === "create" && o.op.itemId === id);
     if (pendingCreate && pendingCreate.op.type === "create" && pendingCreate.attempts === 0) {
-      pendingCreate.op = { ...pendingCreate.op, fields: { ...pendingCreate.op.fields, ...fields } };
+      pendingCreate.op = { ...pendingCreate.op, ...identity, fields: { ...pendingCreate.op.fields, ...fields } };
       await db.outbox.put(pendingCreate);
     } else {
       // Coalesce consecutive unsent patches to the same item (one op per editing burst, not per keystroke).
       // Safe because they come from the same actor and share the same baseVersion.
       const pending = (await db.outbox.where("workspaceId").equals(cur.workspaceId).sortBy("createdAt"));
       const last = pending[pending.length - 1];
-      if (last && last.attempts === 0 && last.op.type === "patch" && last.op.itemId === id && last.op.baseVersion === cur.version) {
+      if (last && last.attempts === 0 && last.op.type === "patch" && last.op.itemId === id && last.op.baseVersion === baseVersion && last.op.replicaId === identity.replicaId) {
         last.op = { ...last.op, fields: { ...last.op.fields, ...fields }, clientTime: now };
         await db.outbox.put(last);
         const merged: LocalItem = { ...cur, ...fields, updatedAt: now, updatedBy: actor, syncState: "pending" };
         await db.items.put(merged);
         return merged;
       }
-      const op: Op = { type: "patch", opId: uuid(), itemId: id, baseVersion: cur.version, fields, clientTime: now };
-      await db.outbox.add({ opId: op.opId, workspaceId: cur.workspaceId, op, createdAt: now, attempts: 0 });
+      const op: Op = { type: "patch", opId: uuid(), itemId: id, baseVersion, fields, clientTime: now, ...identity };
+      await db.outbox.add({ opId: op.opId, workspaceId: cur.workspaceId, op, createdAt: nextQueueTime(pending, now), attempts: 0 });
     }
     const next: LocalItem = { ...cur, ...fields, updatedAt: now, updatedBy: actor, syncState: "pending" };
     await db.items.put(next);
@@ -61,14 +101,14 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
 }
 
 export async function deleteItem(db: GreenCoreDB, id: string, actor: string): Promise<void> {
-  await db.transaction("rw", db.items, db.outbox, async () => {
+  await db.transaction("rw", db.items, db.outbox, db.meta, async () => {
     const cur = await db.items.get(id);
     // The tombstone and its delete operation were written atomically. Repeated
     // deletion must not enqueue another operation or make undo incomplete.
     if (!cur || cur.deleted) return;
     const now = iso();
-    const op: Op = { type: "delete", opId: uuid(), itemId: id, baseVersion: cur.version, clientTime: now };
-    await db.outbox.add({ opId: op.opId, workspaceId: cur.workspaceId, op, createdAt: now, attempts: 0 });
+    const op: Op = { type: "delete", opId: uuid(), itemId: id, baseVersion: observed(cur), clientTime: now, ...await replica(db, cur.workspaceId) };
+    await db.outbox.add({ opId: op.opId, workspaceId: cur.workspaceId, op, createdAt: await queueTime(db, cur.workspaceId, now), attempts: 0 });
     await db.items.put({ ...cur, deleted: true, updatedAt: now, updatedBy: actor, syncState: "pending" });
   });
 }

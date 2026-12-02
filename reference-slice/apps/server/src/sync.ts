@@ -21,17 +21,18 @@ export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role:
     return r.status === "applied" ? { ...r, status: "duplicate" } : r;
   }
 
-  const cur = await c.query("select version, deleted, fields, field_versions, field_actors from items where workspace_id=$1 and id=$2 for update", [ws, op.itemId]);
-  const row = cur.rows[0] as undefined | { version: number; deleted: boolean; fields: any; field_versions: Record<string, number>; field_actors: Record<string, string> };
+  const cur = await c.query("select version, deleted, fields, field_versions, field_actors, field_replicas from items where workspace_id=$1 and id=$2 for update", [ws, op.itemId]);
+  const row = cur.rows[0] as undefined | { version: number; deleted: boolean; fields: any; field_versions: Record<string, number>; field_actors: Record<string, string>; field_replicas: Record<string, string> };
 
   if (op.type === "create") {
     if (row) return record(c, ws, actor, op, { opId: op.opId, status: "rejected", reason: "item already exists" }, false);
     const fields = ItemFields.parse(op.fields);
     const fv = Object.fromEntries(FIELD_NAMES.map((f) => [f, 1]));
     const fa = Object.fromEntries(FIELD_NAMES.map((f) => [f, actor]));
+    const fr = op.replicaId ? Object.fromEntries(FIELD_NAMES.map(f => [f, op.replicaId])) : {};
     const seq = await nextSeq(c, ws, actor, op);
-    await c.query(`insert into items (workspace_id,id,version,fields,field_versions,field_actors,last_seq,created_by,updated_by) values ($1,$2,1,$3,$4,$5,$6,$7,$7)`,
-      [ws, op.itemId, fields, fv, fa, seq, actor]);
+    await c.query(`insert into items (workspace_id,id,version,fields,field_versions,field_actors,field_replicas,last_seq,created_by,updated_by) values ($1,$2,1,$3,$4,$5,$6,$7,$8,$8)`,
+      [ws, op.itemId, fields, fv, fa, fr, seq, actor]);
     return finish(c, seq, { opId: op.opId, status: "applied", version: 1, seq });
   }
   if (!row) return record(c, ws, actor, op, { opId: op.opId, status: "rejected", reason: "unknown item" }, false);
@@ -41,7 +42,7 @@ export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role:
   }
 
   if (op.type === "delete") {
-    const changedSince = conflictingFields(Object.keys(row.field_versions), op.baseVersion, row.field_versions, row.field_actors, actor);
+    const changedSince = conflictingFields(Object.keys(row.field_versions), op.baseVersion, row.field_versions, row.field_actors, actor, row.field_replicas, op.replicaId);
     if (changedSince.length) return conflict(c, ws, actor, op, ["deleted"], { deleted: true }, { fields: pick(row.fields, changedSince) }, row.version);
     const seq = await nextSeq(c, ws, actor, op);
     await c.query(`update items set deleted=true, version=version+1, last_seq=$3, updated_by=$4, updated_at=now() where workspace_id=$1 and id=$2`, [ws, op.itemId, seq, actor]);
@@ -51,7 +52,7 @@ export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role:
   // patch
   const patch = ItemFields.partial().parse(op.fields);
   const keys = Object.keys(patch);
-  const clash = row.deleted ? keys : conflictingFields(keys, op.baseVersion, row.field_versions, row.field_actors, actor);
+  const clash = row.deleted ? keys : conflictingFields(keys, op.baseVersion, row.field_versions, row.field_actors, actor, row.field_replicas, op.replicaId);
   const clean = keys.filter((k) => !clash.includes(k));
   let version = row.version, seq: number | null = null;
   if (clean.length && !row.deleted) {
@@ -60,8 +61,10 @@ export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role:
     const fields = { ...row.fields, ...pick(patch, clean) };
     const fv = { ...row.field_versions, ...Object.fromEntries(clean.map((k) => [k, version])) };
     const fa = { ...row.field_actors, ...Object.fromEntries(clean.map((k) => [k, actor])) };
-    await c.query(`update items set fields=$3, field_versions=$4, field_actors=$5, version=$6, last_seq=$7, updated_by=$8, updated_at=now() where workspace_id=$1 and id=$2`,
-      [ws, op.itemId, ItemFields.parse(fields), fv, fa, version, seq, actor]);
+    const fr = { ...row.field_replicas };
+    for (const k of clean) { if (op.replicaId) fr[k] = op.replicaId; else delete fr[k]; }
+    await c.query(`update items set fields=$3, field_versions=$4, field_actors=$5, field_replicas=$6, version=$7, last_seq=$8, updated_by=$9, updated_at=now() where workspace_id=$1 and id=$2`,
+      [ws, op.itemId, ItemFields.parse(fields), fv, fa, fr, version, seq, actor]);
   }
   if (clash.length) return conflict(c, ws, actor, op, clash, pick(patch, clash), pick(row.fields, clash), version, seq);
   return finish(c, seq!, { opId: op.opId, status: "applied", version, seq: seq! });

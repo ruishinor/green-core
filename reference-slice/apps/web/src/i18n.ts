@@ -59,7 +59,7 @@ export const nb = {
   draftSaveFailed: (label: string) => `${label}: Kunne ikke lagre. Behold feltet åpent og prøv igjen.`,
   draftRetry: (label: string) => `Prøv å lagre ${label} igjen`,
   savedLocalShort: "Lokal arbeidsflate", offlineShort: "Frakoblet", basemapMissingShort: "kart mangler",
-  statusDetails: "Lagringsstatus", more: "Mer",
+  statusDetails: "Lagringsstatus", more: "Mer", mapAttribution: "Kartgrunnlag",
   kindName: (k: string) => ({ area: "Område", line: "Linje", point: "Punkt", task: "Oppgave", note: "Notat", resource: "Ressurs" } as Record<string, string>)[k] ?? k,
 };
 export const t = nb;
