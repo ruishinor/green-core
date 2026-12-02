@@ -8,6 +8,8 @@ The Norwegian Meteorological Institute publishes [MetAlerts 2.0](https://api.met
 
 The [provider licence](https://api.met.no/doc/License) identifies NLOD 2.0 and CC BY 4.0 unless otherwise specified; credit MET Norway and link to the source. The [terms](https://api.met.no/doc/TermsOfService) require HTTPS, identification, respecting response cache headers, conditional retrieval where available, and traffic discipline. Aggregate traffic above 20 requests per second requires agreement. Prefer a controlled caching proxy; the current reference app has no authorized live backend. No new source redistribution is authorized by this record.
 
+Rechecked 2 December against the [revised terms](https://docs.api.met.no/doc/TermsOfService.html) and [FAQ](https://api.met.no/doc/FAQ): a human in authority must read, understand and accept the legally binding terms; that cannot be delegated to an AI. Browser/mobile applications should use a controlled caching backend rather than directly contacting the API. Owner acceptance and a qualified host are outstanding. Manual navigation remains independent of API access; no API calls made in this review.
+
 ## Semantics and implementation boundary
 
 The provider describes its GeoJSON representation as beta and unsuitable for high-volume production. Prefer the documented RSS plus immutable CAP messages for a future qualified integration; do not repeatedly retrieve the same CAP message. Current versus all endpoints have different temporal coverage. The retained JSON is a snapshot, not a CAP event log. Treat coordinates in the GeoJSON convention, distinguish provider-defined warning extent from impact, and retain status, explicit scope, validity and retrieval time separately.

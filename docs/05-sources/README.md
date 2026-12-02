@@ -10,6 +10,11 @@ The existing bundled basemap is qualified for bounded reference-fixture use, inc
 
 - [GC-SRC-006: Kartverket address and place lookup](GC-SRC-006-kartverket-place-address.md) — documented interactive search candidate; live sample and browser acceptance outstanding.
 
+- [GC-SRC-007: manual contextual source directory](GC-SRC-007-manual-contextual-directory.md) — bounded links, independent feed gates; no live ingestion.
+
+- [Source readback contract](source-readback-contract.md) — freshness and retrieval states.
+- [Polling policy and snapshot guard](poll-contract-guard.md) — reference policy and synthetic session; no live polling.
+
 Candidate research: Kartverket/Geonorge, MET, NVE/Varsom, DSB, Vegvesen, Entur, municipalities and appropriately licensed map data. These are candidates, not verified live integrations.
 
 Each source record should state ID, publisher, canonical documentation/endpoint, access method, sample evidence, schema, CRS, geographic meaning, coverage, licence/attribution, caching and redistribution conditions, rate limits, updates/cancellation, freshness, failure behaviour, transformations, test cases and decision. Public availability is not sufficient permission. Store acquisition scripts and checksums rather than unnecessary large datasets.

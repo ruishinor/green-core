@@ -3,7 +3,7 @@ import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio,
 import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
-import { createItem, commitPersonalDrawing, patchItem, movePersonalPoint, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
+import { createItem, importPersonalItems, commitPersonalDrawing, patchItem, movePersonalPoint, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
 import { toBriefText, toBriefHtml } from "./brief-export.ts";
 import { linkTarget, linkChoices } from "./task-links.ts";
@@ -20,6 +20,7 @@ import { applyActivityTemplate, type TemplateId } from "./activity-templates.ts"
 import { CoordinationOverview } from "./CoordinationOverview.tsx";
 import { HouseholdPlaces } from "./HouseholdPlaces.tsx";
 import { linkHouseholdPlace } from "./household-places.ts";
+import { SourceDirectory } from "./SourceDirectory.tsx";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { DeletedItemsDialog } from "./DeletedItemsDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
@@ -76,6 +77,16 @@ export function App() {
   const [outsideCoverage, setOutsideCoverage] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const sourcesDialog = useRef<HTMLDialogElement>(null);
+  const sourceRecordLock = useRef(false);
+  const [sourceRecordBusy, setSourceRecordBusy] = useState(false);
+  const recordSourceNote = async (fields: ItemFields) => {
+    if (EXERCISE || workspaceState !== "ready" || sourceRecordLock.current) throw new Error("source note cannot be saved");
+    sourceRecordLock.current = true; setSourceRecordBusy(true);
+    try {
+      const rows = await importPersonalItems(db, [fields]);
+      setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))]);
+    } finally { sourceRecordLock.current = false; setSourceRecordBusy(false); }
+  };
   const [drawing, setDrawing] = useState<DrawKind | null>(null);
   const [points, setPoints] = useState(0);
   const [invalidDrawing, setInvalidDrawing] = useState(false);
@@ -810,12 +821,11 @@ export function App() {
         <div className="row-buttons"><Button onPress={() => setHiddenKinds([])}>{t.showAllMapItems}</Button><Button className="primary" onPress={() => visibilityDialog.current?.close()}>{t.close}</Button></div>
       </dialog>}
       {!EXERCISE && sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
+        onCancel={e => { if (sourceRecordLock.current) e.preventDefault(); }}
         onClose={() => setSourcesOpen(false)}>
         <h2 id="official-source-title">{t.officialSources}</h2>
-        <p>{t.sourcesNotFetched}</p>
-        <a href="https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler" target="_blank" rel="noopener noreferrer">{t.metSource}</a>
-        <a href="https://www.varsom.no/flom-og-jordskred/varsling/" target="_blank" rel="noopener noreferrer">{t.nveSource}</a>
-        <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
+        <SourceDirectory busy={sourceRecordBusy} onRecord={recordSourceNote} />
+        <Button isDisabled={sourceRecordBusy} onPress={() => { if (!sourceRecordLock.current) sourcesDialog.current?.close(); }}>{t.close}</Button>
       </dialog>}
       {shapeCoordinates && <CoordinateDialog geometry={shapeCoordinates==="create"?undefined:shapeCoordinates.geometry!} onClose={()=>setShapeCoordinates(null)} onCommit={async geometry=>{
         if(shapeCoordinates==="create"){
