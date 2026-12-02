@@ -24,3 +24,19 @@ The [Protomaps download and extraction guidance](https://docs.protomaps.com/base
 The separately scoped acquisition workflow requests four fixed rectangles (mainland overview z0–8, Svalbard overview z0–8, Jan Mayen overview z0–8, Bergen detail z0–14), verifies each PMTiles archive, measures its full bytes/hash/header and writes attribution and metadata to a staging directory outside the checkout. These rectangular extracts are not exact national borders or detailed national coverage, and may include nearby foreign geography. Two download threads, zero overfetch, bounded child runtime and 64 MiB prototype file limit; this cap does not bound upstream traffic or certify device capacity. No arbitrary source URL, credentials, automatic production writes, publishing or upload to public site. Successful staging artifacts are retained for seven days for inspection; failed jobs do not publish partial artifacts. Review exact source metadata, rendered features, package rights, browser storage/memory, actual offline restart and application integration separately before adding any pack to the release registry.
 
 Direct local checks on 2 December 2026 found DNS resolution unavailable for build.protomaps.com and api.kartverket.no; no local pmtiles executable. This is not evidence of provider downtime. Hosted acquisition must actually run before any bytes, package identity or readiness may be claimed. A trusted, separately verified CLI can also run the acquisition script locally with a new external staging directory and one of the four named regions. No new archive in the repository.
+
+
+## Hosted acquisition and public-repository boundary — 2 December 2026
+
+The previously blocked [acquisition run 46895486505](https://github.com/ruishinor/green-core/actions/runs/46895486505) passed after runner execution resumed on candidate `c3c882d14f2715a8a75efbb8d90f3ef1e35bbac5`. Observed output:
+
+| Region | Zoom range | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| Mainland overview | 0–8 | 52,728,043 | 8ffacfd37b5a19d82f2d2df7edf8fb2b479bd410a4843b990f90cdb449159a3c |
+| Svalbard overview | 0–8 | 1,052,223 | b292f4ab48d091231a193709358298aac0fda5d5b7fd07b72668b59f6a193e31 |
+| Jan Mayen overview | 0–8 | 226,947 | 29535ee24b3df7cd00a028dcffb7430822429958a2397c44204f6f008f165f4d |
+| Bergen detail | 0–14 | 3,721,423 | d157a026b77a47555a2dc4582c886e0f009403cebcee8585ddbba12d5fc2b3ce |
+
+The historical artifact 15615658379 is 57,735,427 bytes, reported ZIP SHA-256 `311d6dabde4ebf409cd081fd9ef83e435e037f020395f8f87f041799480c811a`. Logs and artifact metadata were inspected; no independent archive download or renderer inspection. GitHub repository visibility is now public. An artifact uploaded there must not be treated as confidential staging: the already-created artifact may be accessible to other authenticated GitHub users. No removal, access revocation or legal clearance is claimed. Protomaps' [downloads documentation](https://docs.protomaps.com/basemaps/downloads) was rechecked: regional extraction and self-hosted cartographic use are supported, with OSM attribution; this is not blanket permission for every downstream use or evidence of the app's attribution behavior.
+
+Preserve reproducible extraction and on-runner verification, but until the regional publication boundary is qualified, upload only measurement JSON and attribution notices for public or unknown repository visibility. Full package staging retention is restricted to explicitly private repository events. No package bytes are added to Git or a production registry. Public artifact upload behavior must itself pass the hosted workflow before this control is considered verified. The earlier full artifact is subject to its existing retention; do not infer that this change affects already-created artifacts.

@@ -39,7 +39,8 @@ jobs:
           for region in mainland-overview svalbard-overview jan-mayen-overview bergen-detail; do
             node reference-slice/scripts/acquire-regional-package.mjs "$RUNNER_TEMP/gc-pmtiles-cli/pmtiles" "$RUNNER_TEMP/gc-map-staging/$region" "$region"
           done
-      - name: Retain verified acquisition staging files (not application assets)
+      - name: Retain verified acquisition staging files in private repository only
+        if: github.event.repository.private == true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: regional-source-staging-${{ github.run_id }}
@@ -47,3 +48,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+      - name: Retain measurements and notices only when repository is public or visibility is unknown
+        if: github.event.repository.private != true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: regional-source-measurements-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/gc-map-staging/**/measurement.json
+            ${{ runner.temp }}/gc-map-staging/**/ATTRIBUTION.txt
+          if-no-files-found: error
+          retention-days: 7
