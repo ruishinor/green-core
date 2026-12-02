@@ -344,3 +344,25 @@ Subsequent GitHub readback confirmed the actual runner checkouts:
   handbook, roadmap and Q12 updates. The overlapping #117 candidate is
   reconciled to retain only additional evidence and archive-format corrections.
   No release, physical-device acceptance, new source or provider write.
+
+
+## Release reconciliation — 2 December 2026, 14:52 CET evidence cut
+
+- Live main `363d67b180a98913c58bcb15ea653bc5fe219341`; #121 directly confirmed merged. Its candidate [46885769759](https://github.com/ruishinor/green-core/actions/runs/46885769759) passed docs, scope, engineering and application aggregate; reference intake correctly skipped. This does not establish fresh full application validation. Post-merge application run [46884106630](https://github.com/ruishinor/green-core/actions/runs/46884106630) for earlier #80 completed with scope, engineering and reference-intake success, application and docs failure. Application job 143477935209 has no recorded steps; log retrieval returned 404 BlobNotFound. The connector's commit-run query filters PR events; no current-main post-merge result established.
+- Provider readback: `green-core-web.vercel.app` still maps to READY production deployment `dpl_HbrXPT9rZddAqWj7n9R72exyZrpX`, Git SHA `ae4045499211008f27f8210773478e8ff92c6bc0`. Main is 74 commits ahead, zero behind, 66 changed files reported by GitHub compare. Live HTTP/browser smoke not established; local DNS cannot resolve github.com. No provider write; quota hold and release policy retained.
+- Open PR inventory: 58 at observation, including overlapping/stacked candidates; 22 selected current heads inspected for workflow status (not full diff/CI review of every PR). All 22 have failed Documentation CI. #75 separately has successful Kartverket source qualification, not a passed aggregate gate. #106 has a prior observed browser failure; do not conflate it with jobs lacking execution records.
+- Representative exact current heads and failed runs:
+
+| PR | Head | Run / disposition |
+| --- | --- | --- |
+| [#127](https://github.com/ruishinor/green-core/pull/127) | c89015ef882583ff376f7e6f3f2ac185a3ececd3 | 46892257718; private workspace integration, blocked |
+| [#141](https://github.com/ruishinor/green-core/pull/141) | a5f578ba530d1e5df6c5dfde31c12407ce61b25b | 46894477725; geometry/coordination, blocked |
+| [#138](https://github.com/ruishinor/green-core/pull/138) | 0594180d6a8414e057c5d9bedcc86b8911e4d03b | 46894868894; stacked visibility/readback, draft |
+| [#137](https://github.com/ruishinor/green-core/pull/137) | c3c882d14f2715a8a75efbb8d90f3ef1e35bbac5 | 46895486338 and 46895486505 failed; no acquired package evidence |
+| [#139](https://github.com/ruishinor/green-core/pull/139) | 558ca0bff80444f5841d7416ba9748e60a2e83c5 | 46891647467; recovery chooser, blocked |
+| [#126](https://github.com/ruishinor/green-core/pull/126) | 424c9ee35d5d143d5e49c5606ffaef396b6fc814 | 46891186952; external awareness, blocked |
+| [#140](https://github.com/ruishinor/green-core/pull/140) | f4f8c2bb34661891ca55cb168a8432a7299763ca | 46892128747; worker diagnostic, blocked |
+| [#122](https://github.com/ruishinor/green-core/pull/122) | bdd15e53b7b9ca71b60f3a771c1582fa71bec825 | 46892802367; independent docs, blocked |
+
+- Targeted reruns requested and completed for #122 and #141 without changing candidate revisions. Both again have four failed jobs and skipped reference-intake; #122 scope job 143512173093 returned zero steps; #141 scope job 143512193842 log returned 404 BlobNotFound. Earlier #141 scope job 143507046826 also had zero steps and missing log; regional sample job 143510599980 log missing. Evidence supports a common execution/evidence-availability blocker, not a proven runner allocation, billing or GitHub service root cause. No speculative workflow changes, bypass, merge or production promotion.
+- Next: restore a working qualified execution path (inspect Actions settings, runner entitlement and provider incident evidence with authorized owner access if necessary; or use isolated approved checkout and existing runbook without substituting local results for required CI). Stop repetitive identical retries until conditions change. Reconcile the overlapping #127/#136/#138/#141 geometry and personal stacks; #124/#137 regional source acquisition; #106/#125/#139 pilot recovery and authority; #126 P4; #88/#92/#84 portable brief, interchange and localization; #140 worker test and #108 production readback. Preserve independent branches, check exact current heads and base, then run actual gates and read back post-merge before releasing a coherent significant milestone. Physical-device, source rights, shared pilot and live release acceptance remain open. No claim of full review of all 58 PRs or complete milestone clearance.
