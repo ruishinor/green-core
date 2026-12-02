@@ -95,6 +95,8 @@ def query():
 def main():
     checks = [
         ("capabilities", check_caps),
+        ("national overview", lambda:tile(15,65,5,"topo","Norway overview")),
+        ("rural", lambda:tile(8.6,61.5,12,"topo","Jotunheimen")),
         ("Oslo", lambda:tile(10.7522,59.9139,14,"topo","Oslo")),
         ("Bergen", lambda:tile(5.3221,60.393,14,"topo","Bergen")),
         ("Tromsø", lambda:tile(18.9553,69.6492,14,"topo","Tromsø")),
