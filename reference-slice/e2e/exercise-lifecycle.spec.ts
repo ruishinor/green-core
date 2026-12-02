@@ -2,8 +2,8 @@ import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 test("exercise lock, separate backup, explicit erase and recovery",async({page,context})=>{
  await page.goto("/?gc-workspace=exercise");
- await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
- const ready=()=>page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
+ await page.waitForFunction(()=>(window as any).__gcWorkspace?.db?.name==="green-core-exercise-v1");
+ const ready=(exercise=true)=>page.waitForFunction(name=>(window as any).__gcWorkspace?.db?.name===name,exercise?"green-core-exercise-v1":"green-core");
  const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
  const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
  await nav.getByRole("button",{name:"Plan",exact:true}).click();
@@ -38,5 +38,5 @@ test("exercise lock, separate backup, explicit erase and recovery",async({page,c
  await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
  await page.reload();await ready();
  expect((await rows())[0].title).toBe("Syntetisk øvelsesdata");
- await page.goto("/");await ready();expect(await rows()).toHaveLength(0);
+ await page.goto("/");await ready(false);expect(await rows()).toHaveLength(0);
 });

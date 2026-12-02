@@ -21,7 +21,7 @@ export function ActivityTemplates({onApply,disabled}:{onApply:(id:TemplateId,ind
  return <details>
    <summary>{t.templates}</summary>
    <p>{t.templateDisclosure}</p>
-   <label>{t.templateChoice}<select disabled={busy||disabled} value={id} onChange={e=>{
+   <label>{t.templateChoice}<select aria-label={t.templateChoice} disabled={busy||disabled} value={id} onChange={e=>{
       const next=e.target.value as TemplateId;setId(next);setIndices(templateTasks(next).map((_,i)=>i));setMessage("");
    }}>{(Object.keys(t.activityTemplates) as TemplateId[]).map(key=><option key={key} value={key}>{t.activityTemplates[key].title}</option>)}</select></label>
    <fieldset disabled={busy||disabled}><legend>{t.templateSelection}</legend>

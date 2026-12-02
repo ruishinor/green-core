@@ -20,7 +20,7 @@ export function HouseholdPlaces({items,disabled,canFocus,onLink,onFocus}:{items:
   {!tasks.length&&<p>{t.householdPlaceEmpty}</p>}
   {tasks.map(({task,point})=><div key={task.id}>
    <label>{t.householdPlaceLabel(task.title||t.untitled("task"))}
-    <select value={task.relatedItemId??""} disabled={busy||disabled} onChange={event=>void choose(task,event.target.value||null)}>
+    <select aria-label={t.householdPlaceLabel(task.title||t.untitled("task"))} value={task.relatedItemId??""} disabled={busy||disabled} onChange={event=>void choose(task,event.target.value||null)}>
      <option value="">{t.householdPlaceNone}</option>
      {task.relatedItemId&&!point&&<option value={task.relatedItemId}>{t.householdPlaceUnavailable}</option>}
      {points.map(row=><option key={row.id} value={row.id}>{row.title||t.untitled(row.kind)}</option>)}
