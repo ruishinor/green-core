@@ -529,6 +529,9 @@ export function App() {
     finally { briefExportLock.current = false; setBriefBusy(false); }
   };
 
+  const feedbackNotice=toast&&!graphicalEdit?<div className={`toast ${toast.key==="deleted"?"toast-success":""}`} role="status"><span>{t[toast.key]}</span>{toast.undo&&<Button onPress={toast.undo}>{t.undo}</Button>}
+    {toast.key!=="deleted"&&<Button aria-label={t.close} onPress={()=>setToast(null)}>×</Button>}</div>:null;
+
   return (
     <I18nProvider locale={language === "en" ? "en-GB" : "nb-NO"}><div className="app">
       <header className="topbar">
@@ -591,6 +594,7 @@ export function App() {
       <nav className="perspectives" aria-label={t.perspectives}>
         {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || !!graphicalEdit || regionChecking || taskBusy || preparednessBusy} onPress={() => { setMapFocus(null); setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
       </nav>
+      {view!=="map"&&!selected&&!overlapIds.length&&feedbackNotice&&<div className="notice-band">{feedbackNotice}</div>}
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
         <div ref={mapEl} className="map" aria-label={t.map} role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready" || regionChecking} />
@@ -758,8 +762,7 @@ export function App() {
             </Menu></Popover>
           </MenuTrigger>)}
         <div className={`work-stack ${selected||overlapIds.length?"has-work":""} ${preview?"compact-work":""} ${view==="map"?"map-work":"other-work"}`}>
-        {toast && !graphicalEdit && <div className={`toast ${toast.key==="deleted"?"toast-success":""}`} role="status"><span>{t[toast.key]}</span>{toast.undo && <Button onPress={toast.undo}>{t.undo}</Button>}
-          {toast.key!=="deleted"&&<Button aria-label={t.close} onPress={()=>setToast(null)}>×</Button>}</div>}
+        {(view==="map"||selected||overlapIds.length>0)&&feedbackNotice}
         {items.some(item => overlapIds.includes(item.id) && !hiddenKinds.includes(item.kind)) && !selected && !drawing && !pendingDrawing && !graphicalEdit && !regionChecking && view === "map" && (
           <section className="sheet map-card" role="region" aria-label={t.chooseMapItem}>
             <div className="sheet-head">

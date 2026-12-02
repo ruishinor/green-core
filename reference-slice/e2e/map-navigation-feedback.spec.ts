@@ -36,6 +36,7 @@ test("direct map shortcuts focus the intended point, reset and transient deletio
   await editor.getByRole("button",{name:"Slett",exact:true}).click();
   const notice=page.locator(".toast-success");
   await expect(notice).toHaveText(/Slettet/);
+  await expect(page.locator(".notice-band .toast-success")).toBeVisible();
   await expect(notice).toHaveCount(0,{timeout:2500});
   await expect.poll(async()=> (await rows())[0]?.deleted).toBe(true);
   await nav.getByRole("button",{name:"Plan",exact:true}).click();
