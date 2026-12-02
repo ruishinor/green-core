@@ -1,8 +1,6 @@
 name: Engineering tools validation
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,7 +30,7 @@ jobs:
               echo true
             fi
           }
-          echo "agents=$(changed agents tests/test_agent_tools.py .github/workflows/engineering-tools.yml)" >> "$GITHUB_OUTPUT"
+          echo "agents=$(changed agents AGENTS.md docs tests/test_agent_tools.py .github/workflows/engineering-tools.yml)" >> "$GITHUB_OUTPUT"
           echo "graph=$(changed data/graph_memory tests/test_agent_tools.py tests/test_graph_csv.py .flake8 .github/workflows/engineering-tools.yml)" >> "$GITHUB_OUTPUT"
       - name: Agent metadata, routes and scaffold
         if: steps.scope.outputs.agents == 'true'

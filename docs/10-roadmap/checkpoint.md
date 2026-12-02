@@ -190,3 +190,11 @@ performance runs, scoped application validation and demonstrable revision
 equivalence. No application runtime or data-store replacement. The
 existing performance and diagnostic code remains available for explicit
 runs. The mobile obstruction still needs a demonstrated correction.
+
+The required `docs` status remains the merge control. It now depends on
+both scope-aware reusable application and engineering workflows so moving
+checks out of the documentation script does not silently drop prior
+required coverage. Direct workflow dispatch remains available. The
+application scope and gate shell branches were exercised against a
+synthetic Git history and success, skip, failure and cancellation states.
+Hosted workflow execution is a separate check. No ruleset change.

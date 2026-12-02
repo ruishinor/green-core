@@ -2,6 +2,20 @@
 
 The canonical skills are original, portable Markdown instructions in this directory; no upstream installers, hooks, paid services or product runtime changes. Agent hosts may need a supported adapter or explicit file retrieval; a slash command is a convention, not a registered tool. Read [AGENTS.md](../AGENTS.md) first.
 
+## Five active entry points
+
+| Entry point | What to do | Load only as needed |
+| --- | --- | --- |
+| Resume | Establish current state, dependencies and next useful task | resume-project, setup-green-core |
+| Investigate | Reproduce a defect, inspect a source or clarify a material unknown | investigate, diagnose-bug, qualify-source, grill-mission, code-walk |
+| Implement | Make the smallest justified change; preserve existing contracts | implement-feature, domain-modeling |
+| Verify | Check behaviour and affected failure modes on the relevant surface | create-test, review-checklist, verify-ui |
+| Ship | Reconcile, validate or establish scoped equivalence, merge/read back if authorized | shipping, candidate-preflight |
+
+Use one or several as the task warrants, not five compulsory stages. Specialist playbooks are a reference catalogue, not additional required procedures. Capture lessons in existing records; do not create parallel wikis.
+
+## Specialist skill catalogue
+
 | Task | Skill |
 | --- | --- |
 | Clarify consequential development requirements and domain design; use for material ambiguity, not routine implementation. | [grill-mission](skills/grill-mission/SKILL.md) |
@@ -16,18 +30,6 @@ The canonical skills are original, portable Markdown instructions in this direct
 | Explain a real Green Core code path for onboarding or owner learning without changing code. | [code-walk](skills/code-walk/SKILL.md) |
 | Clarify domain terminology, contracts and architectural choices without unnecessary abstractions. | [domain-modeling](skills/domain-modeling/SKILL.md) |
 | Investigate a technical or research question read-only before recommending work. | [investigate](skills/investigate/SKILL.md) |
-
-## Five active entry points
-
-| Entry point | What to do | Load only as needed |
-| --- | --- | --- |
-| Resume | Establish current state, dependencies and next useful task | resume-project, setup-green-core |
-| Investigate | Reproduce a defect, inspect a source or clarify a material unknown | investigate, diagnose-bug, qualify-source, grill-mission, code-walk |
-| Implement | Make the smallest justified change; preserve existing contracts | implement-feature, domain-modeling |
-| Verify | Check behaviour and affected failure modes on the relevant surface | create-test, review-checklist, verify-ui |
-| Ship | Reconcile, validate or establish scoped equivalence, merge/read back if authorized | shipping, candidate-preflight |
-
-Use one or several as the task warrants, not five compulsory stages. Specialist playbooks are a reference catalogue, not additional required procedures. Capture lessons in existing records; do not create parallel wikis.
 
 ## Local onboarding and context planner
 
