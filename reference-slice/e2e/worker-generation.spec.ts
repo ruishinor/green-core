@@ -9,8 +9,7 @@ import type { AddressInfo } from "node:net";
 // Independently build B from the same source with a different test-only JS
 // marker. Serve the real A and B emitted HTML, worker and hashed assets;
 // fail one required B script request during install. The map fixture is unchanged.
-test("failed shell update preserves A; complete B waits for A clients to close", async ({ page, context, browserName }) => {
-  test.skip(browserName !== "chromium", "This lifecycle exercise is scoped to Chromium");
+test("failed shell update preserves A; complete B waits for A clients to close", async ({ page, context }) => {
   test.setTimeout(150_000);
   const dist = new URL("../apps/web/dist/", import.meta.url);
   const root = new URL("../", import.meta.url);
