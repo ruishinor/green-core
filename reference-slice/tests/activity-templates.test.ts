@@ -75,3 +75,9 @@ test("all template seed UUIDs are distinct and translation slots match",()=>{
  for(const id of Object.keys(TEMPLATE_SEED_IDS) as (keyof typeof TEMPLATE_SEED_IDS)[])
   expect(templateTasks(id)).toHaveLength(TEMPLATE_SEED_IDS[id].length);
 });
+
+import {getLanguage,setLanguage} from "../apps/web/src/i18n.ts";
+test("built-in seed identity survives language change",async()=>{
+ const prior=getLanguage(),db=new GreenCoreDB("template-locale-"+crypto.randomUUID());
+ try{setLanguage("nb");await applyActivityTemplate(db,"household",[0]);const first=(await db.items.toArray())[0];setLanguage("en");expect((await applyActivityTemplate(db,"household",[0])).added).toHaveLength(0);expect(await db.items.toArray()).toEqual([first]);}finally{setLanguage(prior);await db.delete();}
+});

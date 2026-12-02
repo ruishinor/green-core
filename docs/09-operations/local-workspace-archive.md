@@ -68,3 +68,7 @@ The native-browser migration regression exercises an independently seeded legacy
 After a successful restore, the native file selection and the pending restore state both reset, allowing the same file to be selected deliberately again. A rejected restore retains the selection for an explicit retry; choosing another file clears the prior error. The nonempty-destination rejection remains unchanged.
 
 Historical automated evidence: [run 46882813609](https://github.com/ruishinor/green-core/actions/runs/46882813609) passed 87 integration and 93 browser tests on PR #89 head `bd3f975ae4c9dabc2a91723e1e587f47cb79c00b` before subsequent integration. This does not validate the combined candidate, physical-device acceptance, or seven-day observation.
+
+## Named waypoint candidate formats
+
+The civilian integration adds `green-core/personal-local@4` and `green-core/exercise-local@2` when named waypoint metadata is present. Prior supported formats remain readable; names must match unique full route positions and the corresponding unsent operations. The separate exercise recovery copy remains explicit, plaintext and scoped; separately stored preparedness records, custom templates, synthetic assignments and review date are excluded. Normal personal exports cannot be invoked in exercise mode. Native GeoJSON preserves waypoint names but not backup semantics; XML interchange discloses name loss. Exact-revision archive and browser qualification remain required.

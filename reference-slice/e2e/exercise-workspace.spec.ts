@@ -31,6 +31,7 @@ test("exercise workspace is explicit, isolated and cannot transfer data",async({
   await page.keyboard.press("Escape");
   await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
   await expect(page.getByRole("button",{name:"Last ned oversikt (tekst)"})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Last ned utskriftsvennlig oversikt (HTML)",exact:true})).toHaveCount(0);
   await switchWorkspace("Tilbake til mitt område",false);
   await expect(page).not.toHaveURL(/gc-workspace=exercise/);
   await nav.getByRole("button",{name:"Plan",exact:true}).click();
