@@ -230,7 +230,7 @@ export function App() {
             {items.length === 0 ? <p>{t.empty}</p> : (
               <ul>{items.map((i) => (
                 <li key={i.id}><Button className="row" onPress={() => { setSelectedId(i.id); if (mapState === "ready") setView("map"); }}>
-                  <span className="dot" style={{ background: i.style.fill }} aria-hidden /> {i.title || t.untitled(i.kind)}
+                  <span className="dot" style={{ background: i.style.fill }} aria-hidden /> <span className="row-title">{i.title || t.untitled(i.kind)}</span>
                   <small>{i.note.slice(0, 60)}</small></Button></li>))}</ul>)}
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
@@ -238,14 +238,14 @@ export function App() {
           <Button isDisabled={taskBusy} onPress={addTask}>{t.addTask}</Button>
           {tasks.length === 0 ? <p>{t.noTasks}</p> : <ul>{tasks.map(i =>
             <li key={i.id}><Button className="row" onPress={() => setSelectedId(i.id)}>
-              {i.title || t.untitled(i.kind)}<small>{t.workStatuses[i.workStatus]}</small>
+              <span className="row-title">{i.title || t.untitled(i.kind)}</span><small>{t.workStatuses[i.workStatus]}</small>
             </Button></li>)}</ul>}
         </section>}
         {workspaceState === "ready" && view === "brief" && <section className="list perspective-panel" aria-label={t.brief}>
           <h2>{t.brief}</h2><p>{t.briefDisclosure}</p>
           <p>{t.briefCounts(items.length, tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress").length)}</p>
           <ul>{items.map(i => <li key={i.id} className="brief-item">
-            <Button className="row" onPress={() => setSelectedId(i.id)}>{i.title || t.untitled(i.kind)}</Button>
+            <Button className="row" onPress={() => setSelectedId(i.id)}><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
             <p>{t.kindName(i.kind)} · {t.verifications[i.verification]} · {t.sources[i.sourceType]}</p>
             {i.kind === "task" && <p>{t.workStatuses[i.workStatus]}</p>}
             {i.note && <details><summary>{t.note}</summary><p className="brief-note">{i.note}</p></details>}
@@ -307,8 +307,8 @@ export function App() {
           <div className="toast" role="status">{toast.text}{toast.undo && <Button onPress={toast.undo}>{t.undo}</Button>}
             <Button aria-label={t.close} onPress={() => setToast(null)}>×</Button></div>)}
       </main>
-      <footer className="map-attribution" aria-label="Kartgrunnlag">
-        Kartgrunnlag: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>
+      <footer className="map-attribution" aria-label={t.mapAttribution}>
+        {t.mapAttribution}: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>
       </footer>
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div>
