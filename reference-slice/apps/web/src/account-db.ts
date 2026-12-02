@@ -11,8 +11,12 @@ function accountDatabaseName(accountId: string): string {
 }
 
 /** A separate namespace, not an origin-level access-control mechanism. */
-export function createAccountDatabase(accountId: string): GreenCoreDB {
-  return new GreenCoreDB(accountDatabaseName(accountId));
+export class AccountGreenCoreDB extends GreenCoreDB {
+  constructor(readonly accountId: string) { super(accountDatabaseName(accountId)); }
+}
+
+export function createAccountDatabase(accountId: string): AccountGreenCoreDB {
+  return new AccountGreenCoreDB(accountId);
 }
 
 /**
