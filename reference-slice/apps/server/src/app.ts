@@ -23,6 +23,21 @@ app.get("/healthz", async (c) => {
 });
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 
+// Cookie-authenticated workspace writes require an explicit trusted browser origin.
+// The authentication handler's own origin policy does not cover these routes.
+// This is a request boundary, not a substitute for session and role checks.
+app.use("/api/*", async (c, next) => {
+  const path = c.req.path;
+  const workspace = path === "/api/workspaces" || path.startsWith("/api/workspaces/");
+  if (workspace && !["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
+    const origin = c.req.header("origin");
+    if (!origin || !config.trustedOrigins.includes(origin)) {
+      return c.json({ error: "untrusted origin" }, 403);
+    }
+  }
+  await next();
+});
+
 // Everything below requires a session.
 app.use("/api/workspaces/*", async (c, next) => {
   const s = await auth.api.getSession({ headers: c.req.raw.headers });
