@@ -41,6 +41,7 @@ export interface MapCoreEvents {
   drawn: (kind: DrawKind, geometry: Geometry) => void;
   select: (id: string | null) => void;
   drawingProgress: (committedPoints: number) => void;
+  drawingRejected: () => void;
   outsideCoverage: (outside: boolean) => void;
 }
 
@@ -106,7 +107,12 @@ export class MapCore {
       modes: [
         new TerraDrawPolygonMode({
           pointerDistance: 30, // generous hit area for closing the ring on touch screens
-          validation: (feature, { updateType }) => updateType === "finish" || updateType === "commit" ? ValidateNotSelfIntersecting(feature) : { valid: true },
+          validation: (feature, { updateType }) => {
+            if (updateType !== "finish" && updateType !== "commit") return { valid: true };
+            const result = ValidateNotSelfIntersecting(feature);
+            if (!result.valid) this.handlers.drawingRejected?.();
+            return result;
+          },
           styles: { fillColor: () => fromStyle().fill as any, fillOpacity: () => fromStyle().fillOpacity, outlineColor: () => fromStyle().stroke as any, outlineWidth: 2 },
         }),
         new TerraDrawLineStringMode({ styles: { lineStringColor: () => fromStyle().stroke as any, lineStringWidth: 3 } }),
