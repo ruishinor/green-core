@@ -42,8 +42,8 @@ test("private places and contacts are editable, exercise records stay separate a
  await nav.getByRole("button",{name:"Kart",exact:true}).click();
  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
  const toggle=async(name:string,visible:boolean)=>{
-  await page.getByRole("button",{name:"Vis objekttyper på kartet",exact:true}).click();
-  const dialog=page.getByRole("dialog",{name:"Vis objekttyper på kartet"});
+  await page.getByRole("button",{name:"Kartlag og synlighet",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Kartlag og synlighet"});
   await dialog.getByRole("checkbox",{name,exact:true}).setChecked(visible);
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
  };
