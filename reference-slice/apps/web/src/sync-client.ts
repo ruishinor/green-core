@@ -1,6 +1,6 @@
 // Client half of the op-log protocol. Safe to call repeatedly; safe to interrupt at any point.
 import { PushResponse, PullResponse } from "@gc/domain";
-import type { GreenCoreDB } from "./local-db.ts";
+import type { GreenCoreDB, SyncRecoveryEntry } from "./local-db.ts";
 
 export interface SyncDeps { baseUrl: string; fetch: typeof fetch; headers?: () => Record<string, string> }
 export interface SyncReport { pushed: number; duplicates: number; conflicts: number; rejected: number; pulled: number; error?: string }
@@ -49,19 +49,39 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
       if (results.length !== batch.length || resultIds.size !== batch.length || batch.some((b) => !resultIds.has(b.opId))) {
         throw new Error("incomplete or mismatched push results");
       }
-      await db.transaction("rw", db.outbox, db.items, async () => {
+      const committed = await db.transaction("rw", db.outbox, db.items, db.recovery, async () => {
+        const counts = { pushed: 0, duplicates: 0, conflicts: 0, rejected: 0 };
         for (const r of results) {
           const entry = batch.find((b) => b.opId === r.opId)!;
+          const queued = await db.outbox.get(r.opId);
+          // Another context may already have committed this acknowledgement.
+          if (!queued) continue;
+          if (queued.workspaceId !== workspaceId || queued.op.itemId !== entry.op.itemId)
+            throw new Error("local operation identity collision");
+          const local = await db.items.get(entry.op.itemId);
+          if (local && local.workspaceId !== workspaceId) throw new Error("local item identity collision");
           if (r.status === "applied" || r.status === "duplicate") {
-            r.status === "applied" ? rep.pushed++ : rep.duplicates++;
-            const local = await db.items.get(entry.op.itemId);
+            r.status === "applied" ? counts.pushed++ : counts.duplicates++;
             if (local && local.version < r.version) await db.items.update(local.id, { version: r.version });
+          } else {
+            // A later pull may replace the item's fields. Preserve the exact
+            // submitted intent and outcome before removing it from the queue.
+            // add() refuses an unexpected existing op identity; the transaction
+            // then retains the outbox entry rather than overwriting evidence.
+            await db.recovery.add({ opId: r.opId, workspaceId, op: entry.op,
+              result: r, recordedAt: new Date().toISOString() });
+            r.status === "conflict" ? counts.conflicts++ : counts.rejected++;
+            if (local) await db.items.update(local.id, { syncState: "conflict" });
           }
-          if (r.status === "conflict") { rep.conflicts++; await db.items.update(entry.op.itemId, { syncState: "conflict" }); }
-          if (r.status === "rejected") { rep.rejected++; await db.items.update(entry.op.itemId, { syncState: "conflict" }); }
           await db.outbox.delete(r.opId);
         }
+        return counts;
       });
+      // Only report acknowledgements that committed locally.
+      rep.pushed += committed.pushed;
+      rep.duplicates += committed.duplicates;
+      rep.conflicts += committed.conflicts;
+      rep.rejected += committed.rejected;
     }
     // 2. Pull everything after our cursor. Server state wins for items with no pending local ops.
     const key = `cursor:${workspaceId}`;
@@ -117,4 +137,9 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
     }
   } catch (e) { rep.error = String((e as Error).message ?? e); }
   return rep;
+}
+
+/** Local recovery records are workspace-scoped and never automatically replayed. */
+export async function listSyncRecovery(db: GreenCoreDB, workspaceId: string): Promise<SyncRecoveryEntry[]> {
+  return db.recovery.where("workspaceId").equals(workspaceId).toArray();
 }

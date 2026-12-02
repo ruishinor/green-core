@@ -12,7 +12,7 @@ import type { Item } from "@gc/domain";
 
 const parse = (s: string) => new DOMParser().parseFromString(s, "text/xml") as unknown as Document;
 
-describe("local schema migration v1 -> v2", () => {
+describe("local schema migration v1 -> v3", () => {
   it("adds syncState from outbox/version and keeps all data", async () => {
     const name = "mig-test";
     const v1 = new Dexie(name);
@@ -27,7 +27,8 @@ describe("local schema migration v1 -> v2", () => {
     v1.close();
     const db = new GreenCoreDB(name);
     await db.open();
-    expect(db.verno).toBe(2);
+    expect(db.verno).toBe(3);
+    expect(await db.recovery.count()).toBe(0);
     const st = Object.fromEntries((await db.items.toArray()).map((i) => [i.id, i.syncState]));
     expect(st).toEqual({ a: "local", b: "synced", c: "pending" });
     expect((await db.items.where("[workspaceId+syncState]").equals(["w", "pending"]).toArray()).map((i) => i.id)).toEqual(["c"]);

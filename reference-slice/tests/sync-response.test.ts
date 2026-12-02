@@ -1,9 +1,9 @@
 import "fake-indexeddb/auto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { newItemFields } from "@gc/domain";
 import { GreenCoreDB } from "../apps/web/src/local-db.ts";
-import { createItem } from "../apps/web/src/repo.ts";
-import { syncOnce } from "../apps/web/src/sync-client.ts";
+import { createItem, patchItem } from "../apps/web/src/repo.ts";
+import { syncOnce, listSyncRecovery } from "../apps/web/src/sync-client.ts";
 
 const response = (value: unknown) => new Response(JSON.stringify(value), { headers: { "content-type": "application/json" } });
 const baseUrl = "https://example.test";
@@ -51,6 +51,62 @@ describe("sync response integrity", () => {
       expect(await syncOnce(db, ws, { baseUrl, fetch: f })).toMatchObject({ pulled: 2 });
       expect(await db.items.count()).toBe(2);
       expect((await db.meta.get("cursor:" + ws))?.value).toBe(2);
+    } finally { await db.delete(); }
+  });
+});
+
+describe("terminal sync outcome recovery", () => {
+  it("retains submitted intent across server pull and database reopen, without replay", async () => {
+    const name = "terminal-" + crypto.randomUUID(), db = new GreenCoreDB(name), ws = crypto.randomUUID();
+    const other = crypto.randomUUID();
+    let reopened: GreenCoreDB | undefined;
+    try {
+      const original = await createItem(db, ws, "fixture", "task", null);
+      await db.outbox.clear();
+      await db.items.update(original.id, { version: 1, syncState: "synced" });
+      await patchItem(db, original.id, "fixture", { note: "local exercise draft" });
+      const [pending] = await db.outbox.toArray();
+      const rejection = { opId: pending.opId, status: "rejected", reason: "role cannot write" };
+      const server = { ...row(ws, 2), id: original.id, version: 2, note: "server exercise state" };
+      const f = (async (url: RequestInfo | URL) => String(url).includes("/push") ? response({ results: [rejection] }) :
+        response({ items: [server], cursor: 2, more: false })) as typeof fetch;
+      expect(await syncOnce(db, ws, { baseUrl, fetch: f })).toMatchObject({ rejected: 1, pulled: 1 });
+      expect(await db.outbox.count()).toBe(0);
+      expect(await db.items.get(original.id)).toMatchObject({ note: "server exercise state", syncState: "conflict" });
+      db.close();
+      reopened = new GreenCoreDB(name);
+      expect(await listSyncRecovery(reopened, ws)).toMatchObject([{ opId: pending.opId, workspaceId: ws, op: pending.op, result: rejection }]);
+      expect(await listSyncRecovery(reopened, other)).toEqual([]);
+      const noReplay = (async (url: RequestInfo | URL) => {
+        expect(String(url)).not.toContain("/push");
+        return response({ items: [], cursor: 2, more: false });
+      }) as typeof fetch;
+      expect((await syncOnce(reopened, ws, { baseUrl, fetch: noReplay })).error).toBeUndefined();
+      expect(await reopened.recovery.count()).toBe(1);
+    } finally { reopened?.close(); await db.delete(); }
+  });
+
+  it("rolls back recovery and acknowledgement if queue removal fails", async () => {
+    const db = new GreenCoreDB("terminal-rollback-" + crypto.randomUUID()), ws = crypto.randomUUID();
+    try {
+      const item = await createItem(db, ws, "fixture", "task", null);
+      const [pending] = await db.outbox.toArray();
+      const rejection = { opId: pending.opId, status: "rejected", reason: "role cannot write" };
+      const f = (async () => response({ results: [rejection] })) as typeof fetch;
+      const failure = vi.spyOn(db.outbox, "delete").mockRejectedValueOnce(new Error("synthetic acknowledgement failure"));
+      try {
+        const report = await syncOnce(db, ws, { baseUrl, fetch: f });
+        expect(report.error).toContain("synthetic acknowledgement failure");
+        expect(report.rejected).toBe(0);
+      } finally { failure.mockRestore(); }
+      expect(await db.recovery.count()).toBe(0);
+      expect(await db.outbox.count()).toBe(1);
+      expect(await db.items.get(item.id)).toMatchObject({ syncState: "pending" });
+      const retry = (async (url: RequestInfo | URL) => String(url).includes("/push") ? response({ results: [rejection] }) :
+        response({ items: [], cursor: 0, more: false })) as typeof fetch;
+      expect(await syncOnce(db, ws, { baseUrl, fetch: retry })).toMatchObject({ rejected: 1, pulled: 0 });
+      expect(await db.recovery.count()).toBe(1);
+      expect(await db.outbox.count()).toBe(0);
     } finally { await db.delete(); }
   });
 });
