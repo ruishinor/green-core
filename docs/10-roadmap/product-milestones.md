@@ -116,6 +116,10 @@ main, open PR heads and their required CI before acting.
 - Open at observation: #71 nationwide map, #75 search (browser failure [46873084457](https://github.com/ruishinor/green-core/actions/runs/46873084457)), #72/#76 overlapping information/visibility, #79 personal task links, #80 GeoJSON import, #81 settings/FAQ/UI appearance. Reconcile current heads before integration; no automatic approval.
 - Latest recorded public web revision ae404549, not current main; [operations record](../09-operations/README.md) owns provider evidence. No new release, server, real account or data authorization.
 
+## Subsequent evidence cut — 2 December 2026
+
+At [8738b45](https://github.com/ruishinor/green-core/commit/8738b45e91ffba87b5b3e41cab9125573ea81ce2), #79/#82 (personal task relationships and planning) and #80/#81 (GeoJSON import and appearance) are merged. The [checkpoint](checkpoint.md) records the observed CI and revisions. This supersedes their candidate status above, not the original acceptance requirements. Full language parity, cartographic palette, KML/GPX user workflow, geographic source coverage, physical-device testing, and integrated M1 acceptance remain open. Existing candidates #84/#87/#88/#89/#93/#99 and #101 must be reconciled at their live heads rather than assumed merged. No change to deployment clearance.
+
 ## Delivery register and requirement traceability
 
 Use each original WP ID as a stable delivery unit; P0–P4 are priority lenses,
@@ -141,9 +145,9 @@ baseline, not a permanent claim.
 | WP-1.6 | Classification, provenance and annotations | P2 | GC-R02, GC-R06, GC-R07 | Partial | One model, shape/icon/labels, local search/kind/status filters, non-modal cards and independent notes/resources, source/verification and editable times (#68/#77/#78). Complete kind/author/time distinctions, text-only geographic annotation, unknown values and parity; #76 map visibility remains candidate. |
 | WP-1.7 | Offline labels and nationwide map | P1.1/P1.2 | GC-R10, GC-R22 | Partial | Local glyphs #69; #71 online map candidate. Preserve offline labels, attribution and fixture; source/camera/item continuity, no unauthorized requests or tile cache. Conventional street map distinct from grey topo; national visual acceptance pending. |
 | WP-1.8 | Non-pointer geographic creation | P0/P1.5 | GC-R31 | Partial | Keyboard and accessible list work exist; explicit non-pointer point and area creation, radius and address alternatives, focus return and screen-reader smoke; do not mandate crosshair UI or unqualified dependency. |
-| WP-1.9 | Language, contrast and compatibility | P2 | GC-R31 | Partial | Settings gear, FAQ and persisted system/light/dark choice #81 candidate; full Norwegian/English labels, errors, document language and accessibility names; map palette, focus and contrast, unknown enums. Wording lint advisory, not merge-blocking; accessibility remains substantive. |
-| WP-1.10 | Import/export | P2 | GC-R13 | Partial | Reference format logic; #80 GeoJSON preview/atomic import candidate. Explicit confirmation, valid/skipped report, fresh IDs, rollback/retry, lossless GeoJSON where supported; KML/GPX import/export and lossy warnings require UI acceptance. |
-| WP-1.11 | Storage status and personal backup | P0/P1.4 | GC-R01, GC-R10 | Partial | Versioned committed workspace archive and restore UI, draft journals (text/completed geometry). Distinguish committed archive from drafts, eviction or cross-device recovery; persistence status, storage estimates, reminder and recoverable restore on actual devices. |
+| WP-1.9 | Language, contrast and compatibility | P2 | GC-R31 | Partial | Settings gear, FAQ and persisted system/light/dark choice #81 merged through #80; full Norwegian/English labels, errors, document language and accessibility names; map palette, focus and contrast, unknown enums. Wording lint advisory, not merge-blocking; accessibility remains substantive. |
+| WP-1.10 | Import/export | P2 | GC-R13 | Partial | Reference format logic; #80 GeoJSON preview/atomic import merged. Explicit confirmation, valid/skipped report, fresh IDs, rollback/retry, lossless GeoJSON where supported; KML/GPX import/export and lossy warnings require UI acceptance. |
+| WP-1.11 | Storage status and personal backup | P0/P1.4 | GC-R01, GC-R10 | Partial | Versioned committed workspace archive (v1/v2/v3 readers) and restore UI, draft journals (text/completed geometry). Distinguish committed archive from drafts, eviction or cross-device recovery; persistence status, storage estimates, reminder and recoverable restore on actual devices. |
 | WP-1.12 | Location readback | P1.5 | GC-R30 | Open | Copy decimal coordinates, qualified UTM 32/33 and address when available; WGS84 canonical positions, independently checked transformations; no implicit provider request. |
 | WP-1.13 | Shelter snapshot | P4 | GC-R22 | Blocked for publication | DSB parser and service-level NLOD evidence; layer-specific rights, version/date, completeness and credit before publication; unknown capacity not zero. |
 | WP-2.1 | Shared server deployment | M2 | — | Open | Qualified host, migrations, health, scoped secrets, headers, backup/restore and rollback; explicit release approval, no real users before clearance. |
@@ -170,7 +174,7 @@ baseline, not a permanent claim.
 | WP-3.11 | Service disruption information | P4/M3 | GC-R32 | Open | Manual disruption records first, service type and provenance. Electricity, mobile, water/wastewater, municipal sources projected; qualify each adapter before enabling, distinguish scope/affected area/freshness. |
 | WP-3.12 | Transport disruptions | P4/M3 | GC-R23 | Conditional source qualification | Entur and road authority separately qualify access/rights, parser, live check and failure semantics; no automatic provider calls from private workspaces. |
 | WP-3.13 | Verification and accessibility audit | P2/M3 | GC-R07, GC-R31 | Partial | Manual verification assessment #77; shared field permissions, WCAG 2.2 AA target, actual assistive technology and physical-device evidence. |
-| WP-4.1 | Geographic tasks and relationships | P3/M4 | GC-R25 | Partial | Map task creation and quick status #68; stable personal task-to-object link #79 candidate, no duplicate geometry, unresolved deletion and archive compatibility. Shared claim/assignee/review later; priority/deadline/dependencies only if useful complete workflow. |
+| WP-4.1 | Geographic tasks and relationships | P3/M4 | GC-R25 | Partial | Map task creation and quick status #68; stable personal task-to-object link #79 and priority/deadline/acyclic prerequisites #82 merged, with archive compatibility and unresolved-target handling. Integrated offline workflow and shared claim/assignee/review remain open. |
 | WP-4.2 | Volunteer onboarding and check-ins | M4 | GC-R26 | Open | Guest link/QR, own-item permissions, coarse optional presence, expiry and pause; privacy and pilot authorization first. |
 | WP-4.3 | Coordinator board | M4 | — | Open | Read-mostly, offline-capable overview from shared model; no implied official authority. |
 | WP-4.4 | Activity templates | M4 | GC-R27 | Open | Cleanup, search, event and shelter-check seed templates, no duplicated records; test exercise workflow. |
@@ -233,9 +237,9 @@ preserves all 18 IDs without duplicating acceptance criteria.
 | UX-12 | Empty states and map controls | WP-1.3, WP-1.6 | Partial |
 | UX-13 | Shape/icon recognition | WP-1.6 | Partial #67/#68 |
 | UX-14 | Local-save acknowledgement | WP-1.3 | Merged #65 |
-| UX-15 | Quick task status and map card | WP-4.1 | Merged #68; stable links separate |
-| UX-16 | Settings, FAQ, localization | WP-1.9 | Candidate #81; language parity open |
-| UX-17 | Light/dark and compatible map | WP-1.9, WP-1.7 | Candidate #81; map palette open |
+| UX-15 | Quick task status and map card | WP-4.1 | Merged #68; stable task links #79 merged |
+| UX-16 | Settings, FAQ, localization | WP-1.9 | Merged #81 via #80; language parity open |
+| UX-17 | Light/dark and compatible map | WP-1.9, WP-1.7 | Merged UI preference #81 via #80; map palette open |
 | UX-18 | Recognition and progressive disclosure | WP-1.3, WP-1.6, WP-1.9 | Cross-cutting |
 
 
@@ -330,8 +334,8 @@ original dated commitments. The independent brief and information merge now
 closes part of that gap. Later collaboration/security work is valuable and
 must be preserved, but is not a substitute for product acceptance.
 
-Next: reconcile #71/#75 browser failures without weakening assertions; preserve
-parallel #79/#80/#81 and overlapping #72/#76 ancestry; then prioritize geometry
+Next: reconcile live #71/#75 checks without weakening assertions; preserve
+landed #79/#80/#81/#82 and reconcile overlapping #72/#76 and stacked P0/P2/P3 candidates; then prioritize geometry
 editing, note-first/mobile/keyboard interaction, regional package qualification,
 full language and map-theme parity and the integrated M1 exercise. Continue
 P4 source qualification independently. No provider request or operational

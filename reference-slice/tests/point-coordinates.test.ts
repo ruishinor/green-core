@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { PERSONAL_WORKSPACE_ID as ws } from "@gc/domain";
 import { GreenCoreDB } from "../apps/web/src/local-db.ts";
 import { createItem, patchItem, movePersonalPoint, deleteItem } from "../apps/web/src/repo.ts";
-import { parsePointCoordinates } from "../apps/web/src/point-coordinates.ts";
+import { coordinateInputValue, parsePointCoordinates } from "../apps/web/src/point-coordinates.ts";
 
 describe("non-pointer point capture and correction", () => {
   it("parses explicit decimal degrees, rejects missing, ambiguous and out-of-range values", () => {
@@ -12,6 +12,7 @@ describe("non-pointer point capture and correction", () => {
     for (const input of ["", " ", "59,9.5", "Infinity", "91", "0x10", "1e1"])
       expect(parsePointCoordinates(input, "11")).toBeNull();
     expect(parsePointCoordinates("59", "-181")).toBeNull();
+    expect(parsePointCoordinates(coordinateInputValue(-1e-7), coordinateInputValue(2e-8))).toEqual([2e-8, -1e-7]);
   });
   it("moves one live personal point atomically without overwriting unrelated fields", async () => {
     const db = new GreenCoreDB("point-move-" + crypto.randomUUID());

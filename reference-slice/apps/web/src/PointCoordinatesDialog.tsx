@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { parsePointCoordinates, type CoordinatePair } from "./point-coordinates.ts";
+import { coordinateInputValue, parsePointCoordinates, type CoordinatePair } from "./point-coordinates.ts";
 import { t } from "./i18n.ts";
 
 export function PointCoordinatesDialog({ initial, onCommit, onClose }: {
@@ -7,8 +7,8 @@ export function PointCoordinatesDialog({ initial, onCommit, onClose }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const locked = useRef(false);
-  const [lat, setLat] = useState(initial ? String(initial[1]) : "");
-  const [lon, setLon] = useState(initial ? String(initial[0]) : "");
+  const [lat, setLat] = useState(initial ? coordinateInputValue(initial[1]) : "");
+  const [lon, setLon] = useState(initial ? coordinateInputValue(initial[0]) : "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => { dialog.current?.showModal(); }, []);
