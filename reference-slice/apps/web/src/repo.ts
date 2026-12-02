@@ -110,6 +110,10 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
   return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
     const cur = await db.items.get(id);
     if (!cur) throw new Error(`unknown item ${id}`);
+    // A delayed editor flush must not mutate a tombstone or append a patch
+    // after its delete. Keep empty patches as harmless no-ops (F-W13).
+    if (cur.deleted && Object.keys(patch).length !== 0)
+      throw new Error("Restore the deleted item before editing");
     if (Object.hasOwn(patch, "relatedItemId")) {
       if (cur.deleted || cur.workspaceId !== PERSONAL_WORKSPACE_ID || (patch.kind ?? cur.kind) !== "task")
         throw new Error("Task links require a live personal task");
@@ -208,6 +212,19 @@ export async function restoreDeletedItem(db: GreenCoreDB, id: string): Promise<L
 // Keep the boolean contract for existing callers and tests.
 export async function undeleteItem(db: GreenCoreDB, id: string): Promise<boolean> {
   return (await restoreDeletedItem(db, id)) !== null;
+}
+
+/** Read a consistent snapshot of personal tombstones and whether their delete
+ * can still be undone. Shared-workspace records must never enter this view. */
+export async function personalDeletedItems(db: GreenCoreDB): Promise<{ item: LocalItem; recoverable: boolean }[]> {
+  return db.transaction("r", db.items, db.outbox, async () => {
+    const pending = await db.outbox.where("workspaceId").equals(PERSONAL_WORKSPACE_ID).toArray();
+    const deletions = new Map(pending.filter(o => o.op.type === "delete").map(o => [o.op.itemId, o]));
+    const items = await db.items.where("workspaceId").equals(PERSONAL_WORKSPACE_ID).filter(i => i.deleted).toArray();
+    return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(item => ({
+      item, recoverable: deletions.get(item.id)?.attempts === 0,
+    }));
+  });
 }
 
 export function liveItems(db: GreenCoreDB, workspaceId: string) {

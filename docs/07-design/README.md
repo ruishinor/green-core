@@ -130,3 +130,67 @@ Integrated import drops identity-bearing relationships and reports unresolved co
 ## Local appearance and FAQ (P2 candidate)
 
 A one-tap appearance switch and gear open a compact settings/FAQ interface. Default follows system, explicit light/dark persisted in a separate localStorage preference; a write failure is disclosed. Preferences neither alter IndexedDB nor join archive metadata. Semantic UI tokens and native form color scheme change without remounting the map/editor, filtering the canvas or recoloring authored objects. Basemap remains unchanged and is explicitly disclosed; dark cartography, complete bilingual localization, visual contrast and physical-device qualification remain outstanding. No new dependencies or provider calls.
+
+
+## Personal deleted-item recovery (WP-1.5)
+
+The More menu opens a personal deleted-items dialog, including after reload.
+The snapshot reads local tombstones and their pending delete operations in a
+single read transaction. Only a delete with zero delivery attempts is offered
+for restore; the existing atomic undo transaction rechecks eligibility before
+changing anything. Identity and prior committed fields are retained; failed
+writes remain retryable. Shared tombstones and synced undelete remain outside
+this UI; this is not a retention or browser-eviction guarantee.
+
+
+## Note-first editor (UX-03)
+
+The editable note precedes title, task details and appearance in the selected
+object editor, preserving stable draft keys and the existing committed-write
+acknowledgement. The geographic benchmark asserts that the note is reachable
+without scrolling immediately after Finish and persists before styling. Native
+keyboard, real-device map occupancy and assistive technology remain separate
+acceptance checks. No schema, recovery, map or style contract changes.
+
+
+## Map control targets (UX-12)
+
+Keep the native MapLibre zoom controls; set their actual button dimensions to
+44 CSS pixels and retain a visible keyboard focus indicator. The desktop
+editor reserves a separate control lane. Verify target dimensions and ordinary
+zoom actions across the hosted browser profiles. Physical touch, native zoom,
+contrast and covered controls during drawing remain separate acceptance work.
+
+
+## Invalid area feedback (UX-07)
+
+The existing polygon self-intersection validator remains authoritative. Its
+commit/finish rejection now produces an actionable alert in the drawing bar;
+valid input and undo clear it. Rejected vertices do not become persisted
+geometry, and valid preceding vertices remain available. The ordinary-input
+regression attempts a crossing area, checks that no record was written,
+corrects it with undo and finishes exactly one triangle. The pinned
+[polygon mode](https://github.com/JamesLMilner/terra-draw/blob/terra-draw%401.40.0/packages/terra-draw/src/modes/polygon/polygon.mode.ts)
+returns without updating when validation rejects. This changes feedback, not
+validation rules, renderer, schema or persistence. Actual phone interaction
+and complete language parity remain separately qualified.
+
+
+A non-empty late editor patch to a deleted item is rejected before changing
+its tombstone or outbox. The existing field journal retains a rejected draft;
+restore the item before applying that draft. Empty patches remain no-ops,
+and the shared server conflict contract is unchanged.
+
+## Explicit coordinate entry and correction (WP-1.4 / WP-1.8)
+
+Personal List offers keyboard-accessible creation of a point, line or simple area from decimal WGS84 coordinates. The editor offers explicit correction of an existing supported geometry without changing identity, style, notes or task links. Longitude precedes latitude, one whitespace-separated pair per line; decimal commas and dots are accepted. The area closes automatically; reject duplicate vertices, backtracking, self-intersection, invalid ranges and zero planar area. The bounded editor does not rewrite imported holes, multipolygons, elevation, antimeridian-spanning polygons or more than 200 vertices. These remain unchanged. Save is one committed mutation with a same-transaction stale-geometry and personal/live check; rejected writes retain the dialog input, Cancel writes nothing. No provider request or location inference. This is a non-pointer alternative, not map-handle reshaping, native assistive-technology or physical-device acceptance. Draft coordinate text is held in the open dialog, not journalled across reload; existing drawing recovery remains independent.
+
+### Storage status and backup reminder (WP-1.11)
+
+The existing storage status details distinguish granted persistence, best-effort/unsupported and unknown protection. On opening, request the browser's origin-wide usage and quota estimate, with an unavailable state rather than invented capacity. These are approximate browser values, not device free space, workspace size or guaranteed retention. Remind users with visible committed objects to keep a separate archive; do not claim a completed download or verified backup. No additional persistent metadata, network transfer or permission prompt. Native browser estimates, scheduled reminder preferences, archive retention and real-device restore acceptance remain open.
+
+### Stored-point location readback (WP-1.12)
+
+The selected point card and editor disclose the stored WGS84 latitude and longitude, without adding precision or requesting the device position. Copy is deliberate and local with selectable fallback. No geometry, outbox or network change. UTM, address and native clipboard acceptance remain separate.
+
+Coordinate creation now hands the parsed shape to the same completed-drawing journal and atomic save path as ordinary map input. The dialog closes after this handoff; the existing pending-drawing view reports failed writes and allows retry or explicit discard. Correction compares a live personal geometry in one transaction, with an unchanged geometry making no write. The generalized point, line and simple polygon editor supersedes the separate point-only UI candidate; no graphical vertex handles or full native accessibility claim.

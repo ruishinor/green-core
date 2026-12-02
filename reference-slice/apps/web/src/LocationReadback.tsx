@@ -1,0 +1,35 @@
+import { useState } from "react";
+import { Button } from "react-aria-components";
+import type { Geometry } from "@gc/domain";
+import { pointReadback } from "./location-readback.ts";
+import { t } from "./i18n.ts";
+
+export function LocationReadback({ geometry }: { geometry: Geometry | null }) {
+  const value = pointReadback(geometry);
+  return value === null ? null : <PointReadback key={value} value={value}/>;
+}
+
+function PointReadback({ value }: { value: string }) {
+  const [result, setResult] = useState<"idle" | "copied" | "failed">("idle");
+  const [busy, setBusy] = useState(false);
+  async function copy() {
+    setBusy(true);
+    setResult("idle");
+    try {
+      // A deliberate user action only. No geolocation, network or map request.
+      await navigator.clipboard.writeText(value);
+      setResult("copied");
+    } catch {
+      setResult("failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <details className="location-readback">
+    <summary>{t.locationReadback}</summary>
+    <p>{t.locationDisclosure}</p>
+    <label>{t.locationCoordinates}<input readOnly value={value}/></label>
+    <Button isDisabled={busy} onPress={() => void copy()}>{t.locationCopy}</Button>
+    {result !== "idle" && <p role="status">{result === "copied" ? t.locationCopied : t.locationCopyFailed}</p>}
+  </details>;
+}

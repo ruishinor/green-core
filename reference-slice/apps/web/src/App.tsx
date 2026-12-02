@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger } from "react-aria-components";
-import { DEFAULT_STYLE, type Style, type ItemFields } from "@gc/domain";
+import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
 import { createItem, commitPersonalDrawing, patchItem, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
@@ -10,6 +10,7 @@ import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
+import { DeletedItemsDialog } from "./DeletedItemsDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
 import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
 import { useAppearance } from "./appearance.ts";
@@ -17,6 +18,10 @@ import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
 import { KindIcon } from "./KindIcon.tsx";
+import { CoordinateDialog } from "./CoordinateDialog.tsx";
+import { coordinateText, replacePersonalGeometry } from "./coordinate-geometry.ts";
+import { LocationReadback } from "./LocationReadback.tsx";
+import { StorageStatus } from "./StorageStatus.tsx";
 import { journalDrawing, recoverDrawings, clearDrawing, type PendingDrawing } from "./drawing-journal.ts";
 import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
 
@@ -42,6 +47,7 @@ export function App() {
   const sourcesDialog = useRef<HTMLDialogElement>(null);
   const [drawing, setDrawing] = useState<DrawKind | null>(null);
   const [points, setPoints] = useState(0);
+  const [invalidDrawing, setInvalidDrawing] = useState(false);
   const [pendingDrawings, setPendingDrawings] = useState<PendingDrawing[]>([]);
   const pendingDrawing = pendingDrawings[0];
   const [drawingJournalFailed, setDrawingJournalFailed] = useState(false);
@@ -56,7 +62,9 @@ export function App() {
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [deletedItemsOpen, setDeletedItemsOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [coordinateOpen, setCoordinateOpen] = useState<"create" | LocalItem | null>(null);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
   const observedSave = useRef<DraftFieldHandle>(null);
@@ -180,20 +188,22 @@ export function App() {
     }
   }, []);
 
+  const queueCompletedDrawing = useCallback((kind: DrawKind, geometry: Geometry) => {
+    let pending: PendingDrawing = { id: crypto.randomUUID(), kind, geometry, style: lastStyle };
+    try { pending = journalDrawing(localStorage, pending); }
+    catch { setDrawingJournalFailed(true); }
+    setPendingDrawings(xs => [...xs, pending]);
+    setDrawing(null);
+    void saveDrawing(pending);
+  }, [lastStyle, saveDrawing]);
   useEffect(() => {
     const c = core.current; if (!c) return;
     c.on("select", (id) => { setPreview(!!id); setSelectedId(id); });
     c.on("outsideCoverage", setOutsideCoverage);
     c.on("drawingProgress", setPoints);
-    c.on("drawn", (kind, geometry) => {
-      let pending: PendingDrawing = { id: crypto.randomUUID(), kind, geometry, style: lastStyle };
-      try { pending = journalDrawing(localStorage, pending); }
-      catch { setDrawingJournalFailed(true); }
-      setPendingDrawings(xs => [...xs, pending]);
-      setDrawing(null);
-      void saveDrawing(pending);
-    });
-  }, [lastStyle, saveDrawing]);
+    c.on("drawingValidity", valid => setInvalidDrawing(!valid));
+    c.on("drawn", queueCompletedDrawing);
+  }, [queueCompletedDrawing]);
 
   const start = (kind: DrawKind) => { setView("map"); setPreview(false); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
   // `id` is explicit so a field flushing on unmount writes to the item it was editing.
@@ -341,7 +351,7 @@ export function App() {
           </Button>
           <Popover placement="bottom start"><Dialog className="details" aria-label={t.statusDetails}>
             <p>{online ? t.savedLocal : t.offline}</p>
-            {(persist === "best-effort" || persist === "unsupported") && <p>{t.storageBestEffort}</p>}
+            <StorageStatus persistence={persist} hasItems={items.length > 0}/>
             <p>{t.basemap[basemap]}</p>
             <p>{t.coverage}</p>
             {updateWaiting && <p>{t.updateWaiting}</p>}
@@ -354,10 +364,11 @@ export function App() {
         <SettingsPanel appearance={appearance}/>
         <MenuTrigger>
           <Button className="ghost more-menu" aria-label={t.more}>{t.more}</Button>
-          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true); }}>
+          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "deleted") setDeletedItemsOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true); }}>
             <MenuItem id="export" isDisabled={workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
             <MenuItem id="import" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
             <MenuItem id="sources">{t.officialSources}</MenuItem>
+            <MenuItem id="deleted" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || deleting || taskBusy}>{t.deletedItemsTitle}</MenuItem>
             <MenuItem id="archive" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
           </Menu></Popover>
         </MenuTrigger>
@@ -384,6 +395,7 @@ export function App() {
             <div className="row-buttons">
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("note")}><KindIcon kind="note"/>{t.addNote}</Button>
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button>
+              <Button isDisabled={taskBusy || !!selected || !!drawing || !!pendingDrawing} onPress={() => setCoordinateOpen("create")}>{t.coordinateCreate}</Button>
             </div>
             {items.length === 0 ? <div className="empty-list">
               <p>{t.empty}</p>
@@ -446,6 +458,7 @@ export function App() {
         {drawing && (
           <div className="drawbar" role="region" aria-label="Tegning">
             <p>{drawing === "area" ? t.drawHintArea : drawing === "line" ? t.drawHintLine : drawing === "task" ? t.drawHintTask : t.drawHintPoint} <b>{t.points(points)}</b></p>
+            {invalidDrawing && <p role="alert">{t.invalidArea}</p>}
             <div className="row-buttons">
               {drawing !== "point" && drawing !== "task" && <Button onPress={() => core.current?.undoPoint()} isDisabled={points === 0}>{t.undoPoint}</Button>}
               {drawing !== "point" && drawing !== "task" && <Button className="primary" onPress={() => core.current?.finishDrawing()} isDisabled={points < (drawing === "area" ? 3 : 2)}>{t.finish}</Button>}
@@ -484,6 +497,7 @@ export function App() {
               <div className="row-kind">{t.kindName(selected.kind)} · {t.sources[selected.sourceType]} · {t.verifications[selected.verification]}</div>
               {selected.kind === "task" && selected.relatedItemId && <p>{t.relatedObject}: {linkLabel(selected)}</p>}
               {selected.note && <p className="card-note">{selected.note.slice(0, 240)}{selected.note.length > 240 ? "…" : ""}</p>}
+              <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry}/>
               {selected.kind === "task" && <label>{t.workStatus}<select aria-label={t.workStatus} className="quick-status" value={selected.workStatus} disabled={statusBusy.includes(selected.id)}
                 onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"], selected.id)}>
                 {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
@@ -504,6 +518,8 @@ export function App() {
               core.current?.focusGeometry(selected.geometry);
               setView("map"); setPreview(true);
             }}>{t.showOnMap}</Button>}
+            <DraftField saveRef={noteSave} key={`note-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
+              onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
             <DraftField saveRef={titleSave} key={`title-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
               onCommit={((id) => (v: string) => updateById(id, { title: v }))(selected.id)} />
             {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} disabled={statusBusy.includes(selected.id)} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
@@ -553,8 +569,8 @@ export function App() {
                 <Label className="group-label">{t.opacity}</Label>
                 {t.opacities.map(([v, name]) => <Radio key={v} value={String(v)}>{name}</Radio>)}
               </RadioGroup>)}
-            <DraftField saveRef={noteSave} key={`note-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
-              onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
+            <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry}/>
+            {selected.geometry && (coordinateText(selected.geometry) !== null ? <Button isDisabled={deleting} onPress={() => setCoordinateOpen(selected)}>{t.coordinateEdit}</Button> : <p>{t.coordinateUnsupported}</p>)}
             <details className="item-provenance">
               <summary>{t.provenance}</summary>
               <p>{t.manualAssessment}</p>
@@ -606,6 +622,18 @@ export function App() {
         <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
       </dialog>}
       {importOpen && <ImportDialog db={db} onClose={() => setImportOpen(false)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
+      {coordinateOpen && <CoordinateDialog geometry={coordinateOpen === "create" ? undefined : coordinateOpen.geometry!} onClose={() => setCoordinateOpen(null)} onCommit={async geometry => {
+        if (coordinateOpen === "create") {
+          const kind = geometry.type === "Point" ? "point" : geometry.type === "LineString" ? "line" : "area";
+          queueCompletedDrawing(kind, geometry);
+        } else {
+          const next = await replacePersonalGeometry(db, coordinateOpen.id, coordinateOpen.geometry!, geometry);
+          setItems(xs => xs.map(row => row.id === next.id ? next : row));
+        }
+      }} />}
+      {deletedItemsOpen && <DeletedItemsDialog db={db} onClose={() => setDeletedItemsOpen(false)} onRestored={item => {
+        setItems(xs => [...xs.filter(x => x.id !== item.id), item]); setToast(null);
+      }} />}
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div>
   );
