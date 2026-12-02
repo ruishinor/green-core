@@ -147,31 +147,68 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Bevart ved oppdatering");
     await sheet.getByRole("button", { name: "Lukk" }).click();
     generation = "B";
-    // Track the actual installing worker through its terminal state.
-    const update = () => page.evaluate(async () => {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (!reg) throw new Error("missing registration");
-      const prior = navigator.serviceWorker.controller;
-      const result = await new Promise<string>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("worker installation did not settle")), 20_000);
-        const observe = () => {
-          const worker = reg.installing;
-          if (!worker) return;
-          const settled = () => {
-            if (worker.state === "redundant" || worker.state === "installed" || worker.state === "activated") {
-              clearTimeout(timer);
-              resolve(worker.state);
+    // Observe an already-installing worker as well as updatefound. Reloading A
+    // can schedule an automatic update before the explicit second observation.
+    // Require a real terminal worker state; a rejected update() is not a pass.
+    const update = async (acceptWaiting: boolean) => {
+      try {
+        return await page.evaluate(async ({acceptWaiting}) => {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (!reg) throw new Error("missing registration");
+          const prior = navigator.serviceWorker.controller;
+          const seen = new Map<ServiceWorker, () => void>();
+          let updateError = "";
+          const result = await new Promise<string>((resolve, reject) => {
+            let done = false;
+            let timer: ReturnType<typeof setTimeout>;
+            let poll: ReturnType<typeof setInterval>;
+            function cleanup() {
+              clearTimeout(timer); clearInterval(poll);
+              reg!.removeEventListener("updatefound", observe);
+              for (const [worker, listener] of seen) worker.removeEventListener("statechange", listener);
             }
-          };
-          worker.addEventListener("statechange", settled);
-          settled();
-        };
-        reg.addEventListener("updatefound", observe, { once: true });
-        void reg.update().catch(() => { /* failed install still emits its state */ });
-      });
-      return { result, sameController: prior === navigator.serviceWorker.controller, waiting: !!reg.waiting };
-    });
-    expect(await update()).toMatchObject({ result: "redundant", sameController: true });
+            function finish(state: string) {
+              if (done) return;
+              done = true; cleanup(); resolve(state);
+            }
+            function observe() {
+              if (done) return;
+              const workers = [reg!.installing, acceptWaiting ? reg!.waiting : null];
+              for (const worker of workers) {
+                if (!worker || seen.has(worker)) continue;
+                const settled = () => {
+                  if (["redundant", "installed", "activated"].includes(worker.state)) finish(worker.state);
+                };
+                seen.set(worker, settled);
+                worker.addEventListener("statechange", settled);
+                settled();
+                if (done) break;
+              }
+            }
+            timer = setTimeout(() => {
+              if (done) return;
+              done = true;
+              const evidence = { installing:reg.installing?.state, waiting:reg.waiting?.state,
+                active:reg.active?.state, controller:navigator.serviceWorker.controller?.state,
+                observed:[...seen.keys()].map(worker=>worker.state), updateError };
+              cleanup(); reject(new Error("worker installation did not settle: " + JSON.stringify(evidence)));
+            }, 20_000);
+            poll = setInterval(observe, 100);
+            reg.addEventListener("updatefound", observe);
+            observe();
+            if (!done) void reg.update().then(observe, error => {
+              updateError = String(error); observe();
+            });
+          });
+          return { result, sameController: prior === navigator.serviceWorker.controller, waiting: !!reg.waiting };
+        }, {acceptWaiting});
+      } catch (error) {
+        console.log("worker-generation update failure", JSON.stringify({generation, missing, missingRequests, deniedMapRequests}));
+        await attachWorkerState(page, "update-observation-failed").catch(() => undefined);
+        throw error;
+      }
+    };
+    expect(await update(false)).toMatchObject({ result: "redundant", sameController: true });
     expect(missingRequests).toBeGreaterThan(0);
     await context.setOffline(true);
     await page.reload();
@@ -182,7 +219,7 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     await expectRetainedMap(page, "A-after-failed-install");
     await context.setOffline(false);
     missing = false;
-    expect(await update()).toMatchObject({ result: "installed", sameController: true });
+    expect(await update(true)).toMatchObject({ result: "installed", sameController: true });
     await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
     await expect(page.locator("[data-basemap]")).toContainText("oppdatering klar");
     await page.reload();
