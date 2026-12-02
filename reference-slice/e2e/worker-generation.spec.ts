@@ -150,7 +150,7 @@ test("failed shell update preserves A; complete B waits for A clients to close",
       const probe = await context.newPage();
       try {
         await probe.goto(origin);
-        await probe.waitForFunction(() => !!navigator.serviceWorker.controller, { timeout: 5000 });
+        await probe.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, { timeout: 5000 });
         await expect(probe.locator("html")).toHaveAttribute("data-gc-test-generation", "B", { timeout: 1000 });
         next = probe;
       } finally {
