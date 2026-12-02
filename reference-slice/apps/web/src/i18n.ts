@@ -101,6 +101,11 @@ export const nb = {
   updateWaitingShort: "oppdatering klar",
   updateWaiting: "Oppdatering klar. Lagre arbeidet og lukk alle faner med Green Core før du åpner det igjen.",
   statusDetails: "Lagringsstatus", more: "Mer", mapAttribution: "Kartgrunnlag",
+  settings:"Innstillinger", appearance:"Utseende", themes:{system:"Følg enheten",light:"Lyst",dark:"Mørkt"},
+  switchLight:"Bytt til lyst utseende", switchDark:"Bytt til mørkt utseende",
+  appearanceScope:"Endrer grensesnittet. Kartgrunnlaget og fargene på objektene beholdes.",
+  appearanceFailed:"Utseendet er endret, men valget kunne ikke lagres for neste gang.",
+  faq:"Vanlige spørsmål", faqEntries:[["Hvor lagres arbeidet mitt?","På denne enheten. Arbeidet deles ikke automatisk."],["Kan jeg bruke Green Core uten nett?","Lokale objekter kan brukes uten nett når appen er tilgjengelig. Sjekk kartstatus for det nedlastede kartutsnittet."],["Hvordan tar jeg vare på arbeidet?","Bruk Mer og Sikkerhetskopi av arbeidsflate. Oppbevar filen trygt. GeoJSON er utveksling av objekter, ikke en full sikkerhetskopi."],["Er dette bekreftet informasjon?","Bruk kilde og vurdering som hjelp til å skille opplysninger, observasjoner og planer. Kontroller viktige opplysninger hos kilden."]],
   kindName: (k: string) => ({ area: "Område", line: "Linje", point: "Punkt", task: "Oppgave", note: "Notat", resource: "Ressurs" } as Record<string, string>)[k] ?? k,
 };
 export const t = nb;
