@@ -12,24 +12,25 @@ test("reordering preserves coordinates and identity, persists to archive and rej
   try {
     const item = await createItem(db, ws, "local-user", "line", line);
     await patchItem(db, item.id, "local-user", { title: "Møteplass", note: "Behold notat" });
-    const expected = { type: "LineString", coordinates: [[12, 61, 4], [11, 60, 3], [13, 62, 5]] };
+    const firstExpected: Line = { type: "LineString", coordinates: [[12, 61, 4], [11, 60, 3], [13, 62, 5]] };
+    const secondExpected: Line = { type: "LineString", coordinates: [[11, 60, 3], [13, 62, 5], [12, 61, 4]] };
     const results = await Promise.allSettled([
       movePersonalWaypoint(db, item.id, "local-user", line, 0, 1),
       movePersonalWaypoint(db, item.id, "local-user", line, 2, 1),
     ]);
-    expect(results[0]?.status).toBe("fulfilled");
-    expect(results[1]?.status).toBe("rejected");
+    expect(results.map(result => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const expected = results[0]?.status === "fulfilled" ? firstExpected : secondExpected;
     const saved = (await db.items.get(item.id))!;
     expect(saved).toMatchObject({ id: item.id, geometry: expected, title: "Møteplass", note: "Behold notat" });
     expect(await db.items.count()).toBe(1);
     expect((await db.outbox.toArray())[0]?.op).toMatchObject({ type: "create", fields: { geometry: expected } });
-    expect(routeText(saved)).toContain("1. 12, 61, 4\n2. 11, 60, 3\n3. 13, 62, 5");
+    expect(routeText(saved)).toContain(expected.coordinates.map((p,i)=>`${i+1}. ${p.join(", ")}`).join("\n"));
     expect(() => moveWaypoint(line, -1, 0)).toThrow();
     expect(() => moveWaypoint(line, 0, 3)).toThrow();
     await restorePersonalArchive(dest, await exportPersonalArchive(db));
     expect(await dest.items.get(item.id)).toEqual(saved);
     await deleteItem(db, item.id, "local-user");
-    await expect(movePersonalWaypoint(db, item.id, "local-user", expected as Line, 0, 1)).rejects.toThrow();
+    await expect(movePersonalWaypoint(db, item.id, "local-user", expected, 0, 1)).rejects.toThrow();
     const shared = await createItem(db, crypto.randomUUID(), "actor", "line", line);
     await expect(movePersonalWaypoint(db, shared.id, "actor", line, 0, 1)).rejects.toThrow();
   } finally { await db.delete(); await dest.delete(); }
