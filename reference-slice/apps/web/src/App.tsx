@@ -77,6 +77,7 @@ export function App() {
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [exerciseDataOpen, setExerciseDataOpen] = useState(false);
+  const [exerciseDataEpoch,setExerciseDataEpoch]=useState(0);
   const [importOpen, setImportOpen] = useState(false);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
@@ -466,8 +467,8 @@ export function App() {
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
           <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
-          <PreparednessPanel mode={MODE}/>
-          {EXERCISE&&<ExercisePlanningPanel db={db} items={items} disabled={taskBusy||!!selected} onBusy={busy=>{taskCreation.current=busy;setTaskBusy(busy);}} onApply={async(prep,row)=>{
+          <PreparednessPanel key={exerciseDataEpoch} mode={MODE}/>
+          {EXERCISE&&<ExercisePlanningPanel key={exerciseDataEpoch} db={db} items={items} disabled={taskBusy||!!selected} onBusy={busy=>{taskCreation.current=busy;setTaskBusy(busy);}} onApply={async(prep,row)=>{
             const result=await applyExerciseTemplate(prep,db,row,lastStyle);
             setItems(xs=>[...xs,...result.added.filter(item=>!xs.some(x=>x.id===item.id))]);return result;
           }}/> }
@@ -687,7 +688,7 @@ export function App() {
         <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
       </dialog>}
       {EXERCISE && exerciseDataOpen && <ExerciseDataDialog db={db} onClose={()=>setExerciseDataOpen(false)} onChanged={async (erased)=>{
-        if (erased) { setItems([]); setPendingDrawings([]); setDrawingJournalFailed(false); setToast(null); pendingSettings.current.clear(); }
+        if (erased) { setExerciseDataEpoch(v=>v+1);setItems([]); setPendingDrawings([]); setDrawingJournalFailed(false); setToast(null); pendingSettings.current.clear(); }
         try {
           await reload();
           const style = (await db.meta.get("lastStyle"))?.value as Style | undefined;

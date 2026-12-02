@@ -10,6 +10,7 @@ export function ExerciseDataDialog({ db, onClose, onChanged }: { db: GreenCoreDB
   const dialog = useRef<HTMLDialogElement>(null), lock = useRef(false);
   const [busy, setBusy] = useState(false), [confirmed, setConfirmed] = useState(false);
   const [file, setFile] = useState<File | null>(null), [message, setMessage] = useState(""), [failed, setFailed] = useState(false);
+  const [reloadRequired,setReloadRequired]=useState(false);
   const [date,setDate]=useState(""),[stored,setStored]=useState<string|null>(null),[retentionReady,setRetentionReady]=useState(false);
   useEffect(() => {
     dialog.current?.showModal();
@@ -18,7 +19,7 @@ export function ExerciseDataDialog({ db, onClose, onChanged }: { db: GreenCoreDB
     return()=>{active=false;};
   }, []);
   async function run(action: "backup" | "restore" | "erase" | "retention") {
-    if (lock.current || (action === "erase" && !confirmed)) return;
+    if (lock.current || reloadRequired || (action === "erase" && !confirmed)) return;
     lock.current = true; setBusy(true); setFailed(false); setMessage("");
     try {
       if(action==="retention"){
@@ -41,25 +42,29 @@ export function ExerciseDataDialog({ db, onClose, onChanged }: { db: GreenCoreDB
           await eraseExerciseData(db, localStorage); setConfirmed(false);setStored(null);setDate("");
         }
         try { await onChanged(action === "erase"); setMessage(action === "erase" ? t.exerciseErased : t.archiveRestored); }
-        catch { setMessage(t.exerciseRefresh); }
+        catch { setFailed(true);setReloadRequired(true);setMessage(t.exerciseRefresh); }
       }
-    } catch { setFailed(true); setMessage(action === "erase" ? t.exerciseEraseFailed : t.exerciseDataFailed); }
+    } catch {
+      setFailed(true);setMessage(action === "erase" ? t.exerciseEraseFailed : t.exerciseDataFailed);
+      // Cross-store erasure may have partially committed. Never return to a stale editor.
+      if(action==="erase")setReloadRequired(true);
+    }
     finally { lock.current = false; setBusy(false); }
   }
-  return <dialog ref={dialog} className="archive-dialog" aria-labelledby="exercise-data-title" onCancel={event=>{event.preventDefault();if(!lock.current)onClose();}}>
+  return <dialog ref={dialog} className="archive-dialog" aria-labelledby="exercise-data-title" onCancel={event=>{event.preventDefault();if(!lock.current&&!reloadRequired)onClose();}}>
     <h2 id="exercise-data-title">{t.exerciseDataTitle}</h2>
     <p>{t.exerciseDataDisclosure}</p>
-    <button disabled={busy} onClick={()=>void run("backup")}>{t.exerciseBackup}</button>
-    <label>{t.exerciseBackupFile}<input type="file" accept=".json,application/json" disabled={busy} onChange={event=>setFile(event.currentTarget.files?.[0]??null)}/></label>
-    <button disabled={busy||!file} onClick={()=>void run("restore")}>{t.exerciseRestore}</button>
+    <button disabled={busy||reloadRequired} onClick={()=>void run("backup")}>{t.exerciseBackup}</button>
+    <label>{t.exerciseBackupFile}<input type="file" accept=".json,application/json" disabled={busy||reloadRequired} onChange={event=>setFile(event.currentTarget.files?.[0]??null)}/></label>
+    <button disabled={busy||reloadRequired||!file} onClick={()=>void run("restore")}>{t.exerciseRestore}</button>
     <p>{t.exerciseRetentionDisclosure}</p>
     {stored&&retentionDue(stored)&&<p role="status">{t.exerciseRetentionDue}</p>}
-    <label>{t.exerciseRetentionDate}<input type="date" value={date} disabled={!retentionReady||busy} onChange={e=>setDate(e.target.value)}/></label>
-    <button disabled={!retentionReady||busy} onClick={()=>void run("retention")}>{t.exerciseRetentionSave}</button>
+    <label>{t.exerciseRetentionDate}<input type="date" value={date} disabled={!retentionReady||busy||reloadRequired} onChange={e=>setDate(e.target.value)}/></label>
+    <button disabled={!retentionReady||busy||reloadRequired} onClick={()=>void run("retention")}>{t.exerciseRetentionSave}</button>
     <h3>{t.exerciseEraseTitle}</h3><p>{t.exerciseEraseDisclosure}</p>
-    <label><input type="checkbox" checked={confirmed} disabled={busy} onChange={event=>setConfirmed(event.target.checked)}/>{t.exerciseEraseConfirm}</label>
-    <button className="danger" disabled={busy||!confirmed} onClick={()=>void run("erase")}>{t.exerciseErase}</button>
+    <label><input type="checkbox" checked={confirmed} disabled={busy||reloadRequired} onChange={event=>setConfirmed(event.target.checked)}/>{t.exerciseEraseConfirm}</label>
+    <button className="danger" disabled={busy||reloadRequired||!confirmed} onClick={()=>void run("erase")}>{t.exerciseErase}</button>
     <p role={failed?"alert":"status"}>{busy?t.archiveBusy:message}</p>
-    <button disabled={busy} onClick={onClose}>{t.close}</button>
+    {reloadRequired?<button onClick={()=>location.reload()}>{t.exerciseReload}</button>:<button disabled={busy} onClick={onClose}>{t.close}</button>}
   </dialog>;
 }

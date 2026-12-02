@@ -40,3 +40,22 @@ test("exercise lock, separate backup, explicit erase and recovery",async({page,c
  expect((await rows())[0].title).toBe("Syntetisk øvelsesdata");
  await page.goto("/");await ready(false);expect(await rows()).toHaveLength(0);
 });
+
+
+test("failed exercise erasure requires a fresh workspace read before editing",async({page})=>{
+ await page.goto("/?gc-workspace=exercise");
+ await page.waitForFunction(()=>(window as any).__gcWorkspace?.db?.name==="green-core-exercise-v1");
+ await page.getByRole("button",{name:"Mer",exact:true}).click();
+ await page.getByRole("menuitem",{name:"Øvingsdata og gjenoppretting",exact:true}).click();
+ const dialog=page.getByRole("dialog",{name:"Øvingsdata og gjenoppretting"});
+ await page.evaluate(()=>{const db=(window as any).__gcWorkspace.db;db.transaction=()=>Promise.reject(new Error("Synthetic erase failure"));});
+ await dialog.getByRole("checkbox",{name:"Jeg vil slette alle lokale øvingsdata"}).check();
+ await dialog.getByRole("button",{name:"Slett lokale øvingsdata",exact:true}).click();
+ await expect(dialog.getByRole("alert")).toContainText("Last inn siden på nytt");
+ await expect(dialog.getByRole("button",{name:"Slett lokale øvingsdata",exact:true})).toBeDisabled();
+ await page.keyboard.press("Escape");
+ await expect(dialog).toBeVisible();
+ await dialog.getByRole("button",{name:"Last inn på nytt",exact:true}).click();
+ await page.waitForFunction(()=>(window as any).__gcWorkspace?.db?.name==="green-core-exercise-v1");
+ await expect(dialog).toHaveCount(0);
+});
