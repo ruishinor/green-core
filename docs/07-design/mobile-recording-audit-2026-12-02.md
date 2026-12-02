@@ -44,3 +44,39 @@ Android/iOS with native keyboard, zoom and assistive technology. Record map
 occupancy, touch targets and failure state separately. Preserve existing
 offline and recovery tests. Further findings are prioritized proposals, not
 claims of implemented changes or independent acceptance.
+
+## Owner follow-up: value and drawing responsiveness
+
+The owner reports several click/tap attempts were required for all three
+drawing modes, particularly line and point, and regards the current
+feature set as providing little practical value. This is direct user
+feedback, not measured latency or a verified root cause. Preserve the
+working polygon interaction. The recording at 01:45–02:12 shows progression
+through line capture and point mode with zero committed points before
+eventual success; precise touch-event timing is not established by sampled
+frames. Reproduce normal touch input without force, repeated taps or direct
+map API calls, record event and state timings, and check physical devices.
+See the [archived development programme](../../research-archive/perplexity-2026-12-01/handbook/12-canonical-development-programme.md),
+WP-1.3; original drawing robustness criteria were not fully satisfied.
+
+The archived product specification explicitly proposed no Save button (P-1,
+UX-2); it is historical research, not an accepted requirement overriding
+the current owner feedback. The bounded correction preserves commit-first
+durability while adding an explicit, truthful acknowledgement. A failed
+style/status change remains a failed acknowledgement until that setting
+is reselected and successfully committed; no claim that a rejected setting
+was stored merely because text saves succeed.
+
+The deployed web reference slice is an M0 engineering demonstrator with
+some M1 integrity and early task/brief features. It does not establish
+an accepted M1 personal preparedness workspace, let alone the intended
+closed-community awareness and coordination capability. Prioritize a
+complete local useful workflow, not additional isolated controls or
+backend-only milestones. Compare canonical scope and archived GC-R01–32,
+M1–M4 and WP-1.3–1.9. Next increments: labelled offline map and explicit
+coverage; reliable all-mode drawing and geometry correction; visible item
+kind, source/time, search/filter and map focus; meaningful geographic
+task linkage and a portable actionable brief; only qualified read-only
+source awareness and separately cleared shared workspaces. These are
+proposed acceptance increments, not new owner-approved scope, release
+clearance or operational claims.

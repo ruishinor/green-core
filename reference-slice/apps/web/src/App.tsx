@@ -44,7 +44,7 @@ export function App() {
   const saveDialog = useRef<HTMLDialogElement>(null);
   const saveLock = useRef(false);
   const [saveState, setSaveState] = useState<"saving" | "saved" | "failed">("saving");
-  const pendingSettings = useRef(new Map<Promise<boolean>, string>());
+  const pendingSettings = useRef(new Map<string, { itemId: string; work: Promise<boolean> }>());
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId]);
 
@@ -174,8 +174,14 @@ export function App() {
     const id = selected.id;
     const work = updateById(id, patch);
     const acknowledged = work.then(() => true, () => false);
-    pendingSettings.current.set(acknowledged, id);
-    void acknowledged.then(() => pendingSettings.current.delete(acknowledged));
+    // A rejected setting must not disappear before the user asks to save.
+    // A later selection of the same setting supersedes its earlier result.
+    const key = id + ":" + (patch.style ? Object.keys(patch.style).sort().join(",") : Object.keys(patch).sort().join(","));
+    const entry = { itemId: id, work: acknowledged };
+    pendingSettings.current.set(key, entry);
+    void acknowledged.then(ok => {
+      if (ok && pendingSettings.current.get(key) === entry) pendingSettings.current.delete(key);
+    });
     return work;
   };
   const saveSelected = async () => {
@@ -186,7 +192,7 @@ export function App() {
     // Modal confirmation keeps the underlying editor unchanged while writes settle.
     try {
       saveDialog.current.showModal();
-      const settings = [...pendingSettings.current].filter(([, itemId]) => itemId === id).map(([work]) => work);
+      const settings = [...pendingSettings.current.values()].filter(entry => entry.itemId === id).map(entry => entry.work);
       const results = await Promise.all([titleSave.current.flush(), noteSave.current.flush(), ...settings]);
       setSaveState(results.every(Boolean) ? "saved" : "failed");
     } catch { setSaveState("failed"); }
@@ -223,6 +229,7 @@ export function App() {
     setDeleting(true);
     try {
       await deleteItem(db, id, ACTOR);
+      for (const [key, entry] of pendingSettings.current) if (entry.itemId === id) pendingSettings.current.delete(key);
       setItems(xs => xs.filter(x => x.id !== id));
       setSelectedId(current => current === id ? null : current);
       let undoInFlight = false;

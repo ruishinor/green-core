@@ -16,7 +16,7 @@ export const nb = {
   title: "Tittel", note: "Notat", colour: "Farge", opacity: "Gjennomsiktighet",
   save: "Lagre", saving: "Lagrer …", saveConfirmed: "Endringene er lagret",
   saveLocalConfirmed: "Objektet er lagret på denne enheten. Endringer lagres også automatisk.",
-  saveNotConfirmed: "Kunne ikke bekrefte lagring", saveNotConfirmedHint: "Gå tilbake til objektet og prøv igjen. Utkast beholdes.",
+  saveNotConfirmed: "Kunne ikke bekrefte lagring", saveNotConfirmedHint: "Gå tilbake og prøv igjen. Tekstutkast beholdes. Velg farge, gjennomsiktighet eller status på nytt hvis endringen mislyktes.",
   saveWaiting: "Vent til endringene er lagret.", ok: "OK",
   close: "Lukk", delete: "Slett", undo: "Angre", deleted: "Slettet", undoTooLate: "Kan ikke angre: slettingen er allerede sendt",
   perspectives: "Arbeidsflatevisninger", plan: "Plan", brief: "Oversikt",

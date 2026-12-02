@@ -145,3 +145,28 @@ test("explicit save confirms committed fields, refuses false success and permits
   await expect(list).toBeVisible();
   await expect(sheet.getByRole("textbox", { name: "Notat" })).toHaveValue("Behold teksten");
 });
+
+ test("a failed status edit cannot be misrepresented by later explicit save", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("button", { name: "Legg til oppgave" }).click();
+  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  await expect(sheet).toBeVisible();
+  await page.evaluate(() => {
+    const db = (window as any).__gcWorkspace.db;
+    (window as any).__gcOriginalTransaction = db.transaction;
+    db.transaction = () => Promise.reject(new Error("synthetic setting failure"));
+  });
+  await sheet.getByLabel("Oppgavestatus").selectOption("done");
+  await expect(page.getByRole("status").filter({hasText: "Endringen kunne ikke lagres"})).toBeVisible();
+  await page.evaluate(() => { (window as any).__gcWorkspace.db.transaction = (window as any).__gcOriginalTransaction; });
+  await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
+  const failure = page.getByRole("dialog", { name: "Kunne ikke bekrefte lagring" });
+  await expect(failure).toBeVisible();
+  await failure.getByRole("button", { name: "OK", exact: true }).click();
+  await sheet.getByLabel("Oppgavestatus").selectOption("done");
+  await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Endringene er lagret" })).toBeVisible();
+  await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.workStatus)).toBe("done");
+});
