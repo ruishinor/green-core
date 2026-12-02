@@ -29,7 +29,7 @@ test("native IndexedDB upgrade retains a personal task, its pending operation an
     await p.route("**/m1-migration-fixture", route => route.fulfill({
       contentType: "text/html", body: "<!doctype html><title>Synthetic legacy database</title>"
     }));
-    await p.goto("/m1-migration-fixture");
+    await p.goto(new URL("/m1-migration-fixture", page.url()).href);
     // Dexie schema version 1 is native IndexedDB version 10. Reproduce the
     // released store/index definitions, not the current application's schema.
     // Retain workspaceId on the legacy outbox record (not yet indexed in v1);
@@ -53,7 +53,7 @@ test("native IndexedDB upgrade retains a personal task, its pending operation an
       });
     }, snapshot);
     await p.unroute("**/m1-migration-fixture");
-    await p.goto("/");
+    await p.goto(page.url());
     await p.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
     const read = () => p.evaluate(async () => {
       const db = (window as any).__gcWorkspace.db;
