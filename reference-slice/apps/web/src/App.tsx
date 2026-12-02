@@ -31,6 +31,8 @@ export function App() {
   const [preview, setPreview] = useState(false);
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<"all" | ItemFields["kind"]>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | ItemFields["workStatus"]>("all");
+  const [hiddenKinds, setHiddenKinds] = useState<ItemFields["kind"][]>([]);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const sourcesDialog = useRef<HTMLDialogElement>(null);
   const [drawing, setDrawing] = useState<DrawKind | null>(null);
@@ -64,8 +66,9 @@ export function App() {
   const visibleItems = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("nb");
     return items.filter(i => (kindFilter === "all" || i.kind === kindFilter) &&
+      (statusFilter === "all" || (i.kind === "task" && i.workStatus === statusFilter)) &&
       (!query || [i.title, i.note, t.kindName(i.kind)].some(v => v.toLocaleLowerCase("nb").includes(query))));
-  }, [items, search, kindFilter]);
+  }, [items, search, kindFilter, statusFilter]);
   const reload = useCallback(async () => setItems(await liveItems(db, PERSONAL_WS)), []);
   useEffect(() => {
     if (sourcesOpen && sourcesDialog.current && !sourcesDialog.current.open) sourcesDialog.current.showModal();
@@ -130,7 +133,7 @@ export function App() {
     return () => { active = false; core.current = null; c?.destroy(); };
   }, []);
 
-  useEffect(() => { if (mapState === "ready") core.current?.setItems(items); }, [items, mapState]);
+  useEffect(() => { if (mapState === "ready") core.current?.setItems(items.filter(i => !hiddenKinds.includes(i.kind))); }, [items, mapState, hiddenKinds]);
   useEffect(() => { if (mapState === "ready") core.current?.setSelected(selectedId); }, [selectedId, items, mapState]);
   useEffect(() => {
     // Test-only workspace readiness is independent of map initialization.
@@ -366,10 +369,18 @@ export function App() {
                 <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online} onPress={() => {chooseMap("topograatone"); close();}}>{t.onlineGray}</Button>
                 <Button aria-pressed={mapMode === "local"} onPress={() => {chooseMap("local"); close();}}>{t.localMap}</Button>
                 <p>{t.localMapDetails}</p>
+                <fieldset className="map-item-visibility" disabled={!!selected}>
+                  <legend>{t.visibleMapItems}</legend>
+                  {(["area", "line", "point", "task", "note", "resource"] as const).map(kind =>
+                    <label key={kind}><input type="checkbox" checked={!hiddenKinds.includes(kind)}
+                      onChange={e => { const visible = e.target.checked; setHiddenKinds(xs => visible ? xs.filter(k => k !== kind) : [...new Set([...xs, kind])]); }}/>{t.kindName(kind)}</label>)}
+                </fieldset>
+                <p>{t.visibilityDisclosure}</p>
               </>}</Dialog></Popover>
             </DialogTrigger>
             <LocationSearch online={online} onSelect={showLocation}/>
             </div>
+            {hiddenKinds.length > 0 && <p className="map-coverage-warning">{t.hiddenMapItems}</p>}
             {mapMode === "local" && outsideLocal && <p className="map-coverage-warning">{t.localOutside}</p>}
             {onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
           </div>
@@ -404,6 +415,10 @@ export function App() {
                 <label>{t.filterKind}<select aria-label={t.filterKind} value={kindFilter} onChange={e => setKindFilter(e.target.value as typeof kindFilter)}>
                   <option value="all">{t.allKinds}</option>
                   {(["area", "line", "point", "task", "note", "resource"] as const).map(kind => <option key={kind} value={kind}>{t.kindName(kind)}</option>)}
+                </select></label>
+                <label>{t.filterStatus}<select aria-label={t.filterStatus} value={statusFilter} onChange={e => setStatusFilter(e.target.value as typeof statusFilter)}>
+                  <option value="all">{t.allKinds}</option>
+                  {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
                 </select></label>
               </div>
               {visibleItems.length === 0 ? <p role="status">{t.noMatches}</p> : null}
@@ -495,6 +510,7 @@ export function App() {
             <div className="sheet-body">
             {view !== "map" && mapState === "ready" && selected.geometry && <Button onPress={() => {
               if (!selected.geometry) return;
+              setHiddenKinds(xs => xs.filter(kind => kind !== selected.kind));
               core.current?.focusGeometry(selected.geometry);
               setView("map"); setPreview(true);
             }}>{t.showOnMap}</Button>}

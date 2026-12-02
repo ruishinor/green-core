@@ -21,6 +21,8 @@ export const nb = {
   taskOnMap: "Oppgave på kartet", drawHintTask: "Trykk på kartet der oppgaven skal utføres.",
   itemInfo: "Objektinformasjon", edit: "Rediger", showOnMap: "Vis på kart",
   searchItems: "Søk i objekter", filterKind: "Type", allKinds: "Alle", noMatches: "Ingen treff",
+  filterStatus: "Filtrer oppgavestatus", visibleMapItems: "Vis objekter på kartet",
+  hiddenMapItems: "Noen objekttyper er skjult.", visibilityDisclosure: "Dette endrer bare kartvisningen. Alle objekter finnes fortsatt i Liste og Oversikt. Vis på kart viser også objekttypen igjen.",
   officialSources: "Offisielle kilder", sourcesNotFetched: "Varsler er ikke hentet inn her. Åpne kildene for oppdatert informasjon.",
   metSource: "Værvarsler – Meteorologisk institutt", nveSource: "Flom og jordskred – Varsom",
   points: (n: number) => `${n} punkt${n === 1 ? "" : "er"}`,
