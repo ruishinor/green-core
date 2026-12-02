@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger } from "react-aria-components";
 import { DEFAULT_STYLE, type Style, type ItemFields } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
+import type { MapMode } from "./map-sources.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
 import { createItem, commitPersonalDrawing, patchItem, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
@@ -36,6 +37,9 @@ export function App() {
   const [updateWaiting, setUpdateWaiting] = useState(false);
   const [persist, setPersist] = useState<string>("unknown");
   const [basemap, setBasemap] = useState<BasemapState>("checking");
+  const [mapMode, setMapMode] = useState<MapMode>("local");
+  const [outsideLocal, setOutsideLocal] = useState(false);
+  const [onlineMapFailed, setOnlineMapFailed] = useState(false);
   const [workspaceState, setWorkspaceState] = useState<"loading" | "ready" | "failed">("loading");
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
@@ -146,6 +150,8 @@ export function App() {
   useEffect(() => {
     const c = core.current; if (!c) return;
     c.on("select", (id) => setSelectedId(id));
+    c.on("localCoverage", setOutsideLocal);
+    c.on("onlineMapError", () => setOnlineMapFailed(true));
     c.on("drawingProgress", setPoints);
     c.on("drawn", (kind, geometry) => {
       let pending: PendingDrawing = { id: crypto.randomUUID(), kind, geometry, style: lastStyle };
@@ -157,6 +163,19 @@ export function App() {
     });
   }, [lastStyle, saveDrawing]);
 
+  const chooseMap = (mode: MapMode) => {
+    if (mapState !== "ready" || (mode !== "local" && !online)) return;
+    setOnlineMapFailed(false);
+    try { core.current?.setBasemap(mode); setMapMode(mode); }
+    catch { setMapMode("local"); setOnlineMapFailed(true); }
+  };
+  useEffect(() => {
+    if (!online && mapMode !== "local") {
+      core.current?.setBasemap("local");
+      setMapMode("local");
+      setOnlineMapFailed(false);
+    }
+  }, [online, mapMode]);
   const start = (kind: DrawKind) => { setView("map"); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
   // `id` is explicit so a field flushing on unmount writes to the item it was editing.
   const updateById = async (id: string, patch: ItemPatch) => {
@@ -275,6 +294,7 @@ export function App() {
             <p>{online ? t.savedLocal : t.offline}</p>
             {(persist === "best-effort" || persist === "unsupported") && <p>{t.storageBestEffort}</p>}
             <p>{t.basemap[basemap]}</p>
+            <p>{t.localMapDetails}</p>
             {updateWaiting && <p>{t.updateWaiting}</p>}
             {drawingJournalFailed && <p role="status">{t.drawingJournalFailed}</p>}
             {basemap === "failed" && online && <Button onPress={() => ensureOfflineBasemap(BASEMAP_URL, setBasemap)}>{t.retry}</Button>}
@@ -295,6 +315,25 @@ export function App() {
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
         <div ref={mapEl} className="map" aria-label="Kart" role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready"} />
+        {workspaceState === "ready" && mapState === "ready" && view === "map" && !drawing && !pendingDrawing && (
+          <div className="map-switch">
+            <DialogTrigger>
+              <Button className="map-switch-button" aria-label={t.mapLayers}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></svg>
+                {mapMode === "local" ? t.localMap : mapMode === "topo" ? t.onlineTopo : t.onlineGray}
+              </Button>
+              <Popover placement="bottom start"><Dialog className="details map-choices" aria-label={t.mapLayers}>
+                <p>{t.mapNetworkDisclosure}</p>
+                <Button aria-pressed={mapMode === "topo"} isDisabled={!online} onPress={() => chooseMap("topo")}>{t.onlineTopo}</Button>
+                <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online} onPress={() => chooseMap("topograatone")}>{t.onlineGray}</Button>
+                <Button aria-pressed={mapMode === "local"} onPress={() => chooseMap("local")}>{t.localMap}</Button>
+                <p>{t.localMapDetails}</p>
+              </Dialog></Popover>
+            </DialogTrigger>
+            {mapMode === "local" && outsideLocal && <p className="map-coverage-warning">{t.localOutside}</p>}
+            {onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
+          </div>
+        )}
         {workspaceState !== "ready" && <section className="list" aria-label={t.statusDetails}>
           {workspaceState === "loading" ? <p role="status">{t.workspaceLoading}</p> : <>
             <p role="alert">{t.workspaceReadFailed}</p>
@@ -413,7 +452,7 @@ export function App() {
             <Button aria-label={t.close} onPress={() => setToast(null)}>×</Button></div>)}
       </main>
       <footer className="map-attribution" aria-label={t.mapAttribution}>
-        {t.mapAttribution}: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>
+        {t.mapAttribution}: {mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a></> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}
       </footer>
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div>

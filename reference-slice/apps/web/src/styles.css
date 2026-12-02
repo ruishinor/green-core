@@ -81,3 +81,9 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .task-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: stretch; }
 .quick-status { min-height: 44px; max-width: 116px; min-width: 0; font: inherit; font-size: 14px; color: var(--fg); background: var(--bg); border: 1px solid #6e7781; border-radius: 10px; padding: 4px; }
 .quick-status:focus-visible { outline: 3px solid #0969da; outline-offset: 2px; }
+
+.map-switch { position: absolute; top: 8px; left: 8px; z-index: 2; max-width: min(240px, calc(100% - 64px)); }
+.map-switch-button { display: flex; align-items: center; gap: 6px; padding: 0 8px; }
+.map-choices { display: grid; gap: 6px; }
+.map-choices button[aria-pressed="true"] { border: 2px solid var(--accent); }
+.map-coverage-warning { margin: 4px 0; padding: 6px; background: var(--bg); border: 1px solid #6e7781; border-radius: 8px; font-size: 13px; }

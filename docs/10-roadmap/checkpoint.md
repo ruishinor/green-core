@@ -275,3 +275,27 @@ Hosted workflow execution is a separate check. No ruleset change.
 - Original [46806158990](https://github.com/ruishinor/green-core/actions/runs/46806158990) and later main [46846729260](https://github.com/ruishinor/green-core/actions/runs/46846729260) failed the mobile Chromium A-to-B assertion after reopening a client: B expected, A observed. The earlier harness repeatedly reloaded a potentially A-controlled page. That can keep the old worker's client set nonempty and prevent normal waiting activation. This is a supported test-lifecycle hypothesis, not a proven browser-internal root cause. The merged harness closes each unsuccessful probe, then opens a fresh probe; the A-before-close, B-offline, basemap readiness and retained-task assertions remain. No forced skipWaiting, automatic application reload or production runtime change was introduced for this correction.
 - [46846817324](https://github.com/ruishinor/green-core/actions/runs/46846817324) passed mobile Chromium but failed emulated WebKit at the separate offline basemap readiness assertion. Do not conflate this with A remaining active. The later integrated [46848363143](https://github.com/ruishinor/green-core/actions/runs/46848363143) passed all five jobs, 77 integration tests and 48 browser tests with no skipped worker exercise. Worker transition durations: desktop Chromium 10.5 s, mobile Chromium 11.9 s, mobile WebKit 8.8 s. Chromium snapshots show the unchanged expected 4,623,647-byte map and matching SHA-256 before and after the transition, B active and B offline ready. WebKit's B-before-offline snapshot showed an empty map cache and downloading state, but B-offline showed matching bytes and readiness. This positive run does not establish that the intermittent WebKit cache failure has been eliminated.
 - Actual tested virtual merge `e9f9d7ef7df1c117dfe0cbb301d66652ed7624ae`, combined head `fcf5de1b4dbb8f1cb65668db5733c889a2b8d108` and canonical main `ae4045499211008f27f8210773478e8ff92c6bc0` share tree `1f9dc19944d45e318f15b6cfc734b7f725407375`. Artifact 15588810285 reported SHA-256 `c0efdc9cba30a9e00142f4ab6c1f93c13f3330fd72d3dc4fccd10dda1cacf821`; logs and Git trees inspected, artifact not independently downloaded. Post-merge [46850528847](https://github.com/ruishinor/green-core/actions/runs/46850528847) status at observation: in_progress. PR #56 merged through the combined candidate. The prior Chromium failure is addressed at the test harness boundary with positive exact-tree evidence; no claim of universal repeatability or physical-device qualification. No new runtime change or deployment requested in this focused continuation.
+
+## Immediate core product milestone — 2 December 2026
+
+Owner requires nationwide mapping and P0–P4 execution now. Canonical
+priority and acceptance plan: [product milestones](product-milestones.md).
+- #62 merged c1f0f96666f48c95fd9ff4a9a5e53829b6afdbc2; 46852102104
+  passed all five jobs, 48 browser tests; 46857127518 post-merge passed.
+- #64 merged 0d69f52d4b69e1bef47edcdd2fd763d2bc210279; 46857191025
+  passed all five jobs, 48 browser tests; post-merge 46858842829 passed.
+- #65 integrated #66 and #67 at 1e85beedee07c9fb3feee5e21484e5e951da364c.
+  Tested head 2f6b0304206372870ac66deb5c6813a44c8ec8eb and virtual merge
+  9a9475289d3b389db7bf46810bd51fa50db3cc4f have identical tree
+  07a4eaeaf1639a837aa82528da2de535e5708b53. Run 46858957857 passed all five
+  jobs; post-merge 46869490006 pending at observation.
+- #69 initial typecheck corrected; 46860155676 passed at
+  3dd22bb3e72bcf6f8a613279ebee7315ab098c1c/tree 05f69042fbc769583d99b7d0fca50dd0444fa9d8.
+  Reconciled head 47422fc98f0bcb01b34dee7cd0a67f9a755f0a01 retains exact
+  tree and current main ancestry; 46869622727 pending. Require fresh checks.
+- #68 run 46858752605 failed three geographic workflow exercises at
+  exact accessible name Type on the filter select; 69 browser tests passed.
+  Inspect and correct the label association; keep the filter assertion.
+- Kartverket WMTS documentation and display-use terms reviewed in
+  GC-SRC-005; live service sample retrieval blocked by environment.
+  No copied tiles or new dataset; no production release authorization.

@@ -2,6 +2,11 @@
 export const nb = {
   appName: "Green Core",
   workspacePersonal: "Mitt område",
+  mapLayers: "Velg kartgrunnlag", localMap: "Lokalt kart", onlineTopo: "Norgeskart (nett)", onlineGray: "Gråtonekart (nett)",
+  mapNetworkDisclosure: "Norgeskart hentes fra Kartverket. Kartverket mottar IP-adressen din og kartutsnittet du ser på, ikke objekter eller notater.",
+  localMapDetails: "Lokalt kart: Lillestrøm og omegn, 30.11.2026. Ikke landsdekkende.",
+  localOutside: "Utenfor det lokale kartutsnittet.",
+  onlineMapError: "Noen kartfliser kunne ikke lastes. Bytt kartgrunnlag eller prøv igjen.",
   add: "Legg til",
   area: "Område", line: "Linje", point: "Punkt",
   drawHintArea: "Trykk på kartet for å sette hjørner. Du kan flytte og zoome underveis.",
