@@ -13,7 +13,7 @@ async function tap(page: Page, mobile: boolean, fx: number, fy: number) {
   return start;
 }
 
-test("line and point accept each intended first tap and commit exactly once", async ({ page, isMobile }, info) => {
+test("line counts intended first taps, supports undo and commits exactly once", async ({ page, isMobile }, info) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
@@ -30,22 +30,36 @@ test("line and point accept each intended first tap and commit exactly once", as
   start = await tap(page, isMobile, 0.66, 0.53);
   await expect(toolbar.getByText(/2 punkter/)).toBeVisible({ timeout: 3000 });
   samples.lineSecondTapMs = Date.now() - start;
+  const finish = toolbar.getByRole("button", { name: "Ferdig", exact: true });
+  await expect(finish).toBeEnabled();
+  await toolbar.getByRole("button", { name: "Angre punkt" }).click();
+  await expect(toolbar.getByText(/1 punkt$/)).toBeVisible();
+  await expect(finish).toBeDisabled();
+  await tap(page, isMobile, 0.66, 0.53);
+  await expect(toolbar.getByText(/2 punkter/)).toBeVisible();
   start = Date.now();
-  await toolbar.getByRole("button", { name: "Ferdig", exact: true }).click();
+  await finish.click();
   await expect(editor).toBeVisible({ timeout: 5000 });
   samples.lineFinishMs = Date.now() - start;
   await expect.poll(rows).toHaveLength(1);
   expect((await rows())[0].geometry.type).toBe("LineString");
   expect((await rows())[0].geometry.coordinates).toHaveLength(2);
-  await editor.getByRole("button", { name: "Lukk", exact: true }).click();
+  await info.attach("line-tap-observations", { body: JSON.stringify({ profile: info.project.name, mobile: isMobile, ...samples }, null, 2), contentType: "application/json" });
+});
+
+test("point accepts one ordinary tap and commits exactly once", async ({ page, isMobile }, info) => {
+  await page.goto("/");
+  await page.waitForFunction(() => (window as any).__gc?.ready === true);
+  await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
+  const toolbar = page.getByRole("region", { name: "Tegning" });
+  const editor = page.getByRole("region", { name: "Valgt objekt" });
   await page.getByRole("button", { name: "Legg til", exact: true }).click();
   await page.getByRole("menuitem", { name: "Punkt", exact: true }).click();
   await expect(toolbar).toBeVisible();
-  start = await tap(page, isMobile, 0.48, 0.62);
+  const start = await tap(page, isMobile, 0.48, 0.62);
   await expect(editor).toBeVisible({ timeout: 5000 });
-  samples.pointFirstTapToEditorMs = Date.now() - start;
-  await expect.poll(rows).toHaveLength(2);
-  expect((await rows()).filter((i: any) => i.kind === "point")).toHaveLength(1);
-  expect((await rows()).find((i: any) => i.kind === "point").geometry.type).toBe("Point");
-  await info.attach("first-tap-observations", { body: JSON.stringify({ profile: info.project.name, mobile: isMobile, ...samples }, null, 2), contentType: "application/json" });
+  const rows = () => page.evaluate(async () => (await (window as any).__gc.db.items.toArray()).filter((i: any) => !i.deleted));
+  await expect.poll(rows).toHaveLength(1);
+  expect((await rows())[0]).toMatchObject({ kind: "point", geometry: { type: "Point" } });
+  await info.attach("point-tap-observations", { body: JSON.stringify({ profile: info.project.name, mobile: isMobile, pointFirstTapToEditorMs: Date.now()-start }, null, 2), contentType: "application/json" });
 });

@@ -44,3 +44,14 @@ subsequent read. A failed task creation or deletion leaves the existing view
 available for retry. A failed undo retains its action; a successful undo
 uses the restored row returned by the transaction. Failure to remember a
 style preference is distinct from failure to save the object's style.
+
+Line drawing progress uses the pinned Terra Draw 1.40.0 line geometry snapshot
+(minus its one provisional trailing coordinate; insertion is disabled), not
+the polygon-only committedCoordinateCount property. See the upstream
+[versioned line implementation](https://github.com/JamesLMilner/terra-draw/blob/terra-draw%401.40.0/packages/terra-draw/src/modes/linestring/linestring.mode.ts).
+The original [first-tap regression](https://github.com/ruishinor/green-core/actions/runs/46853639547)
+failed at two line vertices across all three browser profiles. The previous
+fallback remained at one, disabling Finish; repeated taps were not a valid
+workaround. Independently test point capture, and line count, undo, Finish
+and the exact stored coordinates. The owner's physical-device symptom still
+requires device verification; no claim about every missed tap or latency.
