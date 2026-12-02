@@ -63,3 +63,7 @@ server deployment, operational sharing, live external source, real member
 data or new access authorization. The release is a bounded web reference
 slice, not operational acceptance. No further provider write authorized
 by the one-attempt instruction.
+
+## Closed-community pilot governance
+
+See the [privacy and participation draft](closed-community-pilot.md) for the limited account-access contract and unresolved operator decisions. It is not permission to operate a shared service.

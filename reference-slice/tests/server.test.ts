@@ -65,6 +65,46 @@ describe("invite-only access", () => {
     expect(list.length).toBe(1);
     expect(list.map((w: any) => [w.id, w.role])).toEqual([[W, "member"]]);
   });
+  it("returns only the authenticated account and its current memberships, without session secrets", async () => {
+    const path = "/api/account/access";
+    const anonymous = await new Client("account-access-anonymous@example.test").req(path);
+    expect(anonymous.status).toBe(401);
+    expect(anonymous.headers.get("cache-control")).toBe("no-store");
+    const a = await bjorn.req(path);
+    expect(a.status).toBe(200);
+    expect(a.headers.get("cache-control")).toBe("no-store");
+    const own = await a.json();
+    expect(own).toEqual({
+      version: 1, scope: "account-and-current-memberships",
+      account: { id: expect.any(String), email: bjorn.email, name: expect.any(String), emailVerified: false },
+      memberships: [{ workspace_id: W, role: "member" }],
+    });
+    const other = await (await cato.req(path)).json();
+    expect(other.account.email).toBe(cato.email);
+    expect(other.memberships).toEqual([{ workspace_id: W2, role: "member" }]);
+    expect(other.account.id).not.toBe(own.account.id);
+    // An arbitrary requested identity never selects another user's account.
+    expect(await (await bjorn.req(path + "?userId=" + encodeURIComponent(other.account.id))).json()).toEqual(own);
+    const mismatched = await bjorn.req(path, { headers: { "x-gc-account-id": other.account.id } });
+    expect(mismatched.status).toBe(409);
+    expect(mismatched.headers.get("cache-control")).toBe("no-store");
+    expect(await mismatched.json()).toEqual({ error: "account changed" });
+  });
+  it("reflects membership removal and denies replay after sign-out", async () => {
+    const path = "/api/account/access";
+    const ws = (await (await anna.req("/api/workspaces", { method: "POST", json: { name: "Account rights exercise", kind: "exercise" } })).json()).id;
+    const member = new Client("account-access-member@example.test");
+    expect((await anna.req(`/api/workspaces/${ws}/invitations`, { method: "POST", json: { email: member.email, role: "member" } })).status).toBe(201);
+    expect((await member.signUp()).ok).toBe(true);
+    const access = await (await member.req(path)).json();
+    expect(access.memberships).toEqual([{ workspace_id: ws, role: "member" }]);
+    expect((await anna.req(`/api/workspaces/${ws}/members/${encodeURIComponent(access.account.id)}`, { method: "DELETE" })).status).toBe(204);
+    expect((await (await member.req(path)).json()).memberships).toEqual([]);
+    const stale = new Client(member.email);
+    stale.cookie = member.cookie;
+    expect((await member.req("/api/auth/sign-out", { method: "POST", json: {} })).ok).toBe(true);
+    expect((await stale.req(path)).status).toBe(401);
+  });
   it("uses one invitation identity across email casing and applies the last explicit role", async () => {
     const created = await anna.req("/api/workspaces", { method: "POST", json: { name: "Invitation identity exercise", kind: "exercise" } });
     expect(created.status).toBe(201);

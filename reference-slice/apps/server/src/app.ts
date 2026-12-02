@@ -192,6 +192,26 @@ app.get("/api/workspaces/:ws/conflicts", async (c) => {
   });
 });
 
+// Account self-access is a limited reference snapshot, not a complete rights export.
+// Never accept an account ID from the caller or expose auth/session table contents.
+app.get("/api/account/access", async (c) => {
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) return c.json({ error: "unauthenticated" }, 401);
+  const expectedAccount = c.req.header("x-gc-account-id");
+  if (expectedAccount !== undefined && expectedAccount !== session.user.id)
+    return c.json({ error: "account changed" }, 409);
+  const memberships = await asUser(session.user.id, async db => {
+    const r = await db.query("select workspace_id, role from memberships where user_id=$1 order by workspace_id", [session.user.id]);
+    return r.rows;
+  });
+  return c.json({
+    version: 1,
+    scope: "account-and-current-memberships",
+    account: { id: session.user.id, email: session.user.email, name: session.user.name, emailVerified: session.user.emailVerified },
+    memberships,
+  });
+});
+
 app.onError((err, c) => {
   if (err instanceof HTTPException && err.status === 400) return c.json({ error: "invalid" }, 400);
   if (err instanceof z.ZodError) return c.json({ error: "invalid", detail: err.issues.slice(0, 5) }, 400);
