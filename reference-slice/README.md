@@ -63,9 +63,16 @@ selected account's items, outbox, metadata and recovery records. The
 synthetic test exercises separate accounts in the same workspace and
 preservation of another account and the personal database.
 
-This is a storage primitive only, not an authenticated shared-workspace
-UI or an origin security boundary. Before use, bind the ID to the current
-server session and stop sync and close handles in all tabs before erasure.
+Scoped sync sends the account ID with every push and pull; the workspace API
+checks it against the authenticated session before reading or mutating data.
+The integration exercise switches to a different legitimate member of the same
+workspace, checks push/pull refusal, and retries with the original session.
+Legacy unscoped reference clients remain supported for synthetic testing.
+
+This is a storage and request-binding foundation, not an authenticated shared-
+workspace UI or an origin security boundary. Obtain the initial ID from the
+current authenticated server session; stop sync and close handles in all tabs
+before erasure. Binding is not email ownership verification.
 No automatic migration of unscoped shared records, logout deletion,
 server-side erasure, export/backups deletion or physical browser
 qualification is implied. WP-2.7 and GC-Q11 remain open.
