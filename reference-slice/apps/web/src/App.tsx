@@ -7,6 +7,8 @@ import { createItem, commitPersonalDrawing, patchItem, deleteItem, restoreDelete
 import { toGeoJSON } from "./io.ts";
 import { t } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
+import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
+import { useAppearance } from "./appearance.ts";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { KindIcon } from "./KindIcon.tsx";
@@ -20,6 +22,7 @@ const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
 
 
 export function App() {
+  const appearance = useAppearance();
   const mapEl = useRef<HTMLDivElement>(null);
   const core = useRef<MapCore | null>(null);
   const [items, setItems] = useState<LocalItem[]>([]);
@@ -299,8 +302,10 @@ export function App() {
           </Dialog></Popover>
         </DialogTrigger>
         <span className="spacer" />
+        <Button className="ghost appearance-toggle" aria-label={appearance.dark ? t.switchLight : t.switchDark} onPress={() => appearance.choose(appearance.dark ? "light" : "dark")}><ThemeIcon dark={appearance.dark}/></Button>
+        <SettingsPanel appearance={appearance}/>
         <MenuTrigger>
-          <Button className="ghost" aria-label={t.more}>{t.more}</Button>
+          <Button className="ghost more-menu" aria-label={t.more}>{t.more}</Button>
           <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "sources") setSourcesOpen(true); }}>
             <MenuItem id="export" isDisabled={workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
             <MenuItem id="sources">{t.officialSources}</MenuItem>
