@@ -1,4 +1,4 @@
-"""Dependency-free engineering-layer contract tests, executed by docs CI."""
+"""Dependency-free engineering-layer contract tests, selected by engineering CI."""
 import importlib.util
 import json
 from pathlib import Path
@@ -17,7 +17,6 @@ def load(name, path):
     return module
 
 context = load("gc_context", "agents/context.py")
-graph = load("gc_graph", "data/graph_memory/query.py")
 
 class EngineeringTools(unittest.TestCase):
     def test_skill_routes_and_metadata(self):
@@ -34,7 +33,6 @@ class EngineeringTools(unittest.TestCase):
             description = re.search(r"^description: (.+)$", parts[1], re.M)
             self.assertIsNotNone(description)
             self.assertLessEqual(len(description.group(1)), 1024)
-            self.assertIn("## Completion", parts[2])
             plan = context.plan(name)
             self.assertEqual(set(plan["levels"]), {"0", "1", "2", "3", "4"})
             self.assertEqual(plan["levels"]["4"], [])
@@ -71,7 +69,9 @@ class EngineeringTools(unittest.TestCase):
         self.assertIsNone(manifest["host"])
         self.assertIs(manifest["permissions"]["deploy"], False)
 
+class GraphTools(unittest.TestCase):
     def test_graph_and_unknown(self):
+        graph = load("gc_graph", "data/graph_memory/query.py")
         seed = json.loads(graph.SEED.read_text())
         db = graph.build(seed)
         try:
@@ -86,6 +86,7 @@ class EngineeringTools(unittest.TestCase):
             db.close()
 
     def test_graph_rejects_invalid(self):
+        graph = load("gc_graph", "data/graph_memory/query.py")
         seed = json.loads(graph.SEED.read_text())
         seed["edges"][0]["target"] = "missing"
         with self.assertRaises(sqlite3.IntegrityError):

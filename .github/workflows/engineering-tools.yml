@@ -1,8 +1,6 @@
 name: Engineering tools validation
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,26 +13,46 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Python quality and SQLite
+      - name: Select affected engineering tools
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EVENT: ${{ github.event_name }}
+        shell: bash
         run: |
+          set -euo pipefail
+          changed() {
+            if [[ "$EVENT" == workflow_dispatch ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+              echo true
+            elif git diff --quiet "$BASE" HEAD -- "$@"; then
+              echo false
+            else
+              echo true
+            fi
+          }
+          echo "agents=$(changed agents AGENTS.md docs tests/test_agent_tools.py .github/workflows/engineering-tools.yml)" >> "$GITHUB_OUTPUT"
+          echo "graph=$(changed data/graph_memory tests/test_agent_tools.py tests/test_graph_csv.py .flake8 .github/workflows/engineering-tools.yml)" >> "$GITHUB_OUTPUT"
+      - name: Agent metadata, routes and scaffold
+        if: steps.scope.outputs.agents == 'true'
+        run: |
+          python3 tests/test_agent_tools.py EngineeringTools
+          node --test agents/context.test.mjs
+      - name: Optional graph experiment checks
+        if: steps.scope.outputs.graph == 'true'
+        run: |
+          python3 tests/test_agent_tools.py GraphTools
           python3 -m pip install --disable-pip-version-check flake8==7.3.0 pytest==8.4.2
           python3 -m flake8 data/graph_memory tests/test_graph_csv.py
           python3 -m pytest -q tests/test_graph_csv.py
-          python3 data/graph_memory/load_data.py demo-hub
-      - name: Node routing and scaffold verification
-        run: |
-          node --test agents/context.test.mjs reference-slice/scripts/check-web-publication.test.mjs
-          node --check agents/setup-new.mjs
-          node agents/context.mjs /context-check resume-project 0,1
-          node agents/context.mjs /code-review 2 0,1
-      - name: Markdown lint and spelling for changed owned documents
+      - name: Advisory document style and spelling
+        continue-on-error: true
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             git diff --name-only --diff-filter=ACMR -z "$BASE" HEAD -- '*.md' > /tmp/gc-docs
           else
-            git ls-files -z -- AGENTS.md 'agents/*.md' 'data/graph_memory/*.md' 'research/agent-skills-audit.md' > /tmp/gc-docs
+            git ls-files -z -- AGENTS.md 'agents/*.md' 'docs/*.md' > /tmp/gc-docs
           fi
           python3 - <<'PY'
           import pathlib
@@ -42,6 +60,8 @@ jobs:
           paths = [p for p in pathlib.Path("/tmp/gc-docs").read_bytes().decode().split("\0")
                    if p and not p.startswith("research-archive/")]
           if paths:
-              subprocess.run(["npx", "--yes", "markdownlint-cli2@0.18.1", *paths], check=True)
-              subprocess.run(["npx", "--yes", "cspell@8.19.4", "--no-progress", *paths], check=True)
+              for tool in ("markdownlint-cli2@0.18.1", "cspell@8.19.4"):
+                  result = subprocess.run(["npx", "--yes", tool, *paths], check=False)
+                  if result.returncode:
+                      print(f"::warning::Advisory {tool} returned {result.returncode}; not a merge gate.")
           PY

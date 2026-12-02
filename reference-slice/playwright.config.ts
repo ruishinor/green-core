@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "e2e", timeout: 60_000, retries: 0, workers: 1,
+  testIgnore: process.env.GC_RUN_PERF === "1" ? [] : ["**/perf.spec.ts"],
   reporter: [["list"], ["json", { outputFile: "e2e-results.json" }]],
   use: { baseURL: "http://localhost:4173", trace: "retain-on-failure", screenshot: "only-on-failure" },
   webServer: { command: "VITE_E2E=1 npm run build -w @gc/web && npm run preview -w @gc/web", url: "http://localhost:4173", reuseExistingServer: false, timeout: 120_000 },

@@ -15,7 +15,7 @@
 
 ## Local route
 
-Run from a checkout with Python 3.10 or later and Node.js.
+Optional helper only: read the relevant files directly if possible. To use the local router, run from a checkout with Python 3.10 or later and Node.js.
 
 ```bash
 node agents/context.mjs /resume-project 0
