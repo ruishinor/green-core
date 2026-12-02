@@ -79,6 +79,11 @@ app.post("/api/workspaces/:ws/push", async (c) => {
     // One transaction per op: a failure or disconnect mid-batch keeps earlier ops and the
     // client simply retries the whole batch (duplicates are answered from the op log).
     const r = await asUser(u.id, async (db) => {
+      // Reject non-members before taking the lock, then re-read authority after
+      // waiting for any preceding writer. A cached duplicate must not bypass
+      // a downgrade committed while this request was queued.
+      if (!(await roleOf(db, ws))) return null;
+      await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
       const role = await roleOf(db, ws);
       if (!role) return null;
       return applyOp(db, ws, u.id, role, op);
