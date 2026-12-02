@@ -1,4 +1,7 @@
 import {test,expect} from "@playwright/test";
+// Provider fixtures must run in a fresh context without an active service worker.
+// The real offline worker lifecycle is tested in the independent benchmark/worker suites.
+test.use({ serviceWorkers: "block" });
 test("explicit location search distinguishes names, focuses map and handles provider failure",async({page,context})=>{
   const requests:URL[]=[];let failAddress=true;
   const headers={"Access-Control-Allow-Origin":"*"};
@@ -17,6 +20,8 @@ test("explicit location search distinguishes names, focuses map and handles prov
   // exercise intentionally refuses external tile requests after navigation.
   await context.route("https://cache.kartverket.no/**",route=>route.abort());
   await page.goto("/");
+  expect(await page.evaluate(async () => !("serviceWorker" in navigator) ||
+    (!navigator.serviceWorker.controller && (await navigator.serviceWorker.getRegistrations()).length === 0))).toBe(true);
   await page.waitForFunction(()=>(window as any).__gc?.ready===true);
   const open=page.getByRole("button",{name:"Søk sted eller adresse"});
   const dialog=page.getByRole("dialog",{name:"Søk sted eller adresse"});
