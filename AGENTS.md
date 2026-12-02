@@ -28,3 +28,10 @@
 - For significant ambiguity, resolve what can be resolved from existing evidence before asking the owner. Use the clarification skill only for unresolved material choices. No automatic scaffold or dependency installation.
 - Complete the selected workflow with a revision-bound evidence record: actual checks and outcomes, missing checks, scope/risks, PR disposition and next action. Reconcile after a merge; a green badge alone is not release evidence. Never infer a merge from a request or a research report.
 - Keep AI assistance in development by default. The synthetic graph is a research experiment, not an operational resource inventory, and cannot override canonical documents. Do not load secrets or real operational records into agent context. No autonomous runtime, external model transmission or deployment without a separately qualified environment and explicit release policy.
+
+## Context acknowledgement and operational boundaries
+
+- Before any code write, explicitly record that Level 0 and Level 1 were read, the current milestone and the inspected base revision. Resolve stale checkpoint claims against live repository evidence.
+- Use the context router to retrieve only the next needed layer. A declared acknowledgement is not proof of reading; host controls must enforce any stronger access boundary.
+- Do not persist personal, sensitive, secret or real operational material in agent memory, graph stores, prompts, telemetry or logs. Cite domain claims at their point of use and distinguish synthetic examples.
+- If AI-generated operational planning is ever separately authorized, require a human-approved printable fallback chart with scope, date, task, owner role, source, uncertainty and manual continuation instructions. This is not authorization to provide operational AI or real resource data.
