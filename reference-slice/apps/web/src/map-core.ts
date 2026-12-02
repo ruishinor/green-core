@@ -13,6 +13,7 @@ import { layers, namedFlavor } from "@protomaps/basemaps";
 import { TerraDraw, TerraDrawPolygonMode, TerraDrawLineStringMode, TerraDrawPointMode, TerraDrawModeUndoRedo, ValidateNotSelfIntersecting } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { Geometry, Item, Style } from "@gc/domain";
+import type { ShelterReferenceSnapshot } from "./shelter-reference.ts";
 
 export type DrawKind = "area" | "line" | "point" | "task";
 const MODE: Record<DrawKind, string> = { area: "polygon", line: "linestring", point: "point", task: "point" };
@@ -73,6 +74,10 @@ export class MapCore {
 
   private setupLayers() {
     const m = this.map;
+    // Independently controlled reference source, below authored objects. Never selectable as an item.
+    m.addSource("gc-shelter-reference", {type:"geojson", data:{type:"FeatureCollection",features:[]}});
+    m.addLayer({id:"gc-shelter-reference",type:"circle",source:"gc-shelter-reference",layout:{visibility:"none"},paint:{"circle-color":"#65439b","circle-radius":8,"circle-stroke-color":"#ffffff","circle-stroke-width":2}});
+    m.addLayer({id:"gc-shelter-reference-label",type:"symbol",source:"gc-shelter-reference",layout:{visibility:"none","text-field":"S","text-font":["sans-serif"],"text-size":11,"text-allow-overlap":true},paint:{"text-color":"#ffffff"}});
     m.addSource("gc-items", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id" });
     const isPoly = ["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]] as any;
     m.addLayer({ id: "gc-fill", type: "fill", source: "gc-items", filter: isPoly, paint: { "fill-color": ["get", "fill"], "fill-opacity": ["get", "fillOpacity"] } });
@@ -195,6 +200,16 @@ export class MapCore {
   clearGeometryEdit() {
     this.geometryEdit = null;
     (this.map.getSource("gc-geometry-preview") as GeoJSONSource | undefined)?.setData({type: "FeatureCollection", features: []});
+  }
+
+  setShelterReference(snapshot: ShelterReferenceSnapshot | null) {
+    const src = this.map.getSource("gc-shelter-reference") as GeoJSONSource | undefined;
+    if (!src) return;
+    src.setData({type:"FeatureCollection",features:(snapshot?.rows ?? []).map(row => ({
+      type:"Feature",id:row.id,geometry:{type:"Point",coordinates:[row.lon,row.lat]},properties:{places:row.places}
+    }))});
+    for (const id of ["gc-shelter-reference", "gc-shelter-reference-label"])
+      this.map.setLayoutProperty(id,"visibility",snapshot ? "visible" : "none");
   }
 
   setItems(items: Item[]) {

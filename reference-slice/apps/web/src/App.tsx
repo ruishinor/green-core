@@ -22,6 +22,7 @@ import { CoordinateDialog } from "./CoordinateDialog.tsx";
 import { GraphicalGeometryEditor } from "./GraphicalGeometryEditor.tsx";
 import { coordinateText, graphicalGeometrySupported, replacePersonalGeometry } from "./coordinate-geometry.ts";
 import { LocationReadback } from "./LocationReadback.tsx";
+import { qualifiedShelterReference, parseShelterReference, type ShelterReferenceSnapshot } from "./shelter-reference.ts";
 import { StorageStatus } from "./StorageStatus.tsx";
 import { journalDrawing, recoverDrawings, clearDrawing, type PendingDrawing } from "./drawing-journal.ts";
 import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
@@ -51,6 +52,15 @@ export function App() {
   const [outsideCoverage, setOutsideCoverage] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const sourcesDialog = useRef<HTMLDialogElement>(null);
+  const [hiddenKinds, setHiddenKinds] = useState<ItemFields["kind"][]>([]);
+  const [visibilityOpen, setVisibilityOpen] = useState(false);
+  const visibilityDialog = useRef<HTMLDialogElement>(null);
+  const [shelterSnapshot, setShelterSnapshot] = useState<ShelterReferenceSnapshot | null>(qualifiedShelterReference);
+  const [sheltersVisible, setSheltersVisible] = useState(false);
+  const revealKind = (kind: ItemFields["kind"]) => setHiddenKinds(xs => xs.filter(k => k !== kind));
+  useEffect(() => {
+    if (visibilityOpen && visibilityDialog.current && !visibilityDialog.current.open) visibilityDialog.current.showModal();
+  }, [visibilityOpen]);
   const [drawing, setDrawing] = useState<DrawKind | null>(null);
   const [points, setPoints] = useState(0);
   const [invalidDrawing, setInvalidDrawing] = useState(false);
@@ -185,13 +195,18 @@ export function App() {
       button?.setAttribute("title", label);
     }
   }, [language, mapState]);
-  useEffect(() => { if (mapState === "ready") core.current?.setItems(items); }, [items, mapState]);
+  useEffect(() => {
+    if (mapState === "ready") core.current?.setItems(items.filter(i => !hiddenKinds.includes(i.kind)));
+  }, [items, mapState, hiddenKinds]);
+  useEffect(() => {
+    if (mapState === "ready") core.current?.setShelterReference(sheltersVisible ? shelterSnapshot : null);
+  }, [mapState, shelterSnapshot, sheltersVisible]);
   useEffect(() => { if (mapState === "ready") core.current?.setSelected(selectedId); }, [selectedId, items, mapState]);
   useEffect(() => {
     // Test-only workspace readiness is independent of map initialization.
     // Preserve the existing combined-readiness hook for map exercises.
     if (import.meta.env.VITE_E2E === "1" && workspaceState === "ready") {
-      (window as any).__gcWorkspace = { db };
+      (window as any).__gcWorkspace = { db, setSyntheticShelters: (value: unknown) => { setShelterSnapshot(parseShelterReference(value, true)); setSheltersVisible(false); } };
       if (mapState === "ready") (window as any).__gc = { core: core.current, db, ready: true };
     }
   }, [workspaceState, mapState]);
@@ -209,6 +224,7 @@ export function App() {
       setItems(xs => item.deleted ? xs.filter(x => x.id !== item.id) : [...xs.filter(x => x.id !== item.id), item]);
       setPreview(false);
       setSelectedId(item.deleted ? null : item.id);
+      if (!item.deleted) setHiddenKinds(xs => xs.filter(kind => kind !== item.kind));
       try { if (pending.journal) clearDrawing(localStorage, pending); } catch { setDrawingJournalFailed(true); }
       setPendingDrawings(xs => xs.filter(x => x.id !== pending.id));
     } catch {
@@ -237,7 +253,7 @@ export function App() {
     c.on("drawn", queueCompletedDrawing);
   }, [queueCompletedDrawing]);
 
-  const start = (kind: DrawKind) => { setOverlapIds([]); setView("map"); setPreview(false); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
+  const start = (kind: DrawKind) => { revealKind(kind); setOverlapIds([]); setView("map"); setPreview(false); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
   // `id` is explicit so a field flushing on unmount writes to the item it was editing.
   const updateById = async (id: string, patch: ItemPatch) => {
     const next = await patchItem(db, id, ACTOR, patch);
@@ -378,7 +394,7 @@ export function App() {
         <DialogTrigger>
           <Button className={`status-chip ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`} aria-label={t.statusDetails}>
             <span role="status" aria-live="polite" data-basemap={basemap}>
-              {online ? t.savedLocalShort : t.offlineShort}{basemap === "failed" ? ` · ${t.basemapMissingShort}` : ""}{view === "map" && outsideCoverage ? ` · ${t.outsideCoverage}` : ""}{updateWaiting ? ` · ${t.updateWaitingShort}` : ""}
+              {online ? t.savedLocalShort : t.offlineShort}{basemap === "failed" ? ` · ${t.basemapMissingShort}` : ""}{view === "map" && outsideCoverage ? ` · ${t.outsideCoverage}` : ""}{updateWaiting ? ` · ${t.updateWaitingShort}` : ""}{view === "map" && hiddenKinds.length > 0 ? ` · ${t.hiddenMapItems}` : ""}{view === "map" && sheltersVisible && shelterSnapshot ? ` · ${t.sheltersLegend}` : ""}
             </span>
           </Button>
           <Popover placement="bottom start"><Dialog className="details" aria-label={t.statusDetails}>
@@ -396,10 +412,11 @@ export function App() {
         <SettingsPanel appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
         <MenuTrigger>
           <Button className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit}>{t.more}</Button>
-          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "deleted") setDeletedItemsOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true); }}>
+          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "deleted") setDeletedItemsOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true); if (k === "visibility") { setOverlapIds([]); setVisibilityOpen(true); } }}>
             <MenuItem id="export" isDisabled={workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
             <MenuItem id="import" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
             <MenuItem id="sources">{t.officialSources}</MenuItem>
+            <MenuItem id="visibility" isDisabled={view !== "map" || workspaceState !== "ready" || mapState !== "ready" || !!selected || !!drawing || !!pendingDrawing || !!graphicalEdit || taskBusy}>{t.visibleMapItems}</MenuItem>
             <MenuItem id="deleted" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || deleting || taskBusy}>{t.deletedItemsTitle}</MenuItem>
             <MenuItem id="archive" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
           </Menu></Popover>
@@ -561,6 +578,7 @@ export function App() {
             <div className="sheet-body">
             {view !== "map" && mapState === "ready" && selected.geometry && <Button onPress={() => {
               if (!selected.geometry) return;
+              revealKind(selected.kind);
               core.current?.focusGeometry(selected.geometry);
               setView("map"); setPreview(true);
             }}>{t.showOnMap}</Button>}
@@ -600,6 +618,7 @@ export function App() {
               {selected.relatedItemId && !linkedObject && <p>{t.linkUnavailable}</p>}
               {linkedObject?.geometry && mapState === "ready" && <Button onPress={() => {
                 if (!linkedObject.geometry) return;
+                revealKind(linkedObject.kind);
                 core.current?.focusGeometry(linkedObject.geometry);
                 setSelectedId(linkedObject.id); setView("map"); setPreview(true);
               }}>{t.showRelatedObject}</Button>}
@@ -617,7 +636,7 @@ export function App() {
               </RadioGroup>)}
             <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry}/>
             {selected.geometry && graphicalGeometrySupported(selected.geometry) && mapState === "ready" && <Button ref={editMapButton} isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={() => {
-              setOverlapIds([]); setGraphicalEdit({ item: selected, previousView: view }); setPreview(false); setView("map");
+              revealKind(selected.kind); setOverlapIds([]); setGraphicalEdit({ item: selected, previousView: view }); setPreview(false); setView("map");
             }}>{t.editOnMap}</Button>}
             {selected.geometry && (coordinateText(selected.geometry) !== null ? <Button isDisabled={deleting} onPress={() => setCoordinateOpen(selected)}>{t.coordinateEdit}</Button> : <p>{t.coordinateUnsupported}</p>)}
             <details className="item-provenance">
@@ -660,8 +679,23 @@ export function App() {
             <Button aria-label={t.close} onPress={() => setToast(null)}>×</Button></div>)}
       </main>
       <footer className="map-attribution" aria-label={t.mapAttribution}>
-        {t.mapAttribution}: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>
+        {t.mapAttribution}: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
       </footer>
+      {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility" aria-labelledby="map-visibility-title" onClose={() => setVisibilityOpen(false)}>
+        <h2 id="map-visibility-title">{t.visibleMapItems}</h2>
+        <p>{t.visibilityDisclosure}</p>
+        <fieldset className="map-item-visibility" aria-label={t.visibleMapItems}>
+          {(["area", "line", "point", "task", "note", "resource"] as const).map(kind => <label key={kind}><input type="checkbox" checked={!hiddenKinds.includes(kind)} onChange={e => { const visible = e.target.checked; setHiddenKinds(xs => visible ? xs.filter(k => k !== kind) : [...new Set([...xs, kind])]); }}/><KindIcon kind={kind}/>{t.kindName(kind)}</label>)}
+        </fieldset>
+        <fieldset className="map-item-visibility">
+          <legend>{t.referenceLayers}</legend>
+          <label><input type="checkbox" disabled={!shelterSnapshot} checked={sheltersVisible && !!shelterSnapshot} onChange={e => setSheltersVisible(e.target.checked)}/>{t.publicShelters}</label>
+          {shelterSnapshot ? <p>{shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : t.shelterSnapshot(shelterSnapshot.sourceDate, shelterSnapshot.rows.length)}</p> : <p>{t.shelterUnavailable}</p>}
+          <p>{t.shelterMeaning}</p>
+          <a href="https://www.dsb.no/sikkerhverdag/egenberedskap/verdt-a-vite-om-tilfluktsrom/" target="_blank" rel="noopener noreferrer">{t.shelterOfficial}</a>
+        </fieldset>
+        <div className="row-buttons"><Button onPress={() => setHiddenKinds([])}>{t.showAllMapItems}</Button><Button className="primary" onPress={() => visibilityDialog.current?.close()}>{t.close}</Button></div>
+      </dialog>}
       {sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
         onClose={() => setSourcesOpen(false)}>
         <h2 id="official-source-title">{t.officialSources}</h2>
