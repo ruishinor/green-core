@@ -5,6 +5,7 @@ import { t } from "./i18n.ts";
 
 export function ArchiveDialog({ db, onClose, onRestored }: { db: GreenCoreDB; onClose: () => void; onRestored: () => Promise<void> }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const lock = useRef(false);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,6 +28,7 @@ export function ArchiveDialog({ db, onClose, onRestored }: { db: GreenCoreDB; on
         if (!file || file.size > MAX_ARCHIVE_BYTES) throw new Error("invalid file size");
         await restorePersonalArchive(db, await file.text());
         setFile(null);
+        if (fileInput.current) fileInput.current.value = "";
         try { await onRestored(); setMessage(t.archiveRestored); }
         catch { setMessage(t.archiveRestoreRefresh); }
       }
@@ -38,8 +40,8 @@ export function ArchiveDialog({ db, onClose, onRestored }: { db: GreenCoreDB; on
     <h2 id="archive-title">{t.archiveTitle}</h2>
     <p>{t.archiveDisclosure}</p><p>{t.archiveEmptyOnly}</p>
     <button disabled={busy} onClick={() => void run("export")}>{t.archiveExport}</button>
-    <label>{t.archiveFile}<input type="file" accept=".json,application/json" disabled={busy}
-      onChange={e => { setFile(e.currentTarget.files?.[0] ?? null); setMessage(""); }} /></label>
+    <label>{t.archiveFile}<input ref={fileInput} type="file" accept=".json,application/json" disabled={busy}
+      onChange={e => { setFile(e.currentTarget.files?.[0] ?? null); setMessage(""); setError(false); }} /></label>
     <button disabled={busy || !file} onClick={() => void run("restore")}>{t.archiveRestore}</button>
     <p role={error ? "alert" : "status"}>{busy ? t.archiveBusy : message}</p>
     <button disabled={busy} onClick={onClose}>{t.close}</button>

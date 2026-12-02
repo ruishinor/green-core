@@ -176,12 +176,12 @@ baseline, not a permanent claim.
 | WP-3.13 | Verification and accessibility audit | P2/M3 | GC-R07, GC-R31 | Partial | Manual verification assessment #77; shared field permissions, WCAG 2.2 AA target, actual assistive technology and physical-device evidence. |
 | WP-4.1 | Geographic tasks and relationships | P3/M4 | GC-R25 | Partial | Map task creation and quick status #68; stable personal task-to-object link #79 and priority/deadline/acyclic prerequisites #82 merged, with archive compatibility and unresolved-target handling. Integrated offline workflow and shared claim/assignee/review remain open. |
 | WP-4.2 | Volunteer onboarding and check-ins | M4 | GC-R26 | Open | Guest link/QR, own-item permissions, coarse optional presence, expiry and pause; privacy and pilot authorization first. |
-| WP-4.3 | Coordinator board | M4 | — | Open | Read-mostly, offline-capable overview from shared model; no implied official authority. |
-| WP-4.4 | Activity templates | M4 | GC-R27 | Open | Cleanup, search, event and shelter-check seed templates, no duplicated records; test exercise workflow. |
-| WP-4.5 | Handover and acknowledgement | P3/M4 | GC-R28 | Partial | Personal text brief merged; structured what/so what/next, validity, map context, shared acknowledgement and exercise evidence remain. |
-| WP-4.6 | Exercise workspaces | M4 | GC-R29 | Open | Explicit exercise distinction, separate data and retention; no accidental real-world publication. |
-| WP-4.7 | Household preparedness | M4 | GC-R24 | Open | My places, checklist and preparedness friends; personal/private by default. |
-| WP-4.8 | Routes and waypoints | P3/M4 | GC-R02 | Open | Ordered waypoints on line, edit/reorder and portable handover; no routing engine by default. |
+| WP-4.3 | Coordinator board | M4 | — | Candidate | Local scoped task-status overview #114 candidate; shared read-mostly offline-capable board remains open; no implied official authority. |
+| WP-4.4 | Activity templates | M4 | GC-R27 | Candidate | Integrated #104; follow-up #129 adds stable local seed identity across rename, backup and tombstones. Selected task creation and integrated offline exercise regression require current-head validation. |
+| WP-4.5 | Handover and acknowledgement | P3/M4 | GC-R28 | Partial | Personal text brief merged; candidate adds structured printable HTML and schematic geometry, including named route details. Attributed raster map, shared acknowledgement and device/print qualification remain. |
+| WP-4.6 | Exercise workspaces | M4 | GC-R29 | Candidate | Integrated #104 isolates local data and journals; #129 adds exercise-only archive, exclusive browser session and confirmed scoped erasure. Ordinary transfer stays blocked; current CI, real-device and shared exercise acceptance open. |
+| WP-4.7 | Household preparedness | M4 | GC-R24 | Candidate | Integrated #104 starter checklist; #129 links household tasks to existing private point records with archive/recovery semantics. Third-party contact collection and retention require privacy decision; validation open. |
+| WP-4.8 | Routes and waypoints | P3/M4 | GC-R02 | Candidate | Integrated geometry/civilian candidate uses #119/#136 coordinate and graphical editing, ordered waypoints and coordinate-anchored names; personal text, printable HTML, native GeoJSON and versioned backup retain names. XML interchange explicitly loses names. Exact-head CI and device acceptance open. |
 | WP-4.9 | Assignment notifications | M4 | — | Deferred | Opt-in only after pilot feedback, delivery/permission and platform qualification. |
 
 

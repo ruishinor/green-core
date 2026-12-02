@@ -18,12 +18,12 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .react-aria-MenuItem[data-focused] { background: #eef2f5; }
 .drawbar, .sheet, .toast { position: absolute; left: 8px; right: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 2px 12px rgba(0,0,0,.18); padding: 12px; }
 .drawbar { top: 8px; } .drawbar p { margin: 0 0 8px; }
-.sheet { bottom: 8px; max-height: 50%; overflow: hidden; display: flex; flex-direction: column; z-index: 3; padding: 0; }
+.sheet { bottom: 8px; max-height: 50%; overflow: clip; display: flex; flex-direction: column; z-index: 3; padding: 0; }
 .sheet-head { flex: 0 0 auto; background: var(--bg); display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
-.sheet-body { min-height: 0; overflow: auto; display: grid; gap: 10px; padding: 10px 12px 12px; }
+.sheet-body { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; gap: 10px; padding: 10px 12px 12px; }
 .sheet-kind { flex: 1; text-align: center; color: var(--muted); font-size: 14px; }
 .group-label { flex-basis: 100%; }
-@media (min-width: 900px) { .sheet { left: auto; right: 56px; width: 380px; top: 8px; bottom: auto; max-height: calc(100% - 16px); } .drawbar { right: auto; width: 460px; } }
+@media (min-width: 900px) { .sheet { left: auto; right: 64px; width: 380px; top: 8px; bottom: auto; max-height: calc(100% - 16px); } .drawbar { right: auto; width: 460px; } }
 .row-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
 .react-aria-TextField { display: grid; gap: 4px; } .react-aria-Input, .react-aria-TextArea { font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
 .react-aria-RadioGroup { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .react-aria-RadioGroup > .react-aria-Label { width: 100%; }
@@ -91,9 +91,9 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .map-card .sheet-head strong { font-size: 14px; }
 .source-directory a { display: flex; min-height: 44px; align-items: center; color: #174d87; }
 
-/* Appearance is UI-only: never filter the map canvas or authored geometry. */
-:root { color-scheme: light; background: var(--bg); --link:#174d87; --focus:#0969da; --hover:#eef2f5; }
-:root[data-theme="dark"] { color-scheme: dark; --bg:#171e25; --fg:#e6edf3; --muted:#b0bdc8; --line:#667585; --accent:#23734b; --danger:#ffaba2; --link:#9ecbff; --focus:#82bfff; --hover:#344352; }
+/* Appearance changes UI tokens and compatible basemap paint, never authored geometry. */
+:root { color-scheme: light; background: var(--bg); --link:#174d87; --focus:#0969da; --hover:#eef2f5; --control-border:#6e7781; }
+:root[data-theme="dark"] { color-scheme: dark; --bg:#171e25; --fg:#e6edf3; --muted:#b0bdc8; --line:#667585; --accent:#23734b; --danger:#ffaba2; --link:#9ecbff; --focus:#82bfff; --hover:#344352; --control-border:#8898a8; }
 .perspectives, .archive-dialog, .save-dialog, .react-aria-Input, .react-aria-TextArea, .sheet select { background:var(--bg);color:var(--fg); }
 .react-aria-MenuItem[data-focused] { background:var(--hover); }
 .map-attribution a,.source-directory a { color:var(--link); }
@@ -114,6 +114,59 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
  .topbar .more-menu {grid-row:1;grid-column:4;}
  .topbar .status-chip {grid-row:2;grid-column:1/-1;justify-self:start;min-width:0;max-width:100%;}
 }
+
+/* Session-only map visibility: native checkboxes, generous label hit targets. */
+.map-item-visibility { display: grid; gap: 4px; padding: 8px; margin: 0 0 12px; }
+.map-item-visibility label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.map-item-visibility input { width: 20px; height: 20px; }
+
+/* Control boundaries and focus must remain identifiable in both interface themes. */
+button, .react-aria-Button, .react-aria-Input, .react-aria-TextArea, .sheet select,
+.quick-status, .item-filters input, .item-filters select, .settings-panel select,
+.archive-dialog select { border-color: var(--control-border); }
+.primary, .perspectives button[aria-pressed="true"] { border-color: var(--accent); }
+.ghost { border-color: transparent; }
+.status-chip.offline { border-color: #976a31; }
+.status-chip.warn:not(.offline) { border-color: var(--control-border); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible,
+summary:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.react-aria-MenuItem[data-focus-visible] { outline: 2px solid var(--focus); outline-offset: -2px; }
+.archive-dialog select { min-height: 44px; font: inherit; color: var(--fg); background: var(--bg); border-width: 1px; border-style: solid; border-radius: 8px; }
+a { color: var(--link); }
+
+/* UX-12: use the existing native map controls with ordinary touch targets.
+   The desktop editor leaves a separate lane for these controls. */
+.map .maplibregl-ctrl-group button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+.map .maplibregl-ctrl-group button:focus-visible { outline: 3px solid var(--focus, #0969da); outline-offset: -3px; }
+
+/* Keep the staged editor separate from the map and committed object sheet. */
+.geometry-edit { max-height: 48%; overflow: clip; display: flex; flex-direction: column; padding: 0; }
+.geometry-edit-body { min-height: 0; flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; padding: 10px 12px; }
+.geometry-edit-actions { flex: 0 0 auto; padding: 8px 12px; border-top: 1px solid var(--line); }
+.geometry-edit-actions button { flex: 1 1 auto; }
+@media (min-width: 900px) { .geometry-edit { max-height: calc(100% - 16px); } }
+.geometry-edit label { display: block; margin-bottom: 8px; }
+.geometry-edit select { min-height: 44px; min-width: 80px; font: inherit; color: var(--fg); background: var(--bg); }
+.geometry-edit button { min-height: 44px; }
+.geometry-edit button:focus-visible, .geometry-edit select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* A 44px pointer target around each visible vertex; the labelled selector
+   remains the keyboard alternative. Only handles claim touch gestures. */
+.gc-vertex-handle { width: 44px; height: 44px; display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.gc-vertex-handle span { display:block; width: 14px; height: 14px; border: 2px solid #17345a; border-radius: 50%; background: #fff; pointer-events: none; }
+.gc-vertex-handle[data-active="true"] span, .gc-vertex-handle[data-dragging="true"] span { width: 22px; height: 22px; background: #1b6cdb; border-color: #17345a; }
+.gc-vertex-handle[data-active="true"] { z-index: 1; }
+.gc-vertex-handle[data-dragging="true"] { cursor: grabbing; z-index: 2; }
+.gc-vertex-handle[data-enabled="false"] { pointer-events: none; }
+
+/* Persistent distinction for training data; use existing appearance tokens. */
+.exercise-banner { margin: 0; padding: 6px 12px; border-bottom: 2px solid var(--line); background: var(--bg); color: var(--fg); font-weight: 600; font-size: 14px; }
+
+.preview-legend {position:absolute;top:8px;left:8px;max-width:calc(100% - 90px);z-index:1;padding:6px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-size:14px;pointer-events:none;}
+.preparedness-panel fieldset {min-width:0;display:grid;gap:8px;border:1px solid var(--line);}
+.preparedness-panel label {display:grid;gap:4px;}
+.preparedness-panel input,.preparedness-panel select {max-width:100%;min-width:0;min-height:44px;font:inherit;}
+.preparedness-panel li {border-bottom:1px solid var(--line);overflow-wrap:anywhere;padding:8px 0;}
 
 .source-record form { display: grid; gap: 6px; }
 .source-record input, .source-record select, .source-record textarea { min-width: 0; width: 100%; box-sizing: border-box; background: var(--bg); color: var(--fg); font: inherit; }
