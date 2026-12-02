@@ -19,6 +19,7 @@ import { ImportDialog } from "./ImportDialog.tsx";
 import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
 import { useAppearance } from "./appearance.ts";
 import { workspaceMode, workspaceDbName, workspaceModeUrl, journalNamespace } from "./workspace-mode.ts";
+import { ExerciseDataDialog } from "./ExerciseDataDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
@@ -29,6 +30,7 @@ import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
 const MODE = workspaceMode(location.search);
 const EXERCISE = MODE === "exercise";
 const db = new GreenCoreDB(workspaceDbName(MODE));
+export function closeExerciseDatabase() { if (EXERCISE) db.close(); }
 const ACTOR = "local-user"; // replaced by the signed-in user id once accounts exist (WP-08)
 const PERSONAL_WS = PERSONAL_WORKSPACE_ID;
 const JOURNAL_WS = journalNamespace(MODE, PERSONAL_WS);
@@ -65,6 +67,7 @@ export function App() {
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [exerciseDataOpen, setExerciseDataOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
@@ -380,10 +383,14 @@ export function App() {
                 location.assign(workspaceModeUrl(location.href, EXERCISE ? "personal" : "exercise"));
               return;
             }
-            if (EXERCISE) return;
+            if (EXERCISE) {
+              if(k==="exerciseData" && workspaceState==="ready" && !selected && !drawing && !savingDrawing && !taskBusy && !statusBusy.length && !deleting) setExerciseDataOpen(true);
+              return;
+            }
             if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true);
           }}>
             <MenuItem id="workspaceMode" isDisabled={!!selected || !!drawing || !!pendingDrawing || taskBusy || !!statusBusy.length}>{EXERCISE ? t.openPersonalWorkspace : t.openExerciseWorkspace}</MenuItem>
+            {EXERCISE && <MenuItem id="exerciseData" isDisabled={workspaceState!=="ready"||!!selected||!!drawing||savingDrawing||taskBusy||!!statusBusy.length||deleting}>{t.exerciseDataTitle}</MenuItem>}
             <MenuItem id="export" isDisabled={EXERCISE || workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
             <MenuItem id="import" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
             <MenuItem id="sources" isDisabled={EXERCISE}>{t.officialSources}</MenuItem>
@@ -647,6 +654,12 @@ export function App() {
         <a href="https://www.varsom.no/flom-og-jordskred/varsling/" target="_blank" rel="noopener noreferrer">{t.nveSource}</a>
         <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
       </dialog>}
+      {EXERCISE && exerciseDataOpen && <ExerciseDataDialog db={db} onClose={()=>setExerciseDataOpen(false)} onChanged={async (erased)=>{
+        if (erased) { setPendingDrawings([]); setDrawingJournalFailed(false); setToast(null); pendingSettings.current.clear(); }
+        await reload();
+        const style = (await db.meta.get("lastStyle"))?.value as Style | undefined;
+        setLastStyle(style ?? DEFAULT_STYLE);
+      }}/>}
       {!EXERCISE && importOpen && <ImportDialog db={db} onClose={() => setImportOpen(false)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
       {!EXERCISE && archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div>

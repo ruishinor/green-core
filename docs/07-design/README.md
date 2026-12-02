@@ -176,3 +176,27 @@ must not be reused for shared records or different seed meanings. Existing
 translation slots must remain aligned with the registry; additional variants
 require new stable identities. Repeated independent occurrences of one activity
 in a single workspace are not a supported template-instance model.
+
+
+## Explicit exercise retention, recovery and erasure (follow-up candidate)
+
+Ordinary personal transfer and synchronization remain disabled. An explicit
+training-only archive (`green-core/exercise-local@1`) uses the same strict
+committed snapshot validation but is rejected by personal restoration; the
+exercise restore accepts only its own format, empty database and no remaining
+exercise drafts. It includes tombstones and unsent operations, excludes drafts
+and maps, and is unencrypted. It does not prevent deliberate file rewriting.
+An exclusive browser Web Lock is held for the mounted exercise document;
+unsupported or occupied contexts do not mount an editable exercise workspace.
+The lock is released on page hide after unmount and database close; restored
+history documents reload before reuse. Personal mode is unaffected.
+
+Retention is deliberately user-controlled, not automatic expiry. Explicit
+confirmation erases only the named exercise database's known local stores
+and its exact draft namespace. It rejects foreign data and unknown metadata,
+never clears origin-wide browser storage or external backups, and discloses
+partial draft removal when browser storage or database writes fail. Storage
+APIs are not one atomic transaction and this is not forensic secure erasure.
+Existing exercise data recovery, real browser lifecycle, narrow UI and
+integrated offline acceptance still require actual execution. Shared exercise
+retention, pilot policy and physical-device qualification remain separate.
