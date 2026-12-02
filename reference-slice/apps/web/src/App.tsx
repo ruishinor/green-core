@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger } from "react-aria-components";
-import { DEFAULT_STYLE, type Style, type ItemFields } from "@gc/domain";
+import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
-import { createItem, commitPersonalDrawing, patchItem, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
+import { createItem, commitPersonalDrawing, patchItem, movePersonalPoint, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
 import { toBriefText } from "./brief-export.ts";
 import { linkTarget, linkChoices } from "./task-links.ts";
@@ -18,6 +18,8 @@ import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
 import { KindIcon } from "./KindIcon.tsx";
 import { LocationReadback } from "./LocationReadback.tsx";
+import { PointCoordinatesDialog } from "./PointCoordinatesDialog.tsx";
+import type { CoordinatePair } from "./point-coordinates.ts";
 import { journalDrawing, recoverDrawings, clearDrawing, type PendingDrawing } from "./drawing-journal.ts";
 import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
 
@@ -58,6 +60,7 @@ export function App() {
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [coordinateTarget, setCoordinateTarget] = useState<{ kind: "new" } | { kind: "edit"; id: string; point: CoordinatePair } | null>(null);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
   const observedSave = useRef<DraftFieldHandle>(null);
@@ -181,20 +184,21 @@ export function App() {
     }
   }, []);
 
+  const queueCompletedDrawing = useCallback((kind: DrawKind, geometry: Geometry) => {
+    let pending: PendingDrawing = { id: crypto.randomUUID(), kind, geometry, style: lastStyle };
+    try { pending = journalDrawing(localStorage, pending); }
+    catch { setDrawingJournalFailed(true); }
+    setPendingDrawings(xs => [...xs, pending]);
+    setDrawing(null);
+    void saveDrawing(pending);
+  }, [lastStyle, saveDrawing]);
   useEffect(() => {
     const c = core.current; if (!c) return;
     c.on("select", (id) => { setPreview(!!id); setSelectedId(id); });
     c.on("outsideCoverage", setOutsideCoverage);
     c.on("drawingProgress", setPoints);
-    c.on("drawn", (kind, geometry) => {
-      let pending: PendingDrawing = { id: crypto.randomUUID(), kind, geometry, style: lastStyle };
-      try { pending = journalDrawing(localStorage, pending); }
-      catch { setDrawingJournalFailed(true); }
-      setPendingDrawings(xs => [...xs, pending]);
-      setDrawing(null);
-      void saveDrawing(pending);
-    });
-  }, [lastStyle, saveDrawing]);
+    c.on("drawn", queueCompletedDrawing);
+  }, [queueCompletedDrawing]);
 
   const start = (kind: DrawKind) => { setView("map"); setPreview(false); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
   // `id` is explicit so a field flushing on unmount writes to the item it was editing.
@@ -385,6 +389,7 @@ export function App() {
             <div className="row-buttons">
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("note")}><KindIcon kind="note"/>{t.addNote}</Button>
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button>
+              <Button isDisabled={taskBusy || !!selected || !!drawing || !!pendingDrawing} onPress={() => setCoordinateTarget({ kind: "new" })}>{t.pointByCoordinates}</Button>
             </div>
             {items.length === 0 ? <div className="empty-list">
               <p>{t.empty}</p>
@@ -558,6 +563,10 @@ export function App() {
             <DraftField saveRef={noteSave} key={`note-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
               onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
             <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry}/>
+            {selected.geometry?.type === "Point" && selected.geometry.coordinates.length === 2 && <Button isDisabled={deleting} onPress={() => {
+              if (selected.geometry?.type !== "Point") return;
+              setCoordinateTarget({ kind: "edit", id: selected.id, point: [selected.geometry.coordinates[0], selected.geometry.coordinates[1]] });
+            }}>{t.editPointCoordinates}</Button>}
             <details className="item-provenance">
               <summary>{t.provenance}</summary>
               <p>{t.manualAssessment}</p>
@@ -608,6 +617,15 @@ export function App() {
         <a href="https://www.varsom.no/flom-og-jordskred/varsling/" target="_blank" rel="noopener noreferrer">{t.nveSource}</a>
         <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
       </dialog>}
+      {coordinateTarget && <PointCoordinatesDialog initial={coordinateTarget.kind === "edit" ? coordinateTarget.point : undefined}
+        onClose={() => setCoordinateTarget(null)} onCommit={async point => {
+          if (coordinateTarget.kind === "new") {
+            queueCompletedDrawing("point", { type: "Point", coordinates: point });
+          } else {
+            const next = await movePersonalPoint(db, coordinateTarget.id, coordinateTarget.point, point);
+            setItems(xs => xs.map(row => row.id === next.id ? next : row));
+          }
+        }}/>}
       {importOpen && <ImportDialog db={db} onClose={() => setImportOpen(false)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div>

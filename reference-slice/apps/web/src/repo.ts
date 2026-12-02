@@ -3,6 +3,7 @@
 import { type ItemFields, type Op, type Geometry, type Style, newItemFields, PERSONAL_WORKSPACE_ID, ItemFields as ItemFieldsSchema } from "@gc/domain";
 import type { GreenCoreDB, LocalItem, OutboxEntry } from "./local-db.ts";
 import {assertTaskGraph,hasSchedule} from "./task-planning.ts";
+import { validCoordinatePair, type CoordinatePair } from "./point-coordinates.ts";
 
 const iso = () => new Date().toISOString();
 export function uuid(): string { return crypto.randomUUID(); }
@@ -170,6 +171,21 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
     const next: LocalItem = { ...cur, ...fields, updatedAt: now, updatedBy: actor, syncState: "pending" };
     await db.items.put(next);
     return next;
+  });
+}
+
+// Compare the original geometry in the same transaction as the existing patch
+// path. A second tab may have changed or deleted the selected record.
+export async function movePersonalPoint(db: GreenCoreDB, id: string, expected: CoordinatePair, next: CoordinatePair): Promise<LocalItem> {
+  if (!validCoordinatePair(expected) || !validCoordinatePair(next)) throw new Error("Invalid point");
+  return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+    const cur = await db.items.get(id);
+    if (!cur || cur.deleted || cur.workspaceId !== PERSONAL_WORKSPACE_ID ||
+        cur.geometry?.type !== "Point" || cur.geometry.coordinates.length !== 2 ||
+        cur.geometry.coordinates[0] !== expected[0] || cur.geometry.coordinates[1] !== expected[1])
+      throw new Error("Point is unavailable or changed");
+    if (expected[0] === next[0] && expected[1] === next[1]) return cur;
+    return patchItem(db, id, "local-user", { geometry: { type: "Point", coordinates: next } });
   });
 }
 
