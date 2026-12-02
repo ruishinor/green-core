@@ -399,7 +399,7 @@ export function App() {
             {items.length === 0 ? <div className="empty-list">
               <p>{t.empty}</p>
               <div className="row-buttons">
-                {mapState === "ready" && <Button className="primary" onPress={() => setView("map")}>{t.goToMap}</Button>}
+                <Button className="primary" isDisabled={mapState !== "ready"} onPress={() => setView("map")}>{t.goToMap}</Button>
                 <Button onPress={() => setView("plan")}>{t.goToPlan}</Button>
               </div>
             </div> : (
