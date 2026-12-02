@@ -46,3 +46,9 @@
 - If a check fails, inspect the first failure, exact run and revision; classify product, test oracle, generation, environment, permissions or release binding. Sweep related consumers before retry. After a second avoidable failure in the same family, stop speculative patches and inventory the complete affected source and test family.
 - Preserve user work and existing protections. After an ambiguous write response, inspect the actual remote state before repeating a mutation. Use exact paths, explicit staging and native exit checks where relevant.
 - Use [the qualification register](docs/08-assurance/qualification-register.md) for outstanding acceptance, not as a new mandatory full test suite. A self-review must be labelled as such; do not invent independent reviewers or findings.
+
+## Cross-project learning and release discipline
+
+- Transfer a demonstrated solution to a Green Core problem, not a sibling project's architecture or assumptions. Record the exact source revision, rights, fit, expected gain, alternatives and verification. Use original implementation when copying rights are unclear. Do not treat public repositories or data as unrestricted.
+- Use GitHub checks for routine development. Do not request a preview or production build per commit. Consolidate preview requests around useful review milestones. Production requires a validated significant change, milestone or explicit release approval; ask before routine promotion. Respect any active provider quota hold even when a generic task says to deploy.
+- Follow the [release policy](docs/09-operations/release-policy.md). A deployment request, a ready build, an alias, and a successful live smoke check are separate observations.

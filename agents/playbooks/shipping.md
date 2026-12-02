@@ -13,3 +13,12 @@ Use [candidate preflight](candidate-preflight.md). Distinguish candidate checks,
 ## Verification and handoff
 
 Reviewer challenges assumptions and scope; verifier records actual results. Required evidence: Merge revision, post-merge evidence and explicit release disposition.
+
+## Deployment decision
+
+Follow the [release policy](../../docs/09-operations/release-policy.md).
+Routine pushes and green checks are not deployment requests. When provider
+quota is exhausted, continue GitHub validation and preserve the existing
+production alias. Do not retry merely to test the quota. Check approval,
+exact source revision, artifact scope, production target and rollback
+before a permitted release. Validate the live deployment separately.

@@ -62,3 +62,18 @@ changes and the [qualification register](../docs/08-assurance/qualification-regi
 when following up outstanding acceptance. The
 [lessons-learned transfer](../docs/08-assurance/lessons-learned.md) records
 source provenance and product-specific exclusions.
+
+## Discovery and release entry points
+
+The repository instructions are the starting point, not an installed plugin.
+A compatible coding host may discover AGENTS.md automatically; a GitHub
+connector chat must retrieve it explicitly. The host must have access to
+the current checkout or repository. The skill index selects a route from
+ordinary task language, and the local router returns paths, not their
+contents. Read those files before acting. See
+[host discovery](deployment/discovery.md) for the exact steps and limits.
+
+Use the [release policy](../docs/09-operations/release-policy.md) before
+any provider write. The
+[cross-project transfer assessment](../docs/02-research/cross-project-transfer.md)
+records reusable patterns and deferred candidates.

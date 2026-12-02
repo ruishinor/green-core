@@ -29,3 +29,6 @@ Original research text and selected evidence are preserved under research-archiv
 
 - [Qualification register](08-assurance/qualification-register.md)
 - [Transferable engineering lessons](08-assurance/lessons-learned.md)
+
+- [Cross-project transfer assessment](02-research/cross-project-transfer.md)
+- [Release policy](09-operations/release-policy.md)
