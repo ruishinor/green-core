@@ -9,6 +9,10 @@ import { toBriefText } from "./brief-export.ts";
 import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t } from "./i18n.ts";
+import { PreparednessPanel } from "./PreparednessPanel.tsx";
+import { ExerciseLifecycle } from "./ExerciseLifecycle.tsx";
+import { EXERCISE_LOCK } from "./exercise-lifecycle.ts";
+import { usePreparednessOverlay } from "./use-preparedness-overlay.ts";
 import { RouteWaypoints } from "./RouteWaypoints.tsx";
 import { movePersonalWaypoint, routeText, type Line } from "./route-waypoints.ts";
 import { ActivityTemplates } from "./ActivityTemplates.tsx";
@@ -36,6 +40,25 @@ const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
 
 
 export function App() {
+  const [gate,setGate]=useState<"loading"|"ready"|"blocked">(!EXERCISE||!navigator.locks?"ready":"loading");
+  useEffect(()=>{
+    if(!EXERCISE||!navigator.locks)return;
+    let active=true,release:()=>void=()=>{};
+    const held=new Promise<void>(resolve=>{release=resolve;});
+    void navigator.locks.request(EXERCISE_LOCK,{mode:"shared",ifAvailable:true},async lock=>{
+      if(!active)return;
+      if(!lock){setGate("blocked");return;}
+      setGate("ready");await held;
+    }).catch(()=>{if(active)setGate("blocked");});
+    const restored=(e:PageTransitionEvent)=>{if(e.persisted)location.reload();};
+    window.addEventListener("pageshow",restored);
+    return()=>{active=false;release();window.removeEventListener("pageshow",restored);};
+  },[]);
+  if(gate!=="ready")return <main className="details"><p role={gate==="blocked"?"alert":"status"}>{gate==="blocked"?t.exerciseBusy:t.workspaceLoading}</p>{gate==="blocked"&&<button onClick={()=>location.reload()}>{t.retry}</button>}</main>;
+  return <WorkspaceApp/>;
+}
+
+function WorkspaceApp() {
   const appearance = useAppearance();
   const mapEl = useRef<HTMLDivElement>(null);
   const core = useRef<MapCore | null>(null);
@@ -63,6 +86,9 @@ export function App() {
   const [basemap, setBasemap] = useState<BasemapState>("checking");
   const [workspaceState, setWorkspaceState] = useState<"loading" | "ready" | "failed">("loading");
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
+  const [showPlaces,setShowPlaces]=useState(false);
+  const [showExercise,setShowExercise]=useState(false);
+  const overlayFailed=usePreparednessOverlay(core.current,mapState==="ready",MODE,showPlaces,showExercise);
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -380,10 +406,14 @@ export function App() {
                 location.assign(workspaceModeUrl(location.href, EXERCISE ? "personal" : "exercise"));
               return;
             }
+            if(k==="preparednessPlaces"){setShowPlaces(v=>!v);return;}
+            if(k==="exercisePreview"&&!EXERCISE){setShowExercise(v=>!v);return;}
             if (EXERCISE) return;
             if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true);
           }}>
             <MenuItem id="workspaceMode" isDisabled={!!selected || !!drawing || !!pendingDrawing || taskBusy || !!statusBusy.length}>{EXERCISE ? t.openPersonalWorkspace : t.openExerciseWorkspace}</MenuItem>
+            <MenuItem id="preparednessPlaces" isDisabled={mapState!=="ready"}>{showPlaces?t.hidePreparednessPlaces:t.showPreparednessPlaces}</MenuItem>
+            {!EXERCISE&&<MenuItem id="exercisePreview" isDisabled={mapState!=="ready"}>{showExercise?t.hideExercisePreview:t.showExercisePreview}</MenuItem>}
             <MenuItem id="export" isDisabled={EXERCISE || workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
             <MenuItem id="import" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
             <MenuItem id="sources" isDisabled={EXERCISE}>{t.officialSources}</MenuItem>
@@ -398,6 +428,9 @@ export function App() {
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
         <div ref={mapEl} className="map" aria-label="Kart" role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready"} />
+        {view==="map"&&mapState==="ready"&&(showPlaces||showExercise)&&<div className="preview-legend" role="status">
+          {overlayFailed?t.preparednessOverlayFailed:<>{showPlaces&&(EXERCISE?t.exercisePreviewLegend:t.preparednessLegend)}{showPlaces&&showExercise?" · ":""}{showExercise&&t.exercisePreviewLegend}</>}
+        </div>}
         {workspaceState !== "ready" && <section className="list" aria-label={t.statusDetails}>
           {workspaceState === "loading" ? <p role="status">{t.workspaceLoading}</p> : <>
             <p role="alert">{t.workspaceReadFailed}</p>
@@ -443,6 +476,8 @@ export function App() {
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
           <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
+          <PreparednessPanel mode={MODE}/>
+          {!EXERCISE&&<ExerciseLifecycle/>}
           <Button isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
           <ActivityTemplates disabled={taskBusy||!!selected} onApply={addTemplate}/>
           {tasks.length > 0 && <div className="item-filters"><label>{t.filterStatus}<select aria-label={t.filterStatus} value={planStatusFilter} onChange={e => setPlanStatusFilter(e.target.value as typeof planStatusFilter)}>
