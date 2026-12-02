@@ -1,4 +1,5 @@
 import { isExerciseDatabase } from "./workspace-mode.ts";
+import { isTemplateSeedId } from "./template-identities.ts";
 // Write path: every user change = (1) update local item, (2) append an op to the outbox,
 // in ONE IndexedDB transaction. The UI never waits for the network.
 import { type ItemFields, type Op, type Geometry, type Style, newItemFields, PERSONAL_WORKSPACE_ID, ItemFields as ItemFieldsSchema } from "@gc/domain";
@@ -47,6 +48,16 @@ async function queueTime(db: GreenCoreDB, workspaceId: string, now: string): Pro
 
 export async function createItem(db: GreenCoreDB, workspaceId: string, actor: string, kind: ItemFields["kind"], geometry: Geometry | null, style?: Style): Promise<LocalItem> {
   return writeNewItem(db, workspaceId, actor, kind, geometry, style);
+}
+
+// Only the local template registry can allocate reserved seed identities.
+export async function createPersonalTemplateTask(db: GreenCoreDB, id: string, title: string, style?: Style): Promise<LocalItem> {
+  if (!isTemplateSeedId(id)) throw new Error("Unknown template seed");
+  return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+    if (await db.items.get(id)) throw new Error("Template seed already exists");
+    const item = await writeNewItem(db, PERSONAL_WORKSPACE_ID, "local-user", "task", null, style, id);
+    return patchItem(db, item.id, "local-user", { title });
+  });
 }
 
 export const MAX_IMPORT_ITEMS = 500;
@@ -112,6 +123,7 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
   return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
     const cur = await db.items.get(id);
     if (!cur) throw new Error(`unknown item ${id}`);
+    if (cur.workspaceId === PERSONAL_WORKSPACE_ID && isTemplateSeedId(id) && patch.kind && patch.kind !== "task") throw new Error("Template task cannot change kind");
     if (Object.hasOwn(patch, "relatedItemId")) {
       if (cur.deleted || cur.workspaceId !== PERSONAL_WORKSPACE_ID || (patch.kind ?? cur.kind) !== "task")
         throw new Error("Task links require a live personal task");

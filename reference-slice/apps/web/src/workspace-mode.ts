@@ -1,5 +1,6 @@
 export type WorkspaceMode = "personal" | "exercise";
 export const EXERCISE_DATABASE_NAME = "green-core-exercise-v1";
+export const EXERCISE_SESSION_LOCK = "green-core:exercise-session-v1";
 export function workspaceMode(search: string): WorkspaceMode {
   // The explicit training flag cannot be overridden by a duplicate parameter.
   return new URLSearchParams(search).getAll("gc-workspace").includes("exercise") ? "exercise" : "personal";

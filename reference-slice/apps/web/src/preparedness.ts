@@ -14,7 +14,8 @@ export const preparednessDbName=(mode:WorkspaceMode)=>"green-core-preparedness-"
 // Local-only, separate from map item storage, outbox, shared sync and ordinary archive.
 export class PreparednessDB extends Dexie {
  records!:EntityTable<PreparednessRecord,"id">;
- constructor(mode:WorkspaceMode){super(preparednessDbName(mode));this.version(1).stores({records:"id, kind"});}
+ preferences!:EntityTable<{key:string;value:unknown},"key">;
+ constructor(mode:WorkspaceMode){super(preparednessDbName(mode));this.version(1).stores({records:"id, kind"});this.version(2).stores({preferences:"key"});}
 }
 export async function savePreparedness(db:PreparednessDB,input:PreparednessInput,expected?:PreparednessRecord){
  const row=PreparednessRecord.parse({...input,id:expected?.id??crypto.randomUUID(),updatedAt:new Date().toISOString()});

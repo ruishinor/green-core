@@ -162,10 +162,61 @@ The consolidated waypoint editor retains a standalone committed route text expor
 
 Cross-feature acceptance must verify that a personal task filter does not change aggregate status counts and that exercise-mode template and route operations remain in the exercise database, with route transfer unavailable. Coordinate insertion/removal/correction should use the common coordinate-edit workflow from WP-1.4/WP-1.8 rather than another editor. Named stops require a separately defined identity and portable representation. No notification permission request or delivery is justified before the pilot feedback trigger.
 
-## Local preparedness and exercise lifecycle (WP-4.6 / WP-4.7 candidate)
 
-The new local preparedness panel has separate per-mode IndexedDB storage for a short place label and WGS84 point or a short trusted-contact label and optional agreed contact method. Create, compare-and-edit, and confirmed delete are bounded to 200 records. It is not a member registry, identity verification, presence, a notification system or an account feature. Exercise records must be invented. Personal contacts are not rendered, exported, synced, or included in ordinary workspace backup; this limitation must remain visible. Do not introduce medical or other sensitive records. Private storage is browser-local, not an encryption or access-control guarantee.
+## Language-independent personal template identity (follow-up candidate)
 
-The map offers two independent, default-off, read-only overlays: local preparedness places, and explicit exercise preview in personal mode. Exercise geometry and exercise preparedness places are read from their isolated stores and rendered as distinctly styled features with a persistent legend. Only geometry and category enter the map source; no labels, contact methods, source IDs or notes. No insertion into the active item list, selection/editing, export or outbox. Items without geography are not mapped. Reopening the application resets visibility to off. Reconcile with general map visibility and style-reload candidates before acceptance.
+The template registry reserves a UUIDv5 per immutable semantic seed, separate
+from its translated title. Existing local task/item IDs carry the seed identity
+through rename, archive restore and deletion without an additional schema or
+archive migration. Deleted seeds are skipped, not resurrected automatically;
+ordinary same-title tasks are still skipped without claiming them as template
+seeds. GeoJSON import retains its fresh-ID semantics and is not a backup.
+Each workspace is local-only and separately stored; these reserved identities
+must not be reused for shared records or different seed meanings. Existing
+translation slots must remain aligned with the registry; additional variants
+require new stable identities. Repeated independent occurrences of one activity
+in a single workspace are not a supported template-instance model.
 
-Retention is an optional UTC review date; reaching it does not delete data. Explicit erasure is initiated in personal Plan, with confirmation and exclusive Web Lock; current exercise clients acquire a shared lock before mounting. Unsupported lock APIs disable erasure. The operation removes exact exercise draft keys, committed items/outbox/meta/recovery in one exercise DB transaction, then the separate preparedness store. It verifies emptiness and reports failure (possibly partial) rather than claiming atomicity across stores. A retry is explicit. Personal stores and shared caches remain untouched. Old clients not using the lock, browser crash, back-forward cache, concurrent tabs and real-device acceptance require qualification; this is not secure physical wiping or deletion of external copies. No automatic expiry, no real shared assignments. Existing ordinary tasks/checklists remain editable/deletable in exercise mode. Custom template definitions, synthetic assignment rehearsal, language-independent seed identity (#129), and qualified shared assignment access remain distinct work.
+
+## Explicit exercise retention, recovery and erasure (follow-up candidate)
+
+Ordinary personal transfer and synchronization remain disabled. An explicit
+training-only archive (`green-core/exercise-local@1`) uses the same strict
+committed snapshot validation but is rejected by personal restoration; the
+exercise restore accepts only its own format, empty database and no remaining
+exercise drafts. It includes tombstones and unsent operations, excludes drafts
+and maps, and is unencrypted. It does not prevent deliberate file rewriting.
+An exclusive browser Web Lock is held for the mounted exercise document;
+unsupported or occupied contexts do not mount an editable exercise workspace.
+The lock is released on page hide after unmount and database close; restored
+history documents reload before reuse. Personal mode is unaffected.
+
+Retention is deliberately user-controlled, not automatic expiry. Explicit
+confirmation erases only the named exercise database's known local stores
+and its exact draft namespace. It rejects foreign data and unknown metadata,
+never clears origin-wide browser storage or external backups, and discloses
+partial draft removal when browser storage or database writes fail. Storage
+APIs are not one atomic transaction and this is not forensic secure erasure.
+Existing exercise data recovery, real browser lifecycle, narrow UI and
+integrated offline acceptance still require actual execution. Shared exercise
+retention, pilot policy and physical-device qualification remain separate.
+
+
+## Personal preparedness places (follow-up candidate)
+
+Plan derives a private household-place view from explicitly seeded household
+tasks and existing personal point records. A selected point is a stable
+task-to-object link, not a copied address or location. Missing/deleted/nonpoint
+targets are shown as unavailable; a user may deliberately replace or clear
+the association. The write rechecks the expected link, task and point within
+the same transaction; the existing task editor, archive and GeoJSON-loss
+contracts remain applicable. Normal personal exports may contain these
+records, so the interface discloses this. The household panel is excluded from
+exercise mode. No person registry, contact permission, phone/address lookup
+or automated contact is introduced. A dedicated preparedness-friend contact
+workflow requires an agreed privacy and retention policy before collecting
+third-party data. Physical-device and integrated offline acceptance remain.
+
+## Integrated local preparedness and exercise lifecycle candidate
+
+Retain the stable built-in seed identities, household task-to-existing-point links and exercise-specific archive from #129. Distinguish ordinary linked geographic items (which may enter ordinary exports) from optional separately stored preparedness places and contact labels/methods (never ordinary item records, exports or sync). The latter are not identity verification or a member registry. The exercise-only archive explicitly excludes separate preparedness records and the review date. The exercise dialog now uses one exclusive session lease and one scoped erase action, including the preparedness database and review date. No automatic purge; erasure across stores is not atomic, and failures must be reported. The independent map overlays are default-off, read-only geometry, with no record titles or contacts. Exercise data is visibly distinguished. Reconcile style reload and general visibility candidates, confirm browser/device behavior, and do not claim shared authorization.

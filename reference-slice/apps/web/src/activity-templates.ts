@@ -1,12 +1,15 @@
 import { PERSONAL_WORKSPACE_ID, type Style } from "@gc/domain";
 import type { GreenCoreDB, LocalItem } from "./local-db.ts";
-import { createItem, patchItem } from "./repo.ts";
+import { createPersonalTemplateTask } from "./repo.ts";
+import { TEMPLATE_SEED_IDS, type TemplateId } from "./template-identities.ts";
+export type { TemplateId } from "./template-identities.ts";
 import { t } from "./i18n.ts";
 
-export type TemplateId = keyof typeof t.activityTemplates;
 export function templateTasks(id: TemplateId): readonly string[] {
   if (!Object.hasOwn(t.activityTemplates,id)) throw Error("Unknown template");
-  return t.activityTemplates[id].tasks;
+  const tasks = t.activityTemplates[id].tasks;
+  if (tasks.length !== TEMPLATE_SEED_IDS[id].length) throw Error("Template translation does not match seed registry");
+  return tasks;
 }
 
 // Seed only explicitly selected task titles. Existing matching live tasks
@@ -24,11 +27,16 @@ export async function applyActivityTemplate(db:GreenCoreDB,id:TemplateId,indices
     const added:LocalItem[]=[];
     let skipped=0;
     for(const i of indices){
-      const title=tasks[i]!;
+      const title=tasks[i]!, seedId=TEMPLATE_SEED_IDS[id][i]!;
+      const seed=await db.items.get(seedId);
+      if(seed){
+        if(seed.workspaceId!==PERSONAL_WORKSPACE_ID||seed.kind!=="task"||seed.createdBy!=="local-user"||seed.updatedBy!=="local-user"||seed.version!==0||seed.syncState!=="pending") throw Error("Template identity collision");
+        if(!seed.deleted)present.push(seed);
+        skipped++;continue; // A deleted seed is never silently recreated or restored.
+      }
       const key=normalize(title),match=titles.get(key);
       if(match){present.push(match);skipped++;continue;}
-      const item=await createItem(db,PERSONAL_WORKSPACE_ID,"local-user","task",null,style);
-      const row=await patchItem(db,item.id,"local-user",{title});
+      const row=await createPersonalTemplateTask(db,seedId,title,style);
       added.push(row);present.push(row);titles.set(key,row);
     }
     return {added,skipped,present};

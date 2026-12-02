@@ -351,6 +351,46 @@ Reconciled #102/#104 (routes), #105/#107 (templates), #114 (scoped overview and 
 
 Validation readback: integrated head `58bb67b4f2716e159a909b1cabc65113619a0738`, tree `9af2b1a16d0841005510540e1d994d39c380fc06`, zero behind main at comparison. [46886538948](https://github.com/ruishinor/green-core/actions/runs/46886538948) failed twice before the reference-intake job (skipped); scope and engineering jobs expose no steps and logs return BlobNotFound/404. Cause unestablished; not an observed application-test failure. Earlier [46884464222](https://github.com/ruishinor/green-core/actions/runs/46884464222) reference-intake succeeded, but application aggregate and required docs failed. Do not substitute earlier narrower runs for full integrated checks. Local checkout attempt returned DNS resolution failure. New candidate includes cross-feature browser tests for filter-independent counts, exercise route transfer guard and exercise template isolation. WP-1.4/WP-1.8 #119 already proposes explicit coordinate insertion/removal/correction for bounded 2D lines; reconcile that workflow rather than introducing a competing coordinate editor. Named waypoint metadata and shared presence/notifications remain distinct. No deployment.
 
-## Exercise lifecycle and local preparedness candidate — 2 December 2026
 
-Stacked on #104 `ab4cf545ccca8ae16625ff031f273408629a95ea`. #129 separately addresses stable template identity; do not overwrite that branch. Added local-only place/contact CRUD, independent default-off map overlays, explicit review-date retention and guarded scoped erasure. Unit and browser fixtures are synthetic. No actual execution in connector host: `git ls-remote` returned DNS resolution failure. Latest #104 run [46887138812](https://github.com/ruishinor/green-core/actions/runs/46887138812) failed before reference-intake; #129 [46887761210](https://github.com/ruishinor/green-core/actions/runs/46887761210) also failed. Do not bypass required checks. Exercise tab lock, erasure partial failure, overlay isolation and cross-device physical acceptance remain to be verified. Shared assignments, notifications and operational volunteer use require pilot governance. No production or preview requested.
+## P3 / civilian follow-up candidate #129 — 2 December 2026
+
+Parent integration #104 at `ab4cf545ccca8ae16625ff031f273408629a95ea`;
+canonical main last observed `363d67b180a98913c58bcb15ea653bc5fe219341`.
+Parent [46887138812](https://github.com/ruishinor/green-core/actions/runs/46887138812)
+failed before reference application execution; scope/engineering job logs
+returned BlobNotFound (404), with no reported steps. Do not attribute a
+specific provider cause without evidence. Follow-up #129 added stable
+template seed identities (`08f87ad07f95c09849e9de9d2b5690de914bbf21`),
+separate exercise recovery archive/explicit erasure
+(`b429211d7da7198d44525283cbf3ac0f589d88ab`), and personal household
+point associations (`eee72c05db9c69c78d87ad49dfd77e3e1eab33c3`).
+[46887761210](https://github.com/ruishinor/green-core/actions/runs/46887761210),
+[46888534811](https://github.com/ruishinor/green-core/actions/runs/46888534811)
+and [46888889538](https://github.com/ruishinor/green-core/actions/runs/46888889538)
+failed before reference-intake (skipped); no passing application run on
+these exact revisions. Local git checkout independently returned
+DNS resolution failure; Node 22.16.0 does not match the pinned CI runtime.
+No local application run or independent reviewer. Added offline integrated
+exercise regression for route editing, template rename/reapply, aggregate
+counts and personal/exercise separation; separate lifecycle tests cover
+exclusive browser lease, archive boundaries and scoped erasure. Not executed
+on the follow-up candidate at this record.
+
+Decisions: retain #119 coordinate editing and #101 deleted-item recovery
+rather than duplicate them; reconcile #88 printable and #92 interchange
+export surfaces against exercise mode before integrating. Keep template
+identity in existing local item UUIDs, no separate store. Distinct
+exercise-only recovery copy is explicit and unencrypted; ordinary personal
+transfer remains blocked. Exercise retention is user-controlled, no automatic
+expiry; actual browser lifecycle and storage failure acceptance required.
+Shared board/volunteer guest/presence require M2 account, server, role,
+privacy and pilot qualification. Do not collect third-party contact data
+without a governed policy. M2 candidates #98/#106/#111/#115/#120/#125
+are not qualified solely by existence. Assignment notifications deferred.
+Reconcile current main and parent; no merge, release, or production request
+claimed here. Retry hosted validation only when useful new runner evidence
+is available; preserve required checks and all concurrent work.
+
+## Preparedness and lifecycle integration
+
+Reconciled #129 observed head `95a99e25e6efdc7f4743e9e1fe681cb3d7f67ed3` and #131 `b23e29a4a8fa323a0343933391e6cde8ce983e15`: retain one exclusive exercise tab lease, distinct exercise archive and ordinary household task-point links. Separate private place/contact CRUD and optional geometry overlays retained. Retention date stored separately to preserve archive compatibility; exercise erasure includes separate records and retention. Actual #131 run 46889431102 failed before reference-intake (skipped); exact integrated tests not executed locally (DNS). No merge or deployment; preserve both branch ancestors. Custom templates and synthetic assignments remain separate work.

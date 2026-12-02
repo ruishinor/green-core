@@ -1,39 +1,62 @@
 import "fake-indexeddb/auto";
-import {test,expect} from "vitest";
-import {GreenCoreDB} from "../apps/web/src/local-db.ts";
-import {PreparednessDB,savePreparedness} from "../apps/web/src/preparedness.ts";
-import {EXERCISE_DATABASE_NAME,journalNamespace} from "../apps/web/src/workspace-mode.ts";
-import {eraseExerciseStores,retentionDate,retentionDue,RETENTION_KEY} from "../apps/web/src/exercise-lifecycle.ts";
-import {createItem} from "../apps/web/src/repo.ts";
-import {PERSONAL_WORKSPACE_ID as ws} from "@gc/domain";
-test("retention is an explicit review date, not a deletion action",()=>{
- expect(retentionDate(null)).toBeNull();
- expect(retentionDate("2026-12-02")).toBe("2026-12-02");
- expect(()=>retentionDate("2026-02-30")).toThrow();
- expect(()=>retentionDate("2026-1-1")).toThrow();
- expect(retentionDue("2026-12-02",new Date("2026-12-02T00:00:00Z"))).toBe(true);
- expect(retentionDue("2026-12-03",new Date("2026-12-02T23:59:59Z"))).toBe(false);
+import { expect, test } from "vitest";
+import { PERSONAL_WORKSPACE_ID as ws } from "@gc/domain";
+import { GreenCoreDB } from "../apps/web/src/local-db.ts";
+import { createItem, deleteItem, patchItem } from "../apps/web/src/repo.ts";
+import { exportExerciseArchive, restoreExerciseArchive, exportPersonalArchive, restorePersonalArchive, EXERCISE_ARCHIVE_FORMAT } from "../apps/web/src/workspace-archive.ts";
+import { eraseExerciseData } from "../apps/web/src/exercise-data.ts";
+import { journalNamespace, workspaceDbName } from "../apps/web/src/workspace-mode.ts";
+import { writeDraft, scopedDraftKeys } from "../apps/web/src/draft-journal.ts";
+function memoryStorage(){
+ const data=new Map<string,string>();
+ return {get length(){return data.size;},key:(i:number)=>[...data.keys()][i]??null,getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v);},removeItem:(k:string)=>{data.delete(k);}};
+}
+test("exercise-only backup and scoped erase preserve personal records and journal, restore exact exercise data",async()=>{
+ const exercise=new GreenCoreDB(workspaceDbName("exercise")),personal=new GreenCoreDB("personal-lifecycle-"+crypto.randomUUID()),empty=new GreenCoreDB("personal-empty-"+crypto.randomUUID());
+ const store=memoryStorage(),ns=journalNamespace("exercise",ws);
+ try {
+  const own=await createItem(personal,ws,"local-user","task",null);
+  const e=await createItem(exercise,ws,"local-user","task",null);
+  await patchItem(exercise,e.id,"local-user",{title:"Synthetic exercise",priority:"high"});
+  await deleteItem(exercise,e.id,"local-user");
+  const saved=await exercise.items.toArray(),ops=await exercise.outbox.toArray();
+  const personalBackup=await exportPersonalArchive(personal);
+  const backup=await exportExerciseArchive(exercise);
+  expect(JSON.parse(backup).format).toBe(EXERCISE_ARCHIVE_FORMAT);
+  await expect(restorePersonalArchive(empty,backup)).rejects.toThrow();
+  await expect(restoreExerciseArchive(exercise,personalBackup,store)).rejects.toThrow();
+  await expect(restoreExerciseArchive(exercise,backup,store)).rejects.toThrow(/empty/);
+  await expect(exportExerciseArchive(personal)).rejects.toThrow();
+  const personalDraft=writeDraft(store,ws+":item:title","personal","Private");
+  const unrelated=writeDraft(store,ns+"-other:item:title","other","Unrelated");
+  writeDraft(store,ns+":item:title","exercise","Synthetic");
+  store.setItem("gc-draft-v1:"+ns+":malformed","{");
+  await expect(eraseExerciseData(personal,store)).rejects.toThrow();
+  await eraseExerciseData(exercise,store);
+  expect(await exercise.items.count()).toBe(0);expect(await exercise.outbox.count()).toBe(0);
+  expect(await personal.items.get(own.id)).toBeDefined();
+  expect(store.getItem(personalDraft.key)).toBe(personalDraft.raw);
+  expect(store.getItem(unrelated.key)).toBe(unrelated.raw);
+  expect(scopedDraftKeys(store,ns)).toEqual([]);
+  writeDraft(store,ns+":item:title","old","Old exercise");
+  await expect(restoreExerciseArchive(exercise,backup,store)).rejects.toThrow(/drafts/);
+  expect(await exercise.items.count()).toBe(0);
+  await eraseExerciseData(exercise,store);
+  await restoreExerciseArchive(exercise,backup,store);
+  expect(await exercise.items.toArray()).toEqual(saved);
+  expect(await exercise.outbox.toArray()).toEqual(ops);
+ } finally {await exercise.delete();await personal.delete();await empty.delete();}
 });
-test("exercise erase removes scoped stores and malformed drafts without touching personal data",async()=>{
- const db=new GreenCoreDB(EXERCISE_DATABASE_NAME),personal=new GreenCoreDB("personal-fixture-"+crypto.randomUUID()),prep=new PreparednessDB("exercise"),privatePrep=new PreparednessDB("personal");
- await db.delete();await prep.delete();await privatePrep.delete();
- const exerciseKey="gc-draft-v1:"+journalNamespace("exercise",ws)+":fixture",personalKey="gc-draft-v1:"+ws+":fixture";
- const keys=new Map([[exerciseKey,"malformed"],[personalKey,"keep"],["gc-draft-v1:exercise-v1:other:fixture","keep"]]);
- const store={get length(){return keys.size;},key:(i:number)=>Array.from(keys.keys())[i]??null,removeItem:(key:string)=>{keys.delete(key);}};
+test("failed draft erase does not remove committed exercise data; foreign data fails closed",async()=>{
+ const db=new GreenCoreDB(workspaceDbName("exercise")),store=memoryStorage(),ns=journalNamespace("exercise",ws);
  try{
-  await createItem(db,ws,"local-user","task",null);
-  await createItem(personal,ws,"local-user","task",null);
-  await db.meta.put({key:RETENTION_KEY,value:"2026-12-02"});
-  await savePreparedness(prep,{kind:"contact",label:"Exercise only",method:"Fixture"});
-  await savePreparedness(privatePrep,{kind:"contact",label:"Personal only",method:"Fixture"});
-  await expect(eraseExerciseStores(personal,prep,store)).rejects.toThrow();
-  expect(keys.has(exerciseKey)).toBe(true);
-  await expect(eraseExerciseStores(db,privatePrep,store)).rejects.toThrow();
-  expect(await db.items.count()).toBe(1);
-  await eraseExerciseStores(db,prep,store);
-  expect(await db.items.count()).toBe(0);expect(await db.outbox.count()).toBe(0);expect(await db.meta.count()).toBe(0);expect(await prep.records.count()).toBe(0);
-  expect(keys.has(exerciseKey)).toBe(false);expect(keys.get(personalKey)).toBe("keep");
-  expect(await personal.items.count()).toBe(1);expect(await privatePrep.records.count()).toBe(1);
-  await eraseExerciseStores(db,prep,store);
- }finally{await db.delete();await personal.delete();await prep.delete();await privatePrep.delete();}
+  const item=await createItem(db,ws,"local-user","task",null);
+  writeDraft(store,ns+":item:title","a","Synthetic");
+  const denied={...store,get length(){return store.length;},removeItem:()=>{throw Error("denied");}};
+  await expect(eraseExerciseData(db,denied)).rejects.toThrow("denied");
+  expect(await db.items.get(item.id)).toBeDefined();expect(await db.outbox.count()).toBe(1);
+  const foreign=await createItem(db,crypto.randomUUID(),"other","task",null);
+  await expect(eraseExerciseData(db,store)).rejects.toThrow(/scope/);
+  expect(await db.items.get(foreign.id)).toBeDefined();expect(scopedDraftKeys(store,ns)).toHaveLength(1);
+ } finally {await db.delete();}
 });

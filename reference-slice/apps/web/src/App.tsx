@@ -10,19 +10,20 @@ import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t } from "./i18n.ts";
 import { PreparednessPanel } from "./PreparednessPanel.tsx";
-import { ExerciseLifecycle } from "./ExerciseLifecycle.tsx";
-import { EXERCISE_LOCK } from "./exercise-lifecycle.ts";
 import { usePreparednessOverlay } from "./use-preparedness-overlay.ts";
 import { RouteWaypoints } from "./RouteWaypoints.tsx";
 import { movePersonalWaypoint, routeText, type Line } from "./route-waypoints.ts";
 import { ActivityTemplates } from "./ActivityTemplates.tsx";
 import { applyActivityTemplate, type TemplateId } from "./activity-templates.ts";
 import { CoordinationOverview } from "./CoordinationOverview.tsx";
+import { HouseholdPlaces } from "./HouseholdPlaces.tsx";
+import { linkHouseholdPlace } from "./household-places.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
 import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
 import { useAppearance } from "./appearance.ts";
 import { workspaceMode, workspaceDbName, workspaceModeUrl, journalNamespace } from "./workspace-mode.ts";
+import { ExerciseDataDialog } from "./ExerciseDataDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
@@ -33,6 +34,7 @@ import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
 const MODE = workspaceMode(location.search);
 const EXERCISE = MODE === "exercise";
 const db = new GreenCoreDB(workspaceDbName(MODE));
+export function closeExerciseDatabase() { if (EXERCISE) db.close(); }
 const ACTOR = "local-user"; // replaced by the signed-in user id once accounts exist (WP-08)
 const PERSONAL_WS = PERSONAL_WORKSPACE_ID;
 const JOURNAL_WS = journalNamespace(MODE, PERSONAL_WS);
@@ -40,25 +42,6 @@ const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
 
 
 export function App() {
-  const [gate,setGate]=useState<"loading"|"ready"|"blocked">(!EXERCISE||!navigator.locks?"ready":"loading");
-  useEffect(()=>{
-    if(!EXERCISE||!navigator.locks)return;
-    let active=true,release:()=>void=()=>{};
-    const held=new Promise<void>(resolve=>{release=resolve;});
-    void navigator.locks.request(EXERCISE_LOCK,{mode:"shared",ifAvailable:true},async lock=>{
-      if(!active)return;
-      if(!lock){setGate("blocked");return;}
-      setGate("ready");await held;
-    }).catch(()=>{if(active)setGate("blocked");});
-    const restored=(e:PageTransitionEvent)=>{if(e.persisted)location.reload();};
-    window.addEventListener("pageshow",restored);
-    return()=>{active=false;release();window.removeEventListener("pageshow",restored);};
-  },[]);
-  if(gate!=="ready")return <main className="details"><p role={gate==="blocked"?"alert":"status"}>{gate==="blocked"?t.exerciseBusy:t.workspaceLoading}</p>{gate==="blocked"&&<button onClick={()=>location.reload()}>{t.retry}</button>}</main>;
-  return <WorkspaceApp/>;
-}
-
-function WorkspaceApp() {
   const appearance = useAppearance();
   const mapEl = useRef<HTMLDivElement>(null);
   const core = useRef<MapCore | null>(null);
@@ -91,6 +74,7 @@ function WorkspaceApp() {
   const overlayFailed=usePreparednessOverlay(core.current,mapState==="ready",MODE,showPlaces,showExercise);
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [exerciseDataOpen, setExerciseDataOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
@@ -408,10 +392,14 @@ function WorkspaceApp() {
             }
             if(k==="preparednessPlaces"){setShowPlaces(v=>!v);return;}
             if(k==="exercisePreview"&&!EXERCISE){setShowExercise(v=>!v);return;}
-            if (EXERCISE) return;
+            if (EXERCISE) {
+              if(k==="exerciseData" && workspaceState==="ready" && !selected && !drawing && !savingDrawing && !taskBusy && !statusBusy.length && !deleting) setExerciseDataOpen(true);
+              return;
+            }
             if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true);
           }}>
             <MenuItem id="workspaceMode" isDisabled={!!selected || !!drawing || !!pendingDrawing || taskBusy || !!statusBusy.length}>{EXERCISE ? t.openPersonalWorkspace : t.openExerciseWorkspace}</MenuItem>
+            {EXERCISE && <MenuItem id="exerciseData" isDisabled={workspaceState!=="ready"||!!selected||!!drawing||savingDrawing||taskBusy||!!statusBusy.length||deleting}>{t.exerciseDataTitle}</MenuItem>}
             <MenuItem id="preparednessPlaces" isDisabled={mapState!=="ready"}>{showPlaces?t.hidePreparednessPlaces:t.showPreparednessPlaces}</MenuItem>
             {!EXERCISE&&<MenuItem id="exercisePreview" isDisabled={mapState!=="ready"}>{showExercise?t.hideExercisePreview:t.showExercisePreview}</MenuItem>}
             <MenuItem id="export" isDisabled={EXERCISE || workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
@@ -477,9 +465,19 @@ function WorkspaceApp() {
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
           <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
           <PreparednessPanel mode={MODE}/>
-          {!EXERCISE&&<ExerciseLifecycle/>}
           <Button isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
           <ActivityTemplates disabled={taskBusy||!!selected} onApply={addTemplate}/>
+          {!EXERCISE && <HouseholdPlaces items={items} disabled={taskBusy||!!selected} canFocus={mapState==="ready"}
+            onLink={(taskId,expected,targetId)=>updateSetting(taskId,{relatedItemId:targetId},async()=>{
+              const next=await linkHouseholdPlace(db,taskId,expected,targetId);
+              setItems(xs=>xs.map(x=>x.id===next.id?next:x));
+            })}
+            onFocus={item=>{
+              if(!item.geometry)return;
+              core.current?.focusGeometry(item.geometry);
+              setSelectedId(item.id);setView("map");setPreview(true);
+            }}/>}
+
           {tasks.length > 0 && <div className="item-filters"><label>{t.filterStatus}<select aria-label={t.filterStatus} value={planStatusFilter} onChange={e => setPlanStatusFilter(e.target.value as typeof planStatusFilter)}>
             <option value="all">{t.allKinds}</option>
             {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
@@ -682,6 +680,14 @@ function WorkspaceApp() {
         <a href="https://www.varsom.no/flom-og-jordskred/varsling/" target="_blank" rel="noopener noreferrer">{t.nveSource}</a>
         <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
       </dialog>}
+      {EXERCISE && exerciseDataOpen && <ExerciseDataDialog db={db} onClose={()=>setExerciseDataOpen(false)} onChanged={async (erased)=>{
+        if (erased) { setItems([]); setPendingDrawings([]); setDrawingJournalFailed(false); setToast(null); pendingSettings.current.clear(); }
+        try {
+          await reload();
+          const style = (await db.meta.get("lastStyle"))?.value as Style | undefined;
+          setLastStyle(style ?? DEFAULT_STYLE);
+        } catch (error) { setWorkspaceState("failed"); throw error; }
+      }}/>}
       {!EXERCISE && importOpen && <ImportDialog db={db} onClose={() => setImportOpen(false)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
       {!EXERCISE && archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div>

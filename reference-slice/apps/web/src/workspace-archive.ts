@@ -1,4 +1,5 @@
-import { isExerciseDatabase } from "./workspace-mode.ts";
+import { isExerciseDatabase, journalNamespace } from "./workspace-mode.ts";
+import { scopedDraftKeys } from "./draft-journal.ts";
 // Versioned recovery of the current *local-only* personal workspace.
 // Never import shared state, attempted operations, credentials or sync cursors.
 import { Item as ItemSchema, ItemFields, Op as OpSchema, Style as StyleSchema, PERSONAL_WORKSPACE_ID, type Style } from "@gc/domain";
@@ -11,6 +12,7 @@ export const PERSONAL_ARCHIVE_FORMAT = "green-core/personal-local@1";
 export const PERSONAL_LINK_ARCHIVE_FORMAT = "green-core/personal-local@2";
 export const PERSONAL_PLAN_ARCHIVE_FORMAT = "green-core/personal-local@3";
 export const MAX_ARCHIVE_BYTES = 10 * 1024 * 1024;
+export const EXERCISE_ARCHIVE_FORMAT = "green-core/exercise-local@1";
 const MAX_ITEMS = 5000;
 
 type PersonalArchive = {
@@ -114,6 +116,9 @@ function parseArchive(text: string): PersonalArchive {
 /** Read committed rows and pending operations from one consistent database snapshot. */
 export async function exportPersonalArchive(db: GreenCoreDB): Promise<string> {
   if (isExerciseDatabase(db.name)) throw new Error("Exercise archive is not supported");
+  return JSON.stringify(await snapshotLocal(db));
+}
+async function snapshotLocal(db: GreenCoreDB): Promise<PersonalArchive> {
   const snapshot = await db.transaction("r", db.items, db.outbox, db.meta, db.recovery, async () => {
     if (await db.recovery.count()) throw new Error("Shared recovery records are not supported by personal archive");
     if (await db.items.count() > MAX_ITEMS || await db.outbox.count() > 2 * MAX_ITEMS)
@@ -132,9 +137,7 @@ export async function exportPersonalArchive(db: GreenCoreDB): Promise<string> {
       lastStyle: meta.length ? meta[0].value : null,
     };
   });
-  const text = JSON.stringify(snapshot);
-  parseArchive(text);
-  return text;
+  return parseArchive(JSON.stringify(snapshot));
 }
 
 /** Validate first, then restore atomically into a completely empty local database.
@@ -142,7 +145,9 @@ export async function exportPersonalArchive(db: GreenCoreDB): Promise<string> {
  */
 export async function restorePersonalArchive(db: GreenCoreDB, text: string): Promise<void> {
   if (isExerciseDatabase(db.name)) throw new Error("Exercise archive is not supported");
-  const snapshot = parseArchive(text);
+  return restoreLocal(db, parseArchive(text));
+}
+async function restoreLocal(db: GreenCoreDB, snapshot: PersonalArchive): Promise<void> {
   await db.transaction("rw", db.items, db.outbox, db.meta, db.recovery, async () => {
     if (await db.items.count() || await db.outbox.count() || await db.meta.count() || await db.recovery.count())
       throw new Error("Restore requires an empty local database");
@@ -151,4 +156,30 @@ export async function restorePersonalArchive(db: GreenCoreDB, text: string): Pro
     if (snapshot.lastStyle !== null)
       await db.meta.add({ key: "lastStyle", value: snapshot.lastStyle });
   });
+}
+
+
+// Recovery format is intentionally distinct from normal personal archives.
+// This is a safeguard against accidental import, not encryption or protection
+// against a person deliberately rewriting an exported file.
+function parseExerciseArchive(text: string): PersonalArchive {
+  if (text.length > MAX_ARCHIVE_BYTES || new TextEncoder().encode(text).length > MAX_ARCHIVE_BYTES)
+    throw new Error("Archive exceeds size limit");
+  const raw: unknown = JSON.parse(text);
+  if (!record(raw) || raw.format !== EXERCISE_ARCHIVE_FORMAT) throw new Error("Invalid exercise archive");
+  const snapshot = parseArchive(JSON.stringify({ ...raw, format: PERSONAL_PLAN_ARCHIVE_FORMAT }));
+  exact(raw, { ...snapshot, format: EXERCISE_ARCHIVE_FORMAT });
+  return snapshot;
+}
+export async function exportExerciseArchive(db: GreenCoreDB): Promise<string> {
+  if (!isExerciseDatabase(db.name)) throw new Error("Exercise database required");
+  const text = JSON.stringify({ ...await snapshotLocal(db), format: EXERCISE_ARCHIVE_FORMAT });
+  parseExerciseArchive(text);
+  return text;
+}
+export async function restoreExerciseArchive(db: GreenCoreDB, text: string, storage: Parameters<typeof scopedDraftKeys>[0]): Promise<void> {
+  if (!isExerciseDatabase(db.name)) throw new Error("Exercise database required");
+  if (scopedDraftKeys(storage, journalNamespace("exercise", PERSONAL_WORKSPACE_ID)).length)
+    throw new Error("Exercise drafts must be resolved before restore");
+  return restoreLocal(db, parseExerciseArchive(text));
 }
