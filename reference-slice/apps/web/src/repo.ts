@@ -1,10 +1,27 @@
 // Write path: every user change = (1) update local item, (2) append an op to the outbox,
 // in ONE IndexedDB transaction. The UI never waits for the network.
 import { type ItemFields, type Op, type Geometry, type Style, newItemFields, ItemFields as ItemFieldsSchema } from "@gc/domain";
-import type { GreenCoreDB, LocalItem } from "./local-db.ts";
+import type { GreenCoreDB, LocalItem, OutboxEntry } from "./local-db.ts";
 
 const iso = () => new Date().toISOString();
 export function uuid(): string { return crypto.randomUUID(); }
+
+// The outbox timestamp is a durable ordering key, not the observation time.
+// Allocate it inside the same write transaction as the operation, so rapid
+// writes and a clock moving backwards cannot invert pending intentions.
+// Keep clientTime and the item timestamps as the actual wall-clock values.
+function nextQueueTime(pending: OutboxEntry[], now: string): string {
+  let next = Date.parse(now);
+  for (const entry of pending) {
+    const previous = Date.parse(entry.createdAt);
+    if (!Number.isFinite(previous)) throw new Error("Invalid pending operation time");
+    next = Math.max(next, previous + 1);
+  }
+  return new Date(next).toISOString();
+}
+async function queueTime(db: GreenCoreDB, workspaceId: string, now: string): Promise<string> {
+  return nextQueueTime(await db.outbox.where("workspaceId").equals(workspaceId).toArray(), now);
+}
 
 export async function createItem(db: GreenCoreDB, workspaceId: string, actor: string, kind: ItemFields["kind"], geometry: Geometry | null, style?: Style): Promise<LocalItem> {
   const fields = ItemFieldsSchema.parse(newItemFields(kind, geometry, style));
@@ -13,7 +30,7 @@ export async function createItem(db: GreenCoreDB, workspaceId: string, actor: st
   const op: Op = { type: "create", opId: uuid(), itemId: item.id, fields, clientTime: now };
   await db.transaction("rw", db.items, db.outbox, async () => {
     await db.items.add(item);
-    await db.outbox.add({ opId: op.opId, workspaceId, op, createdAt: now, attempts: 0 });
+    await db.outbox.add({ opId: op.opId, workspaceId, op, createdAt: await queueTime(db, workspaceId, now), attempts: 0 });
   });
   return item;
 }
@@ -52,7 +69,7 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
         return merged;
       }
       const op: Op = { type: "patch", opId: uuid(), itemId: id, baseVersion: cur.version, fields, clientTime: now };
-      await db.outbox.add({ opId: op.opId, workspaceId: cur.workspaceId, op, createdAt: now, attempts: 0 });
+      await db.outbox.add({ opId: op.opId, workspaceId: cur.workspaceId, op, createdAt: nextQueueTime(pending, now), attempts: 0 });
     }
     const next: LocalItem = { ...cur, ...fields, updatedAt: now, updatedBy: actor, syncState: "pending" };
     await db.items.put(next);
@@ -68,7 +85,7 @@ export async function deleteItem(db: GreenCoreDB, id: string, actor: string): Pr
     if (!cur || cur.deleted) return;
     const now = iso();
     const op: Op = { type: "delete", opId: uuid(), itemId: id, baseVersion: cur.version, clientTime: now };
-    await db.outbox.add({ opId: op.opId, workspaceId: cur.workspaceId, op, createdAt: now, attempts: 0 });
+    await db.outbox.add({ opId: op.opId, workspaceId: cur.workspaceId, op, createdAt: await queueTime(db, cur.workspaceId, now), attempts: 0 });
     await db.items.put({ ...cur, deleted: true, updatedAt: now, updatedBy: actor, syncState: "pending" });
   });
 }

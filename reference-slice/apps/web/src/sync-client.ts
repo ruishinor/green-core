@@ -32,7 +32,12 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
     // if reading and marking were separate, an edit merged in between would be overwritten by the
     // bulkPut below and silently lost (latent race found in code review, Volume 07 §race-1).
     const batch = await db.transaction("rw", db.outbox, async () => {
-      const b = (await db.outbox.where("workspaceId").equals(workspaceId).sortBy("createdAt")).slice(0, 200)
+      // Older personal archives can contain equal timestamps. At a tie, a
+      // create must precede patches and tombstones. The relative order of
+      // indistinguishable legacy patches cannot be reconstructed.
+      const rank = { create: 0, patch: 1, delete: 2 } as const;
+      const b = (await db.outbox.where("workspaceId").equals(workspaceId).sortBy("createdAt"))
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || rank[a.op.type] - rank[b.op.type]).slice(0, 200)
         .map((e) => ({ ...e, attempts: e.attempts + 1 }));
       await db.outbox.bulkPut(b);
       return b;

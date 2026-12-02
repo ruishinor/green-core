@@ -71,3 +71,31 @@ test("corrupt offline basemap is not reported ready and can be repaired", async 
   await page.getByRole("button", { name: "Prøv igjen" }).click();
   await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready", { timeout: 30_000 });
 });
+
+test("missing current generation retains older map and permits safe repair", async ({ page, context }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready", { timeout: 30_000 });
+  await page.waitForFunction(() => !!navigator.serviceWorker?.controller);
+  const previous = "gc-basemaps-v2-" + "0".repeat(64);
+  await page.evaluate(async previous => {
+    const names = (await caches.keys()).filter(n => n.startsWith("gc-basemaps-v2-"));
+    if (names.length !== 1) throw new Error("expected one current map cache");
+    const current = await caches.open(names[0]);
+    const url = location.origin + "/basemap/lillestrom.pmtiles";
+    const existing = await current.match(url);
+    if (!existing) throw new Error("expected cached map");
+    await (await caches.open(previous)).put(url, existing);
+    await current.delete(url);
+  }, previous);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "failed");
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Plan" })).toBeVisible();
+  expect(await page.evaluate(async previous => !!(await (await caches.open(previous)).match(location.origin + "/basemap/lillestrom.pmtiles")), previous)).toBe(true);
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "Lagringsstatus" }).click();
+  await page.getByRole("button", { name: "Prøv igjen" }).click();
+  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready", { timeout: 30_000 });
+  expect(await page.evaluate(async previous => !!(await (await caches.open(previous)).match(location.origin + "/basemap/lillestrom.pmtiles")), previous)).toBe(true);
+});

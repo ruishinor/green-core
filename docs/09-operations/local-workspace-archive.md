@@ -21,3 +21,10 @@ partial recovery and refreshes the recovery list after applying or discarding
 a draft, including when a newer revision replaced the recovered entry during
 a save. The journal still does not provide atomic cross-tab coordination or
 cross-device restoration.
+
+The pending-operation timestamp is a local ordering key allocated in the
+same write transaction, not the item observation time. Newly queued
+operations remain ordered across clock ties and backwards clock changes.
+Older archives with tied create and delete operations can be read without
+changing their format; the push orders the creation first. Historical ties
+between patches cannot be reconstructed from the stored timestamps alone.
