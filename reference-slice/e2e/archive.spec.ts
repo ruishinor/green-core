@@ -31,10 +31,14 @@ test("personal archive interface restores into fresh browser and refuses overwri
     await input.setInputFiles({ name: "workspace.json", mimeType: "application/json", buffer: data });
     await p.getByRole("button", { name: "Gjenopprett fra valgt fil" }).click();
     await expect(p.getByText("Arbeidsflaten er gjenopprettet.", { exact: true })).toBeVisible();
+    await expect(input).toHaveValue("");
+    await expect(p.getByRole("button", { name: "Gjenopprett fra valgt fil" })).toBeDisabled();
     await expect.poll(() => p.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.id)).toBe(archive.items[0].id);
     await input.setInputFiles({ name: "workspace.json", mimeType: "application/json", buffer: data });
     await p.getByRole("button", { name: "Gjenopprett fra valgt fil" }).click();
     await expect(p.getByRole("alert")).toContainText("Handlingen kunne ikke fullføres");
+    await expect(input).not.toHaveValue("");
+    await expect(p.getByRole("button", { name: "Gjenopprett fra valgt fil" })).toBeEnabled();
     expect(await p.evaluate(() => (window as any).__gc.db.items.count())).toBe(1);
   } finally { await other.close(); }
 });

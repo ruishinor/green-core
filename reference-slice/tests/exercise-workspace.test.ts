@@ -1,0 +1,54 @@
+import "fake-indexeddb/auto";
+import { expect, test, vi } from "vitest";
+import { DEFAULT_STYLE, newItemFields, PERSONAL_WORKSPACE_ID as ws } from "@gc/domain";
+import { GreenCoreDB } from "../apps/web/src/local-db.ts";
+import { createItem, patchItem, importPersonalItems } from "../apps/web/src/repo.ts";
+import { exportPersonalArchive, restorePersonalArchive } from "../apps/web/src/workspace-archive.ts";
+import { syncOnce } from "../apps/web/src/sync-client.ts";
+import { writeDraft, readDrafts } from "../apps/web/src/draft-journal.ts";
+import { journalDrawing, recoverDrawings } from "../apps/web/src/drawing-journal.ts";
+import { workspaceMode, workspaceModeUrl, workspaceDbName, journalNamespace } from "../apps/web/src/workspace-mode.ts";
+test("exercise mode has separate committed records and rejects personal transfer and network sync", async () => {
+  const personal = new GreenCoreDB("exercise-personal-fixture-"+crypto.randomUUID());
+  const exercise = new GreenCoreDB(workspaceDbName("exercise"));
+  try {
+    const a = await createItem(personal,ws,"local-user","task",null);
+    const b = await createItem(exercise,ws,"local-user","task",null);
+    await patchItem(personal,a.id,"local-user",{title:"Personal"});
+    await patchItem(exercise,b.id,"local-user",{title:"Synthetic exercise"});
+    expect(await personal.items.get(b.id)).toBeUndefined();
+    expect(await exercise.items.get(a.id)).toBeUndefined();
+    expect((await personal.items.get(a.id))?.title).toBe("Personal");
+    expect((await exercise.items.get(b.id))?.title).toBe("Synthetic exercise");
+    const archive = await exportPersonalArchive(personal);
+    await expect(exportPersonalArchive(exercise)).rejects.toThrow(/Exercise archive/);
+    await expect(restorePersonalArchive(exercise,archive)).rejects.toThrow(/Exercise archive/);
+    await expect(importPersonalItems(exercise,[newItemFields("task",null)])).rejects.toThrow(/Exercise import/);
+    const fetcher = vi.fn(async () => new Response());
+    const report = await syncOnce(exercise,crypto.randomUUID(),{baseUrl:"https://example.invalid",fetch:fetcher});
+    expect(report.error).toBe("exercise workspace is local only");
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(await exercise.items.count()).toBe(1);
+  } finally { await personal.delete(); await exercise.delete(); }
+});
+test("mode selection and draft namespaces preserve legacy keys and keep training drafts separate", () => {
+  const data=new Map<string,string>();
+  const store={get length(){return data.size;},key:(i:number)=>[...data.keys()][i]??null,getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v);},removeItem:(k:string)=>{data.delete(k);}};
+  const exerciseUrl=workspaceModeUrl("https://example.invalid/?x=1","exercise");
+  expect(workspaceMode(new URL(exerciseUrl).search)).toBe("exercise");
+  expect(workspaceMode("?gc-workspace=personal&gc-workspace=exercise")).toBe("exercise");
+  expect(workspaceMode(new URL(workspaceModeUrl(exerciseUrl,"personal")).search)).toBe("personal");
+  expect(workspaceDbName("personal")).toBe("green-core");
+  expect(journalNamespace("personal",ws)).toBe(ws);
+  const ns=journalNamespace("exercise",ws), scope=ws+":item:title";
+  writeDraft(store,scope,"a","personal");
+  writeDraft(store,journalNamespace("exercise",scope),"a","exercise");
+  expect(readDrafts(store,scope).map(d=>d.value)).toEqual(["personal"]);
+  expect(readDrafts(store,journalNamespace("exercise",scope)).map(d=>d.value)).toEqual(["exercise"]);
+  const first={id:crypto.randomUUID(),kind:"point" as const,geometry:{type:"Point" as const,coordinates:[11,60] as [number,number]},style:DEFAULT_STYLE};
+  const second={...first,id:crypto.randomUUID()};
+  journalDrawing(store,first);
+  journalDrawing(store,second,ns);
+  expect(recoverDrawings(store,()=>{throw Error("unreadable")}).map(d=>d.id)).toEqual([first.id]);
+  expect(recoverDrawings(store,()=>{throw Error("unreadable")},ns).map(d=>d.id)).toEqual([second.id]);
+});

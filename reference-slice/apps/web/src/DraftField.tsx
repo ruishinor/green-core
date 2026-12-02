@@ -3,7 +3,7 @@
 // This covers the mounted field; durable recovery across reload/close is a separate gate.
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { TextField, Label, Input, TextArea, Button } from "react-aria-components";
-import { readDrafts, writeDraft, removeMatchingDraft, type JournalEntry } from "./draft-journal.ts";
+import { readDrafts, writeDraft, removeMatchingDraft, matchesDraftScope, type JournalEntry } from "./draft-journal.ts";
 import { t } from "./i18n.ts";
 
 export type DraftFieldHandle = { flush: () => Promise<boolean> };
@@ -37,7 +37,16 @@ export function DraftField(props: { saveRef?: Ref<DraftFieldHandle>; journalScop
       setUnreadableDrafts(unreadable);
     } catch { setJournalFailed(true); }
   }, [journalScope]);
-  useEffect(() => { refreshRecovery(); }, [refreshRecovery]);
+  useEffect(() => {
+    refreshRecovery();
+    if (!journalScope) return;
+    // Only refresh the recovery choices; never apply another tab's draft automatically.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || matchesDraftScope(event.key, journalScope)) refreshRecovery();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [journalScope, refreshRecovery]);
 
   const journal = (v: string) => {
     if (!journalScope) return;
@@ -105,7 +114,7 @@ export function DraftField(props: { saveRef?: Ref<DraftFieldHandle>; journalScop
 
   return (
     <>
-      <TextField value={draft} aria-label={label} onBlur={() => { if (!manualSave) void flush(); }}
+      <TextField value={draft} onBlur={() => { if (!manualSave) void flush(); }}
         onChange={(v) => { setDraft(v); draftRef.current = v; dirty.current = true; journal(v); clearTimeout(timer.current); if (!manualSave) timer.current = setTimeout(() => { void flush(); }, delayMs); }}>
         <Label>{label}</Label>{multiline ? <TextArea rows={3} /> : <Input ref={inputRef} type={inputType ?? "text"} placeholder={placeholder} step={inputType ? 60 : undefined} />}
         {hint && <p>{hint}</p>}

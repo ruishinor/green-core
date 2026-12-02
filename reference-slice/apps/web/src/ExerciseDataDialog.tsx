@@ -1,0 +1,70 @@
+import { useEffect, useRef, useState } from "react";
+import type { GreenCoreDB } from "./local-db.ts";
+import { exportExerciseArchive, restoreExerciseArchive, MAX_ARCHIVE_BYTES } from "./workspace-archive.ts";
+import { eraseExerciseData } from "./exercise-data.ts";
+import { t } from "./i18n.ts";
+import {PreparednessDB} from "./preparedness.ts";
+import {readExerciseRetention,saveExerciseRetention,retentionDue} from "./exercise-lifecycle.ts";
+
+export function ExerciseDataDialog({ db, onClose, onChanged }: { db: GreenCoreDB; onClose: () => void; onChanged: (erased: boolean) => Promise<void> }) {
+  const dialog = useRef<HTMLDialogElement>(null), lock = useRef(false);
+  const [busy, setBusy] = useState(false), [confirmed, setConfirmed] = useState(false);
+  const [file, setFile] = useState<File | null>(null), [message, setMessage] = useState(""), [failed, setFailed] = useState(false);
+  const [reloadRequired,setReloadRequired]=useState(false);
+  const [date,setDate]=useState(""),[stored,setStored]=useState<string|null>(null),[retentionReady,setRetentionReady]=useState(false);
+  useEffect(() => {
+    dialog.current?.showModal();
+    const prep=new PreparednessDB("exercise");let active=true;
+    void readExerciseRetention(prep).then(value=>{if(active){setStored(value);setDate(value??"");setRetentionReady(true);}}).catch(()=>{if(active){setRetentionReady(true);setFailed(true);setMessage(t.exerciseDataFailed);}}).finally(()=>prep.close());
+    return()=>{active=false;};
+  }, []);
+  async function run(action: "backup" | "restore" | "erase" | "retention") {
+    if (lock.current || reloadRequired || (action === "erase" && !confirmed)) return;
+    lock.current = true; setBusy(true); setFailed(false); setMessage("");
+    try {
+      if(action==="retention"){
+        const prep=new PreparednessDB("exercise");
+        try{setStored(await saveExerciseRetention(prep,date||null));setMessage(t.exerciseRetentionSaved);}
+        finally{prep.close();}
+      } else if (action === "backup") {
+        const text = await exportExerciseArchive(db);
+        const url = URL.createObjectURL(new Blob([text], {type:"application/json"}));
+        const link = document.createElement("a");
+        link.href = url; link.download = "green-core-OVELSE-sikkerhetskopi.json";
+        document.body.append(link);
+        try { link.click(); } finally { link.remove(); setTimeout(()=>URL.revokeObjectURL(url), 30000); }
+        setMessage(t.archiveDownloaded);
+      } else {
+        if (action === "restore") {
+          if (!file || file.size > MAX_ARCHIVE_BYTES) throw new Error("Invalid file size");
+          await restoreExerciseArchive(db, await file.text(), localStorage); setFile(null);
+        } else {
+          await eraseExerciseData(db, localStorage); setConfirmed(false);setStored(null);setDate("");
+        }
+        try { await onChanged(action === "erase"); setMessage(action === "erase" ? t.exerciseErased : t.archiveRestored); }
+        catch { setFailed(true);setReloadRequired(true);setMessage(t.exerciseRefresh); }
+      }
+    } catch {
+      setFailed(true);setMessage(action === "erase" ? t.exerciseEraseFailed : t.exerciseDataFailed);
+      // Cross-store erasure may have partially committed. Never return to a stale editor.
+      if(action==="erase")setReloadRequired(true);
+    }
+    finally { lock.current = false; setBusy(false); }
+  }
+  return <dialog ref={dialog} className="archive-dialog" aria-labelledby="exercise-data-title" onCancel={event=>{event.preventDefault();if(!lock.current&&!reloadRequired)onClose();}}>
+    <h2 id="exercise-data-title">{t.exerciseDataTitle}</h2>
+    <p>{t.exerciseDataDisclosure}</p>
+    <button disabled={busy||reloadRequired} onClick={()=>void run("backup")}>{t.exerciseBackup}</button>
+    <label>{t.exerciseBackupFile}<input type="file" accept=".json,application/json" disabled={busy||reloadRequired} onChange={event=>setFile(event.currentTarget.files?.[0]??null)}/></label>
+    <button disabled={busy||reloadRequired||!file} onClick={()=>void run("restore")}>{t.exerciseRestore}</button>
+    <p>{t.exerciseRetentionDisclosure}</p>
+    {stored&&retentionDue(stored)&&<p role="status">{t.exerciseRetentionDue}</p>}
+    <label>{t.exerciseRetentionDate}<input type="date" value={date} disabled={!retentionReady||busy||reloadRequired} onChange={e=>setDate(e.target.value)}/></label>
+    <button disabled={!retentionReady||busy||reloadRequired} onClick={()=>void run("retention")}>{t.exerciseRetentionSave}</button>
+    <h3>{t.exerciseEraseTitle}</h3><p>{t.exerciseEraseDisclosure}</p>
+    <label><input type="checkbox" checked={confirmed} disabled={busy||reloadRequired} onChange={event=>setConfirmed(event.target.checked)}/>{t.exerciseEraseConfirm}</label>
+    <button className="danger" disabled={busy||reloadRequired||!confirmed} onClick={()=>void run("erase")}>{t.exerciseErase}</button>
+    <p role={failed?"alert":"status"}>{busy?t.archiveBusy:message}</p>
+    {reloadRequired?<button onClick={()=>location.reload()}>{t.exerciseReload}</button>:<button disabled={busy} onClick={onClose}>{t.close}</button>}
+  </dialog>;
+}

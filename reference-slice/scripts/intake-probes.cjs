@@ -29,9 +29,18 @@ const fixtureSchema = {safeParse: data => ({success:true,data})};
 // Stub the new DB subtype only at this dependency-light seam. The real
 // namespace, erasure and server identity checks use the integration suite.
 class ProbeAccountDB {}
-const {syncOnce} = load('apps/web/src/sync-client.ts',null,{'@gc/domain':{PushResponse:fixtureSchema,PullResponse:fixtureSchema},'./account-db.ts':{AccountGreenCoreDB:ProbeAccountDB}});
+// Load the actual workspace-mode guard in the current slice. The original
+// archived negative-control slice predates this module.
+const modeFile = 'apps/web/src/workspace-mode.ts';
+const mode = fs.existsSync(path.join(root,modeFile)) ? load(modeFile,null,{}, {URL,URLSearchParams}) : undefined;
+const {syncOnce} = load('apps/web/src/sync-client.ts',null,{'@gc/domain':{PushResponse:fixtureSchema,PullResponse:fixtureSchema}, './account-db.ts':{AccountGreenCoreDB:ProbeAccountDB}, ...(mode ? {'./workspace-mode.ts':mode} : {})});
 const now = '2026-12-01T10:00:00Z';
 function mockDb() {return {items:table([{id:'i',workspaceId:'w',version:1,note:'initial',syncState:'synced'}],'id'),outbox:table([],'opId'),recovery:table([],'opId'),meta:table([],'key'),transaction:async(...args)=>args.at(-1)()};}
+if (mode) test('exercise database fails closed before any network or credential access',async()=>{
+  const db=mockDb(); db.name=mode.EXERCISE_DATABASE_NAME;
+  const report=await syncOnce(db,'w',{baseUrl:'http://fixture',headers:()=>{throw Error('credentials accessed');},fetch:async()=>{throw Error('network accessed');}});
+  assert.equal(report.error,'exercise workspace is local only');
+});
 const response = x => ({ok:true,json:async()=>x});
 const serverRow = {id:'i',workspaceId:'w',version:2,note:'server winning value',seq:2};
 const pending = {opId:'p',workspaceId:'w',attempts:0,createdAt:'1',op:{opId:'p',itemId:'i',baseVersion:1,type:'patch',fields:{note:'local losing value'}}};
@@ -65,7 +74,7 @@ const cancel={...alert,providerId:'a-cancel',msgType:'Cancel',references:['z-ale
 test('CAP cancellation wins independent of identifier and arrival order',()=>{assert.equal(reconcileNotices([alert,cancel]).size,0);assert.equal(reconcileNotices([cancel,alert]).size,0);assert.equal(reconcileNotices([alert,{...cancel,status:'Test'}]).size,1);});
 test('upcoming, in effect, expired, test and restricted notices differ',()=>{assert.equal(isActive(alert,new Date('2026-12-01')),false);assert.equal(noticePhase(alert,new Date('2026-12-01')),'upcoming');assert.equal(isActive(alert,new Date('2026-12-03T12:00:00Z')),true);assert.equal(isActive(alert,new Date('2026-12-04')),false);assert.equal(isActive({...alert,status:'Test'},new Date('2026-12-03T12:00:00Z')),false);assert.equal(isActive({...alert,scope:'Restricted'},new Date('2026-12-03T12:00:00Z')),false);});
 test('production config fails closed',()=>{assert.throws(()=>load('apps/server/src/config.ts',null,{}, {process:{env:{NODE_ENV:'production'}}}),/not qualified for production/);});
-const {applyOp}=load('apps/server/src/sync.ts',null,{'node:util':require('node:util'),'@gc/domain':{PERSONAL_PLANNING_FIELDS:['relatedItemId','priority','dueAt','prerequisiteTaskIds'],canWrite:role=>role!=='viewer',ItemFields:{partial:()=>({parse:x=>x})},conflictingFields:()=>{throw Error('version guard was skipped');}}});
+const {applyOp}=load('apps/server/src/sync.ts',null,{'node:util':require('node:util'),'@gc/domain':{PERSONAL_PLANNING_FIELDS:['relatedItemId','priority','dueAt','prerequisiteTaskIds','waypointNames'],canWrite:role=>role!=='viewer',ItemFields:{partial:()=>({parse:x=>x})},conflictingFields:()=>{throw Error('version guard was skipped');}}});
 const op={type:'patch',opId:'op',itemId:'item',baseVersion:999,fields:{title:'changed'},clientTime:now};
 test('server rejects base version ahead of authoritative item',async()=>{
   const q=[];const c={query:async(sql,args)=>{q.push(sql); if(sql.includes('from ops'))return {rowCount:0,rows:[]};if(sql.includes('from items'))return {rowCount:1,rows:[{version:2,fields:{},field_versions:{},field_actors:{}}]};if(sql.includes('nextval'))return {rows:[{seq:'3'}]};return {rows:[]};}};

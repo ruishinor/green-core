@@ -50,10 +50,30 @@ export const ItemFields = z.object({
   priority: z.enum(["low", "normal", "high"]).nullable().optional(),
   dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
   prerequisiteTaskIds: z.array(z.uuid()).max(20).refine(ids => new Set(ids).size === ids.length, "duplicate prerequisite").optional(),
+  waypointNames: z.array(z.object({position:Position,name:z.string().min(1).max(80).refine(s=>s===s.trim()&&!/[\u0000-\u001f\u007f]/.test(s),"invalid waypoint name")})).max(100).optional(),
 });
 export type ItemFields = z.infer<typeof ItemFields>;
 export const FIELD_NAMES = Object.keys(ItemFields.shape) as (keyof ItemFields)[];
-export const PERSONAL_PLANNING_FIELDS = ["relatedItemId", "priority", "dueAt", "prerequisiteTaskIds"] as const;
+export const PERSONAL_PLANNING_FIELDS = ["relatedItemId", "priority", "dueAt", "prerequisiteTaskIds", "waypointNames"] as const;
+export type WaypointName = NonNullable<ItemFields["waypointNames"]>[number];
+export const positionKey = (position: readonly number[]) => JSON.stringify(position);
+export function waypointName(fields: Pick<ItemFields,"waypointNames">, position: readonly number[]): string | undefined {
+  return fields.waypointNames?.find(entry=>positionKey(entry.position)===positionKey(position))?.name;
+}
+// Names are annotations of exact unique positions, not array indices. A
+// geometry edit may not silently move or drop an annotation.
+export function assertWaypointNames(fields: Pick<ItemFields,"kind"|"geometry"|"waypointNames">): void {
+  if (fields.waypointNames===undefined) return;
+  if (fields.kind!=="line"||fields.geometry?.type!=="LineString") throw Error("Waypoint names require a line");
+  const counts=new Map<string,number>();
+  for(const position of fields.geometry.coordinates){const key=positionKey(position);counts.set(key,(counts.get(key)??0)+1);}
+  const seen=new Set<string>();
+  for(const entry of fields.waypointNames){
+    const key=positionKey(entry.position);
+    if(counts.get(key)!==1||seen.has(key))throw Error("Waypoint name requires a unique existing position");
+    seen.add(key);
+  }
+}
 
 export const Item = ItemFields.extend({
   id: z.uuid(),

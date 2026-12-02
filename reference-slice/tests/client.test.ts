@@ -64,6 +64,22 @@ describe("import/export round trip", () => {
     expect(back.skipped).toEqual([]);
     expect(back.fields).toEqual(items.map(stripMeta));
   });
+  it("declared Green Core exports reject unknown enum values without reclassifying the item", () => {
+    const exported = toGeoJSON(items, { workspaceName: "T", exportedAt: "2026-12-01T12:00:00Z" });
+    const modified = { ...exported, features: exported.features.map((f, index) => index === 0 ? { ...f, properties: { ...f.properties, verification: "future-assessment" } } : f) };
+    const back = fromGeoJSON(modified);
+    expect(back.skipped).toEqual([{ index: 0, reason: "unsupported Green Core item fields" }]);
+    expect(back.fields).toEqual(items.slice(1).map(stripMeta));
+  });
+  it("XML export rejects invalid text instead of silently corrupting it", () => {
+    const point = { ...items[1], title: "bad\u0000text" };
+    expect(() => toKML([point], "T")).toThrow(/XML 1.0/);
+    expect(() => toGPX([point], "T")).toThrow(/XML 1.0/);
+    const valid = { ...items[1], title: "Æ & <😀>", note: "A\rB" };
+    expect(toKML([valid], "T")).toContain("Æ &amp; &lt;😀&gt;");
+    expect(toGPX([valid], "T")).toContain("A&#13;B");
+    expect(fromKML(toKML([valid], "T"), parse).fields[0].title).toBe(valid.title);
+  });
   it("KML keeps geometry, title and note (lossy by design)", () => {
     const back = fromKML(toKML(items, "T"), parse);
     expect(back.fields.map((f) => [f.kind, f.title, f.geometry])).toEqual(items.map((i) => [i.kind, i.title, i.geometry]));

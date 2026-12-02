@@ -13,13 +13,14 @@ describe("explicit local conflict choice",()=>{
       await db.items.add({...newItemFields("note",null),id,workspaceId:ws,version:2,observedVersion:2,recoveryNeedsPull:false,
         deleted:false,createdBy:account,updatedBy:account,createdAt:time,updatedAt:time,syncState:"conflict",note:"server note",title:"already applied"});
       await db.recovery.add({opId,workspaceId:ws,recordedAt:time,
-        op:{type:"patch",opId,itemId:id,baseVersion:1,clientTime:time,fields:{note:"my proposal",title:"already applied"}},
-        result:{opId,status:"conflict",conflictId:crypto.randomUUID(),conflictingFields:["note"],serverVersion:2}});
+        op:{type:"patch",opId,itemId:id,baseVersion:1,clientTime:time,fields:{note:"my proposal",title:"already applied",waypointNames:[{position:[11,60],name:"Private fixture"}]}},
+        result:{opId,status:"conflict",conflictId:crypto.randomUUID(),conflictingFields:["note","waypointNames"],serverVersion:2}});
       const proposal={kind:"propose" as const,version:2,fields:["note"]};
       await expect(saveRecoveryChoice(db,"other-account",ws,opId,proposal)).rejects.toThrow(/Wrong account/);
       await expect(saveRecoveryChoice(db,account,PERSONAL_WORKSPACE_ID,opId,proposal)).rejects.toThrow(/Wrong account/);
       await expect(saveRecoveryChoice(db,account,ws,opId,{...proposal,version:1})).rejects.toThrow(/latest version/);
       await expect(saveRecoveryChoice(db,account,ws,opId,{...proposal,fields:["title"]})).rejects.toThrow(/disputed/);
+      await expect(saveRecoveryChoice(db,account,ws,opId,{...proposal,fields:["waypointNames"]})).rejects.toThrow(/disputed shared fields/);
       expect(await db.outbox.count()).toBe(0);
       const saved=await saveRecoveryChoice(db,account,ws,opId,proposal);
       expect(saved.kind).toBe("queued");expect(saved.operationId).not.toBe(opId);

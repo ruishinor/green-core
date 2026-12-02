@@ -15,7 +15,7 @@ const copy = {
     tombstone: "Sist nedlastede versjon er slettet.", deleteIntent: "Forsøket gjaldt sletting.",
     choose: "Velg hva du vil gjøre", keep: "Behold sist nedlastede verdi", propose: "Lagre valgt endring som et nytt forslag", queued: "Et nytt forslag ble lagret på denne enheten. Sjekk synkroniseringen for status.", kept: "Du valgte å beholde den nedlastede verdien.", failed: "Kunne ikke lagre valget. Hent oppdaterte data og prøv igjen.",
     notSet: "Ikke angitt", version: "Versjon", noAction: "Behold forsøket til det kan gjennomgås med en bekreftet konto.",
-    labels: { title:"Tittel", note:"Notat", geometry:"Geometri", style:"Utseende", verification:"Bekreftelse", sourceType:"Kildetype", workStatus:"Oppgavestatus", observedAt:"Observert", validUntil:"Gyldig til", kind:"Type", relatedItemId:"Tilknyttet objekt", priority:"Prioritet", dueAt:"Frist", prerequisiteTaskIds:"Forutsetninger" },
+    labels: { title:"Tittel", note:"Notat", geometry:"Geometri", style:"Utseende", verification:"Bekreftelse", sourceType:"Kildetype", workStatus:"Oppgavestatus", observedAt:"Observert", validUntil:"Gyldig til", kind:"Type", relatedItemId:"Tilknyttet objekt", priority:"Prioritet", dueAt:"Frist", prerequisiteTaskIds:"Forutsetninger", waypointNames:"Navngitte rutepunkter" },
   },
   en: {
     title: "Changes to review", empty: "No changes to review.",
@@ -28,7 +28,7 @@ const copy = {
     tombstone: "The last downloaded version is deleted.", deleteIntent: "The attempt was to delete this item.",
     choose: "Choose what to do", keep: "Keep the last downloaded value", propose: "Save the selected change as a new proposal", queued: "A new proposal was saved on this device. Check sync status for updates.", kept: "You chose to keep the downloaded value.", failed: "Could not save your choice. Get updated data and try again.",
     notSet: "Not set", version: "Version", noAction: "Keep the attempt until it can be reviewed with a verified account.",
-    labels: { title:"Title", note:"Note", geometry:"Geometry", style:"Appearance", verification:"Verification", sourceType:"Source type", workStatus:"Task status", observedAt:"Observed", validUntil:"Valid until", kind:"Type", relatedItemId:"Related item", priority:"Priority", dueAt:"Deadline", prerequisiteTaskIds:"Prerequisites" },
+    labels: { title:"Title", note:"Note", geometry:"Geometry", style:"Appearance", verification:"Verification", sourceType:"Source type", workStatus:"Task status", observedAt:"Observed", validUntil:"Valid until", kind:"Type", relatedItemId:"Related item", priority:"Priority", dueAt:"Deadline", prerequisiteTaskIds:"Prerequisites", waypointNames:"Named waypoints" },
   },
 } as const;
 type Language = keyof typeof copy;

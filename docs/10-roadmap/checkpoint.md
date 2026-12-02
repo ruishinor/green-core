@@ -376,3 +376,34 @@ Owner reports GitHub Actions usage exhaustion and changed repository visibility.
 - [46895486505](https://github.com/ruishinor/green-core/actions/runs/46895486505) succeeded on #137 head c3c882d14f2715a8a75efbb8d90f3ef1e35bbac5. Source cutouts: mainland overview 52,728,043 bytes z0–8; Svalbard overview 1,052,223 bytes z0–8; Jan Mayen overview 226,947 bytes z0–8; Bergen detail 3,721,423 bytes z0–14. Artifact [15615658379](https://github.com/ruishinor/green-core/actions/runs/46895486505/artifacts/15615658379), 57,735,427 bytes; reported ZIP SHA-256 311d6dabde4ebf409cd081fd9ef83e435e037f020395f8f87f041799480c811a. Logs and artifact metadata inspected, actual ZIP not independently downloaded. Acquisition is now demonstrated in hosted staging; source rights, actual renderer/coverage and physical-device readiness, runtime installation and release remain unqualified. No map package added to public application.
 - #141 original rerun 46894477725 failed at typecheck: apps/web/src/main.tsx(42,53) TS2339 persisted on Event. Corrected candidate 5cc36249abe24e5a390edc28a078c0f41520172e uses WindowEventMap via window.addEventListener, retains bfcache reload and lease release. Require new hosted validation, no test bypass. #127 latest head 18513167ff54f4a93b2495162b81c2b2e68b0c19, #140, #126, #124 were running browser suites at observation. Local git DNS still fails. Preserve other candidates, reconcile current base and avoid counting overlapping work twice.
 - Production policy unchanged: GitHub visibility/usage recovery does not lift separate Vercel quota hold or qualify production. No deployment requested.
+
+## Validated offline and community reference milestones — 2 December 2026
+
+- Offline integrity: #137 merged at `02ad5646443432769acc409cc1131eaaef5e6243` with #124 and #140; exact tested virtual merge and landed tree `4b95487640adaf931387217f2236715f9d8988f2`. [46901589860](https://github.com/ruishinor/green-core/actions/runs/46901589860) passed 96 integration and 96 browser tests; post-merge [46904702556](https://github.com/ruishinor/green-core/actions/runs/46904702556) passed all five jobs. [46901589762](https://github.com/ruishinor/green-core/actions/runs/46901589762) passed public metadata-only acquisition. No selectable regional map installation or coverage qualification.
+- Community reference: #106 landed `d63a4087e30c3619ab5b0466ea132fa0c46330d8`; #125/#139/#128/#132/#111/#115/#98/#120 independently confirmed merged. Exact tested virtual merge c8b3a4645f1a7b12ba63054a30230edc5edaf3c1 and landed tree `8df288a6ff522a219da36404a7c8f27e8894b88f`. [46905838612](https://github.com/ruishinor/green-core/actions/runs/46905838612) passed 114 integration and 99 browser tests; [46905838678](https://github.com/ruishinor/green-core/actions/runs/46905838678) disposable restore passed. Post-merge 46908081566 pending at observation. No real pilot, retention policy, physical-device or production server clearance.
+- #127 failed 8 browser assertions on 46895995186 (106 integration, 140 browser passed). Native-select values disambiguated; artifact 15616432391 independently SHA-256 verified, mobile traces support MapLibre double-tap timing collision. Separate deliberate touches without disabling zoom. Current #141 contains exact #127 corrected ancestry; integrated application gate still pending.
+- P4 #126 original 46891186952 passed 115 integration/102 browser. Reconciled 46904883858 passed 120 integration/101 browser with one failed explicit-save navigation. Artifact 15618796033 independently SHA-256 matched `3c9c8392b62f0b823764f1a72ba97e2b6a8307a08f8a51c88adcb24b6dd8660d`; screenshots and trace show map-ready insertion displacing Plan action while pressed. Corrective 01407260dcb929a5c99d6f689428850bcddcdeca keeps map button mounted, disabled until ready; adds delayed-basemap position and navigation regression. Reconcile with new M2 main before merge; no test result claimed for correction yet.
+- Vercel hold unchanged; no provider mutation or release. Preserve parallel branches, don't count ancestry alone as feature equivalence without reviewing conflict resolutions.
+
+### Combined personal and civilian acceptance candidate
+
+Reconciled the current #127 branch with #141 and the offline milestone at
+`02ad5646443432769acc409cc1131eaaef5e6243`. The combined editor keeps one
+staged drag/tap flow with keyboard selection, undo, cancellation and explicit
+atomic save. Point coordinates use their labelled latitude and longitude form,
+and lines and areas share the shape form. Cross-tab draft discovery and
+exercise-scoped recovery coexist. Named waypoints, versioned archives, private
+preparedness and isolated exercise planning remain in scope. Shared assignments,
+actual participant data and operational use remain gated.
+
+The remaining combined personal candidate includes #127 and #126 ancestry.
+It keeps the manual source directory available in the personal workspace, with
+explicit local note creation in both languages and generic scheduler and cache
+contracts exercised using fixtures. Live source polling remains unwired.
+[Restored geometry CI](https://github.com/ruishinor/green-core/actions/runs/46900366757)
+and [restored P4 CI](https://github.com/ruishinor/green-core/actions/runs/46904883858)
+exposed overlapping test selectors, repeated map taps recognized as zoom,
+duplicate accessible field names and an empty-list button that moved when the
+map became ready. The tests continue to check geometry identity and writes,
+the actual zoom control, offline recovery, and the disabled transfer controls
+in exercise mode. Record final hosted and release outcomes on the PR.

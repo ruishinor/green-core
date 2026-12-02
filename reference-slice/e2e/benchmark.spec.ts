@@ -54,11 +54,23 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   expect(item.geometry.coordinates[0]).toHaveLength(5); // 4 corners + closing
   expect(item.style.fillOpacity).toBeGreaterThan(0); expect(item.style.fillOpacity).toBeLessThan(1);
 
+  // UX-03: the note is immediately reachable before scrolling or changing appearance.
+  const initialNote = sheet.getByRole("textbox", { name: "Notat" });
+  await expect(initialNote).toBeInViewport({ ratio: 0.5 });
+  expect(await sheet.locator(".sheet-body").evaluate(el => el.scrollTop)).toBe(0);
+  await initialNote.fill("Vann over veien ved låven kl. 14.");
+  await expect.poll(async () => (await stored(page))[0]?.note).toBe("Vann over veien ved låven kl. 14.");
+
   // 4. Style: blue, weak opacity
-  await sheet.getByRole("radio", { name: "Blå" }).click({ force: true });
-  await sheet.getByRole("radio", { name: "Svak" }).click({ force: true });
+  // Click the actual visible radio label, not the visually hidden native input.
+  // A forced input click can miss after the note changes focus or sheet scroll.
+  // Require ordinary hit-testing and a committed fill before changing opacity.
+  const blue = sheet.locator(".react-aria-Radio").filter({ has: page.getByRole("radio", { name: "Blå", exact: true }) });
+  const weak = sheet.locator(".react-aria-Radio").filter({ has: page.getByRole("radio", { name: "Svak", exact: true }) });
+  await blue.click();
   // Distinguish "style not persisted" from "style not rendered" (EXP-01, WebKit intermittent failure)
   await expect.poll(async () => (await stored(page))[0]?.style.fill, { message: "stored fill" }).toBe("#1971c2");
+  await weak.click();
   await expect.poll(async () => (await stored(page))[0]?.style.fillOpacity, { message: "stored opacity" }).toBe(0.15);
   // 5. Note + title
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Oversvømt jorde");
@@ -67,13 +79,15 @@ test("benchmark: draw area → style → note → keep using map → reload → 
 
   // 6. Keep using the map while the sheet is open (sheet is non-modal)
   const c1 = await page.evaluate(() => (window as any).__gc.core.map.getZoom());
-  await page.evaluate(() => (window as any).__gc.core.map.zoomTo(15, { duration: 0 }));
-  expect(await page.evaluate(() => (window as any).__gc.core.map.getZoom())).not.toBe(c1);
+  await page.getByRole("button", { name: "Zoom inn", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__gc.core.map.getZoom())).toBeGreaterThan(c1);
+  await page.waitForFunction(() => !(window as any).__gc.core.map.isMoving());
   await expect(sheet).toBeVisible();
   // Poll: after a zoom the GeoJSON source re-tiles asynchronously (a one-shot read here was flaky, 1 of 4 runs).
   await expect.poll(async () => (await renderedItems(page)).some((f: any) => f.fill === "#1971c2" && f.fillOpacity === 0.15 && f.type === "Polygon")).toBe(true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
   // The sheet's actions must be reachable without scrolling the sheet (found by visual review)
+  expect(await sheet.evaluate(node => node.scrollTop)).toBe(0);
   await expect(sheet.getByRole("button", { name: "Lukk" })).toBeInViewport();
   await expect(sheet.getByRole("button", { name: "Slett" })).toBeInViewport();
   await page.screenshot({ path: `e2e-artifacts/benchmark-${info.project.name}.png` });

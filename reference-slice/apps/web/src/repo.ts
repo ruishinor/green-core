@@ -1,8 +1,11 @@
+import { isExerciseDatabase } from "./workspace-mode.ts";
+import { isTemplateSeedId } from "./template-identities.ts";
 // Write path: every user change = (1) update local item, (2) append an op to the outbox,
 // in ONE IndexedDB transaction. The UI never waits for the network.
-import { type ItemFields, type Op, type Geometry, type Style, newItemFields, PERSONAL_WORKSPACE_ID, ItemFields as ItemFieldsSchema } from "@gc/domain";
+import { type ItemFields, type Op, type Geometry, type Style, newItemFields, PERSONAL_WORKSPACE_ID, ItemFields as ItemFieldsSchema, assertWaypointNames } from "@gc/domain";
 import type { GreenCoreDB, LocalItem, OutboxEntry } from "./local-db.ts";
 import {assertTaskGraph,hasSchedule} from "./task-planning.ts";
+import { validCoordinatePair, type CoordinatePair } from "./point-coordinates.ts";
 
 const iso = () => new Date().toISOString();
 export function uuid(): string { return crypto.randomUUID(); }
@@ -48,15 +51,27 @@ export async function createItem(db: GreenCoreDB, workspaceId: string, actor: st
   return writeNewItem(db, workspaceId, actor, kind, geometry, style);
 }
 
+// Only the local template registry can allocate reserved seed identities.
+export async function createPersonalTemplateTask(db: GreenCoreDB, id: string, title: string, style?: Style): Promise<LocalItem> {
+  if (!isTemplateSeedId(id)) throw new Error("Unknown template seed");
+  return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+    if (await db.items.get(id)) throw new Error("Template seed already exists");
+    const item = await writeNewItem(db, PERSONAL_WORKSPACE_ID, "local-user", "task", null, style, id);
+    return patchItem(db, item.id, "local-user", { title });
+  });
+}
+
 export const MAX_IMPORT_ITEMS = 500;
 
 /** One personal import = one transaction, with fresh identities and ordered create operations. */
 export async function importPersonalItems(db: GreenCoreDB, input: ItemFields[]): Promise<LocalItem[]> {
+  if (isExerciseDatabase(db.name)) throw new Error("Exercise import is not supported");
   if (!input.length || input.length > MAX_IMPORT_ITEMS) throw new Error("Invalid import count");
   const fields = input.map(value => {
     const {relatedItemId,prerequisiteTaskIds,priority,dueAt,...rest}=value;
     const schedule=value.kind==="task"?{...(priority!==undefined?{priority}:{}),...(dueAt!==undefined?{dueAt}:{})}:{};
-    return ItemFieldsSchema.parse({...rest,...schedule,sourceType:"reported_by_other",verification:"unverified"});
+    const parsed=ItemFieldsSchema.parse({...rest,...schedule,sourceType:"reported_by_other",verification:"unverified"});
+    assertWaypointNames(parsed);return parsed;
   });
   const now = iso();
   return db.transaction("rw", db.items, db.outbox, async () => {
@@ -75,7 +90,7 @@ export async function importPersonalItems(db: GreenCoreDB, input: ItemFields[]):
 
 // A completed personal drawing has an immutable identity before its first save.
 // Retrying after a lost acknowledgement never creates a second item.
-export function commitPersonalDrawing(db: GreenCoreDB, id: string, kind: "area" | "line" | "point" | "task", geometry: Geometry, style: Style): Promise<LocalItem> {
+export function commitPersonalDrawing(db: GreenCoreDB, id: string, kind: "area" | "line" | "point" | "task" | "note" | "resource", geometry: Geometry, style: Style): Promise<LocalItem> {
   return writeNewItem(db, PERSONAL_WORKSPACE_ID, "local-user", kind, geometry, style, id);
 }
 
@@ -110,6 +125,11 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
   return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
     const cur = await db.items.get(id);
     if (!cur) throw new Error(`unknown item ${id}`);
+    if (cur.workspaceId === PERSONAL_WORKSPACE_ID && isTemplateSeedId(id) && patch.kind && patch.kind !== "task") throw new Error("Template task cannot change kind");
+    // A delayed editor flush must not mutate a tombstone or append a patch
+    // after its delete. Keep empty patches as harmless no-ops (F-W13).
+    if (cur.deleted && Object.keys(patch).length !== 0)
+      throw new Error("Restore the deleted item before editing");
     if (Object.hasOwn(patch, "relatedItemId")) {
       if (cur.deleted || cur.workspaceId !== PERSONAL_WORKSPACE_ID || (patch.kind ?? cur.kind) !== "task")
         throw new Error("Task links require a live personal task");
@@ -143,7 +163,9 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
     if (Object.keys(patch).length === 0) return cur;
     const fields: Partial<ItemFields> = patch.style ? { ...patch, style: { ...cur.style, ...patch.style } } : (patch as Partial<ItemFields>);
     // Validate the complete candidate inside the same transaction as the write.
-    ItemFieldsSchema.parse({ ...cur, ...fields });
+    const candidate=ItemFieldsSchema.parse({ ...cur, ...fields });
+    if(candidate.waypointNames!==undefined&&cur.workspaceId!==PERSONAL_WORKSPACE_ID)throw Error("Waypoint names require a local workspace");
+    assertWaypointNames(candidate);
     const now = iso();
     const identity = await replica(db, cur.workspaceId);
     const baseVersion = observed(cur);
@@ -170,6 +192,21 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
     const next: LocalItem = { ...cur, ...fields, updatedAt: now, updatedBy: actor, syncState: "pending" };
     await db.items.put(next);
     return next;
+  });
+}
+
+// Compare the original geometry in the same transaction as the existing patch
+// path. A second tab may have changed or deleted the selected record.
+export async function movePersonalPoint(db: GreenCoreDB, id: string, expected: CoordinatePair, next: CoordinatePair): Promise<LocalItem> {
+  if (!validCoordinatePair(expected) || !validCoordinatePair(next)) throw new Error("Invalid point");
+  return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+    const cur = await db.items.get(id);
+    if (!cur || cur.deleted || cur.workspaceId !== PERSONAL_WORKSPACE_ID ||
+        cur.geometry?.type !== "Point" || cur.geometry.coordinates.length !== 2 ||
+        cur.geometry.coordinates[0] !== expected[0] || cur.geometry.coordinates[1] !== expected[1])
+      throw new Error("Point is unavailable or changed");
+    if (expected[0] === next[0] && expected[1] === next[1]) return cur;
+    return patchItem(db, id, "local-user", { geometry: { type: "Point", coordinates: next } });
   });
 }
 
@@ -208,6 +245,19 @@ export async function restoreDeletedItem(db: GreenCoreDB, id: string): Promise<L
 // Keep the boolean contract for existing callers and tests.
 export async function undeleteItem(db: GreenCoreDB, id: string): Promise<boolean> {
   return (await restoreDeletedItem(db, id)) !== null;
+}
+
+/** Read a consistent snapshot of personal tombstones and whether their delete
+ * can still be undone. Shared-workspace records must never enter this view. */
+export async function personalDeletedItems(db: GreenCoreDB): Promise<{ item: LocalItem; recoverable: boolean }[]> {
+  return db.transaction("r", db.items, db.outbox, async () => {
+    const pending = await db.outbox.where("workspaceId").equals(PERSONAL_WORKSPACE_ID).toArray();
+    const deletions = new Map(pending.filter(o => o.op.type === "delete").map(o => [o.op.itemId, o]));
+    const items = await db.items.where("workspaceId").equals(PERSONAL_WORKSPACE_ID).filter(i => i.deleted).toArray();
+    return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(item => ({
+      item, recoverable: deletions.get(item.id)?.attempts === 0,
+    }));
+  });
 }
 
 export function liveItems(db: GreenCoreDB, workspaceId: string) {
