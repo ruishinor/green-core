@@ -62,7 +62,7 @@ test("reference visibility is independent, unavailable without a snapshot and do
   await open();await expect(shelter).toBeEnabled();await expect(shelter).not.toBeChecked();
   await dialog.getByRole("checkbox",{name:"Punkt",exact:true}).uncheck();
   await shelter.check();
-  await dialog.getByRole("button",{name:"Vis alle",exact:true}).click();
+  await dialog.getByRole("button",{name:"Vis mine objekter",exact:true}).click();
   await expect(shelter).toBeChecked();
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
   await expect.poll(visible).toBe("visible");await expect.poll(rendered).toBeGreaterThan(0);
