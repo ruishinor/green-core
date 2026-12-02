@@ -9,6 +9,7 @@ import { toBriefText } from "./brief-export.ts";
 import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t } from "./i18n.ts";
+import { CoordinationOverview } from "./CoordinationOverview.tsx";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
 import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
@@ -412,6 +413,7 @@ export function App() {
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
+          <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
           <Button isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
           {tasks.length > 0 && <div className="item-filters"><label>{t.filterStatus}<select aria-label={t.filterStatus} value={planStatusFilter} onChange={e => setPlanStatusFilter(e.target.value as typeof planStatusFilter)}>
             <option value="all">{t.allKinds}</option>

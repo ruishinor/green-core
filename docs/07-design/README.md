@@ -130,3 +130,7 @@ Integrated import drops identity-bearing relationships and reports unresolved co
 ## Local appearance and FAQ (P2 candidate)
 
 A one-tap appearance switch and gear open a compact settings/FAQ interface. Default follows system, explicit light/dark persisted in a separate localStorage preference; a write failure is disclosed. Preferences neither alter IndexedDB nor join archive metadata. Semantic UI tokens and native form color scheme change without remounting the map/editor, filtering the canvas or recoloring authored objects. Basemap remains unchanged and is explicitly disclosed; dark cartography, complete bilingual localization, visual contrast and physical-device qualification remain outstanding. No new dependencies or provider calls.
+
+## Coordination snapshot and exercise boundary (WP-4.3 / WP-4.6 candidate)
+
+The personal Plan exposes a read-only count of all local live tasks by explicit status, independent of view filters. The same pure projection rejects cross-workspace rows and duplicate identities. It does not infer assignment, acknowledgement, attendance, availability or synchronization. The reference server already has a separate exercise workspace kind. A synthetic API test checks workspace-kind readback, membership, record isolation and denial of an exercise member's live workspace writes; this does not qualify client-side exercise separation, retention or operational exercise sharing. The shared coordinator board remains gated on the account lifecycle and pilot qualification.

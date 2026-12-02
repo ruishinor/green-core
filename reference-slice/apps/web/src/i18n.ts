@@ -1,6 +1,9 @@
 // Norwegian bokmål is the default UI language. Keep every user-facing string here.
 export const nb = {
   appName: "Green Core",
+  coordinationOverview: "Oppgavestatus – samlet oversikt",
+  coordinationDisclosure: "Viser oppgaver i din lokale plan, uavhengig av valgt filter. Sier ikke noe om hvem som er tilgjengelig eller om oppgaver er mottatt.",
+  coordinationUnavailable: "Oppgaveoversikten er ikke tilgjengelig.", unclassifiedTask: "Uavklart status",
   workspacePersonal: "Mitt område",
   add: "Legg til",
   area: "Område", line: "Linje", point: "Punkt",
