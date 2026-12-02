@@ -28,6 +28,12 @@ test("pilot notice is a local bilingual draft, not an enrolment or consent flow"
   await settings.getByRole("button", { name: "Lukk", exact: true }).click();
   await expect(settings).toHaveCount(0);
   await expect(gear).toBeFocused();
+  await gear.click();
+  await page.getByRole("combobox",{name:"Språk",exact:true}).selectOption("en");
+  const english=page.getByRole("dialog",{name:"Settings"});
+  await expect(english.getByText("Privacy and participation (draft)",{exact:true})).toBeVisible();
+  await expect(english.getByText("Personvern og deltakelse (utkast)",{exact:true})).toHaveCount(0);
+  await english.getByRole("button",{name:"Close",exact:true}).click();
   expect(accountRequests).toEqual([]);
   expect(await page.evaluate(async () => {
     const db = (window as any).__gcWorkspace.db;
