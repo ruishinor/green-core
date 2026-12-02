@@ -2,6 +2,7 @@
 // in ONE IndexedDB transaction. The UI never waits for the network.
 import { type ItemFields, type Op, type Geometry, type Style, newItemFields, PERSONAL_WORKSPACE_ID, ItemFields as ItemFieldsSchema } from "@gc/domain";
 import type { GreenCoreDB, LocalItem, OutboxEntry } from "./local-db.ts";
+import {assertTaskGraph,hasSchedule} from "./task-planning.ts";
 
 const iso = () => new Date().toISOString();
 export function uuid(): string { return crypto.randomUUID(); }
@@ -95,7 +96,24 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
           throw new Error("Task link requires a live geographic object in the same workspace");
       }
     }
-    if (cur.relatedItemId && patch.kind && patch.kind !== "task") throw new Error("Clear the task link before changing kind");
+    if (Object.hasOwn(cur, "relatedItemId") && patch.kind && patch.kind !== "task") throw new Error("Task link record cannot change kind");
+    if (hasSchedule(patch) && (cur.deleted || cur.workspaceId !== PERSONAL_WORKSPACE_ID || (patch.kind ?? cur.kind) !== "task"))
+      throw new Error("Planning fields require a live personal task");
+    if (hasSchedule(cur) && patch.kind && patch.kind !== "task") throw new Error("Planning record cannot change kind");
+    if (Object.hasOwn(patch,"prerequisiteTaskIds") || (patch.kind && patch.kind!==cur.kind)) {
+      const rows=await db.items.where("workspaceId").equals(cur.workspaceId).toArray();
+      if (Object.hasOwn(patch,"prerequisiteTaskIds")) {
+        if (!Array.isArray(patch.prerequisiteTaskIds)) throw new Error("Invalid prerequisites");
+        const old=new Set(cur.prerequisiteTaskIds??[]);
+        for(const targetId of patch.prerequisiteTaskIds){
+          // Existing unresolved links may be retained or removed, never added.
+          if(!old.has(targetId)&&!rows.some(row=>row.id===targetId&&row.kind==="task"&&!row.deleted))
+            throw new Error("Prerequisite requires a live task in the same workspace");
+        }
+      }
+      const next={...cur,...patch} as LocalItem;
+      assertTaskGraph(rows.map(row=>row.id===id?next:row));
+    }
     // F-W13: an empty patch is invalid on the server (zod "empty patch") and would poison the whole push batch.
     if (Object.keys(patch).length === 0) return cur;
     const fields: Partial<ItemFields> = patch.style ? { ...patch, style: { ...cur.style, ...patch.style } } : (patch as Partial<ItemFields>);

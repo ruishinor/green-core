@@ -1,6 +1,7 @@
 import type { Item, Geometry } from "@gc/domain";
 import { t } from "./i18n.ts";
 import { linkTarget } from "./task-links.ts";
+import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 
 // Plain text only, no external transmission. Indent user text so it does not
 // masquerade as a generated record heading. Retain Norwegian characters.
@@ -35,7 +36,10 @@ export function toBriefText(items: Item[], exportedAt: string): string {
     indented(item.title || t.untitled(item.kind)),
     "Kildetype: " + t.sources[item.sourceType],
     "Vurdering: " + t.verifications[item.verification],
-    ...(item.kind === "task" ? ["Oppgavestatus: " + t.workStatuses[item.workStatus]] : []),
+    ...(item.kind === "task" ? ["Oppgavestatus: " + t.workStatuses[item.workStatus],
+      t.priority+": "+(item.priority?t.priorities[item.priority]:t.notRecorded),t.deadline+" (UTC): "+(item.dueAt??t.notRecorded),
+      ...((item.prerequisiteTaskIds??[]).map(id=>{const target=prerequisiteTarget(item,id,live);return t.prerequisite+":\n"+indented(target?(target.title||t.untitled("task"))+" · "+t.workStatuses[target.workStatus]:t.prerequisiteUnavailable);})),
+      ...(pendingPrerequisites(item,live).length?[t.pendingPrerequisites(pendingPrerequisites(item,live).length)]:[])] : []),
     ...(item.kind === "task" && item.relatedItemId ? [t.relatedObject + ":", indented(linked ? linked.title || t.untitled(linked.kind) : t.linkUnavailable)] : []),
     "Observert: " + (item.observedAt ?? "Ikke registrert"),
     "Gyldig til: " + (item.validUntil ?? "Ikke registrert"),

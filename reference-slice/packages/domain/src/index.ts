@@ -47,9 +47,13 @@ export const ItemFields = z.object({
   validUntil: z.iso.datetime({ offset: true }).nullable(),
   // Optional for exact compatibility with existing stored items and operations.
   relatedItemId: z.uuid().nullable().optional(),
+  priority: z.enum(["low", "normal", "high"]).nullable().optional(),
+  dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  prerequisiteTaskIds: z.array(z.uuid()).max(20).refine(ids => new Set(ids).size === ids.length, "duplicate prerequisite").optional(),
 });
 export type ItemFields = z.infer<typeof ItemFields>;
 export const FIELD_NAMES = Object.keys(ItemFields.shape) as (keyof ItemFields)[];
+export const PERSONAL_PLANNING_FIELDS = ["relatedItemId", "priority", "dueAt", "prerequisiteTaskIds"] as const;
 
 export const Item = ItemFields.extend({
   id: z.uuid(),

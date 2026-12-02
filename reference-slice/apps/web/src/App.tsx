@@ -7,6 +7,7 @@ import { createItem, commitPersonalDrawing, patchItem, deleteItem, restoreDelete
 import { toGeoJSON } from "./io.ts";
 import { toBriefText } from "./brief-export.ts";
 import { linkTarget, linkChoices } from "./task-links.ts";
+import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
@@ -55,6 +56,9 @@ export function App() {
   const noteSave = useRef<DraftFieldHandle>(null);
   const observedSave = useRef<DraftFieldHandle>(null);
   const validitySave = useRef<DraftFieldHandle>(null);
+  const dueSave=useRef<DraftFieldHandle>(null);
+  const dependencyLock=useRef(false);
+  const [dependencyBusy,setDependencyBusy]=useState(false);
   const saveDialog = useRef<HTMLDialogElement>(null);
   const saveLock = useRef(false);
   const [saveState, setSaveState] = useState<"saving" | "saved" | "failed">("saving");
@@ -222,7 +226,7 @@ export function App() {
     try {
       saveDialog.current.showModal();
       const settings = [...pendingSettings.current.values()].filter(entry => entry.itemId === id).map(entry => entry.work);
-      const results = await Promise.all([titleSave.current.flush(), noteSave.current.flush(), observedSave.current?.flush() ?? true, validitySave.current?.flush() ?? true, ...settings]);
+      const results = await Promise.all([titleSave.current.flush(), noteSave.current.flush(), observedSave.current?.flush() ?? true, validitySave.current?.flush() ?? true, dueSave.current?.flush() ?? true, ...settings]);
       setSaveState(results.every(Boolean) ? "saved" : "failed");
     } catch { setSaveState("failed"); }
     finally { saveLock.current = false; }
@@ -253,6 +257,22 @@ export function App() {
   };
   const tasks = items.filter(i => i.kind === "task");
   const visibleTasks = tasks.filter(i => planStatusFilter === "all" || i.workStatus === planStatusFilter);
+  const dependencyLabel=(task:LocalItem,id:string)=>{
+    const target=prerequisiteTarget(task,id,items);
+    return target?(target.title||t.untitled("task"))+" · "+t.workStatuses[target.workStatus]:t.prerequisiteUnavailable;
+  };
+  const changePrerequisites=async(id:string,next:string[])=>{
+    if(dependencyLock.current)return;
+    dependencyLock.current=true;setDependencyBusy(true);
+    try{await updateSetting(id,{prerequisiteTaskIds:next});}
+    catch{setToast({text:t.prerequisiteError});}
+    finally{dependencyLock.current=false;setDependencyBusy(false);}
+  };
+  const scheduleSummary=(item:LocalItem)=><>
+    {item.priority&&<span className="row-kind">{t.priority}: {t.priorities[item.priority]}</span>}
+    {item.dueAt&&<span className="row-kind">{t.deadline}: <time dateTime={item.dueAt}>{new Date(item.dueAt).toLocaleString("nb-NO")}</time></span>}
+    {!!pendingPrerequisites(item,items).length&&<span className="row-kind">{t.pendingPrerequisites(pendingPrerequisites(item,items).length)}</span>}
+  </>;
   const setStyle = async (style: Partial<Style>) => {
     try { await update({ style }); }
     catch { setToast({ text: t.actionFailed }); }
@@ -391,7 +411,7 @@ export function App() {
           </select></label></div>}
           {tasks.length === 0 ? <p>{t.noTasks}</p> : visibleTasks.length === 0 ? <p role="status">{t.noMatches}</p> : <ul>{visibleTasks.map(i =>
             <li key={i.id} className="task-row"><Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}>
-              <KindIcon kind="task"/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}</span>
+              <KindIcon kind="task"/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}{scheduleSummary(i)}</span>
             </Button>
             <select className="quick-status" aria-label={t.statusFor(i.title || t.untitled(i.kind))}
               value={i.workStatus} disabled={statusBusy.includes(i.id)}
@@ -411,6 +431,7 @@ export function App() {
             <p>{t.validUntil}: {i.validUntil ? <time dateTime={i.validUntil}>{new Date(i.validUntil).toLocaleString("nb-NO")}</time> : t.notRecorded}</p>
             {i.kind === "task" && <p>{t.workStatuses[i.workStatus]}</p>}
             {i.kind === "task" && i.relatedItemId && <p>{t.relatedObject}: {linkLabel(i)}</p>}
+            {i.kind==="task"&&<>{scheduleSummary(i)}{(i.prerequisiteTaskIds??[]).map(id=><p key={id}>{t.prerequisite}: {dependencyLabel(i,id)}</p>)}</>}
             {i.note && <details><summary>{t.note}</summary><p className="brief-note">{i.note}</p></details>}
           </li>)}</ul>
         </section>}
@@ -480,6 +501,25 @@ export function App() {
             {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} disabled={statusBusy.includes(selected.id)} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
               {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
             </select></label>}
+            {selected.kind==="task"&&<details className="task-planning">
+              <summary>{t.taskPlanning}</summary>
+              <label>{t.priority}<select aria-label={t.priority} value={selected.priority??""} onChange={e=>void updateSetting(selected.id,{priority:(e.target.value||null) as ItemFields["priority"]}).catch(()=>setToast({text:t.actionFailed}))}>
+                <option value="">{t.notRecorded}</option>
+                {(["low","normal","high"] as const).map(value=><option key={value} value={value}>{t.priorities[value]}</option>)}
+              </select></label>
+              <DraftField key={`due-${selected.id}`} saveRef={dueSave} journalScope={`${PERSONAL_WS}:${selected.id}:dueAt`}
+                label={t.deadlineUtc} value={utcMinuteField(selected.dueAt??null)} inputType="datetime-local" manualSave
+                onCommit={((id)=>(value:string)=>updateById(id,{dueAt:parseUtcMinute(value)}))(selected.id)} />
+              <p>{t.deadlineDisclosure}</p>
+              <label>{t.addPrerequisite}<select aria-label={t.addPrerequisite} value="" disabled={dependencyBusy||(selected.prerequisiteTaskIds??[]).length>=20}
+                onChange={e=>{if(e.target.value)void changePrerequisites(selected.id,[...(selected.prerequisiteTaskIds??[]),e.target.value]);}}>
+                <option value="">{t.chooseTask}</option>
+                {tasks.filter(task=>task.id!==selected.id&&!(selected.prerequisiteTaskIds??[]).includes(task.id)).map(task=><option key={task.id} value={task.id}>{task.title||t.untitled("task")}</option>)}
+              </select></label>
+              {(selected.prerequisiteTaskIds??[]).map(id=><div className="row-buttons" key={id}><span>{dependencyLabel(selected,id)}</span>
+                <Button isDisabled={dependencyBusy} onPress={()=>void changePrerequisites(selected.id,(selected.prerequisiteTaskIds??[]).filter(x=>x!==id))}>{t.removePrerequisite}</Button></div>)}
+              <p>{t.prerequisiteDisclosure}</p>
+            </details>}
             {selected.kind === "task" && <div className="task-link">
               <label>{t.relatedObject}<select aria-label={t.relatedObject} value={selected.relatedItemId ?? ""}
                 onChange={e => void updateSetting(selected.id, { relatedItemId: e.target.value || null }).catch(() => setToast({ text: t.actionFailed }))}>

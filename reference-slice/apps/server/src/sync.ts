@@ -1,7 +1,7 @@
 // Server-authoritative op log. One op = one transaction. opId is the idempotency key.
 import type pg from "pg";
 import { isDeepStrictEqual } from "node:util";
-import { type Op, type OpResult, FIELD_NAMES, ItemFields, conflictingFields, canWrite, type Role } from "@gc/domain";
+import { type Op, type OpResult, FIELD_NAMES, PERSONAL_PLANNING_FIELDS, ItemFields, conflictingFields, canWrite, type Role } from "@gc/domain";
 
 export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role: Role, op: Op): Promise<OpResult> {
   // 0. Serialise writers per workspace for the rest of this transaction. Without this, two
@@ -12,8 +12,8 @@ export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role:
   // Check current authority before returning any cached outcome.
   if (!canWrite(role)) return { opId: op.opId, status: "rejected", reason: "role cannot write" };
   // Shared task-link semantics are not enabled by the local-only feature.
-  if (op.type !== "delete" && Object.hasOwn(op.fields, "relatedItemId"))
-    return { opId: op.opId, status: "rejected", reason: "personal-only task link" };
+  if (op.type !== "delete" && PERSONAL_PLANNING_FIELDS.some(key=>Object.hasOwn(op.fields,key)))
+    return { opId: op.opId, status: "rejected", reason: "personal-only task planning" };
   const prior = await c.query("select result, workspace_id, actor, payload from ops where op_id = $1", [op.opId]);
   if (prior.rowCount) {
     const old = prior.rows[0];

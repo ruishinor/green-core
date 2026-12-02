@@ -48,3 +48,7 @@ The reference sync client refuses a present invalid durable cursor before markin
 ## Personal task links — format v2 candidate
 
 The same exact committed snapshot and atomic empty-destination restore contract applies. A snapshot containing an explicit optional `relatedItemId` field uses `green-core/personal-local@2`; snapshots without it still use v1. New readers accept both; v1 cannot contain the new field. Linked tasks retain their stable IDs and references across restore, including unresolved/deleted targets. Non-task, self and task-to-task links are rejected. No shared data, attempted operation, new metadata or cross-workspace reference resolution is introduced. GeoJSON is not an identity-preserving backup; imported links are reported unresolved rather than rebound.
+
+## Personal planning fields — format v3 candidate
+
+Archives containing optional priority, dueAt or prerequisiteTaskIds use `green-core/personal-local@3`. New reader accepts v1/v2 exactly and validates task-only fields, identity boundaries, bounded unique prerequisites, and acyclicity including tombstones before any write. Missing or deleted targets remain unresolved; only explicitly completed live prerequisites count as fulfilled. New writes validate live target identities atomically. Existing archive semantics and older fields are retained. Device preferences are excluded.

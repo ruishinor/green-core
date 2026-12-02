@@ -32,11 +32,12 @@ export function fromGeoJSON(json: any): ImportReport {
     const kind = !geom ? "note" : geom.type === "Point" ? "point" : geom.type === "LineString" ? "line" : "area";
     const own = ItemFields.partial().safeParse(f.properties ?? {});
     if (json?.greenCore?.format === EXPORT_FORMAT && own.success) {
-      const { relatedItemId, ...fields } = own.data;
+      const { relatedItemId, prerequisiteTaskIds, priority, dueAt, ...fields } = own.data;
       // Interchange does not restore record identities. Never bind an imported UUID
       // to a possibly unrelated item in the destination workspace.
-      if (relatedItemId) rep.unresolvedLinks.push({ index, sourceItemId: relatedItemId });
-      rep.fields.push(ItemFields.parse({ ...newItemFields(kind, geom), ...fields, geometry: geom }));
+      for(const id of [relatedItemId,...(prerequisiteTaskIds??[])])if(id)rep.unresolvedLinks.push({index,sourceItemId:id});
+      const schedule=fields.kind==="task"?{...(priority!==undefined?{priority}:{}),...(dueAt!==undefined?{dueAt}:{})}:{};
+      rep.fields.push(ItemFields.parse({ ...newItemFields(kind, geom), ...fields, ...schedule, geometry: geom }));
       return;
     }
     const p = f.properties ?? {};
