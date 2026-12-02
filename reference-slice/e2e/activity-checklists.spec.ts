@@ -1,0 +1,24 @@
+import { test, expect } from "@playwright/test";
+test("private checklist preview, explicit application, repeat and reload", async ({page})=>{
+  await page.goto("/");
+  await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
+  const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+  await nav.getByRole("button",{name:"Plan",exact:true}).click();
+  const plan=page.getByRole("region",{name:"Plan"});
+  const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
+  await plan.getByText("Aktivitetsmaler og sjekklister",{exact:true}).click();
+  await plan.getByLabel("Velg mal",{exact:true}).selectOption("household");
+  expect(await rows()).toHaveLength(0);
+  await expect(plan.getByText("Egenberedskap – gjennomgå drikkevann og mat",{exact:true})).toBeVisible();
+  await plan.getByRole("button",{name:"Legg til manglende oppgaver",exact:true}).click();
+  await expect(plan.getByText("5 opprettet · 0 fantes fra før",{exact:true})).toBeVisible();
+  expect(await rows()).toHaveLength(5);
+  await plan.getByRole("button",{name:"Legg til manglende oppgaver",exact:true}).click();
+  await expect(plan.getByText("0 opprettet · 5 fantes fra før",{exact:true})).toBeVisible();
+  expect(await rows()).toHaveLength(5);
+  await page.reload();
+  await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
+  await nav.getByRole("button",{name:"Plan",exact:true}).click();
+  await expect(plan.getByRole("combobox",{name:"Oppgavestatus: Egenberedskap – gjennomgå drikkevann og mat"})).toHaveValue("open");
+  expect((await rows()).every((i:any)=>i.kind==="task"&&i.sourceType==="plan"&&i.geometry===null)).toBe(true);
+});

@@ -105,6 +105,18 @@ List creates non-geographic notes and resources using the same committed item/ou
 
 A user-initiated plain-text download from Brief reads committed personal rows and excludes tombstones, drafts and external map data. It labels the export time, user-recorded source type, verification, status, observation/validity times, update time, note and position or approximate bounds. Full geometry remains in GeoJSON, not the human-readable summary. No automated sharing, external request, operational validation or backup equivalence. The UI warns that the file is unencrypted and contains potentially private information. The format is intentionally simple and human-readable.
 
+## Private activity and household checklists (WP-4.4/WP-4.7 candidate)
+
+Plan offers a preview of four civilian activity templates and one household
+preparedness checklist. Explicit application creates ordinary private tasks
+in one transaction, including their outbox entries, without a second store.
+Existing active tasks with matching normalized titles are retained, including
+status; the user is told that renamed and deleted tasks behave differently.
+No external calls, official assignments, person records, location tracking,
+new exercise workspace or automatic notifications. The household template
+is an editable starting point, not a comprehensive official checklist.
+Physical-device, language parity and exercise acceptance remain outstanding.
+
 ## Independent P2/P3 delivery
 
 The local information/brief slice is independently deliverable against the landed geographic-workflow baseline. It contains no online provider, location-search, network or storage-schema changes. List and Plan have separate session status filters; a task status selection excludes non-task items in List. Filters do not change the underlying workspace or exported brief. The online map/visibility integration remains on the parallel branch. Reconcile the final P1/P2 interface after each independently validated merge.

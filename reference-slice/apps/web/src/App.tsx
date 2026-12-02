@@ -10,6 +10,8 @@ import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
+import { ActivityChecklists } from "./ActivityChecklists.tsx";
+import { applyPersonalTemplate, type TemplateId } from "./activity-checklists.ts";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
@@ -245,6 +247,15 @@ export function App() {
     } catch { setToast({ text: t.actionFailed }); }
     finally { taskCreation.current = false; setTaskBusy(false); }
   };
+  const addTemplate = async (id: TemplateId) => {
+    if (taskCreation.current || selected) throw new Error("Workspace busy");
+    taskCreation.current = true; setTaskBusy(true);
+    try {
+      const result = await applyPersonalTemplate(db, ACTOR, id, lastStyle);
+      setItems(xs => [...xs, ...result.present.filter(row => !xs.some(x => x.id === row.id))]);
+      return result;
+    } finally { taskCreation.current = false; setTaskBusy(false); }
+  };
   const statusWrites = useRef(new Set<string>());
   const [statusBusy, setStatusBusy] = useState<string[]>([]);
   const setTaskStatus = async (status: ItemFields["workStatus"], id = selected?.id) => {
@@ -405,6 +416,7 @@ export function App() {
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
           <Button isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
+          <ActivityChecklists disabled={taskBusy || !!selected} onApply={addTemplate}/>
           {tasks.length > 0 && <div className="item-filters"><label>{t.filterStatus}<select aria-label={t.filterStatus} value={planStatusFilter} onChange={e => setPlanStatusFilter(e.target.value as typeof planStatusFilter)}>
             <option value="all">{t.allKinds}</option>
             {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
