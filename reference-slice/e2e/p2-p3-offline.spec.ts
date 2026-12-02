@@ -81,6 +81,12 @@ test("import, link, plan, save, brief and preference persistence work across an 
     await printPage.emulateMedia({media:"print"});
     await expect(printPage.locator(".print-hint")).toBeHidden();
     await printPage.screenshot({path:`e2e-artifacts/p3-printable-${info.project.name}.png`,fullPage:true});
+    // Actual PDF artifact for inspection in the Chromium profile. WebKit
+    // print-media assertions above remain; it does not implement page.pdf.
+    if (info.project.name === "desktop-chromium") {
+      const pdf = await printPage.pdf({path:"e2e-artifacts/p3-printable-A4.pdf",format:"A4",printBackground:true,preferCSSPageSize:false});
+      expect(pdf.subarray(0,5).toString("ascii")).toBe("%PDF-");
+    }
     await printPage.close();
     await page.screenshot({path:`e2e-artifacts/p2-p3-offline-${info.project.name}.png`});
   } finally { await context.setOffline(false); }
