@@ -63,3 +63,13 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
   .topbar .status-chip { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .perspectives button { overflow-wrap: anywhere; }
 }
+
+/* Keep explicit save and existing editor actions reachable at narrow widths. */
+.sheet-head { gap: 4px; padding: 4px 8px; flex-wrap: wrap; }
+.sheet-head button { padding: 0 8px; }
+.sheet-kind { min-width: 0; overflow-wrap: anywhere; }
+.save-dialog { width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; color: var(--fg); }
+.save-dialog::backdrop { background: #0006; }
+.save-dialog h2 { font-size: 20px; margin: 0 0 8px; }
+.save-dialog button { display: block; margin-left: auto; min-width: 80px; }
+.empty-list { padding: 8px; }

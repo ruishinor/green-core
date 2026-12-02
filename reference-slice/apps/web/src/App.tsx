@@ -8,7 +8,7 @@ import { toGeoJSON } from "./io.ts";
 import { t } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
-import { DraftField } from "./DraftField.tsx";
+import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { journalDrawing, recoverDrawings, clearDrawing, type PendingDrawing } from "./drawing-journal.ts";
 import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
 
@@ -39,6 +39,12 @@ export function App() {
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const titleSave = useRef<DraftFieldHandle>(null);
+  const noteSave = useRef<DraftFieldHandle>(null);
+  const saveDialog = useRef<HTMLDialogElement>(null);
+  const saveLock = useRef(false);
+  const [saveState, setSaveState] = useState<"saving" | "saved" | "failed">("saving");
+  const pendingSettings = useRef(new Map<Promise<boolean>, string>());
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId]);
 
@@ -163,7 +169,29 @@ export function App() {
     }
   };
   // Style controls send only the property they change; the repository merges (see repo.ts).
-  const update = (patch: ItemPatch) => { if (selected) return updateById(selected.id, patch); };
+  const update = (patch: ItemPatch) => {
+    if (!selected) return;
+    const id = selected.id;
+    const work = updateById(id, patch);
+    const acknowledged = work.then(() => true, () => false);
+    pendingSettings.current.set(acknowledged, id);
+    void acknowledged.then(() => pendingSettings.current.delete(acknowledged));
+    return work;
+  };
+  const saveSelected = async () => {
+    if (!selected || saveLock.current || !saveDialog.current || !titleSave.current || !noteSave.current) return;
+    const id = selected.id;
+    saveLock.current = true;
+    setSaveState("saving");
+    // Modal confirmation keeps the underlying editor unchanged while writes settle.
+    try {
+      saveDialog.current.showModal();
+      const settings = [...pendingSettings.current].filter(([, itemId]) => itemId === id).map(([work]) => work);
+      const results = await Promise.all([titleSave.current.flush(), noteSave.current.flush(), ...settings]);
+      setSaveState(results.every(Boolean) ? "saved" : "failed");
+    } catch { setSaveState("failed"); }
+    finally { saveLock.current = false; }
+  };
   const taskCreation = useRef(false);
   const [taskBusy, setTaskBusy] = useState(false);
   const addTask = async () => {
@@ -267,9 +295,15 @@ export function App() {
           </section>}
         {workspaceState === "ready" && view === "list" && (
           <section className="list" aria-label={t.list}>
-            {items.length === 0 ? <p>{t.empty}</p> : (
+            {items.length === 0 ? <div className="empty-list">
+              <p>{t.empty}</p>
+              <div className="row-buttons">
+                {mapState === "ready" && <Button className="primary" onPress={() => setView("map")}>{t.goToMap}</Button>}
+                <Button onPress={() => setView("plan")}>{t.goToPlan}</Button>
+              </div>
+            </div> : (
               <ul>{items.map((i) => (
-                <li key={i.id}><Button className="row" onPress={() => { setSelectedId(i.id); if (mapState === "ready") setView("map"); }}>
+                <li key={i.id}><Button className="row" onPress={() => setSelectedId(i.id)}>
                   <span className="dot" style={{ background: i.style.fill }} aria-hidden /> <span className="row-title">{i.title || t.untitled(i.kind)}</span>
                   <small>{i.note.slice(0, 60)}</small></Button></li>))}</ul>)}
           </section>)}
@@ -326,10 +360,11 @@ export function App() {
             <div className="sheet-head">
               <Button onPress={() => setSelectedId(null)}>{t.close}</Button>
               <span className="sheet-kind">{t.kindName(selected.kind)}</span>
+              <Button className="primary" isDisabled={deleting} onPress={() => void saveSelected()}>{t.save}</Button>
               <Button className="danger" isDisabled={deleting} onPress={remove}>{t.delete}</Button>
             </div>
             <div className="sheet-body">
-            <DraftField key={`title-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
+            <DraftField saveRef={titleSave} key={`title-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
               onCommit={((id) => (v: string) => updateById(id, { title: v }))(selected.id)} />
             {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
               {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
@@ -345,9 +380,15 @@ export function App() {
                 <Label className="group-label">{t.opacity}</Label>
                 {t.opacities.map(([v, name]) => <Radio key={v} value={String(v)}>{name}</Radio>)}
               </RadioGroup>)}
-            <DraftField key={`note-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
+            <DraftField saveRef={noteSave} key={`note-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
               onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
             </div>
+            <dialog ref={saveDialog} className="save-dialog" aria-labelledby="save-dialog-title"
+              onCancel={e => { if (saveLock.current) e.preventDefault(); }}>
+              <h2 id="save-dialog-title">{saveState === "saved" ? t.saveConfirmed : saveState === "failed" ? t.saveNotConfirmed : t.saving}</h2>
+              <p role={saveState === "failed" ? "alert" : "status"}>{saveState === "saved" ? t.saveLocalConfirmed : saveState === "failed" ? t.saveNotConfirmedHint : t.saveWaiting}</p>
+              <Button className="primary" isDisabled={saveState === "saving"} onPress={() => saveDialog.current?.close()}>{t.ok}</Button>
+            </dialog>
           </section>)}
         {toast && (
           <div className="toast" role="status">{toast.text}{toast.undo && <Button onPress={toast.undo}>{t.undo}</Button>}

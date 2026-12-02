@@ -44,3 +44,14 @@ subsequent read. A failed task creation or deletion leaves the existing view
 available for retry. A failed undo retains its action; a successful undo
 uses the restored row returned by the transaction. Failure to remember a
 style preference is distinct from failure to save the object's style.
+
+Explicit Save is an acknowledgement action, not a replacement for automatic
+field persistence or draft recovery. Wait for the current text drafts and
+in-flight style/status edits to settle; show confirmation only after successful
+commit acknowledgement. Keep the editor open after confirmation. A failed save
+leaves the draft and retry available. Empty List directs the user to available
+Map or Plan actions; selection in List opens the editor without changing the
+perspective. Preserve non-map work when map initialization fails.
+
+See [mobile recording audit](mobile-recording-audit-2026-12-02.md) for observed
+interaction issues and remaining acceptance work.
