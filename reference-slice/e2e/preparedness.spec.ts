@@ -41,12 +41,17 @@ test("private places and contacts are editable, exercise records stay separate a
  expect(await rows()).toHaveLength(0);
  await nav.getByRole("button",{name:"Kart",exact:true}).click();
  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
- const toggle=async(name:string)=>{await page.getByRole("button",{name:"Mer",exact:true}).click();await page.getByRole("menuitem",{name,exact:true}).click();};
- await toggle("Vis beredskapssteder på kartet");await expect(page.getByText("Blå stiplet/ring: private beredskapssteder (kun visning)")).toBeVisible();
- await toggle("Vis øvingsgeometri på kartet");await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toBeVisible();
+ const toggle=async(name:string,visible:boolean)=>{
+  await page.getByRole("button",{name:"Vis objekttyper på kartet",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Vis objekttyper på kartet"});
+  await dialog.getByRole("checkbox",{name,exact:true}).setChecked(visible);
+  await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
+ };
+ await toggle("Beredskapssteder",true);await expect(page.getByText("Blå stiplet/ring: private beredskapssteder (kun visning)")).toBeVisible();
+ await toggle("Objekter fra øvingsområdet",true);await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toBeVisible();
  expect(await rows()).toHaveLength(0);
- await toggle("Skjul øvingsgeometri på kartet");await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toHaveCount(0);
- await toggle("Skjul beredskapssteder på kartet");await expect(page.getByText(/Blå stiplet\/ring/)).toHaveCount(0);
+ await toggle("Objekter fra øvingsområdet",false);await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toHaveCount(0);
+ await toggle("Beredskapssteder",false);await expect(page.getByText(/Blå stiplet\/ring/)).toHaveCount(0);
  await open();
  const li=plan.locator("li").filter({hasText:"Privat møtested"});
  await li.getByRole("button",{name:"Rediger",exact:true}).click();
