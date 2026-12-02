@@ -22,13 +22,13 @@ export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:M
     setHistory(xs=>[...xs.slice(-49),points]);setPoints(next);setActive(index);setError(null);setInsert(false);
   }
   useEffect(()=>{
-    core.showGeometryEdit(points,type==="Polygon",active,point=>{
+    core.showGeometryEdit(points,type==="Polygon",active,insert,point=>{
       if(lock.current)return;
       const next=points.slice();
       const index=insert?active+1:active;
       if(insert)next.splice(index,0,point);else next[index]=point;
       change(next,index);
-    });
+    },index=>{ if(!lock.current){setActive(index);setInsert(false);} });
   });
   async function save(){
     if(lock.current)return;

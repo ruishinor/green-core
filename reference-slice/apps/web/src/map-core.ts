@@ -45,7 +45,7 @@ export class MapCore {
   private draw!: TerraDraw;
   private handlers: Partial<MapCoreEvents> = {};
   private drawing: DrawKind | null = null;
-  private geometryEdit: ((point: [number, number]) => void) | null = null;
+  private geometryEdit: { place: (point: [number, number]) => void; select: (index: number) => void; inserting: boolean; count: number } | null = null;
   private drawStyle: Style | null = null;
   readonly ready: Promise<void>;
   private basemapTheme: "light" | "dark" = "light";
@@ -139,7 +139,21 @@ export class MapCore {
     }
     m.on("click", (e) => {
       if (this.drawing) return;
-      if (this.geometryEdit) { const p=e.lngLat.wrap(); this.geometryEdit([p.lng,p.lat]); return; }
+      if (this.geometryEdit) {
+        const edit = this.geometryEdit;
+        if (!edit.inserting) {
+          const {x,y}=e.point;
+          const handles=m.queryRenderedFeatures([[x-12,y-12],[x+12,y+12]],{layers:["gc-geometry-preview-vertices"]});
+          const index=handles[0]?.properties?.vertexIndex;
+          if (typeof index==="number" && Number.isInteger(index) && index>=0 && index<edit.count) {
+            edit.select(index);
+            return;
+          }
+        }
+        const p=e.lngLat.wrap();
+        edit.place([p.lng,p.lat]);
+        return;
+      }
       const { x, y } = e.point;
       const layers = selectableLayers();
       if (!layers.length) { this.handlers.select?.(null); return; }
@@ -217,10 +231,10 @@ export class MapCore {
   isDrawing() { return this.drawing !== null; }
 
   /** Separate staged geometry; never write to the committed item source. */
-  showGeometryEdit(points: [number,number][], closed: boolean, active: number, onPosition: (point:[number,number])=>void) {
-    this.geometryEdit=onPosition;
+  showGeometryEdit(points: [number,number][], closed: boolean, active: number, inserting: boolean, onPosition: (point:[number,number])=>void, onSelect: (index:number)=>void) {
+    this.geometryEdit={place:onPosition,select:onSelect,inserting,count:points.length};
     const src=this.map.getSource("gc-geometry-preview") as GeoJSONSource | undefined;
-    const features: import("geojson").Feature[] = points.map((point,index)=>({type:"Feature",geometry:{type:"Point",coordinates:point},properties:{active:index===active}}));
+    const features: import("geojson").Feature[] = points.map((point,index)=>({type:"Feature",geometry:{type:"Point",coordinates:point},properties:{active:index===active,vertexIndex:index}}));
     if(points.length>1)features.unshift({type:"Feature",geometry:{type:"LineString",coordinates:closed?[...points,points[0]]:points},properties:{}});
     src?.setData({type:"FeatureCollection",features});
   }
