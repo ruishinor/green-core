@@ -171,3 +171,39 @@ test("explicit save confirms committed fields, refuses false success and permits
   await expect(page.getByRole("dialog", { name: "Endringene er lagret" })).toBeVisible();
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.workStatus)).toBe("done");
 });
+
+
+test.describe("map readiness and empty-list navigation", () => {
+  test.use({ serviceWorkers: "block" });
+  test("Plan action stays in place as the basemap becomes ready", async ({ page }) => {
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/basemap/lillestrom.pmtiles", async route => {
+      await hold;
+      await route.continue();
+    });
+    try {
+      await page.goto("/");
+      await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
+      await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Liste", exact: true }).click();
+      const list = page.getByRole("region", { name: "Liste" });
+      const map = list.getByRole("button", { name: "Gå til kartet", exact: true });
+      const plan = list.getByRole("button", { name: "Gå til plan", exact: true });
+      await expect(map).toBeDisabled();
+      await expect(plan).toBeEnabled();
+      const before = await plan.boundingBox();
+      expect(before).not.toBeNull();
+      release();
+      await page.waitForFunction(() => (window as any).__gc?.ready === true);
+      await expect(map).toBeEnabled();
+      const after = await plan.boundingBox();
+      expect(after).not.toBeNull();
+      expect(Math.abs(after!.x - before!.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
+      await plan.click();
+      await expect(page.getByRole("region", { name: "Plan" })).toBeVisible();
+    } finally {
+      release();
+    }
+  });
+});
