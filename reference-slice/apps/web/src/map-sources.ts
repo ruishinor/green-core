@@ -3,17 +3,12 @@
 export type MapMode = "local" | "topo" | "topograatone";
 export const KARTVERKET_SOURCE = "gc-kartverket";
 export const KARTVERKET_LAYER = "gc-kartverket-basemap";
-// Only this measured, pinned reference region is currently distributed.
-export const LOCAL_REGION = {
-  id:"lillestrom",
-  bounds:[10.98,59.93,11.12,59.99] as const,
-  center:[11.0496,59.9556] as [number,number],
-  zoom:14,
-} as const;
-export const LOCAL_BOUNDS = LOCAL_REGION.bounds;
-export function outsideLocalCoverage(lon: number, lat: number) {
-  const [west, south, east, north] = LOCAL_BOUNDS;
-  return lon < west || lon > east || lat < south || lat > north;
+import { FIXTURE_REGION, regionContains, type OfflineRegion } from "./region-catalog.ts";
+// The existing fixture remains the default region in every build.
+export const LOCAL_REGION=FIXTURE_REGION;
+export const LOCAL_BOUNDS=LOCAL_REGION.bounds;
+export function outsideLocalCoverage(lon:number,lat:number,region:OfflineRegion=LOCAL_REGION){
+  return !regionContains(region,lon,lat);
 }
 export function kartverketTiles(mode: Exclude<MapMode, "local">) {
   if (mode !== "topo" && mode !== "topograatone") throw new Error("Unsupported map layer");
