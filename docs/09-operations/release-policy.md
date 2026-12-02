@@ -23,6 +23,12 @@ do not resume automatic promotion merely because time elapsed.
 No billing changes, alternate accounts, repeated preview requests or
 quota bypass.
 
+Later on 2 December 2026 the owner expressly authorized one production
+attempt. That exception was consumed successfully; see the [observed
+provider state](README.md#authorized-production-deployment--2-december-2026).
+It does not authorize automatic builds, additional retries or a change to
+the routine release policy.
+
 ## Repository control
 
 The web application's Vercel configuration disables automatic Git deployments
