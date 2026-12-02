@@ -696,10 +696,14 @@ export function App() {
             <div className="row-buttons item-create-actions">
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("note")}><KindIcon kind="note"/>{t.addNote}</Button>
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button>
-              <Button isDisabled={taskBusy || !!selected || !!drawing || !!pendingDrawing} onPress={() => setCoordinateTarget({ kind: "new" })}>{t.pointByCoordinates}</Button>
-              <Button isDisabled={taskBusy || !!selected || !!drawing || !!pendingDrawing} onPress={()=>setShapeCoordinates("create")}>{t.shapeCoordinateCreate}</Button>
-
             </div>
+            <details className="coordinate-create">
+              <summary>{t.coordinatesCreateHeading}</summary>
+              <div className="row-buttons">
+                <Button isDisabled={taskBusy || !!selected || !!drawing || !!pendingDrawing} onPress={() => setCoordinateTarget({ kind: "new" })}>{t.pointByCoordinates}</Button>
+                <Button isDisabled={taskBusy || !!selected || !!drawing || !!pendingDrawing} onPress={()=>setShapeCoordinates("create")}>{t.shapeCoordinateCreate}</Button>
+              </div>
+            </details>
             {items.length === 0 ? <div className="empty-list">
               <p>{t.empty}</p>
               <div className="row-buttons">
