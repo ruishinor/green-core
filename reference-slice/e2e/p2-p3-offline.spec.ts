@@ -54,8 +54,8 @@ test("import, link, plan, save, brief and preference persistence work across an 
     await expect(page.locator("html")).toHaveAttribute("lang","en");
     await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
     expect(await rows()).toEqual(before);
-    await page.getByRole("navigation",{name:"Workspace views"}).getByRole("button",{name:"Brief",exact:true}).click();
-    await expect(page.getByRole("region",{name:"Brief"}).getByText("Priority: High",{exact:true})).toBeVisible();
+    await page.getByRole("navigation",{name:"Workspace views"}).getByRole("button",{name:"Overview",exact:true}).click();
+    await expect(page.getByRole("region",{name:"Overview"}).getByText("Priority: High",{exact:true})).toBeVisible();
     const download=page.waitForEvent("download");
     await page.getByRole("button",{name:"Download brief (text)"}).click();
     const file=await download;
