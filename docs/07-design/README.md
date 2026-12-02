@@ -380,3 +380,7 @@ The supplied production screenshots show a persistent deletion notice obscuring 
 
 
 Saved preparedness places have the same direct Map shortcut as authored geographic rows. Explicit navigation enables only the existing read-only overlay of the active workspace and fits the stored coordinates; it does not select/create an authored object, persist map preferences, enable an online provider, expose record labels/contact methods to the renderer or copy between private and exercise workspaces. Keep the action disabled during unfinished preparedness edits, pending writes and unavailable map interaction. Exercise and private overlay separation remains mandatory.
+
+## Coordinated cross-application UX milestone
+
+See [assessment and acceptance programme](coordinated-ux-milestone.md) for the owner-authorized work packages and evidence limitations. The candidate groups the More menu by purpose, brings visibility to the map, places the overview summary and outstanding tasks before downloads, and uses the existing palette with semantic headings, row and metadata hierarchy. Keep file formats explicit until a dedicated format-selection interaction is qualified; all current transfer guards remain unchanged. No new storage or source model. Full runtime, physical-device and accessibility acceptance is still required.
