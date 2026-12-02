@@ -52,3 +52,20 @@ Owner-only member roster, role change and removal routes share the workspace wri
 Private reference API responses request HTTP no-store, and the sync client requests uncached push and pull responses. This is not account-specific IndexedDB isolation, cache erasure after revocation, verified account identity or authorization for shared use. The local shell and basemap service worker caching remain separate.
 
 The synthetic workspace API rejects malformed JSON as an uncached client error before mutation. Session sign-out and replay of the previous session cookie are tested separately from workspace membership revocation. This is not proof of verified account identity, cross-device logout, credential rotation, or local cache erasure.
+
+
+### Account-scoped local cache foundation
+
+The shared-cache factory in `apps/web/src/account-db.ts` creates an
+independent IndexedDB namespace for an opaque authenticated user ID;
+the existing personal database is unchanged. Explicit erasure deletes the
+selected account's items, outbox, metadata and recovery records. The
+synthetic test exercises separate accounts in the same workspace and
+preservation of another account and the personal database.
+
+This is a storage primitive only, not an authenticated shared-workspace
+UI or an origin security boundary. Before use, bind the ID to the current
+server session and stop sync and close handles in all tabs before erasure.
+No automatic migration of unscoped shared records, logout deletion,
+server-side erasure, export/backups deletion or physical browser
+qualification is implied. WP-2.7 and GC-Q11 remain open.
