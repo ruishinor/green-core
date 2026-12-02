@@ -57,6 +57,8 @@ app.post("/api/workspaces/:ws/invitations", async (c) => {
   const body = z.object({ email: z.email(), role: z.enum(["coordinator", "member", "viewer"]) }).parse(await c.req.json());
   const u = c.get("user");
   return asUser(u.id, async (db) => {
+    if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
     const role = await roleOf(db, ws);
     if (!role) return c.json({ error: "not found" }, 404); // do not reveal existence
     if (!canManageMembers(role)) return c.json({ error: "forbidden" }, 403);
@@ -66,6 +68,55 @@ app.post("/api/workspaces/:ws/invitations", async (c) => {
     await db.query(`insert into memberships (workspace_id, user_id, role, added_by)
                     select $1, u.id, $3, $4 from "user" u where lower(u.email) = lower($2) on conflict do nothing`, [ws, body.email, body.role, u.id]);
     return c.json({ invited: body.email }, 201);
+  });
+});
+
+// The existing invitation role is unchanged. Only owners may alter or remove
+// a current member; owner transfer/removal and account deletion are not supported.
+app.get("/api/workspaces/:ws/members", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  return asUser(c.get("user").id, async db => {
+    const role = await roleOf(db, ws);
+    if (!role) return c.json({ error: "not found" }, 404);
+    if (role !== "owner") return c.json({ error: "forbidden" }, 403);
+    const rows = await db.query("select user_id, role from memberships where workspace_id=$1 order by user_id", [ws]);
+    return c.json(rows.rows);
+  });
+});
+
+app.patch("/api/workspaces/:ws/members/:member", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  const member = z.string().min(1).max(256).parse(c.req.param("member"));
+  const body = z.object({ role: z.enum(["coordinator", "member", "viewer"]) }).strict().parse(await c.req.json());
+  return asUser(c.get("user").id, async db => {
+    if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
+    const role = await roleOf(db, ws);
+    if (!role) return c.json({ error: "not found" }, 404);
+    if (role !== "owner") return c.json({ error: "forbidden" }, 403);
+    const changed = await db.query("update memberships set role=$3 where workspace_id=$1 and user_id=$2 and role <> 'owner' returning user_id, role", [ws, member, body.role]);
+    if (!changed.rowCount) return c.json({ error: "not found or protected owner" }, 404);
+    return c.json(changed.rows[0]);
+  });
+});
+
+app.delete("/api/workspaces/:ws/members/:member", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  const member = z.string().min(1).max(256).parse(c.req.param("member"));
+  return asUser(c.get("user").id, async db => {
+    if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
+    const role = await roleOf(db, ws);
+    if (!role) return c.json({ error: "not found" }, 404);
+    if (role !== "owner") return c.json({ error: "forbidden" }, 403);
+    const removed = await db.query("delete from memberships where workspace_id=$1 and user_id=$2 and role <> 'owner' returning user_id", [ws, member]);
+    if (!removed.rowCount) return c.json({ error: "not found or protected owner" }, 404);
+    // Expire any previously outstanding invitation for this existing account.
+    // A subsequent explicit invitation is a new grant, not an old retry.
+    await db.query(`update invitations set expires_at=least(expires_at, now())
+      where workspace_id=$1 and accepted_at is null and lower(email) in
+      (select lower(email) from "user" where id=$2)`, [ws, member]);
+    return c.body(null, 204);
   });
 });
 
