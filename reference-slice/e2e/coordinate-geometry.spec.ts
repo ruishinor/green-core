@@ -28,6 +28,14 @@ test("keyboard coordinate creation, correction and cancel preserve one object of
   expect((await rows())[0].geometry).toEqual(original.geometry);
   await sheet.getByRole("button",{name:"Rediger koordinater"}).click();
   await edit.getByRole("textbox",{name:"Koordinater (lengdegrad breddegrad)"}).fill("11.06 59.96");
+  await page.evaluate(()=>{
+    const db=(window as any).__gcWorkspace.db,original=db.transaction;
+    db.transaction=function(){db.transaction=original;return Promise.reject(new Error("synthetic geometry write rejection"));};
+  });
+  await edit.getByRole("button",{name:"Lagre koordinater"}).click();
+  await expect(edit.getByRole("alert")).toBeVisible();
+  await expect(edit.getByRole("textbox",{name:"Koordinater (lengdegrad breddegrad)"})).toHaveValue("11.06 59.96");
+  expect((await rows())[0].geometry).toEqual(original.geometry);
   await edit.getByRole("button",{name:"Lagre koordinater"}).click();
   await expect(edit).toHaveCount(0);
   expect(await rows()).toMatchObject([{id:original.id,title:"Testpunkt",geometry:{type:"Point",coordinates:[11.06,59.96]}}]);

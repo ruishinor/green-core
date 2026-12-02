@@ -3,7 +3,7 @@ export const nb = {
   coordinateCreate:"Legg til med koordinater", coordinateEdit:"Rediger koordinater", coordinatePairs:"Koordinater (lengdegrad breddegrad)",
   coordinateHelp:"WGS84 i desimalgrader, lengdegrad først, så mellomrom og breddegrad. Ett punkt per linje, f.eks. 11.05 59.95. For område: minst tre hjørner, ikke gjenta første. Maks 200 punkter.",
   coordinateInvalid:"Kontroller koordinatene, antall punkter og at området ikke krysser seg selv.",
-  coordinateSaveFailed:"Koordinatene ble ikke lagret. Utkastet er beholdt her. Ved endring i en annen fane: avbryt og åpne objektet på nytt.",
+  coordinateSaveFailed:"Koordinatene ble ikke lagret. Utkastet er beholdt her. Ved endring i en annen fane: avbryt og last inn siden på nytt.",
   coordinateSave:"Lagre koordinater", coordinateUnsupported:"Denne geometrien kan ikke redigeres med koordinatfeltet (flere ringer, høyde eller mer enn 200 punkter).",
   appName: "Green Core",
   workspacePersonal: "Mitt område",
