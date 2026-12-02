@@ -53,3 +53,19 @@ Decision: adopt manual navigation only, defer automated feeds until actual
 samples, terms, operational semantics and explicit approval are established.
 Missing coverage and unavailability must not be labelled normal. Do not
 create authored workspace records without explicit user incorporation.
+
+## Explicit private incorporation
+
+The directory offers a manually authored note: choose a reviewed source,
+write a title and summary in your own words, then explicitly save. The note
+contains the source name and URL, and states that source publication and
+retrieval times are not recorded. It uses the existing atomic personal-item
+write; it remains editable and unverified (reported by others), with no
+invented source validity, geometry or retrieval time. Link selection and
+typing do not create records. No source content is fetched or shared. Failed
+saves preserve the form for retry. Existing local workspace offline and
+backup boundaries apply; this is not automatic cache retention, an immutable
+provider report, or shared publication. The browser exercise checks no write
+before confirmation, atomic failure, offline save and reload. Structured
+service disruption records and provider snapshot incorporation with immutable
+provenance and rights remain separate gates.

@@ -3,7 +3,7 @@ import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio,
 import { DEFAULT_STYLE, type Style, type ItemFields } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
-import { createItem, commitPersonalDrawing, patchItem, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
+import { createItem, importPersonalItems, commitPersonalDrawing, patchItem, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
 import { toBriefText } from "./brief-export.ts";
 import { linkTarget, linkChoices } from "./task-links.ts";
@@ -41,6 +41,16 @@ export function App() {
   const [outsideCoverage, setOutsideCoverage] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const sourcesDialog = useRef<HTMLDialogElement>(null);
+  const sourceRecordLock = useRef(false);
+  const [sourceRecordBusy, setSourceRecordBusy] = useState(false);
+  const recordSourceNote = async (fields: ItemFields) => {
+    if (sourceRecordLock.current) throw new Error("source note already saving");
+    sourceRecordLock.current = true; setSourceRecordBusy(true);
+    try {
+      const rows = await importPersonalItems(db, [fields]);
+      setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))]);
+    } finally { sourceRecordLock.current = false; setSourceRecordBusy(false); }
+  };
   const [drawing, setDrawing] = useState<DrawKind | null>(null);
   const [points, setPoints] = useState(0);
   const [pendingDrawings, setPendingDrawings] = useState<PendingDrawing[]>([]);
@@ -599,10 +609,11 @@ export function App() {
         {t.mapAttribution}: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>
       </footer>
       {sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
+        onCancel={e => { if (sourceRecordLock.current) e.preventDefault(); }}
         onClose={() => setSourcesOpen(false)}>
         <h2 id="official-source-title">{t.officialSources}</h2>
-        <SourceDirectory />
-        <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
+        <SourceDirectory busy={sourceRecordBusy} onRecord={recordSourceNote} />
+        <Button isDisabled={sourceRecordBusy} onPress={() => { if (!sourceRecordLock.current) sourcesDialog.current?.close(); }}>{t.close}</Button>
       </dialog>}
       {importOpen && <ImportDialog db={db} onClose={() => setImportOpen(false)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}

@@ -114,3 +114,8 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
  .topbar .more-menu {grid-row:1;grid-column:4;}
  .topbar .status-chip {grid-row:2;grid-column:1/-1;justify-self:start;min-width:0;max-width:100%;}
 }
+
+.source-record form { display: grid; gap: 6px; }
+.source-record input, .source-record select, .source-record textarea { min-width: 0; width: 100%; box-sizing: border-box; background: var(--bg); color: var(--fg); font: inherit; }
+.source-record input, .source-record select, .source-record button { min-height: 44px; }
+.source-record textarea { resize: vertical; }
