@@ -18,6 +18,21 @@ accessibility compliance.
 
 Local workspace loading is independent of map initialization. If the map cannot initialize, Items, Plan and Brief remain available after a successful local read; geographic capture is unavailable until the map is ready. A failed initial local read is not an empty workspace. Disable new capture and export until the local read succeeds; offer a reload rather than clearing data. Offline cache-access failures must be disclosed as failures, not indefinite checking. This does not qualify every WebGL or storage failure mode.
 
+## Isolated local exercise workspace (WP-4.6 candidate)
+
+An explicit More-menu choice opens a single training workspace. The application
+shows an exercise label and persistent banner on every perspective. A separate
+IndexedDB database and text/completed-drawing journal namespace preserve existing
+personal data and draft keys; neither mode copies the other. The internal
+personal item identity is reused only inside the separate database and is not
+an exercise session identity on a server. Exercise imports, ordinary exports,
+archive restore/download, official-source links and sync are disabled; future
+exporters must enforce the same boundary. No exercise-to-personal conversion.
+Training data remains local without automatic expiry; only ordinary item deletion
+is available, not verified whole-workspace erasure. Use synthetic data only.
+Shared exercises, separate exercise backup/export format, retention and erasure
+controls, multiple exercise sessions, and device/pilot acceptance remain open.
+
 ## Plain language and compact views
 
 Use ordinary English or Norwegian Bokmål, suitable for readers who use

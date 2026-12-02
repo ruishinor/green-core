@@ -1,3 +1,4 @@
+import { isExerciseDatabase } from "./workspace-mode.ts";
 // Versioned recovery of the current *local-only* personal workspace.
 // Never import shared state, attempted operations, credentials or sync cursors.
 import { Item as ItemSchema, ItemFields, Op as OpSchema, Style as StyleSchema, PERSONAL_WORKSPACE_ID, type Style } from "@gc/domain";
@@ -112,6 +113,7 @@ function parseArchive(text: string): PersonalArchive {
 
 /** Read committed rows and pending operations from one consistent database snapshot. */
 export async function exportPersonalArchive(db: GreenCoreDB): Promise<string> {
+  if (isExerciseDatabase(db.name)) throw new Error("Exercise archive is not supported");
   const snapshot = await db.transaction("r", db.items, db.outbox, db.meta, db.recovery, async () => {
     if (await db.recovery.count()) throw new Error("Shared recovery records are not supported by personal archive");
     if (await db.items.count() > MAX_ITEMS || await db.outbox.count() > 2 * MAX_ITEMS)
@@ -139,6 +141,7 @@ export async function exportPersonalArchive(db: GreenCoreDB): Promise<string> {
  * Never delete, merge or overwrite existing data. A malformed input changes nothing.
  */
 export async function restorePersonalArchive(db: GreenCoreDB, text: string): Promise<void> {
+  if (isExerciseDatabase(db.name)) throw new Error("Exercise archive is not supported");
   const snapshot = parseArchive(text);
   await db.transaction("rw", db.items, db.outbox, db.meta, db.recovery, async () => {
     if (await db.items.count() || await db.outbox.count() || await db.meta.count() || await db.recovery.count())

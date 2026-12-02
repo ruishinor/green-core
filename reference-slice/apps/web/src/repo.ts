@@ -1,3 +1,4 @@
+import { isExerciseDatabase } from "./workspace-mode.ts";
 // Write path: every user change = (1) update local item, (2) append an op to the outbox,
 // in ONE IndexedDB transaction. The UI never waits for the network.
 import { type ItemFields, type Op, type Geometry, type Style, newItemFields, PERSONAL_WORKSPACE_ID, ItemFields as ItemFieldsSchema } from "@gc/domain";
@@ -52,6 +53,7 @@ export const MAX_IMPORT_ITEMS = 500;
 
 /** One personal import = one transaction, with fresh identities and ordered create operations. */
 export async function importPersonalItems(db: GreenCoreDB, input: ItemFields[]): Promise<LocalItem[]> {
+  if (isExerciseDatabase(db.name)) throw new Error("Exercise import is not supported");
   if (!input.length || input.length > MAX_IMPORT_ITEMS) throw new Error("Invalid import count");
   const fields = input.map(value => {
     const {relatedItemId,prerequisiteTaskIds,priority,dueAt,...rest}=value;

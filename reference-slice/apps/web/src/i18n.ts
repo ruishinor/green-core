@@ -2,6 +2,9 @@
 export const nb = {
   appName: "Green Core",
   workspacePersonal: "Mitt område",
+  workspaceExercise: "ØVELSE", openExerciseWorkspace: "Åpne øvingsområde", openPersonalWorkspace: "Tilbake til mitt område",
+  exerciseDisclosure: "ØVELSE – bruk bare øvingsdata. Lagres separat på denne enheten.",
+  exerciseNoTransfer: "Øvingsdata kan ikke importeres, eksporteres, sikkerhetskopieres eller deles her. Data beholdes lokalt; ingen automatisk sletting.",
   add: "Legg til",
   area: "Område", line: "Linje", point: "Punkt",
   drawHintArea: "Trykk på kartet for å sette hjørner. Du kan flytte og zoome underveis.",

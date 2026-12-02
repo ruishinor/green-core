@@ -1,0 +1,42 @@
+import {test,expect} from "@playwright/test";
+test("exercise workspace is explicit, isolated and cannot transfer data",async({page})=>{
+  const ready=()=>page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
+  const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+  const plan=page.getByRole("region",{name:"Plan"});
+  const editor=page.getByRole("region",{name:"Valgt objekt"});
+  const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
+  const addTask=async(title:string)=>{
+    await nav.getByRole("button",{name:"Plan",exact:true}).click();
+    await plan.getByRole("button",{name:"Legg til oppgave"}).click();
+    await editor.getByRole("textbox",{name:"Tittel"}).fill(title);
+    await expect.poll(async()=>(await rows()).find((i:any)=>i.title===title)?.title).toBe(title);
+    await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+  };
+  const switchWorkspace=async(label:string)=>{
+    await page.getByRole("button",{name:"Mer",exact:true}).click();
+    await page.getByRole("menuitem",{name:label,exact:true}).click();
+    await ready();
+  };
+  await page.goto("/");await ready();await addTask("Personlig oppgave");
+  await switchWorkspace("Åpne øvingsområde");
+  await expect(page).toHaveURL(/gc-workspace=exercise/);
+  await expect(page.getByText("ØVELSE – bruk bare øvingsdata. Lagres separat på denne enheten.",{exact:true})).toBeVisible();
+  expect(await rows()).toHaveLength(0);
+  await addTask("Syntetisk øvingsoppgave");
+  await page.getByRole("button",{name:"Mer",exact:true}).click();
+  await expect(page.getByRole("menuitem",{name:/Eksporter objekter/})).toBeDisabled();
+  await expect(page.getByRole("menuitem",{name:/Importer/})).toBeDisabled();
+  await expect(page.getByRole("menuitem",{name:/Sikkerhetskopi av arbeidsflate/})).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Last ned oversikt (tekst)"})).toHaveCount(0);
+  await switchWorkspace("Tilbake til mitt område");
+  await expect(page).not.toHaveURL(/gc-workspace=exercise/);
+  await nav.getByRole("button",{name:"Plan",exact:true}).click();
+  await expect(plan.getByRole("button",{name:/Personlig oppgave/})).toBeVisible();
+  expect((await rows()).map((i:any)=>i.title)).toEqual(["Personlig oppgave"]);
+  await switchWorkspace("Åpne øvingsområde");
+  await nav.getByRole("button",{name:"Plan",exact:true}).click();
+  await expect(plan.getByRole("button",{name:/Syntetisk øvingsoppgave/})).toBeVisible();
+  expect((await rows()).map((i:any)=>i.title)).toEqual(["Syntetisk øvingsoppgave"]);
+});

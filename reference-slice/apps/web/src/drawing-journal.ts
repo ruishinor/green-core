@@ -2,7 +2,7 @@ import { Geometry, Style, PERSONAL_WORKSPACE_ID } from "@gc/domain";
 import { readDrafts, writeDraft, removeMatchingDraft, type JournalEntry } from "./draft-journal.ts";
 import type { DrawKind } from "./map-core.ts";
 
-const scope = PERSONAL_WORKSPACE_ID + ":completed-drawing";
+const drawingScope = (namespace: string = PERSONAL_WORKSPACE_ID) => namespace + ":completed-drawing";
 export type DrawingDraft = { id: string; kind: DrawKind; geometry: Geometry; style: Style };
 export type PendingDrawing = DrawingDraft & { journal?: JournalEntry };
 type Store = Parameters<typeof writeDraft>[0];
@@ -17,13 +17,13 @@ function parse(value: string): DrawingDraft {
         (d.kind === "point" || d.kind === "task") && geometry.type === "Point")) throw new Error("Invalid drawing kind");
   return { id: d.id, kind: d.kind, geometry, style };
 }
-export function journalDrawing(store: Store, d: DrawingDraft): PendingDrawing {
+export function journalDrawing(store: Store, d: DrawingDraft, namespace: string = PERSONAL_WORKSPACE_ID): PendingDrawing {
   const value = JSON.stringify(parse(JSON.stringify(d)));
-  return { ...d, journal: writeDraft(store, scope, d.id, value) };
+  return { ...d, journal: writeDraft(store, drawingScope(namespace), d.id, value) };
 }
-export function recoverDrawings(store: Store, onUnreadable: () => void): PendingDrawing[] {
+export function recoverDrawings(store: Store, onUnreadable: () => void, namespace: string = PERSONAL_WORKSPACE_ID): PendingDrawing[] {
   const drafts: PendingDrawing[] = [];
-  for (const journal of readDrafts(store, scope, onUnreadable)) {
+  for (const journal of readDrafts(store, drawingScope(namespace), onUnreadable)) {
     try {
       const d = parse(journal.value);
       if (!journal.key.endsWith(":" + d.id)) throw new Error("Drawing key mismatch");
