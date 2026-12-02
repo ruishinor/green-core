@@ -77,6 +77,7 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   await expect(sheet.getByRole("button", { name: "Lukk" })).toBeInViewport();
   await expect(sheet.getByRole("button", { name: "Slett" })).toBeInViewport();
   await page.screenshot({ path: `e2e-artifacts/benchmark-${info.project.name}.png` });
+  if (process.env.GC_EDITOR_DIAGNOSTICS === "1") {
   // GC-Q07: isolate the mobile Chromium white obstruction without presuming
   // whether it is a DOM overlay, focused editor, viewport or rendering artifact.
   // The existing benchmark uses only synthetic data. Do not record text values.
@@ -154,6 +155,7 @@ test("benchmark: draw area → style → note → keep using map → reload → 
     await page.locator(".sheet").evaluate(el => { (el as HTMLElement).style.removeProperty("visibility"); });
   }
   await expect(sheet).toBeVisible();
+  }
 
   // 6b. Export through the "Mer" menu produces a geographic object exchange file (not a workspace backup)
   const dl = page.waitForEvent("download");

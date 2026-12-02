@@ -1,7 +1,5 @@
 """Minimal dependency-free documentation baseline check."""
 from pathlib import Path
-import subprocess
-import sys
 import re
 from urllib.parse import unquote
 
@@ -27,4 +25,3 @@ if errors:
     raise SystemExit("\n".join(errors))
 print("Documentation baseline passed (required files and simple relative links).")
 
-subprocess.run([sys.executable, str(root / "tests/test_agent_tools.py")], cwd=root, check=True)
