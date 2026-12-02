@@ -1,5 +1,6 @@
 import type { Item, Geometry } from "@gc/domain";
-import { t, catalogLabel } from "./i18n.ts";
+import { t, catalogLabel, getLanguage } from "./i18n.ts";
+import { buildBriefDiagram } from "./brief-diagram.ts";
 import {orderedWaypointLines} from "./route-waypoints.ts";
 import { linkTarget } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
@@ -52,4 +53,69 @@ export function toBriefText(items: Item[], exportedAt: string): string {
     indented(item.note || t.noNote),
   ].join("\n"); });
   return [...header, ...entries].join("\n") + "\n";
+}
+
+/** Self-contained printable rendering of the committed text brief.
+ * Authored content is always escaped; there are no executable scripts,
+ * external assets or network dependencies.
+ */
+const escapeHtml = (value: string): string => value
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+
+function handoverSummary(items: Item[], exportedAt: string): string {
+  const rows = items.filter(i => !i.deleted).map((item,index) => ({item,index:index+1}));
+  const stamp = Date.parse(exportedAt);
+  const review = rows.filter(({item}) => item.verification !== "confirmed" ||
+    (item.validUntil !== null && Date.parse(item.validUntil) <= stamp));
+  const open = rows.filter(({item}) => item.kind === "task" &&
+    (item.workStatus === "open" || item.workStatus === "in_progress"));
+  const e = escapeHtml;
+  const ref = ({item,index}: typeof rows[number]) => `${index}. ${e(item.title || t.untitled(item.kind))}`;
+  const list = (entries: string[]) => entries.length
+    ? "<ul>" + entries.slice(0,20).map(line=>"<li>"+line+"</li>").join("") + "</ul>" +
+      (entries.length > 20 ? "<p>"+e(t.handoverMore(entries.length - 20))+"</p>" : "")
+    : "<p>"+e(t.handoverNone)+"</p>";
+  const reviewLines = review.map(row => ref(row) + " — " + e(t.verifications[row.item.verification]) +
+    (row.item.validUntil !== null && Date.parse(row.item.validUntil) <= stamp ? " · " + e(t.handoverExpired) : ""));
+  const activeLines = open.map((row,index) => {
+    if (index >= 20) return ""; // full details remain below
+    const pending = pendingPrerequisites(row.item, items).length;
+    return ref(row) + " — " + e(t.workStatuses[row.item.workStatus]) +
+      (row.item.priority ? " · " + e(t.priority + ": " + t.priorities[row.item.priority]) : "") +
+      (row.item.dueAt ? " · " + e(t.deadline + " (UTC): " + row.item.dueAt) : "") +
+      (pending ? " · " + e(t.pendingPrerequisites(pending)) : "");
+  });
+  return "<section><h2>"+e(t.handoverWhat)+"</h2><p>"+e(t.briefCounts(rows.length,open.length))+"</p>"+
+    "<h2>"+e(t.handoverReview)+"</h2><p>"+e(t.handoverReviewNotice)+"</p>"+list(reviewLines)+
+    "<h2>"+e(t.handoverNext)+"</h2><p>"+e(t.handoverNextNotice)+"</p>"+list(activeLines)+"</section>";
+}
+
+export function toBriefHtml(items: Item[], exportedAt: string): string {
+  const content = escapeHtml(toBriefText(items, exportedAt));
+  const heading = escapeHtml(t.briefHeading);
+  const hint = escapeHtml(t.briefPrintHint);
+  const diagram = buildBriefDiagram(items);
+  const map = "svg" in diagram
+    ? `<figure><figcaption>${escapeHtml(t.briefDiagramTitle)} — ${escapeHtml(t.briefDiagramNotice)}</figcaption>${diagram.svg}<p>${escapeHtml(t.boundsPosition)}${diagram.bounds.join(", ")}</p></figure>`
+    : `<p>${escapeHtml(diagram.reason === "empty" ? t.briefDiagramEmpty : t.briefDiagramUnsupported)}</p>`;
+  return `<!doctype html>
+<html lang="${getLanguage()}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>${heading}</title>
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; color: #171717; background: #fff; margin: 2rem auto; padding: 0 1rem; max-width: 75ch; }
+pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+figure { margin: 1rem 0; break-inside: avoid; }
+.brief-diagram { display: block; width: 100%; height: auto; }
+@page { margin: 16mm; }
+@media print { body { font-size: 11pt; margin: 0; padding: 0; max-width: none; } .print-hint { display: none; } }
+</style>
+</head>
+<body><main><h1>${heading}</h1><p>${escapeHtml(t.exportedAt + exportedAt)}</p><p>${escapeHtml(t.briefUnverified)}</p><p>${escapeHtml(t.briefPrivacy)}</p><p class="print-hint">${hint}</p>${handoverSummary(items, exportedAt)}${map}<h2>${escapeHtml(t.handoverDetails)}</h2><pre>${content}</pre></main></body>
+</html>`;
 }
