@@ -9,6 +9,8 @@ import { toBriefText } from "./brief-export.ts";
 import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t } from "./i18n.ts";
+import { RouteWaypoints } from "./RouteWaypoints.tsx";
+import { movePersonalWaypoint, type Line } from "./route-waypoints.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
@@ -203,8 +205,8 @@ export function App() {
     }
   };
   // Style controls send only the property they change; the repository merges (see repo.ts).
-  const updateSetting = (id: string, patch: ItemPatch) => {
-    const work = updateById(id, patch);
+  const updateSetting = (id: string, patch: ItemPatch, operation?: () => Promise<void>) => {
+    const work = operation ? operation() : updateById(id, patch);
     const acknowledged = work.then(() => true, () => false);
     // A rejected setting must not disappear before the user asks to save.
     // A later selection of the same setting supersedes its earlier result.
@@ -534,6 +536,10 @@ export function App() {
                 setSelectedId(linkedObject.id); setView("map"); setPreview(true);
               }}>{t.showRelatedObject}</Button>}
             </div>}
+            {selected.kind === "line" && selected.geometry?.type === "LineString" && <RouteWaypoints key={selected.id} item={selected} onMove={(expected: Line, from, to) => updateSetting(selected.id, { geometry: expected }, async () => {
+              const next = await movePersonalWaypoint(db, selected.id, ACTOR, expected, from, to);
+              setItems(xs => xs.map(x => x.id === next.id ? next : x));
+            })} />}
             {selected.geometry && <RadioGroup className="swatches" aria-label={t.colour} value={selected.style.fill} orientation="horizontal"
               onChange={(fill) => void setStyle({ fill, stroke: fill })}>
               <Label className="group-label">{t.colour}</Label>
