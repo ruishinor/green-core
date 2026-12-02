@@ -57,6 +57,7 @@ export function App() {
   const [persist, setPersist] = useState<string>("unknown");
   const [basemap, setBasemap] = useState<BasemapState>("checking");
   const [workspaceState, setWorkspaceState] = useState<"loading" | "ready" | "failed">("loading");
+  const [paletteFailed, setPaletteFailed] = useState(false);
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -161,6 +162,9 @@ export function App() {
       button?.setAttribute("title", label);
     }
   }, [language, mapState]);
+  useEffect(() => {
+    if (mapState === "ready" && core.current) setPaletteFailed(!core.current.setBasemapAppearance(appearance.dark));
+  }, [appearance.dark,mapState]);
   useEffect(() => { if (mapState === "ready") core.current?.setItems(items); }, [items, mapState]);
   useEffect(() => { if (mapState === "ready") core.current?.setSelected(selectedId); }, [selectedId, items, mapState]);
   useEffect(() => {
@@ -359,6 +363,7 @@ export function App() {
             {(persist === "best-effort" || persist === "unsupported") && <p>{t.storageBestEffort}</p>}
             <p>{t.basemap[basemap]}</p>
             <p>{t.coverage}</p>
+            {paletteFailed&&<p role="alert">{t.paletteFailed}</p>}
             {updateWaiting && <p>{t.updateWaiting}</p>}
             {drawingJournalFailed && <p role="status">{t.drawingJournalFailed}</p>}
             {basemap === "failed" && online && <Button onPress={() => ensureOfflineBasemap(BASEMAP_URL, setBasemap)}>{t.retry}</Button>}

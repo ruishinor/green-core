@@ -130,3 +130,7 @@ Integrated import drops identity-bearing relationships and reports unresolved co
 ## Local appearance and FAQ (P2 candidate)
 
 A one-tap appearance switch and gear open a compact settings/FAQ interface. Default follows system, explicit light/dark persisted in a separate localStorage preference; a write failure is disclosed. Preferences neither alter IndexedDB nor join archive metadata. Semantic UI tokens and native form color scheme change without remounting the map/editor, filtering the canvas or recoloring authored objects. Basemap remains unchanged and is explicitly disclosed; dark cartography, complete bilingual localization, visual contrast and physical-device qualification remain outstanding. No new dependencies or provider calls.
+
+## Local dark cartography candidate
+
+Use the pinned Protomaps light and dark flavors (https://docs.protomaps.com/basemaps/flavors) with the existing offline vector extract. Require identical layer topology and non-paint properties before updating only changed basemap paint properties. No setStyle, source replacement, remote font/sprite, canvas filter or authored colour change. A rejected palette is disclosed in storage/map status; physical contrast and nationwide raster-provider palette support are not implied. Test in-place map identity, retained drawing progress, retained authored records and reversibility across the emulated matrix.

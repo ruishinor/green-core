@@ -2,14 +2,14 @@
 // Persisted items are rendered by MapLibre layers (fast, data-driven styling).
 // Terra Draw holds ONLY the geometry currently being drawn, then hands it over.
 // MapLibre GL JS 6 is ESM-only with NAMED exports (no default export; `import maplibregl from` fails to build).
-import { Map as MlMap, NavigationControl, addProtocol, setWorkerUrl, type GeoJSONSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
+import { Map as MlMap, NavigationControl, addProtocol, setWorkerUrl, type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
 // MapLibre 6 loads its web worker from a separate file resolved next to its own module URL.
 // After bundling that file does not exist (HTTP 404, "Worker failed to load"), so we let Vite
 // emit the worker as an asset and tell MapLibre where it is. Must run before the first Map.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 setWorkerUrl(maplibreWorkerUrl);
 import { Protocol } from "pmtiles";
-import { layers, namedFlavor } from "@protomaps/basemaps";
+import { localBasemapLayers, basemapPaintChanges, type PaintChange } from "./basemap-palette.ts";
 import { TerraDraw, TerraDrawPolygonMode, TerraDrawLineStringMode, TerraDrawPointMode, TerraDrawModeUndoRedo, ValidateNotSelfIntersecting } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { Geometry, Item, Style } from "@gc/domain";
@@ -23,13 +23,7 @@ export function basemapStyle(pmtilesUrl: string): StyleSpecification {
   // MapLibre 6.20 renders text with local fonts when no glyph URL is set.
   // Keep only road/place text labels from the existing tile extract; no sprites,
   // remote fonts or additional network sources. Preserve provider zoom/filter rules.
-  const base = layers("protomaps", namedFlavor("light"), { lang: "nb" }).flatMap<LayerSpecification>((l) => {
-    if (l.type !== "symbol") return [l];
-    if (!["roads", "places"].includes(l["source-layer"] ?? "") || !l.layout?.["text-field"]) return [];
-    const layout = Object.fromEntries(Object.entries(l.layout).filter(([k]) => !k.startsWith("icon-")));
-    const paint = Object.fromEntries(Object.entries(l.paint ?? {}).filter(([k]) => !k.startsWith("icon-")));
-    return [{ ...l, layout: { ...layout, "text-font": ["sans-serif"] }, paint } as typeof l];
-  });
+  const base = localBasemapLayers(false);
   return {
     version: 8,
     sources: { protomaps: { type: "vector", url: `pmtiles://${pmtilesUrl}`, attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bidragsytere</a> · <a href="https://protomaps.com">Protomaps</a>' } },
@@ -47,6 +41,7 @@ export interface MapCoreEvents {
 export class MapCore {
   readonly map: MlMap;
   private draw!: TerraDraw;
+  private darkBasemap = false;
   private handlers: Partial<MapCoreEvents> = {};
   private drawing: DrawKind | null = null;
   private drawStyle: Style | null = null;
@@ -64,6 +59,26 @@ export class MapCore {
       try { this.setupLayers(); this.setupDraw(); resolve(); }
       catch (error) { reject(error); }
     }));
+  }
+
+  setBasemapAppearance(dark: boolean): boolean {
+    if (dark === this.darkBasemap) return true;
+    const applied: PaintChange[] = [];
+    try {
+      const changes=basemapPaintChanges(localBasemapLayers(this.darkBasemap),localBasemapLayers(dark));
+      if (!changes.length || changes.some(change=>!this.map.getLayer(change.id))) return false;
+      for (const change of changes) {
+        this.map.setPaintProperty(change.id,change.key,change.next);
+        applied.push(change);
+      }
+      this.darkBasemap=dark;
+      return true;
+    } catch {
+      for (const change of applied.reverse()) {
+        try { this.map.setPaintProperty(change.id,change.key,change.previous); } catch { /* disclose failure */ }
+      }
+      return false;
+    }
   }
 
   on<K extends keyof MapCoreEvents>(k: K, h: MapCoreEvents[K]) { this.handlers[k] = h; }
