@@ -18,6 +18,8 @@ test("graphical point correction stages, cancels, saves and survives offline rel
   await sheet.getByRole("button",{name:"Rediger på kartet"}).click();
   const editor=page.getByRole("region",{name:"Rediger geometri"});
   await expect(editor).toBeVisible();
+  await expect(editor.getByRole("combobox",{name:"Punkt",exact:true})).toBeFocused();
+  await expect(editor.getByRole("status")).toContainText("Valgt punkt 1 av 1");
   const tap=async()=>{
     const canvas=(await page.locator(".maplibregl-canvas").boundingBox())!;
     const x=canvas.x+canvas.width*.42,y=canvas.y+canvas.height*.75;
@@ -25,7 +27,8 @@ test("graphical point correction stages, cancels, saves and survives offline rel
   };
   await tap();await expect(editor.getByRole("button",{name:"Angre siste endring"})).toBeEnabled();
   expect((await rows())[0].geometry).toEqual(before.geometry);
-  await editor.getByRole("button",{name:"Avbryt geometriendring"}).click();
+  await editor.getByRole("button",{name:"Avbryt geometriendring"}).focus();await page.keyboard.press("Escape");
+  await expect(sheet.getByRole("button",{name:"Rediger på kartet"})).toBeFocused();
   expect((await rows())[0].geometry).toEqual(before.geometry);
   await sheet.getByRole("button",{name:"Rediger på kartet"}).click();
   await tap();await expect(editor.getByRole("button",{name:"Angre siste endring"})).toBeEnabled();

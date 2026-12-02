@@ -3,7 +3,7 @@ import {test,expect} from "vitest";
 import {GreenCoreDB} from "../apps/web/src/local-db.ts";
 import {createItem,patchItem,deleteItem} from "../apps/web/src/repo.ts";
 import {PERSONAL_WORKSPACE_ID as ws} from "@gc/domain";
-import {coordinateText,parseCoordinates,replacePersonalGeometry} from "../apps/web/src/coordinate-geometry.ts";
+import {coordinateText,graphicalGeometrySupported,parseCoordinates,replacePersonalGeometry} from "../apps/web/src/coordinate-geometry.ts";
 test("explicit coordinates retain longitude order, precision and polygon closure",()=>{
  expect(parseCoordinates("Point","11,05 59,95")).toEqual({type:"Point",coordinates:[11.05,59.95]});
  expect(parseCoordinates("LineString","11 60\n12 61")).toEqual({type:"LineString",coordinates:[[11,60],[12,61]]});
@@ -30,4 +30,11 @@ test("replacement is atomic, retains other fields and rejects stale or deleted r
   expect(await db.outbox.toArray()).toEqual(deleted);
   expect((await db.items.get(item.id))?.geometry).toEqual(next);
  }finally{await db.delete();}
+});
+
+test("graphical edit accepts only unchanged valid simple geometry",()=>{
+ expect(graphicalGeometrySupported(parseCoordinates("Polygon","11 60\n12 60\n12 61"))).toBe(true);
+ expect(graphicalGeometrySupported({type:"Polygon",coordinates:[[[11,60],[12,61],[11,61],[12,60],[11,60]]]})).toBe(false);
+ expect(graphicalGeometrySupported({type:"Point",coordinates:[11,60,1]})).toBe(false);
+ expect(graphicalGeometrySupported({type:"LineString",coordinates:[[11,60],[11,60]]})).toBe(false);
 });

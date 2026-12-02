@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider } from "react-aria-components";
 import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
-import type { MapMode } from "./map-sources.ts";
+import { LOCAL_REGION, type MapMode } from "./map-sources.ts";
 import { LocationSearch } from "./LocationSearch.tsx";
 import type { SearchResult } from "./location-search.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
@@ -26,17 +26,18 @@ import { LocationReadback } from "./LocationReadback.tsx";
 import { StorageStatus } from "./StorageStatus.tsx";
 import { CoordinateDialog } from "./CoordinateDialog.tsx";
 import { GraphicalGeometryEditor } from "./GraphicalGeometryEditor.tsx";
-import { coordinateText, replacePersonalGeometry } from "./coordinate-geometry.ts";
+import { coordinateText, graphicalGeometrySupported, replacePersonalGeometry } from "./coordinate-geometry.ts";
 import { PointCoordinatesDialog } from "./PointCoordinatesDialog.tsx";
 import type { CoordinatePair } from "./point-coordinates.ts";
 
 import { journalDrawing, recoverDrawings, clearDrawing, type PendingDrawing } from "./drawing-journal.ts";
-import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
+import { basemapCached, ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
+import { BASEMAP_PATH } from "./basemap-identity.ts";
 
 const db = new GreenCoreDB();
 const ACTOR = "local-user"; // replaced by the signed-in user id once accounts exist (WP-08)
 const PERSONAL_WS = PERSONAL_WORKSPACE_ID;
-const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
+const BASEMAP_URL = `${location.origin}${BASEMAP_PATH}`;
 
 
 export function App() {
@@ -83,6 +84,16 @@ export function App() {
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [deletedItemsOpen, setDeletedItemsOpen] = useState(false);
   const [graphicalEdit,setGraphicalEdit]=useState<LocalItem|null>(null);
+  const geometryTrigger=useRef<HTMLButtonElement>(null);
+  const returnGeometryFocus=useRef(false);
+  useEffect(()=>{
+    if(!graphicalEdit && returnGeometryFocus.current){
+      returnGeometryFocus.current=false;
+      geometryTrigger.current?.focus({preventScroll:true});
+    }
+  },[graphicalEdit]);
+  const [regionChecking,setRegionChecking]=useState(false);
+  const regionCheckLock=useRef(false);
   const [shapeCoordinates,setShapeCoordinates]=useState<"create"|LocalItem|null>(null);
   const [coordinateTarget, setCoordinateTarget] = useState<{ kind: "new" } | { kind: "edit"; id: string; point: CoordinatePair } | null>(null);
 
@@ -174,7 +185,7 @@ export function App() {
     let active = true;
     let c: MapCore | undefined;
     try {
-      c = new MapCore(mapEl.current!, { pmtilesUrl: BASEMAP_URL, center: [11.0496, 59.9556], zoom: 14 });
+      c = new MapCore(mapEl.current!, { pmtilesUrl: BASEMAP_URL, center: LOCAL_REGION.center, zoom: LOCAL_REGION.zoom });
       core.current = c;
       void c.ready.then(() => { if (active) setMapState("ready"); }, () => { if (active) setMapState("failed"); });
     } catch { setMapState("failed"); }
@@ -266,6 +277,21 @@ export function App() {
       setMapMode("local");
     }
   }, [online, mapMode]);
+  const focusOfflineRegion = async () => {
+    const map=core.current;
+    if(!map || regionCheckLock.current || mapState!=="ready")return false;
+    regionCheckLock.current=true;setRegionChecking(true);
+    try{
+      // Recheck the whole pinned file; a prior ready status can become stale.
+      const cached=await basemapCached(BASEMAP_URL);
+      if(!cached){setBasemap("failed");return false;}
+      if(core.current!==map)return false;
+      map.setBasemap("local");setMapMode("local");setOnlineMapFailed(false);setBasemap("ready");
+      map.map.jumpTo({center:LOCAL_REGION.center,zoom:LOCAL_REGION.zoom});
+      return true;
+    }catch{setBasemap("failed");return false;}
+    finally{regionCheckLock.current=false;setRegionChecking(false);}
+  };
   const showLocation = (result:SearchResult) => {
     if (!online || !core.current || mapState!=="ready") return;
     if(mapMode==="local") chooseMap("topo");
@@ -432,7 +458,7 @@ export function App() {
         <Button className="ghost appearance-toggle" aria-label={appearance.dark ? t.switchLight : t.switchDark} onPress={() => appearance.choose(appearance.dark ? "light" : "dark")}><ThemeIcon dark={appearance.dark}/></Button>
         <SettingsPanel appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
         <MenuTrigger>
-          <Button className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit}>{t.more}</Button>
+          <Button className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit || regionChecking}>{t.more}</Button>
           <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "deleted") setDeletedItemsOpen(true); if (k === "import") setImportOpen("geojson"); if (k === "import-xml") setImportOpen("xml"); if (k === "export-xml") setExportXmlOpen(true); if (k === "sources") setSourcesOpen(true); if (k === "visibility") setVisibilityOpen(true); }}>
             <MenuItem id="export" isDisabled={workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
             <MenuItem id="import" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
@@ -446,11 +472,11 @@ export function App() {
         </MenuTrigger>
       </header>
       <nav className="perspectives" aria-label={t.perspectives}>
-        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || !!graphicalEdit || taskBusy} onPress={() => { setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
+        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || !!graphicalEdit || regionChecking || taskBusy} onPress={() => { setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
       </nav>
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
-        <div ref={mapEl} className="map" aria-label={t.map} role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready"} />
+        <div ref={mapEl} className="map" aria-label={t.map} role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready" || regionChecking} />
         {workspaceState === "ready" && mapState === "ready" && view === "map" && !drawing && !pendingDrawing && !graphicalEdit && !selected && (
           <div className="map-switch">
             <div className="map-switch-actions">
@@ -461,13 +487,16 @@ export function App() {
               </Button>
               <Popover placement="bottom start"><Dialog className="details map-choices" aria-label={t.mapLayers}>{({close}) => <>
                 <p>{t.mapNetworkDisclosure}</p>
-                <Button aria-pressed={mapMode === "topo"} isDisabled={!online} onPress={() => {chooseMap("topo"); close();}}>{t.onlineTopo}</Button>
-                <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online} onPress={() => {chooseMap("topograatone"); close();}}>{t.onlineGray}</Button>
-                <Button aria-pressed={mapMode === "local"} onPress={() => {chooseMap("local"); close();}}>{t.localMap}</Button>
+                <Button aria-pressed={mapMode === "topo"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topo"); close();}}>{t.onlineTopo}</Button>
+                <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topograatone"); close();}}>{t.onlineGray}</Button>
+                <Button aria-pressed={mapMode === "local"} isDisabled={regionChecking} onPress={() => {chooseMap("local"); close();}}>{t.localMap}</Button>
+                <p role="status">{regionChecking?t.basemap.checking:t.basemap[basemap]}</p>
+                <Button isDisabled={regionChecking || basemap==="checking" || basemap==="downloading"} onPress={()=>{void focusOfflineRegion().then(ok=>{if(ok)close();});}}>{t.focusOfflineRegion}</Button>
+                <p>{t.onlyOfflineRegion}</p>
                 <p>{t.localMapDetails}</p>
               </>}</Dialog></Popover>
             </DialogTrigger>
-            <LocationSearch online={online} onSelect={showLocation}/>
+            <LocationSearch online={online && !regionChecking} onSelect={showLocation}/>
             </div>
             {mapMode === "local" && outsideCoverage && <p className="map-coverage-warning">{t.localOutside}</p>}
             {onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
@@ -575,11 +604,11 @@ export function App() {
               }}>{t.discardDrawing}</Button>
             </div>
           </div>)}
-        {graphicalEdit && core.current && <GraphicalGeometryEditor key={graphicalEdit.id} core={core.current} geometry={graphicalEdit.geometry!} onClose={()=>setGraphicalEdit(null)} onCommit={async next=>{
+        {graphicalEdit && core.current && <GraphicalGeometryEditor key={graphicalEdit.id} core={core.current} geometry={graphicalEdit.geometry!} onClose={()=>{returnGeometryFocus.current=true;setGraphicalEdit(null);}} onCommit={async next=>{
           const saved=await replacePersonalGeometry(db,graphicalEdit.id,graphicalEdit.geometry!,next);
           setItems(xs=>xs.map(x=>x.id===saved.id?saved:x));
         }}/>}
-        {workspaceState === "ready" && mapState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && view === "map" && (
+        {workspaceState === "ready" && mapState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && !regionChecking && view === "map" && (
           <MenuTrigger>
             <Button className="fab" aria-label={t.add}>＋ {t.add}</Button>
             <Popover placement="top end"><Menu onAction={(k) => start(k as DrawKind)} aria-label={t.add}>
@@ -689,7 +718,7 @@ export function App() {
                 {t.opacities.map(([v, name]) => <Radio key={v} value={String(v)}>{name}</Radio>)}
               </RadioGroup>)}
             <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry}/>
-            {selected.geometry && coordinateText(selected.geometry)!==null && mapState==="ready" && <Button isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={()=>{
+            {selected.geometry && graphicalGeometrySupported(selected.geometry) && mapState==="ready" && <Button ref={geometryTrigger} isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={()=>{
               setHiddenKinds(xs=>xs.filter(k=>k!==selected.kind));setOverlapIds([]);setView("map");setPreview(false);setGraphicalEdit(selected);
             }}>{t.editOnMap}</Button>}
             {selected.geometry?.type === "Point" && selected.geometry.coordinates.length === 2 && <Button isDisabled={deleting} onPress={() => {

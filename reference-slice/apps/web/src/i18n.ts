@@ -1,5 +1,6 @@
 // Norwegian bokmål is the default UI language. Keep every user-facing string here.
 export const nb = {
+  focusOfflineRegion:"Vis Lillestrøm uten nett", onlyOfflineRegion:"Dette er det eneste kartområdet som kan brukes uten nett nå.", geometryPointInstructions:"Trykk på kartet for å flytte punktet. Lagre for å bruke endringen.", geometryVertexCount:(count:number,active:number)=>`Valgt punkt ${active} av ${count}`,
   locationSearch: "Søk sted eller adresse", locationSearchKind: "Søk etter", placeName: "Sted", address: "Adresse",
   locationQuery: "Stedsnavn eller adresse", search: "Søk", searching: "Søker …", searchOffline: "Søk krever nett.",
   locationSearchDisclosure: "Søkeordet sendes til Kartverket. Velg et treff for å vise stedet på Norgeskart. Ikke bruk søket til private notater.",
@@ -179,6 +180,7 @@ export const nb = {
 // Structural parity: no untranslated fallback for an application-owned key.
 type Catalog<T> = T extends (...args: infer A) => infer R ? (...args: A) => Catalog<R> : T extends string ? string : T extends object ? { [K in keyof T]: Catalog<T[K]> } : T;
 export const en: Catalog<typeof nb> = {
+  focusOfflineRegion:"Show Lillestrøm offline", onlyOfflineRegion:"This is the only map area available for offline use at present.", geometryPointInstructions:"Tap the map to move the point. Save to apply the change.", geometryVertexCount:(count:number,active:number)=>`Selected vertex ${active} of ${count}`,
   locationSearch: "Search place or address", locationSearchKind: "Search for", placeName: "Place", address: "Address",
   locationQuery: "Place name or address", search: "Search", searching: "Searching …", searchOffline: "Search requires an internet connection.",
   locationSearchDisclosure: "Your search phrase is sent to Kartverket. Choose a result to show it on the Norwegian map. Do not use search for private notes.",
