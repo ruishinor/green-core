@@ -26,8 +26,7 @@ test("exercise workspace is explicit, isolated and cannot transfer data",async({
   await addTask("Syntetisk øvingsoppgave");
   await page.getByRole("button",{name:"Mer",exact:true}).click();
   for (const name of [
-    "Eksporter objekter (GeoJSON)", "Eksporter objekter (KML/GPX)",
-    "Importer objekter (GeoJSON)", "Importer objekter (KML/GPX)",
+    "Eksporter objekter", "Importer objekter",
     "Sikkerhetskopi av arbeidsflate", "Offisielle kilder",
   ]) {
     await expect(page.getByRole("menuitem", { name, exact: true })).toBeDisabled();
