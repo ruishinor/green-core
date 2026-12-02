@@ -86,6 +86,7 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   await expect.poll(async () => (await renderedItems(page)).some((f: any) => f.fill === "#1971c2" && f.fillOpacity === 0.15 && f.type === "Polygon")).toBe(true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
   // The sheet's actions must be reachable without scrolling the sheet (found by visual review)
+  expect(await sheet.evaluate(node => node.scrollTop)).toBe(0);
   await expect(sheet.getByRole("button", { name: "Lukk" })).toBeInViewport();
   await expect(sheet.getByRole("button", { name: "Slett" })).toBeInViewport();
   await page.screenshot({ path: `e2e-artifacts/benchmark-${info.project.name}.png` });

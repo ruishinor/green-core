@@ -36,7 +36,7 @@ import { LocationReadback } from "./LocationReadback.tsx";
 import { StorageStatus } from "./StorageStatus.tsx";
 import { CoordinateDialog } from "./CoordinateDialog.tsx";
 import { GraphicalGeometryEditor } from "./GraphicalGeometryEditor.tsx";
-import { coordinateText, replacePersonalGeometry } from "./coordinate-geometry.ts";
+import { coordinateText, graphicalGeometrySupported, replacePersonalGeometry } from "./coordinate-geometry.ts";
 import { PointCoordinatesDialog } from "./PointCoordinatesDialog.tsx";
 import type { CoordinatePair } from "./point-coordinates.ts";
 
@@ -101,12 +101,25 @@ export function App() {
   const [exerciseDataEpoch,setExerciseDataEpoch]=useState(0);
 
   const [deletedItemsOpen, setDeletedItemsOpen] = useState(false);
-  const [graphicalEdit,setGraphicalEdit]=useState<LocalItem|null>(null);
   const [shapeCoordinates,setShapeCoordinates]=useState<"create"|LocalItem|null>(null);
   const [coordinateTarget, setCoordinateTarget] = useState<{ kind: "new" } | { kind: "edit"; id: string; point: CoordinatePair } | null>(null);
 
   const [importOpen, setImportOpen] = useState<"geojson" | "xml" | null>(null);
   const [exportXmlOpen, setExportXmlOpen] = useState(false);
+  const [graphicalEdit, setGraphicalEdit] = useState<{ item: LocalItem; previousView: typeof view } | null>(null);
+  const editMapButton = useRef<HTMLButtonElement>(null);
+  const restoreGeometryFocus = useRef(false);
+  const endGraphicalEdit = () => {
+    if (!graphicalEdit) return;
+    restoreGeometryFocus.current = true;
+    setView(graphicalEdit.previousView); setGraphicalEdit(null);
+  };
+  useEffect(() => {
+    if (!graphicalEdit && restoreGeometryFocus.current) {
+      restoreGeometryFocus.current = false;
+      editMapButton.current?.focus();
+    }
+  }, [graphicalEdit]);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
   const observedSave = useRef<DraftFieldHandle>(null);
@@ -440,8 +453,8 @@ export function App() {
           </Dialog></Popover>
         </DialogTrigger>
         <span className="spacer" />
-        <Button className="ghost appearance-toggle" aria-label={appearance.dark ? t.switchLight : t.switchDark} onPress={() => appearance.choose(appearance.dark ? "light" : "dark")}><ThemeIcon dark={appearance.dark}/></Button>
-        <SettingsPanel appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
+        <Button className="ghost appearance-toggle" isDisabled={!!graphicalEdit} aria-label={appearance.dark ? t.switchLight : t.switchDark} onPress={() => appearance.choose(appearance.dark ? "light" : "dark")}><ThemeIcon dark={appearance.dark}/></Button>
+        <SettingsPanel disabled={!!graphicalEdit} appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
         <MenuTrigger>
           <Button className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit}>{t.more}</Button>
           <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => {
@@ -497,7 +510,7 @@ export function App() {
             <Button onPress={() => setView("list")}>{t.list}</Button>
           </section>}
         {workspaceState === "ready" && view === "list" && (
-          <section className="list" aria-label={t.list}>
+          <section className="list" aria-label={t.list} inert={!!pendingDrawing}>
             <div className="row-buttons">
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("note")}><KindIcon kind="note"/>{t.addNote}</Button>
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button>
@@ -607,10 +620,11 @@ export function App() {
               }}>{t.discardDrawing}</Button>
             </div>
           </div>)}
-        {graphicalEdit && core.current && <GraphicalGeometryEditor key={graphicalEdit.id} core={core.current} geometry={graphicalEdit.geometry!} onClose={()=>setGraphicalEdit(null)} onCommit={async next=>{
-          const saved=await replacePersonalGeometry(db,graphicalEdit.id,graphicalEdit.geometry!,next);
-          setItems(xs=>xs.map(x=>x.id===saved.id?saved:x));
-        }}/>}
+        {graphicalEdit && core.current && <GraphicalGeometryEditor key={graphicalEdit.item.id} core={core.current} geometry={graphicalEdit.item.geometry!} onClose={endGraphicalEdit} onCommit={async next => {
+          const item = graphicalEdit.item;
+          const saved = await replacePersonalGeometry(db, item.id, item.geometry!, next);
+          setItems(xs => xs.map(x => x.id === saved.id ? saved : x));
+        }} />}
         {workspaceState === "ready" && mapState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && view === "map" && (
           <MenuTrigger>
             <Button className="fab" aria-label={t.add}>＋ {t.add}</Button>
@@ -619,7 +633,7 @@ export function App() {
               <MenuItem id="note"><KindIcon kind="note"/>{t.noteOnMap}</MenuItem><MenuItem id="resource"><KindIcon kind="resource"/>{t.resourceOnMap}</MenuItem>
             </Menu></Popover>
           </MenuTrigger>)}
-        {items.some(item => overlapIds.includes(item.id) && !hiddenKinds.includes(item.kind)) && !selected && !drawing && !pendingDrawing && view === "map" && (
+        {items.some(item => overlapIds.includes(item.id) && !hiddenKinds.includes(item.kind)) && !selected && !drawing && !pendingDrawing && !graphicalEdit && view === "map" && (
           <section className="sheet map-card" role="region" aria-label={t.chooseMapItem}>
             <div className="sheet-head">
               <strong className="row-title">{t.chooseMapItem}</strong>
@@ -672,6 +686,16 @@ export function App() {
               onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
             <DraftField saveRef={titleSave} key={`title-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
               onCommit={((id) => (v: string) => updateById(id, { title: v }))(selected.id)} />
+            <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry}/>
+            {selected.geometry && graphicalGeometrySupported(selected.geometry) && mapState === "ready" && <Button ref={editMapButton} isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={() => {
+              setHiddenKinds(xs => xs.filter(kind => kind !== selected.kind));
+              setOverlapIds([]); setGraphicalEdit({ item: selected, previousView: view }); setPreview(false); setView("map");
+            }}>{t.editOnMap}</Button>}
+            {selected.geometry?.type === "Point" && selected.geometry.coordinates.length === 2 && <Button isDisabled={deleting} onPress={() => {
+              if (selected.geometry?.type !== "Point") return;
+              setCoordinateTarget({ kind: "edit", id: selected.id, point: [selected.geometry.coordinates[0], selected.geometry.coordinates[1]] });
+            }}>{t.editPointCoordinates}</Button>}
+            {selected.geometry && selected.geometry.type!=="Point" && (coordinateText(selected.geometry)!==null ? <Button isDisabled={deleting} onPress={()=>setShapeCoordinates(selected)}>{t.shapeCoordinateEdit}</Button> : <p>{t.shapeCoordinateUnsupported}</p>)}
             {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} disabled={statusBusy.includes(selected.id)} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
               {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
             </select></label>}
@@ -734,15 +758,6 @@ export function App() {
                 <Label className="group-label">{t.opacity}</Label>
                 {t.opacities.map(([v, name]) => <Radio key={v} value={String(v)}>{name}</Radio>)}
               </RadioGroup>)}
-            <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry}/>
-            {selected.geometry && coordinateText(selected.geometry)!==null && mapState==="ready" && <Button isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={()=>{
-              setHiddenKinds(xs=>xs.filter(k=>k!==selected.kind));setOverlapIds([]);setView("map");setPreview(false);setGraphicalEdit(selected);
-            }}>{t.editOnMap}</Button>}
-            {selected.geometry?.type === "Point" && selected.geometry.coordinates.length === 2 && <Button isDisabled={deleting} onPress={() => {
-              if (selected.geometry?.type !== "Point") return;
-              setCoordinateTarget({ kind: "edit", id: selected.id, point: [selected.geometry.coordinates[0], selected.geometry.coordinates[1]] });
-            }}>{t.editPointCoordinates}</Button>}
-            {selected.geometry && selected.geometry.type!=="Point" && (coordinateText(selected.geometry)!==null ? <Button isDisabled={deleting} onPress={()=>setShapeCoordinates(selected)}>{t.shapeCoordinateEdit}</Button> : <p>{t.shapeCoordinateUnsupported}</p>)}
             <details className="item-provenance">
               <summary>{t.provenance}</summary>
               <p>{t.manualAssessment}</p>
@@ -779,7 +794,7 @@ export function App() {
               <Button className="primary" isDisabled={saveState === "saving"} onPress={() => saveDialog.current?.close()}>{t.ok}</Button>
             </dialog>
           </section>)}
-        {toast && (
+        {toast && !graphicalEdit && (
           <div className="toast" role="status"><span>{t[toast.key]}</span>{toast.undo && <Button onPress={toast.undo}>{t.undo}</Button>}
             <Button aria-label={t.close} onPress={() => setToast(null)}>×</Button></div>)}
       </main>

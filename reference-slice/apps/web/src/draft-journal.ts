@@ -4,13 +4,14 @@ const PREFIX = "gc-draft-v1:";
 export type JournalEntry = { key: string; value: string; raw: string };
 type Store = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
 const prefix = (scope: string) => PREFIX + scope + ":";
+export function matchesDraftScope(key: string, scope: string): boolean { return key.startsWith(prefix(scope)); }
 // A precise namespace, including its trailing separator. Include malformed
 // journal values in lifecycle operations rather than silently ignoring them.
 export function scopedDraftKeys(store: Store, namespace: string): string[] {
-  const start = prefix(namespace), keys: string[] = [];
+  const keys: string[] = [];
   for (let i = 0; i < store.length; i++) {
     const key = store.key(i);
-    if (key?.startsWith(start)) keys.push(key);
+    if (key && matchesDraftScope(key, namespace)) keys.push(key);
   }
   return keys;
 }
@@ -40,7 +41,7 @@ export function readDrafts(store: Store, scope: string, onUnreadable?: () => voi
   for (let i = 0; i < count; i++) {
     try {
       const key = store.key(i);
-      if (!key?.startsWith(prefix(scope))) continue;
+      if (!key || !matchesDraftScope(key, scope)) continue;
       const raw = store.getItem(key);
       if (raw === null) continue;
       const parsed = JSON.parse(raw);

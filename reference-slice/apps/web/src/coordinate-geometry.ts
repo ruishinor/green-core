@@ -13,6 +13,14 @@ export function positions(g: Shape): Pair[] | null {
     g.type === "Polygon" && g.coordinates.length === 1 ? g.coordinates[0].slice(0,-1) : null;
   return values && values.length <= MAX && values.every(pair) ? values : null;
 }
+/** Only a valid, unchanged, supported shape may enter graphical editing. */
+export function graphicalGeometrySupported(g: Shape): boolean {
+  if (g.type === "MultiPolygon") return false;
+  const text = coordinateText(g);
+  if (text === null) return false;
+  try { return JSON.stringify(parseCoordinates(g.type, text)) === JSON.stringify(g); }
+  catch { return false; }
+}
 export function coordinateText(g: Shape): string | null {
   return positions(g)?.map(p=>p.join(" ")).join("\n") ?? null;
 }
@@ -63,7 +71,7 @@ export async function replacePersonalGeometry(db:GreenCoreDB,id:string,expected:
     const row=await db.items.get(id);
     if(!row||row.deleted||row.workspaceId!==PERSONAL_WORKSPACE_ID||JSON.stringify(row.geometry)!==JSON.stringify(expected))
       throw new Error("geometry no longer current");
-    if(JSON.stringify(row.geometry)===JSON.stringify(validated))return row;
+    if (JSON.stringify(row.geometry) === JSON.stringify(validated)) return row;
     return patchItem(db,id,"local-user",{geometry:validated});
   });
 }

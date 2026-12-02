@@ -6,10 +6,11 @@ test("graphical point correction stages, cancels, saves and survives offline rel
  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30000});
  await context.setOffline(true);
  try{
-  await page.getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();
   await page.getByRole("button",{name:"Legg til punkt med koordinater"}).click();
-  const d=page.getByRole("dialog");
-  await d.getByLabel("Breddegrad (WGS84)").fill("59.95");await d.getByLabel("Lengdegrad (WGS84)").fill("11.05");
+  const d=page.getByRole("dialog",{name:"Legg til punkt med koordinater"});
+  await d.getByLabel("Breddegrad (WGS84)").fill("59.95");
+  await d.getByLabel("Lengdegrad (WGS84)").fill("11.05");
   await d.getByRole("button",{name:"Lagre",exact:true}).click();
   const sheet=page.getByRole("region",{name:"Valgt objekt"});
   const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
@@ -27,6 +28,7 @@ test("graphical point correction stages, cancels, saves and survives offline rel
   expect((await rows())[0].geometry).toEqual(before.geometry);
   await editor.getByRole("button",{name:"Avbryt geometriendring"}).click();
   expect((await rows())[0].geometry).toEqual(before.geometry);
+  await expect(sheet.getByRole("button",{name:"Rediger på kartet"})).toBeFocused();
   await sheet.getByRole("button",{name:"Rediger på kartet"}).click();
   await tap();await expect(editor.getByRole("button",{name:"Angre siste endring"})).toBeEnabled();
   await editor.getByRole("button",{name:"Lagre geometri"}).click();
@@ -37,61 +39,95 @@ test("graphical point correction stages, cancels, saves and survives offline rel
  }finally{await context.setOffline(false);}
 });
 
-
-test("graphical line handles select without writes; insertion, undo and rejected save retain the original until commit",async({page,isMobile})=>{
+test("line vertex insertion, removal, undo and failed save keep committed data unchanged until retry",async({page,context,isMobile})=>{
  await page.goto("/");
  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
- await page.getByRole("button",{name:"Liste",exact:true}).click();
+ await page.waitForFunction(()=>!!navigator.serviceWorker?.controller);
+ await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30000});
+ await context.setOffline(true);
+ try {
+  await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByRole("button",{name:"Legg til linje eller område med koordinater"}).click();
+  const d=page.getByRole("dialog",{name:"Legg til linje eller område med koordinater"});
+  await d.getByRole("combobox").selectOption("LineString");
+  await d.getByRole("textbox",{name:"Koordinater (lengdegrad breddegrad)"}).fill("11.03 59.95\n11.05 59.95\n11.07 59.95");
+  await d.getByRole("button",{name:"Lagre koordinater"}).click();
+  const sheet=page.getByRole("region",{name:"Valgt objekt"});
+  await expect(sheet).toBeVisible();
+  const read=()=>page.evaluate(async()=>{const db=(window as any).__gcWorkspace.db;return {items:await db.items.toArray(),outbox:await db.outbox.toArray()};});
+  const before=await read();
+  await sheet.getByRole("button",{name:"Rediger på kartet"}).click();
+  const editor=page.getByRole("region",{name:"Rediger geometri"});
+  const select=editor.getByRole("combobox",{name:"Punkt"});
+  await expect(select).toBeFocused();
+  await select.selectOption({value:"1"});
+  await expect(select).toHaveValue("1");
+  await editor.getByRole("button",{name:"Fjern valgt punkt"}).click();
+  await expect(editor.getByRole("status")).toContainText("2 punkter");
+  await expect(editor.getByRole("button",{name:"Fjern valgt punkt"})).toBeDisabled();
+  await editor.getByRole("button",{name:"Angre siste endring"}).click();
+  await expect(editor.getByRole("status")).toContainText("3 punkter");
+  await select.selectOption({value:"1"});
+  await expect(select).toHaveValue("1");
+  await editor.getByRole("button",{name:"Sett inn etter valgt punkt"}).click();
+  const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
+  const x=box.x+box.width*.5,y=box.y+box.height*.78;
+  if(isMobile)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
+  await expect(editor.getByRole("status")).toContainText("4 punkter");
+  expect(await read()).toEqual(before);
+  await page.evaluate(()=>{const db=(window as any).__gcWorkspace.db,original=db.transaction;db.transaction=function(){db.transaction=original;return Promise.reject(new Error("synthetic geometry write failure"));};});
+  await editor.getByRole("button",{name:"Lagre geometri"}).click();
+  await expect(editor.getByRole("alert")).toContainText("Endringen ble ikke lagret");
+  await expect(editor.getByRole("status")).toContainText("4 punkter");
+  expect(await read()).toEqual(before);
+  await editor.getByRole("button",{name:"Lagre geometri"}).click();
+  await expect(editor).toHaveCount(0);
+  const after=await read();
+  expect(after.items).toHaveLength(1);
+  expect(after.items[0].id).toBe(before.items[0].id);
+  const coordinates=after.items[0].geometry.coordinates;
+  expect(coordinates).toHaveLength(4);
+  expect([coordinates[0],coordinates[1],coordinates[3]]).toEqual(before.items[0].geometry.coordinates);
+  expect(after.outbox).toHaveLength(1);
+  expect(after.outbox[0].op.fields.geometry).toEqual(after.items[0].geometry);
+  await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
+  expect(await read()).toEqual(after);
+ } finally {await context.setOffline(false);}
+});
+
+test("graphical area removal and keyboard cancellation preserve the original ring",async({page})=>{
+ await page.goto("/");
+ await page.waitForFunction(()=> (window as any).__gc?.ready===true);
+ await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();
  await page.getByRole("button",{name:"Legg til linje eller område med koordinater"}).click();
- const form=page.getByRole("dialog",{name:"Legg til linje eller område med koordinater"});
- await form.getByRole("textbox",{name:"Koordinater (lengdegrad breddegrad)"}).fill("11.05 59.95\n11.06 59.94");
- await form.getByRole("button",{name:"Lagre koordinater"}).click();
+ const d=page.getByRole("dialog",{name:"Legg til linje eller område med koordinater"});
+ await d.getByRole("combobox").selectOption("Polygon");
+ await d.getByRole("textbox",{name:"Koordinater (lengdegrad breddegrad)"}).fill("11.03 59.945\n11.07 59.945\n11.07 59.955\n11.03 59.955");
+ await d.getByRole("button",{name:"Lagre koordinater"}).click();
  const sheet=page.getByRole("region",{name:"Valgt objekt"});
  await expect(sheet).toBeVisible();
- const read=()=>page.evaluate(async()=>{const db=(window as any).__gcWorkspace.db;return {items:await db.items.toArray(),outbox:await db.outbox.toArray()};});
- const original=await read();
- await sheet.getByRole("button",{name:"Rediger på kartet"}).click();
+ const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
+ const before=await rows();
+ const trigger=sheet.getByRole("button",{name:"Rediger på kartet"});
+ await trigger.click();
  const editor=page.getByRole("region",{name:"Rediger geometri"});
- const vertex=editor.getByRole("combobox",{name:"Punkt",exact:true});
- const tap=async(x:number,y:number)=>{
-  const canvas=(await page.locator(".maplibregl-canvas").boundingBox())!;
-  if(isMobile)await page.touchscreen.tap(canvas.x+x,canvas.y+y);
-  else await page.mouse.click(canvas.x+x,canvas.y+y);
- };
- const target=await page.evaluate(()=>{
-  const m=(window as any).__gc.core.map;
-  const p=m.project([11.06,59.94]);return {x:p.x,y:p.y};
- });
- await expect.poll(()=>page.evaluate(()=>{
-  const m=(window as any).__gc.core.map;
-  return m.queryRenderedFeatures({layers:["gc-geometry-preview-vertices"]}).some((f:any)=>f.properties.vertexIndex===1);
- })).toBe(true);
- await tap(target.x,target.y);
- await expect(vertex).toHaveValue("1");
- await expect(editor.getByRole("button",{name:"Angre siste endring"})).toBeDisabled();
- expect(await read()).toEqual(original);
- const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
- await editor.getByRole("button",{name:"Sett inn etter valgt punkt"}).click();
- await tap(box.width*.25,box.height*.72);
- await expect(vertex.locator("option")).toHaveCount(3);
- expect(await read()).toEqual(original);
- await editor.getByRole("button",{name:"Angre siste endring"}).click();
- await expect(vertex.locator("option")).toHaveCount(2);
- expect(await read()).toEqual(original);
- await tap(box.width*.25,box.height*.72);
- await expect(editor.getByRole("button",{name:"Angre siste endring"})).toBeEnabled();
- await page.evaluate(()=>{
-  const db=(window as any).__gcWorkspace.db,transaction=db.transaction;
-  db.transaction=function(){db.transaction=transaction;return Promise.reject(new Error("synthetic geometry write rejection"));};
- });
- await editor.getByRole("button",{name:"Lagre geometri"}).click();
- await expect(editor.getByRole("alert")).toBeVisible();
- expect(await read()).toEqual(original);
+ const vertex=editor.getByRole("combobox",{name:"Punkt"});
+ await vertex.selectOption({value:"2"});
+ await expect(vertex).toHaveValue("2");
+ await editor.getByRole("button",{name:"Fjern valgt punkt"}).click();
+ await expect(editor.getByRole("status")).toContainText("3 punkter");
+ await expect(editor.getByRole("button",{name:"Fjern valgt punkt"})).toBeDisabled();
+ expect(await rows()).toEqual(before);
+ await vertex.focus();await vertex.press("Escape");
+ await expect(editor).toHaveCount(0);
+ await expect(trigger).toBeFocused();
+ expect(await rows()).toEqual(before);
+ await trigger.click();
+ await vertex.selectOption({value:"2"});
+ await expect(vertex).toHaveValue("2");
+ await editor.getByRole("button",{name:"Fjern valgt punkt"}).click();
  await editor.getByRole("button",{name:"Lagre geometri"}).click();
  await expect(editor).toHaveCount(0);
- const after=await read();
- expect(after.items).toHaveLength(1);
- expect(after.items[0].id).toBe(original.items[0].id);
- expect(after.items[0].geometry.coordinates).not.toEqual(original.items[0].geometry.coordinates);
- expect(after.items[0].geometry.coordinates).toHaveLength(2);
+ const old=before[0].geometry.coordinates[0];
+ expect(await rows()).toMatchObject([{id:before[0].id,geometry:{type:"Polygon",coordinates:[[old[0],old[1],old[3],old[0]]]}}]);
 });

@@ -19,8 +19,11 @@ Unreadable text-draft journal entries remain stored; they must not prevent
 recovery of other valid drafts for the same field. The editor discloses
 partial recovery and refreshes the recovery list after applying or discarding
 a draft, including when a newer revision replaced the recovered entry during
-a save. The journal still does not provide atomic cross-tab coordination or
-cross-device restoration.
+a save. An open editor also refreshes its scoped recovery choices when another
+browser tab changes or removes a matching journal record. It never applies the
+other tab's text automatically or replaces the current editable value. The
+journal still does not provide atomic cross-tab coordination or cross-device
+restoration.
 
 The pending-operation timestamp is a local ordering key allocated in the
 same write transaction, not the item observation time. Newly queued
