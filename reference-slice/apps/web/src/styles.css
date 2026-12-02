@@ -209,3 +209,47 @@ a { color: var(--link); }
 .map-row-action { flex:0 0 auto; padding:0 8px; }
 .task-map-action { grid-column:1/-1; justify-self:start; }
 @media(min-width:900px) { .work-stack { left:auto; right:64px; width:380px; top:8px; bottom:auto; max-height:calc(100% - 16px); } .work-stack.compact-work { max-height:60%; } .work-stack:not(.has-work).map-work { bottom:auto; } }
+
+
+/* Coordinated workspace hierarchy; existing theme and interaction tokens. */
+:root { --type-page: 1.5rem; --type-section: 1.125rem; --type-meta: .875rem; }
+.perspective-panel { padding: 16px; }
+.perspective-panel h2 { font-size: var(--type-page); font-weight: 650; line-height: 1.25; margin: 0 0 8px; }
+.perspective-panel h3 { font-size: var(--type-section); font-weight: 650; line-height: 1.35; margin: 0 0 8px; }
+.view-intro { color: var(--muted); font-size: var(--type-meta); line-height: 1.5; margin: 0 0 12px; }
+.perspectives button { border-color: transparent; font-weight: 500; }
+.perspectives button[aria-pressed="true"] { border-color: var(--accent); font-weight: 650; }
+.perspectives button:not([aria-pressed="true"]):hover { background: var(--hover); }
+.react-aria-Menu { max-height: min(75dvh, 36rem); overflow-y: auto; max-width: calc(100vw - 24px); }
+.react-aria-MenuSection + .react-aria-MenuSection { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+.react-aria-MenuSection .react-aria-Header { font-size: var(--type-meta); color: var(--muted); font-weight: 600; padding: 8px 12px 2px; }
+.react-aria-MenuItem { overflow-wrap: anywhere; }
+.status-heading { font-size: 1rem; font-weight: 650; margin: 10px 0 4px; }
+.map-switch { max-width: calc(100% - 64px); }
+.map-switch-actions { flex-wrap: wrap; }
+.map-visibility-trigger { flex: 0 0 auto; padding: 0 8px; font-weight: 600; }
+.map-visibility fieldset { min-width: 0; }
+.map-visibility legend { font-weight: 600; }
+.map-visibility p { font-size: var(--type-meta); }
+.items-panel .item-create-actions { margin: 0 0 16px; }
+.perspective-panel .map-link-row, .perspective-panel .task-row { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.perspective-panel .row { border-color: transparent; border-radius: 6px; padding: 8px; }
+.perspective-panel .row:hover { background: var(--hover); }
+.perspective-panel .row-title { font-weight: 600; }
+.perspective-panel .row-kind { font-weight: 400; font-size: var(--type-meta); }
+.overview-counts { font-size: 1.125rem; font-weight: 650; line-height: 1.4; margin: 16px 0 20px; }
+.overview-section { margin: 20px 0; }
+.overview-panel .brief-item { padding: 4px 0 12px; }
+.overview-panel .brief-item .row { padding-left: 0; }
+.brief-provenance, .brief-time, .brief-details { font-size: var(--type-meta); color: var(--muted); }
+.brief-task-status { font-weight: 600; }
+.brief-expired { color: var(--fg); font-weight: 650; }
+.brief-details summary { font-weight: 500; }
+.context-action { border-color: transparent; color: var(--link); padding: 0 8px; text-decoration: underline; }
+.context-action:hover { background: var(--hover); }
+.overview-export { border-top: 1px solid var(--line); margin-top: 24px; padding: 16px 0; }
+.brief-export-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 12px; }
+.brief-export-actions button { max-width: 100%; height: auto; padding: 8px 12px; overflow-wrap: anywhere; text-align: left; }
+@media (min-width: 900px) {
+  .perspective-panel { padding: 24px max(24px, calc((100% - 900px) / 2)); }
+}
