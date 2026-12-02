@@ -80,3 +80,21 @@ task linkage and a portable actionable brief; only qualified read-only
 source awareness and separately cleared shared workspaces. These are
 proposed acceptance increments, not new owner-approved scope, release
 clearance or operational claims.
+
+## Additional owner requirements — 2 December 2026
+
+These supplement UX-01–12 and the previous product priorities. They do not
+replace or reorder them. Source: direct owner follow-up.
+
+| ID | Requirement and acceptance boundary |
+| --- | --- |
+| UX-13 | Shape and icon distinguish kind; colour is supplementary. Test identical-colour markers and list entries, grayscale and common colour-vision deficiencies; keep accessible names and concise visible labels where ambiguity matters. Do not equate geometry with semantic category or task state. |
+| UX-14 | Success acknowledgement reads "Lagret på denne enheten". Retain actual write acknowledgement, errors and draft recovery. |
+| UX-15 | Quick task status without reopening the full editor. A compact non-modal selection card on Map shows kind/title, essential info, applicable status and explicit Edit; no status control for an object without task semantics. The existing Plan task has no geometry, so geographic task association must precede map-task status. List/Plan offer equivalent keyboard-accessible actions. Do not use a hover-only tooltip for interactive controls. |
+| UX-16 | Discoverable gear Settings, concise FAQ and relevant preferences. Keep ordinary workspace actions reachable, including export/backup; do not put destructive operations next to routine preferences. Language selection must localize the complete active surface (labels, errors, accessibility names, document language), persist, and leave user-authored data untouched. |
+| UX-17 | One-tap sun/moon control in ordinary interface; theme preference persists and system preference is a sensible default. Qualify both palettes, map readability and selection, controls, popovers, focus and status; avoid CSS filters that recolour geographic user data. No automatic map reinitialization or loss of drawing on theme switch. |
+| UX-18 | Recognition before recall: familiar icons with short labels, consistent placement, predictable hierarchy, progressive disclosure. Do not rely solely on text, colour, hover or unfamiliar pictograms; do not add permanent toolbars for every function. |
+
+Research reconciliation: [Independent Deep Research](../../research-archive/perplexity-2026-12-01/CoRe%20Awareness%20%E2%80%94%20Independent%20Deep%20Research.md), D.2–D.8 and WF-09, explicitly propose visible scope, L0/L1/L2 progressive disclosure, shape/frame/pattern/text redundancy, small civilian symbol vocabulary, field ergonomics, dark mode for night and accessible list equivalents. Volume [05](../../research-archive/perplexity-2026-12-01/handbook/05-ui-ux-manual.md) specifies 44 CSS px controls and identifies F-W11 low-contrast control borders; Volume [08](../../research-archive/perplexity-2026-12-01/handbook/08-collaboration-and-coordination.md) separates task lifecycle and verification. These are archived proposals, not proof of current accessibility or a licence grant. Kartverket and OCHA symbol reuse terms are unresolved in the archive; use original simple shapes until rights are qualified. No new dependency or external asset required for those shapes.
+
+Validation follow-up: #65 runs 46853087305 and 46853562412 failed the new explicit-save browser test because the global exact-name List locator also matched the map-unavailable panel button. Existing functional assertions stay; scope the locator to the named navigation landmark. The independent #66 run 46853639547 fails second line-vertex count in all three profiles; no subsequent point outcome observed. This is reproducible test evidence of a missing expected progress indication, not proof that a touch was dropped. Inspect line mode progress, geometry and enabled Finish state before modifying drawing behaviour. Do not weaken the test to accept repeated clicks.

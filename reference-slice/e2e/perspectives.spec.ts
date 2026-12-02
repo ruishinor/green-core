@@ -113,7 +113,7 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
 test("explicit save confirms committed fields, refuses false success and permits retry", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
   await list.getByRole("button", { name: "Gå til plan" }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
@@ -134,13 +134,14 @@ test("explicit save confirms committed fields, refuses false success and permits
   await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
   const saved = page.getByRole("dialog", { name: "Endringene er lagret" });
   await expect(saved).toBeVisible();
+  await expect(saved.getByText("Lagret på denne enheten", { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(async () => {
     const [item] = await (window as any).__gcWorkspace.db.items.toArray();
     return [item.title, item.note];
   })).toEqual(["Bekreftet lagring", "Behold teksten"]);
   await saved.getByRole("button", { name: "OK", exact: true }).click();
   await sheet.getByRole("button", { name: "Lukk", exact: true }).click();
-  await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Liste", exact: true }).click();
   await list.getByRole("button", { name: /Bekreftet lagring/ }).click();
   await expect(list).toBeVisible();
   await expect(sheet.getByRole("textbox", { name: "Notat" })).toHaveValue("Behold teksten");
