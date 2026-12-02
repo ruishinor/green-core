@@ -1,6 +1,15 @@
 import { test, expect } from "@playwright/test";
 
 test("stored point readback, explicit copy, fallback and unchanged local rows", async ({ page }) => {
+  let requests = 0;
+  await page.route("https://ws.geonorge.no/adresser/v1/punktsok?*", async route => {
+    requests++;
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get("lat")).toBe("59.9876543");
+    expect(url.searchParams.get("lon")).toBe("11.1234567");
+    expect(url.searchParams.get("radius")).toBe("100");
+    await route.fulfill({status:200,headers:{"Access-Control-Allow-Origin":"*"},json:{adresser:[{adressetekst:"Fiktiv adresse 1",kommunenavn:"Testkommune",meterDistanseTilPunkt:12}]}});
+  });
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   await page.getByRole("button", { name: "Mer", exact: true }).click();
@@ -49,15 +58,6 @@ test("stored point readback, explicit copy, fallback and unchanged local rows", 
   await sheet.getByRole("button", { name: "Kopier koordinater" }).click();
   await expect(sheet.getByRole("status")).toContainText("Kunne ikke kopiere");
   await expect(input).toHaveValue("59.9876543, 11.1234567");
-  let requests = 0;
-  await page.route("https://ws.geonorge.no/adresser/v1/punktsok?*", async route => {
-    requests++;
-    const url = new URL(route.request().url());
-    expect(url.searchParams.get("lat")).toBe("59.9876543");
-    expect(url.searchParams.get("lon")).toBe("11.1234567");
-    expect(url.searchParams.get("radius")).toBe("100");
-    await route.fulfill({status:200,headers:{"Access-Control-Allow-Origin":"*"},json:{adresser:[{adressetekst:"Fiktiv adresse 1",kommunenavn:"Testkommune",meterDistanseTilPunkt:12}]}});
-  });
   expect(requests).toBe(0);
   await expect(sheet.getByText(/sendes det lagrede punktets koordinater/)).toBeVisible();
   await sheet.getByRole("button", {name:"Finn adresser i nærheten"}).click();
