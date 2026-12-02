@@ -54,6 +54,13 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   expect(item.geometry.coordinates[0]).toHaveLength(5); // 4 corners + closing
   expect(item.style.fillOpacity).toBeGreaterThan(0); expect(item.style.fillOpacity).toBeLessThan(1);
 
+  // UX-03: the note is immediately reachable before scrolling or changing appearance.
+  const initialNote = sheet.getByRole("textbox", { name: "Notat" });
+  await expect(initialNote).toBeInViewport({ ratio: 0.5 });
+  expect(await sheet.locator(".sheet-body").evaluate(el => el.scrollTop)).toBe(0);
+  await initialNote.fill("Vann over veien ved låven kl. 14.");
+  await expect.poll(async () => (await stored(page))[0]?.note).toBe("Vann over veien ved låven kl. 14.");
+
   // 4. Style: blue, weak opacity
   await sheet.getByRole("radio", { name: "Blå" }).click({ force: true });
   await sheet.getByRole("radio", { name: "Svak" }).click({ force: true });

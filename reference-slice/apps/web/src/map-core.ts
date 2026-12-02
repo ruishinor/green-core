@@ -41,6 +41,7 @@ export interface MapCoreEvents {
   drawn: (kind: DrawKind, geometry: Geometry) => void;
   select: (id: string | null) => void;
   drawingProgress: (committedPoints: number) => void;
+  drawingValidity: (valid: boolean) => void;
   outsideCoverage: (outside: boolean) => void;
 }
 
@@ -106,7 +107,12 @@ export class MapCore {
       modes: [
         new TerraDrawPolygonMode({
           pointerDistance: 30, // generous hit area for closing the ring on touch screens
-          validation: (feature, { updateType }) => updateType === "finish" || updateType === "commit" ? ValidateNotSelfIntersecting(feature) : { valid: true },
+          validation: (feature, { updateType }) => {
+            if (updateType !== "finish" && updateType !== "commit") return { valid: true };
+            const result = ValidateNotSelfIntersecting(feature);
+            this.handlers.drawingValidity?.(result.valid);
+            return result;
+          },
           styles: { fillColor: () => fromStyle().fill as any, fillOpacity: () => fromStyle().fillOpacity, outlineColor: () => fromStyle().stroke as any, outlineWidth: 2 },
         }),
         new TerraDrawLineStringMode({ styles: { lineStringColor: () => fromStyle().stroke as any, lineStringWidth: 3 } }),
@@ -137,11 +143,17 @@ export class MapCore {
   startDrawing(kind: DrawKind, style: Style) {
     this.drawing = kind; this.drawStyle = style;
     this.draw.setMode(MODE[kind]);
+    this.handlers.drawingValidity?.(true);
     this.handlers.drawingProgress?.(0);
   }
   /** Touch-friendly "Finish": Terra Draw finishes polygons/lines on its `finish` key (Enter by default). */
   finishDrawing() { this.map.getCanvas().dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true })); }
-  undoPoint() { if (this.draw.canUndo()) this.draw.undo(); }
+  undoPoint() {
+    if (this.draw.canUndo()) {
+      this.handlers.drawingValidity?.(true);
+      this.draw.undo();
+    }
+  }
   cancelDrawing() { this.stopDrawing(); }
   private stopDrawing() {
     this.drawing = null;

@@ -120,3 +120,47 @@ A task can reference one existing geographic non-task record in the same local p
 ## Personal task planning (P3 candidate)
 
 Optional priority, deadline and up to twenty prerequisite tasks extend the existing personal item model. Deadline is independent of validity and uses the explicit UTC save/journal path. Prerequisites are stable IDs checked in the same transaction, with an acyclic graph including tombstones. Missing/deleted/cancelled/not-done targets remain unresolved; no automatic work status or safety decision. Plan and Brief expose priority, deadline and unmet prerequisites. Shared API rejects explicit planning fields until a separately qualified collaboration contract. GeoJSON interchange strips identity references and reports them unresolved. No scheduling engine or automated assignments.
+
+
+## Personal deleted-item recovery (WP-1.5)
+
+The More menu opens a personal deleted-items dialog, including after reload.
+The snapshot reads local tombstones and their pending delete operations in a
+single read transaction. Only a delete with zero delivery attempts is offered
+for restore; the existing atomic undo transaction rechecks eligibility before
+changing anything. Identity and prior committed fields are retained; failed
+writes remain retryable. Shared tombstones and synced undelete remain outside
+this UI; this is not a retention or browser-eviction guarantee.
+
+
+## Note-first editor (UX-03)
+
+The editable note precedes title, task details and appearance in the selected
+object editor, preserving stable draft keys and the existing committed-write
+acknowledgement. The geographic benchmark asserts that the note is reachable
+without scrolling immediately after Finish and persists before styling. Native
+keyboard, real-device map occupancy and assistive technology remain separate
+acceptance checks. No schema, recovery, map or style contract changes.
+
+
+## Map control targets (UX-12)
+
+Keep the native MapLibre zoom controls; set their actual button dimensions to
+44 CSS pixels and retain a visible keyboard focus indicator. The desktop
+editor reserves a separate control lane. Verify target dimensions and ordinary
+zoom actions across the hosted browser profiles. Physical touch, native zoom,
+contrast and covered controls during drawing remain separate acceptance work.
+
+
+## Invalid area feedback (UX-07)
+
+The existing polygon self-intersection validator remains authoritative. Its
+commit/finish rejection now produces an actionable alert in the drawing bar;
+valid input and undo clear it. Rejected vertices do not become persisted
+geometry, and valid preceding vertices remain available. The ordinary-input
+regression attempts a crossing area, checks that no record was written,
+corrects it with undo and finishes exactly one triangle. The pinned
+[polygon mode](https://github.com/JamesLMilner/terra-draw/blob/terra-draw%401.40.0/packages/terra-draw/src/modes/polygon/polygon.mode.ts)
+returns without updating when validation rejects. This changes feedback, not
+validation rules, renderer, schema or persistence. Actual phone interaction
+and complete language parity remain separately qualified.
