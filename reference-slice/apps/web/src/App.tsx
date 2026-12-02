@@ -216,11 +216,11 @@ export function App() {
   };
   const taskCreation = useRef(false);
   const [taskBusy, setTaskBusy] = useState(false);
-  const addTask = async () => {
+  const addLocalItem = async (kind: "task" | "note" | "resource") => {
     if (taskCreation.current) return;
     taskCreation.current = true; setTaskBusy(true);
     try {
-      const item = await createItem(db, PERSONAL_WS, ACTOR, "task", null, lastStyle);
+      const item = await createItem(db, PERSONAL_WS, ACTOR, kind, null, lastStyle);
       // The transaction result is the acknowledgement, not a second read.
       setItems(xs => [...xs.filter(x => x.id !== item.id), item]);
       setPreview(false);
@@ -327,6 +327,10 @@ export function App() {
           </section>}
         {workspaceState === "ready" && view === "list" && (
           <section className="list" aria-label={t.list}>
+            <div className="row-buttons">
+              <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("note")}><KindIcon kind="note"/>{t.addNote}</Button>
+              <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button>
+            </div>
             {items.length === 0 ? <div className="empty-list">
               <p>{t.empty}</p>
               <div className="row-buttons">
@@ -350,7 +354,7 @@ export function App() {
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
-          <Button isDisabled={taskBusy} onPress={addTask}>{t.addTask}</Button>
+          <Button isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
           {tasks.length === 0 ? <p>{t.noTasks}</p> : <ul>{tasks.map(i =>
             <li key={i.id} className="task-row"><Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}>
               <KindIcon kind="task"/><span className="row-title">{i.title || t.untitled(i.kind)}</span>
@@ -367,6 +371,7 @@ export function App() {
           <ul>{items.map(i => <li key={i.id} className="brief-item">
             <Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
             <p>{t.kindName(i.kind)} · {t.verifications[i.verification]} · {t.sources[i.sourceType]}</p>
+            <p>{t.observedAt}: {i.observedAt ? <time dateTime={i.observedAt}>{new Date(i.observedAt).toLocaleString("nb-NO")}</time> : t.notRecorded}</p>
             {i.kind === "task" && <p>{t.workStatuses[i.workStatus]}</p>}
             {i.note && <details><summary>{t.note}</summary><p className="brief-note">{i.note}</p></details>}
           </li>)}</ul>
@@ -449,6 +454,26 @@ export function App() {
               </RadioGroup>)}
             <DraftField saveRef={noteSave} key={`note-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
               onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
+            <details className="item-provenance">
+              <summary>{t.provenance}</summary>
+              <p>{t.manualAssessment}</p>
+              <label>{t.sourceType}<select aria-label={t.sourceType} value={selected.sourceType} onChange={e => {
+                const value = e.target.value as ItemFields["sourceType"];
+                if (value !== "external_feed") void updateSetting(selected.id, { sourceType: value }).catch(() => setToast({ text: t.actionFailed }));
+              }}>
+                {(["own_observation", "reported_by_other", "inferred", "plan", "external_feed"] as const).map(value =>
+                  <option key={value} value={value} disabled={value === "external_feed"}>{t.sources[value]}</option>)}
+              </select></label>
+              <label>{t.verification}<select aria-label={t.verification} value={selected.verification} onChange={e => {
+                void updateSetting(selected.id, { verification: e.target.value as ItemFields["verification"] }).catch(() => setToast({ text: t.actionFailed }));
+              }}>
+                {(["unverified", "confirmed", "disputed", "retracted"] as const).map(value =>
+                  <option key={value} value={value}>{t.verifications[value]}</option>)}
+              </select></label>
+              <p>{t.createdAt}: <time dateTime={selected.createdAt}>{new Date(selected.createdAt).toLocaleString("nb-NO")}</time></p>
+              <p>{t.updatedAt}: <time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString("nb-NO")}</time></p>
+              <p>{t.observedAt}: {selected.observedAt ? <time dateTime={selected.observedAt}>{new Date(selected.observedAt).toLocaleString("nb-NO")}</time> : t.notRecorded}</p>
+            </details>
             </div>
             <dialog ref={saveDialog} className="save-dialog" aria-labelledby="save-dialog-title"
               onCancel={e => { if (saveLock.current) e.preventDefault(); }}>
