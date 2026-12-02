@@ -307,6 +307,9 @@ export function App() {
           <div className="toast" role="status">{toast.text}{toast.undo && <Button onPress={toast.undo}>{t.undo}</Button>}
             <Button aria-label={t.close} onPress={() => setToast(null)}>×</Button></div>)}
       </main>
+      <footer className="map-attribution" aria-label="Kartgrunnlag">
+        Kartgrunnlag: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>
+      </footer>
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div>
   );

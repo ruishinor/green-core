@@ -29,6 +29,12 @@ export function inspectPublication(root, expected) {
         const bytes = readFileSync(full);
         if (!bytes.length) throw new Error("Empty public file: " + relative);
         const digest = sha256(bytes);
+        if (relative === "basemap/ATTRIBUTION.txt") {
+          const notice = bytes.toString("utf8");
+          if (!notice.includes("OpenStreetMap") || !notice.includes("https://www.openstreetmap.org/copyright") ||
+              !notice.includes("https://opendatacommons.org/licenses/odbl/1-0/") || !notice.includes("Protomaps"))
+            throw new Error("Missing basemap attribution or licence notice");
+        }
         if (relative === "basemap/lillestrom.pmtiles" &&
             (bytes.length !== expected.size || digest !== expected.sha256)) {
           throw new Error("Published map identity mismatch");
