@@ -5,7 +5,8 @@ import type { Item, Op, OpResult } from "@gc/domain";
 
 export type SyncState = "local" | "pending" | "synced" | "conflict";
 // observedVersion is the last fully materialised server row, not an acknowledgement.
-export type LocalItem = Item & { syncState: SyncState; observedVersion?: number };
+// A terminal response does not materialise an authoritative row. Undefined is legacy/unknown.
+export type LocalItem = Item & { syncState: SyncState; observedVersion?: number; recoveryNeedsPull?: boolean };
 export type OutboxEntry = { opId: string; workspaceId: string; op: Op; createdAt: string; attempts: number; lastError?: string };
 // Terminal outcomes are not queued retries. Preserve exactly the submitted
 // operation and server acknowledgement until an explicit recovery decision.

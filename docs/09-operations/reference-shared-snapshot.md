@@ -1,0 +1,14 @@
+# Shared workspace snapshot reference
+
+WP-2.8 / M2. Synthetic reference endpoint only; not a shared restore format, complete account export or approved operational workflow.
+
+POST /api/workspaces/:ws/export requires the current owner and the exact JSON body {"confirm":true}. The selected workspace must be shared or exercise; the server refuses non-members, other roles and personal workspace export. The existing workspace write lock serializes the read with ordinary API writes and membership changes. The snapshot is a versioned JSON exchange of current, non-deleted items only, including workspace identity/kind, item fields and IDs, versions, creation/update times and export time. It omits member rosters, actor identifiers, invitations, credentials, operation logs, tombstones and conflicts. Those omissions mean the snapshot cannot restore the server or reconstruct provenance history. Content may still contain identifying information; it is not anonymized.
+
+The reference refuses snapshots exceeding 200 live items or 1 MiB (UTF-8 JSON), rather than truncating or sending a misleading partial result. No export is scheduled or stored by the server. Existing private response no-store behavior applies, which does not protect downloaded copies. No new client access, file distribution, shared backup, automatic retention or deletion is enabled. The owner-only scope and conservative cap are proposed reference defaults; adjust only with evidence and approved export policy. A future user-facing workflow must display the scope and risks before confirmation, provide a clear failure state and distinguish export from backup. Actual retention periods, exceptions, rights workflow, secure shared backup and restore rehearsal remain open. See [roadmap](../10-roadmap/product-milestones.md) and [release policy](release-policy.md).
+
+
+## Retention review reference
+
+GET /api/workspaces/:ws/retention-review gives the current owner a read-only inventory of server records in a shared or exercise workspace. It reports counts and oldest relevant dates for live items (creation), deleted items (last change), operations (receipt), open/resolved conflicts (creation/resolution), pending/expired/accepted invitations (creation/expiry/acceptance), memberships (addition) and membership audit (recording). It omits record content and identities. These are dates for review, not deadlines or proof that deletion is safe.
+
+The response explicitly states that no retention policy is configured and automatic deletion is off. No age threshold is invented. Browser caches, downloaded copies, account-level records, provider logs and backups are outside this inventory and need separate handling. Review operation replay, tombstone/replica continuity, historical provenance and restoration before removing records. A new retention policy or irreversible erasure remains an owner/legal decision. This endpoint does not establish production performance or compliance.

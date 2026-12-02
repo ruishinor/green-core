@@ -64,7 +64,6 @@ data or new access authorization. The release is a bounded web reference
 slice, not operational acceptance. No further provider write authorized
 by the one-attempt instruction.
 
-
 ### Public production readback
 
 The explicit [production readback workflow](../../.github/workflows/production-readback.yml)
@@ -83,3 +82,7 @@ disposition; physical devices, real shared accounts and server restore
 remain separate gates. No credential or real operational data is needed.
 
 Observed on 2 December 2026: [run 46884483397](https://github.com/ruishinor/green-core/actions/runs/46884483397) passed public HTTP checks but both browser profiles timed out at the exact title locator. [Corrected run 46885477747](https://github.com/ruishinor/green-core/actions/runs/46885477747), head `92c72428c86f758bb2ff762f3ac828bdfeae9c1d`, passed HTTP checks and synthetic local task creation, offline restart and zero unexpected requests in both desktop Chromium and emulated mobile WebKit. Alias re-read after the run remained deployment `dpl_HbrXPT9rZddAqWj7n9R72exyZrpX`, deployed source `ae4045499211008f27f8210773478e8ff92c6bc0`. Root and service worker HTTP 200, basemap 4,623,647 bytes matching manifest digest, Range 206. Root HSTS present; CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy and Permissions-Policy absent. The earlier unverified-runtime statement above describes the original release attempt and is superseded only for the observed surfaces. Security hardening, physical-device acceptance, server restore, real identity and shared-session acceptance remain open. No deployment requested.
+
+## Closed-community pilot governance and reference boundaries
+
+See the [privacy and participation draft](closed-community-pilot.md), [reference membership audit](reference-membership-audit.md) and [shared snapshot reference](reference-shared-snapshot.md). These are not permission to operate a shared service.

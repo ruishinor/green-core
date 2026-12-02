@@ -10,11 +10,13 @@ function need(name: string, devDefault?: string): string {
 if (process.env.NODE_ENV === "production") {
   throw new Error("Green Core research server is not qualified for production");
 }
+const baseUrl = need("GC_BASE_URL", "http://localhost:8787");
 export const config = {
   appDatabaseUrl: need("GC_APP_DATABASE_URL", "postgres://gc_app:gc_app_dev@localhost:5432/greencore"),
   ownerDatabaseUrl: need("GC_OWNER_DATABASE_URL", "postgres://gc_owner:gc_owner_dev@localhost:5432/greencore"),
   authSecret: need("BETTER_AUTH_SECRET", "dev-only-secret-change-me-dev-only-secret"),
-  baseUrl: need("GC_BASE_URL", "http://localhost:8787"),
+  baseUrl,
+  trustedOrigins: [new URL(baseUrl).origin, "http://localhost:5173", "http://localhost:4173"],
   port: Number(process.env.PORT ?? 8787),
   enableFaults: process.env.GC_ENABLE_FAULTS === "1", // test-only fault injection
 };
