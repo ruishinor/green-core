@@ -1,0 +1,4 @@
+source,target,relation,provenance
+"demo-hub","demo-kit","stores-example","synthetic exercise seed; not verified resource availability"
+"demo-team","demo-hub","assigned-example","synthetic exercise seed; not a real assignment"
+"demo-hazard","demo-shelter","scenario-reference","synthetic exercise seed; not an impact or safety assessment"

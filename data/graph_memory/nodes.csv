@@ -1,0 +1,6 @@
+id,kind,label
+"demo-hub","place","Fictional community hub"
+"demo-kit","equipment","Fictional supply kit"
+"demo-shelter","place","Fictional exercise shelter"
+"demo-hazard","hazard-type","Exercise flood scenario"
+"demo-team","team-type","Fictional exercise support team"

@@ -1,0 +1,15 @@
+services:
+  context-check:
+    image: ${GC_TOOLS_IMAGE:?Select a qualified local image by digest}
+    profiles: ["qualification"]
+    network_mode: none
+    read_only: true
+    user: "65534:65534"
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 256m
+    working_dir: /repo
+    volumes:
+      - ../..:/repo:ro
+    command: ["node", "agents/context.mjs", "/context-check", "resume-project"]
