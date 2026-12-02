@@ -120,3 +120,13 @@ A task can reference one existing geographic non-task record in the same local p
 ## Personal task planning (P3 candidate)
 
 Optional priority, deadline and up to twenty prerequisite tasks extend the existing personal item model. Deadline is independent of validity and uses the explicit UTC save/journal path. Prerequisites are stable IDs checked in the same transaction, with an acyclic graph including tombstones. Missing/deleted/cancelled/not-done targets remain unresolved; no automatic work status or safety decision. Plan and Brief expose priority, deadline and unmet prerequisites. Shared API rejects explicit planning fields until a separately qualified collaboration contract. GeoJSON interchange strips identity references and reports them unresolved. No scheduling engine or automated assignments.
+
+
+## Rejected area drawing (WP-1.3)
+
+A self-intersection rejected by the existing Terra Draw commit/finish validator
+raises visible, announced feedback in the drawing controls. Keep the drawing
+session active; users can undo a point or choose a different position. The
+validator remains authoritative; this change does not introduce a second geometry
+algorithm or persist rejected shapes. The message clears on undo, cancellation,
+new drawing or a successful finish. Physical-device acceptance is separate.
