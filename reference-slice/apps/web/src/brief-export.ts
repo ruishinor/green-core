@@ -1,5 +1,5 @@
 import type { Item, Geometry } from "@gc/domain";
-import { t } from "./i18n.ts";
+import { t, getLanguage } from "./i18n.ts";
 import { linkTarget } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 
@@ -49,4 +49,34 @@ export function toBriefText(items: Item[], exportedAt: string): string {
     indented(item.note || t.noNote),
   ].join("\n"); });
   return [...header, ...entries].join("\n") + "\n";
+}
+
+/** Self-contained printable rendering of the committed text brief.
+ * Authored content is always escaped; there are no executable scripts,
+ * external assets or network dependencies.
+ */
+const escapeHtml = (value: string): string => value
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+export function toBriefHtml(items: Item[], exportedAt: string): string {
+  const content = escapeHtml(toBriefText(items, exportedAt));
+  const heading = escapeHtml(t.briefHeading);
+  const hint = escapeHtml(t.briefPrintHint);
+  return `<!doctype html>
+<html lang="${getLanguage()}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>${heading}</title>
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; color: #171717; background: #fff; margin: 2rem auto; padding: 0 1rem; max-width: 75ch; }
+pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+@page { margin: 16mm; }
+@media print { body { font-size: 11pt; margin: 0; padding: 0; max-width: none; } .print-hint { display: none; } }
+</style>
+</head>
+<body><main><p class="print-hint">${hint}</p><pre>${content}</pre></main></body>
+</html>`;
 }

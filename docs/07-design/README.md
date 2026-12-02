@@ -130,3 +130,7 @@ Integrated import drops identity-bearing relationships and reports unresolved co
 ## Local appearance and FAQ (P2 candidate)
 
 A one-tap appearance switch and gear open a compact settings/FAQ interface. Default follows system, explicit light/dark persisted in a separate localStorage preference; a write failure is disclosed. Preferences neither alter IndexedDB nor join archive metadata. Semantic UI tokens and native form color scheme change without remounting the map/editor, filtering the canvas or recoloring authored objects. Basemap remains unchanged and is explicitly disclosed; dark cartography, complete bilingual localization, visual contrast and physical-device qualification remain outstanding. No new dependencies or provider calls.
+
+## Printable local brief (P3 candidate)
+
+The optional HTML download uses the same committed personal-record text as the existing plain-text brief. The document is self-contained, uses escaped text and restrictive content security policy, includes print styles and contains no executable script or remote assets. Open it locally and use the browser print menu for paper or PDF. Existing unencrypted-file disclosure applies; no automatic transmission or map snapshot. Browser download and print-media tests do not constitute physical-device or paper/PDF layout acceptance. Static map attribution, scoped handover and shared acknowledgement remain separate.
