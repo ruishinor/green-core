@@ -1,0 +1,36 @@
+# Engineering and product qualification register
+
+Baseline observed 2 December 2026: PR #25 merged at
+[7d6c9db](https://github.com/ruishinor/green-core/commit/7d6c9db5849c6736a5b4322e4a5ad5c777b5c6df);
+[engineering CI](https://github.com/ruishinor/green-core/actions/runs/46781838008)
+and [docs CI](https://github.com/ruishinor/green-core/actions/runs/46781837993)
+passed. The register records unresolved requirements, not a declaration
+that every future experiment is necessary. Reconcile live state first.
+Use the [qualification evidence record](../../agents/templates/qualification-evidence.md)
+for actual exercises. Close only with evidence and scope.
+
+| ID | Gap and current boundary | Candidate exercise and acceptance | Decision or prerequisite |
+| --- | --- | --- | --- |
+| GC-Q01 | Context router gates its own requests; external host context is unobserved | Test a host adapter with allowed and denied paths, direct tool bypass attempts and false acknowledgements; audit actual retrieval | Select host; no claim of universal enforcement |
+| GC-Q02 | Static skill pilot only; independent effectiveness unknown | Fresh agent on the same revision, with and without skill; compare missed evidence, owner interventions and incorrect actions | Use [field pilot](../../agents/field-pilot.md); no fabricated independence |
+| GC-Q03 | No graph database file is written; encryption unqualified | Disposable encrypted store with test keys; verify denied reads without keys, backup, rotation, recovery and deletion | Only if persistence has demonstrated value; qualify engine and host |
+| GC-Q04 | Graph CSV fixtures are synthetic, without real coordinates | Synthetic geometry and provenance test, then source-rights and privacy assessment of any proposed real source | No live resource inventory or operational location data in agent memory |
+| GC-Q05 | Local scaffold generates folders/templates and label suggestions | Disposable authorized repository; verify labels and templates, repeated execution and no overwrite of existing work | Remote scope and permissions; no automatic creation on existing repos |
+| GC-Q06 | Disabled tooling manifest; no qualified autonomous host | Non-root isolated host, scoped tools, denied egress, secret isolation, resource limits, audit and shutdown tests | Model and provider privacy, cost, access and rollback approval |
+| GC-Q07 | Shared design rules exist; visual and accessibility coverage incomplete | Representative Map, Items, Plan and Brief tasks at desktop, 320 CSS px, native zoom, keyboard, touch and real devices | Measure actual task completion, not only screenshots |
+| GC-Q08 | Named `insta-glitch` design source not qualified | Resolve exact upstream identity, revision, rights and relevant component patterns | Do not import an unidentified source |
+| GC-Q09 | Python minimum compatibility not yet demonstrated | Run existing graph and context tests on Python 3.10 and current supported runner; verify Node requirements | Use a pinned, qualified setup action or local runtime |
+| GC-Q10 | Engineering checks run; required branch status not established | Inspect effective ruleset; qualify updated required status and verify rejection of a failing synthetic PR | Separate administrative change, no bypass |
+| GC-Q11 | Prototype recovery and collaboration acceptance incomplete | Two client isolation, revocation, interrupted writes, empty-profile restore, duplicate retry and recovery across tabs | Synthetic fixtures; do not confuse personal archive with shared recovery |
+| GC-Q12 | Offline, source and device acceptance incomplete | Test first online use, warm and cold offline, interrupted A-to-B update with missing asset, stale source and complete B | Preserve valid generation or explicit safe recovery |
+| GC-Q13 | Four moderate development-tree audit entries historically observed | Exact lock byte-matched; [PR #26](https://github.com/ruishinor/green-core/pull/26) merged after [normal validation](https://github.com/ruishinor/green-core/actions/runs/46784147615): 50 integration and 27 browser tests, zero audit findings at the tested revision | Qualified for this revision; recheck advisories on dependency change. Experiment PR #16 is superseded. |
+| GC-Q14 | Production-target web deployment exists; operational readiness not established | Confirm provider source SHA, alias, application smoke, data rights, physical device, shared access and rollback | Preview/reference slice is not an operational release |
+
+## Execution priorities
+
+First address demonstrated product regressions, recovery and access
+boundaries. Next qualify existing offline and source contracts and the
+dependency candidate. Evaluate optional agent-host and persistent graph
+expansion only when a bounded exercise shows value over simpler tools.
+Unresolved operational acceptance does not prevent safe documentation or
+development work, but cannot be relabelled as release readiness.

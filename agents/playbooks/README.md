@@ -24,3 +24,5 @@ Original Green Core adaptations of the [Pstack playbook categories](https://gith
 - [trace-forensics](trace-forensics.md)
 - [visual-parity](visual-parity.md)
 - [worktree-cleanup](worktree-cleanup.md)
+
+- [candidate-preflight](candidate-preflight.md) — prevent fragmented validation and repeated avoidable failures.

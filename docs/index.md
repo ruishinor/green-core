@@ -18,7 +18,7 @@ Canonical project knowledge lives in portable Markdown under this directory. Ope
 - [Current checkpoint](10-roadmap/checkpoint.md)
 - [Glossary](11-glossary/README.md)
 
-Original research text and selected evidence are preserved under research-archive/ separately from canonical docs; the full original archive and illustrations are retained separately. The initial records summarise agreed direction, not independently verified technical selections.
+Original research text and selected evidence are preserved under research-archive/ separately from canonical docs; the full original archive and illustrations are retained separately. The initial records summarize agreed direction, not independently verified technical selections.
 
 ## Engineering execution
 
@@ -26,3 +26,6 @@ Original research text and selected evidence are preserved under research-archiv
 - [GC-ADR-002: portable execution layer](04-decisions/GC-ADR-002.md)
 - [Upstream asset qualification and research audit](../research/agent-skills-audit.md)
 - [Synthetic relationship graph experiment](../data/graph_memory/README.md)
+
+- [Qualification register](08-assurance/qualification-register.md)
+- [Transferable engineering lessons](08-assurance/lessons-learned.md)

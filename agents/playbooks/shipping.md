@@ -8,6 +8,8 @@ Use review-checklist, resume-project from [the skill index](../README.md). Read 
 
 Confirm authorization and applicable CI on current head; verify conflicts and protection; merge only eligible work; inspect post-merge tree and checks.
 
+Use [candidate preflight](candidate-preflight.md). Distinguish candidate checks, merge, main checks, provider build, production alias and actual smoke checks. A provider READY state is not proof of alias movement, accessibility, data rights or operational readiness. Do not force promotion or bypass protection. For an ambiguous write response, read the current state before retrying.
+
 ## Verification and handoff
 
 Reviewer challenges assumptions and scope; verifier records actual results. Required evidence: Merge revision, post-merge evidence and explicit release disposition.

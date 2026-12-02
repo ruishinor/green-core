@@ -39,3 +39,10 @@
 - Use the context router to retrieve only the next needed layer. A declared acknowledgement is not proof of reading; host controls must enforce any stronger access boundary.
 - Do not persist personal, sensitive, secret or real operational material in agent memory, graph stores, prompts, telemetry or logs. Cite domain claims at their point of use and distinguish synthetic examples.
 - If AI-generated operational planning is ever separately authorized, require a human-approved printable fallback chart with scope, date, task, owner role, source, uncertainty and manual continuation instructions. This is not authorization to provide operational AI or real resource data.
+
+## Prevent recurring engineering errors
+
+- Before the first push, run the applicable [candidate preflight](agents/playbooks/candidate-preflight.md). Map canonical inputs, derived assets and all affected consumers and test families before changing them. Preserve stable identities and approved product behaviour.
+- If a check fails, inspect the first failure, exact run and revision; classify product, test oracle, generation, environment, permissions or release binding. Sweep related consumers before retry. After a second avoidable failure in the same family, stop speculative patches and inventory the complete affected source and test family.
+- Preserve user work and existing protections. After an ambiguous write response, inspect the actual remote state before repeating a mutation. Use exact paths, explicit staging and native exit checks where relevant.
+- Use [the qualification register](docs/08-assurance/qualification-register.md) for outstanding acceptance, not as a new mandatory full test suite. A self-review must be labelled as such; do not invent independent reviewers or findings.

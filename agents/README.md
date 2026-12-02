@@ -54,3 +54,11 @@ and evidence gates. These are original task-specific compositions of the
 existing skills, not upstream installers or new mandatory rituals.
 Use [the prompt templates](templates/README.md) for bounded task input and
 [the qualification record](field-pilot.md) for observed skill limitations.
+
+## Recurrence prevention
+
+Use [candidate preflight](playbooks/candidate-preflight.md) before material
+changes and the [qualification register](../docs/08-assurance/qualification-register.md)
+when following up outstanding acceptance. The
+[lessons-learned transfer](../docs/08-assurance/lessons-learned.md) records
+source provenance and product-specific exclusions.
