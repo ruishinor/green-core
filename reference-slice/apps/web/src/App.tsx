@@ -14,6 +14,8 @@ import { movePersonalWaypoint, routeText, type Line } from "./route-waypoints.ts
 import { ActivityTemplates } from "./ActivityTemplates.tsx";
 import { applyActivityTemplate, type TemplateId } from "./activity-templates.ts";
 import { CoordinationOverview } from "./CoordinationOverview.tsx";
+import { HouseholdPlaces } from "./HouseholdPlaces.tsx";
+import { linkHouseholdPlace } from "./household-places.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
 import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
@@ -452,6 +454,17 @@ export function App() {
           <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
           <Button isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
           <ActivityTemplates disabled={taskBusy||!!selected} onApply={addTemplate}/>
+          {!EXERCISE && <HouseholdPlaces items={items} disabled={taskBusy||!!selected} canFocus={mapState==="ready"}
+            onLink={(taskId,expected,targetId)=>updateSetting(taskId,{relatedItemId:targetId},async()=>{
+              const next=await linkHouseholdPlace(db,taskId,expected,targetId);
+              setItems(xs=>xs.map(x=>x.id===next.id?next:x));
+            })}
+            onFocus={item=>{
+              if(!item.geometry)return;
+              core.current?.focusGeometry(item.geometry);
+              setSelectedId(item.id);setView("map");setPreview(true);
+            }}/>}
+
           {tasks.length > 0 && <div className="item-filters"><label>{t.filterStatus}<select aria-label={t.filterStatus} value={planStatusFilter} onChange={e => setPlanStatusFilter(e.target.value as typeof planStatusFilter)}>
             <option value="all">{t.allKinds}</option>
             {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}

@@ -200,3 +200,19 @@ APIs are not one atomic transaction and this is not forensic secure erasure.
 Existing exercise data recovery, real browser lifecycle, narrow UI and
 integrated offline acceptance still require actual execution. Shared exercise
 retention, pilot policy and physical-device qualification remain separate.
+
+
+## Personal preparedness places (follow-up candidate)
+
+Plan derives a private household-place view from explicitly seeded household
+tasks and existing personal point records. A selected point is a stable
+task-to-object link, not a copied address or location. Missing/deleted/nonpoint
+targets are shown as unavailable; a user may deliberately replace or clear
+the association. The write rechecks the expected link, task and point within
+the same transaction; the existing task editor, archive and GeoJSON-loss
+contracts remain applicable. Normal personal exports may contain these
+records, so the interface discloses this. The household panel is excluded from
+exercise mode. No person registry, contact permission, phone/address lookup
+or automated contact is introduced. A dedicated preparedness-friend contact
+workflow requires an agreed privacy and retention policy before collecting
+third-party data. Physical-device and integrated offline acceptance remain.
