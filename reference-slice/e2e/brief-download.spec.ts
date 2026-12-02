@@ -14,7 +14,7 @@ test("brief downloads committed text locally", async ({ page }) => {
   await editor.getByRole("button", { name: "Lukk", exact: true }).click();
   await nav.getByRole("button", { name: "Oversikt", exact: true }).click();
   const brief = page.getByRole("region", { name: "Oversikt" });
-  await expect(brief.getByText(/Tekstfilen inneholder lagrede notater/)).toBeVisible();
+  await expect(brief.getByText(/Filene inneholder lagrede notater/)).toBeVisible();
   const download = page.waitForEvent("download");
   await brief.getByRole("button", { name: "Last ned oversikt (tekst)" }).click();
   const file = await download;
