@@ -120,3 +120,12 @@ A task can reference one existing geographic non-task record in the same local p
 ## Personal task planning (P3 candidate)
 
 Optional priority, deadline and up to twenty prerequisite tasks extend the existing personal item model. Deadline is independent of validity and uses the explicit UTC save/journal path. Prerequisites are stable IDs checked in the same transaction, with an acyclic graph including tombstones. Missing/deleted/cancelled/not-done targets remain unresolved; no automatic work status or safety decision. Plan and Brief expose priority, deadline and unmet prerequisites. Shared API rejects explicit planning fields until a separately qualified collaboration contract. GeoJSON interchange strips identity references and reports them unresolved. No scheduling engine or automated assignments.
+
+
+## Map control targets (UX-12)
+
+Keep the native MapLibre zoom controls; set their actual button dimensions to
+44 CSS pixels and retain a visible keyboard focus indicator. The desktop
+editor reserves a separate control lane. Verify target dimensions and ordinary
+zoom actions across the hosted browser profiles. Physical touch, native zoom,
+contrast and covered controls during drawing remain separate acceptance work.
