@@ -1,10 +1,16 @@
-# Core product milestones — P0–P4
+# Consolidated Green Core development roadmap — P0–P4 and M0–M5
 
 Owner direction accepted 2 December 2026: nationwide mapping is an
 immediate core product milestone, not a later source experiment. The
 P0–P4 priorities and UX-13–18 addenda remain additive. The Lillestrøm
 fixture is a test/offline baseline, not the product's geographic extent.
 The sequence below expresses priority and dependencies, not completed work.
+This document is the canonical delivery and traceability entry point; the
+checkpoint records chronological evidence, the qualification register owns
+assurance dispositions, and live GitHub refs/checks determine implementation
+status. Do not create another competing backlog. Preserve the archived research
+unchanged; accepted decisions and current owner direction override obsolete
+research recipes. The original P1.1–P1.5 identifiers remain stable.
 
 ## P0 — dependable interaction and persistence
 
@@ -95,3 +101,243 @@ work and revisit the blocker. No unqualified operational release, real
 member data, provider quota bypass or production attempt is authorized
 by this roadmap. Use the checkpoint and qualification register for
 current dispositions, not a parallel status ledger.
+
+## Reconciled baseline — 2 December 2026
+
+Evidence cut: [main 8941e3f](https://github.com/ruishinor/green-core/commit/8941e3fe24bd265cfc44d3ccab0656cc56aa83fc).
+This is a dated planning snapshot, not a live status service. Reconcile
+main, open PR heads and their required CI before acting.
+
+- #62 tightened the A/B worker exercise to deny network repair; [46852102104](https://github.com/ruishinor/green-core/actions/runs/46852102104) passed, as did recorded post-merge 46857127518. This qualifies the bounded emulated exercise, not all devices.
+- #65–67 merged at 1e85beed; [46858957857](https://github.com/ruishinor/green-core/actions/runs/46858957857) passed (checkpoint evidence). Save joins committed writes; List actions and first-tap tests improved. Actual phone interaction is not accepted.
+- #68/#69 merged at 3612e33; [46872878890](https://github.com/ruishinor/green-core/actions/runs/46872878890) passed all five jobs on #68 head. Geographic tasks, map card, local retrieval, manual MET/NVE links and offline labels landed.
+- #73 merged at 340269d; bounded Kartverket source probe, not live application acceptance.
+- #74/#77/#78 merged at 8941e3f; [46876293215](https://github.com/ruishinor/green-core/actions/runs/46876293215) succeeded on #78 head b8c065e2. Local notes/resources, manual provenance, status filters, personal text brief and editable observation/validity times landed. #72/#76 remain open: reconcile actual ancestry/diffs, do not count the overlapping work twice.
+- Open at observation: #71 nationwide map, #75 search (browser failure [46873084457](https://github.com/ruishinor/green-core/actions/runs/46873084457)), #72/#76 overlapping information/visibility, #79 personal task links, #80 GeoJSON import, #81 settings/FAQ/UI appearance. Reconcile current heads before integration; no automatic approval.
+- Latest recorded public web revision ae404549, not current main; [operations record](../09-operations/README.md) owns provider evidence. No new release, server, real account or data authorization.
+
+## Delivery register and requirement traceability
+
+Use each original WP ID as a stable delivery unit; P0–P4 are priority lenses,
+not extra backlog counts. The GC-R IDs below come from the archived
+[requirements matrix](../../research-archive/perplexity-2026-12-01/registers/requirements-traceability-matrix.csv).
+Where later owner requirements have expanded a WP, acceptance below is additive.
+The [original programme](../../research-archive/perplexity-2026-12-01/handbook/12-canonical-development-programme.md)
+retains detailed proposed recipes and evidence levels; do not execute old
+implementation instructions blindly. A row with no GC-R ID is supporting
+engineering/privacy work, not an omitted requirement. Status reflects the
+baseline, not a permanent claim.
+
+| WP | Delivery outcome | Priority / milestone | Original GC-R links | Baseline | Remaining acceptance / evidence |
+| --- | --- | --- | --- | --- | --- |
+| WP-0.1 | Reference slice | M0 | GC-R01, GC-R02, GC-R03, GC-R04, GC-R09, GC-R13, GC-R17, GC-R19 | Validated baseline | Reference intake #7; keep negative controls and synthetic-only scope; no product acceptance. |
+| WP-0.2 | Repository bootstrap | M0 | — | Established | Canonical Git, hosted CI and protected merge path; fresh-clone reproduction remains separate. |
+| WP-0.3 | Cross-platform database setup | M0 | — | Partial | Hosted tests exist; record Linux and Windows setup/real database test; no claim of Windows pass. |
+| WP-1.1 | Reference devices and performance | P0 / M1 | GC-R03 | Open | Android and iPhone, installed and browser mode, native keyboard, cold/offline startup, 2,000-area pan and finish-to-editor latency; record devices and traces. Archive targets p95 pan ≤50 ms, finish ≤150 ms, cold start ≤3 s are proposed benchmarks, not measured results. |
+| WP-1.2 | Service-worker updates and storage migration | P0/P1 | GC-R10 | Partial | Safe waiting worker, independently built A/B, interrupted install and retained cache without repair (#56/#62); actual phones, DB version-change/reload and retention still qualify. |
+| WP-1.3 | Drawing robustness and interaction | P0 | GC-R03 | Partial | #65–67: first-tap all modes, line progress and finish, point/area, cancel and undo last vertex; invalid/self-intersecting shape feedback must retain editable input; inspect note-first layout, touch targets and overlap selection. Physical first-tap benchmark (archive 9/10) outstanding. |
+| WP-1.4 | Edit existing geometry | P0/P1.5 | GC-R04 | Open | Move point, reshape line/area, insert/remove vertices, cancel with no write; validate shape, one atomic geometry patch and offline reload; touch and keyboard alternatives. |
+| WP-1.5 | Delete, undo and recovery | P0 | GC-R05 | Partial | Idempotent delete and retry, rejected/terminal operation retention and unsent undo landed. Recently deleted/restore, synced undelete and mixed-op rejection semantics need qualification; do not silently drop operations. |
+| WP-1.6 | Classification, provenance and annotations | P2 | GC-R02, GC-R06, GC-R07 | Partial | One model, shape/icon/labels, local search/kind/status filters, non-modal cards and independent notes/resources, source/verification and editable times (#68/#77/#78). Complete kind/author/time distinctions, text-only geographic annotation, unknown values and parity; #76 map visibility remains candidate. |
+| WP-1.7 | Offline labels and nationwide map | P1.1/P1.2 | GC-R10, GC-R22 | Partial | Local glyphs #69; #71 online map candidate. Preserve offline labels, attribution and fixture; source/camera/item continuity, no unauthorized requests or tile cache. Conventional street map distinct from grey topo; national visual acceptance pending. |
+| WP-1.8 | Non-pointer geographic creation | P0/P1.5 | GC-R31 | Partial | Keyboard and accessible list work exist; explicit non-pointer point and area creation, radius and address alternatives, focus return and screen-reader smoke; do not mandate crosshair UI or unqualified dependency. |
+| WP-1.9 | Language, contrast and compatibility | P2 | GC-R31 | Partial | Settings gear, FAQ and persisted system/light/dark choice #81 candidate; full Norwegian/English labels, errors, document language and accessibility names; map palette, focus and contrast, unknown enums. Wording lint advisory, not merge-blocking; accessibility remains substantive. |
+| WP-1.10 | Import/export | P2 | GC-R13 | Partial | Reference format logic; #80 GeoJSON preview/atomic import candidate. Explicit confirmation, valid/skipped report, fresh IDs, rollback/retry, lossless GeoJSON where supported; KML/GPX import/export and lossy warnings require UI acceptance. |
+| WP-1.11 | Storage status and personal backup | P0/P1.4 | GC-R01, GC-R10 | Partial | Versioned committed workspace archive and restore UI, draft journals (text/completed geometry). Distinguish committed archive from drafts, eviction or cross-device recovery; persistence status, storage estimates, reminder and recoverable restore on actual devices. |
+| WP-1.12 | Location readback | P1.5 | GC-R30 | Open | Copy decimal coordinates, qualified UTM 32/33 and address when available; WGS84 canonical positions, independently checked transformations; no implicit provider request. |
+| WP-1.13 | Shelter snapshot | P4 | GC-R22 | Blocked for publication | DSB parser and service-level NLOD evidence; layer-specific rights, version/date, completeness and credit before publication; unknown capacity not zero. |
+| WP-2.1 | Shared server deployment | M2 | — | Open | Qualified host, migrations, health, scoped secrets, headers, backup/restore and rollback; explicit release approval, no real users before clearance. |
+| WP-2.2 | Identity and authentication | M2 | GC-R15, GC-R16 | Partial | Invitation/session hardening and case identity on reference server; verified identity, expiration/single-use, trusted origins, throttling, lifecycle and phone walkthrough; legacy collisions fail closed. |
+| WP-2.3 | Roles, membership, permissions and audit | M2 | GC-R16, GC-R19, GC-R21 | Partial | Owner-only membership, RLS, downgrade/removal/revocation and lock-wait checks; field-level authority, role/session audit and real mixed-client/account exercises remain. |
+| WP-2.4 | Official MET and NVE warnings | P4/M2 | GC-R11, GC-R12 | Open | Qualified poller (WP-3.1), source issuer/validity/link, visible extent and relation wording, freshness/unavailable states; synthetic parser evidence is not live layer acceptance. |
+| WP-2.4b | Replacement DSB service | P4/M2 | GC-R22 | Conditional source dependency | Requalify replacement after documented service transition; parse fixture and confirm licence/coverage; do not infer a successor or redistribute without rights. |
+| WP-2.5 | Synchronization and conflict resolution | M2 | GC-R17, GC-R18 | Partial | Ordered outbox, causal replica writes, terminal ledger, cursor and response validation landed. User-visible chooser, authoritative recovery, per-operation errors, safe retry, multi-context mixed clients and local account isolation/erasure required. |
+| WP-2.6 | Measure regional packages | P1.4 | GC-R10 | Open | Compare Protomaps/OSM and qualified N50; exact source/bounds/zoom/date/size/digest/credit; measured regional options, no national offline claim. |
+| WP-2.7 | Account rights and erasure | M2 | — | Open | Export and erasure incl. scoped browser storage, caches, shared records and retention; verify negative access. |
+| WP-2.8 | Shared export and retention | M2 | — | Open | Explicit scoped export and retention prompts; separate personal archive, shared backup and human-readable brief. |
+| WP-2.9 | Privacy and pilot agreement | M2 | — | Open | Plain-language notice, privacy risk assessment, retention and pilot agreement; owner approval and legal review where needed. |
+| WP-2.10 | Address/place search | P1.3 | GC-R08 | Candidate | #75, #73 bounded live probe; exact/ambiguous Norwegian results, explicit submit, bounded responses, focus, offline local alternatives and privacy. Direct public endpoint candidate is not mandatory proxy architecture; resolve WebKit failure before integration. |
+| WP-3.1 | Source polling | P4/M2 | GC-R11 | Open | Qualified contact/terms, conditional fetch, backoff, timeout, health and malformed input; source-specific rate limits, no silent stale-as-normal. |
+| WP-3.2 | Source contract drift | P4/M3 | — | Open | Bounded scheduled checks, actual failure signal and change review; no bulk fetch or automatic publication. |
+| WP-3.3 | MET CAP and NVE RSS fixtures | P4 | GC-R11 | Partial | Reference parser boundaries; qualify issuer, update/cancel, expiry and NVE feed parsing with fixtures and live samples. |
+| WP-3.4 | Landslide and avalanche | P4/M3 | — | Open | Qualify NVE/Varsom semantics, region geometry, source rights, freshness and live samples. |
+| WP-3.5 | Re-push after restore | M3 | — | Open | Authorized recovery after simulated server restore; prevent duplicates or cross-account leakage. |
+| WP-3.6 | Resumable region downloads | P1.4/M3 | GC-R10 | Open | Download/retry/resume/evict, quota estimate and verified bytes; retain prior pack on failure; physical mobile-network test. |
+| WP-3.7 | Sync details | M3 | — | Open | Pending operations, last success/error, retry and retained conflicts; no false success. |
+| WP-3.8 | Recovery rehearsal | M3 | — | Open | Restore, re-push and member communication in pilot; record actual outcomes. |
+| WP-3.9 | Changes and item history | M3 | GC-R20, GC-R21 | Partial | Append-only operations foundation; per-user last-seen, visible author/time and history with permissions. |
+| WP-3.10 | Portable brief | P3 | GC-R14 | Partial | Plain-text committed personal brief #74/#77 merged; print/PDF/HTML, static map snapshot with attribution and validity, privacy and manual print qualification remain. |
+| WP-3.11 | Service disruption information | P4/M3 | GC-R32 | Open | Manual disruption records first, service type and provenance. Electricity, mobile, water/wastewater, municipal sources projected; qualify each adapter before enabling, distinguish scope/affected area/freshness. |
+| WP-3.12 | Transport disruptions | P4/M3 | GC-R23 | Conditional source qualification | Entur and road authority separately qualify access/rights, parser, live check and failure semantics; no automatic provider calls from private workspaces. |
+| WP-3.13 | Verification and accessibility audit | P2/M3 | GC-R07, GC-R31 | Partial | Manual verification assessment #77; shared field permissions, WCAG 2.2 AA target, actual assistive technology and physical-device evidence. |
+| WP-4.1 | Geographic tasks and relationships | P3/M4 | GC-R25 | Partial | Map task creation and quick status #68; stable personal task-to-object link #79 candidate, no duplicate geometry, unresolved deletion and archive compatibility. Shared claim/assignee/review later; priority/deadline/dependencies only if useful complete workflow. |
+| WP-4.2 | Volunteer onboarding and check-ins | M4 | GC-R26 | Open | Guest link/QR, own-item permissions, coarse optional presence, expiry and pause; privacy and pilot authorization first. |
+| WP-4.3 | Coordinator board | M4 | — | Open | Read-mostly, offline-capable overview from shared model; no implied official authority. |
+| WP-4.4 | Activity templates | M4 | GC-R27 | Open | Cleanup, search, event and shelter-check seed templates, no duplicated records; test exercise workflow. |
+| WP-4.5 | Handover and acknowledgement | P3/M4 | GC-R28 | Partial | Personal text brief merged; structured what/so what/next, validity, map context, shared acknowledgement and exercise evidence remain. |
+| WP-4.6 | Exercise workspaces | M4 | GC-R29 | Open | Explicit exercise distinction, separate data and retention; no accidental real-world publication. |
+| WP-4.7 | Household preparedness | M4 | GC-R24 | Open | My places, checklist and preparedness friends; personal/private by default. |
+| WP-4.8 | Routes and waypoints | P3/M4 | GC-R02 | Open | Ordered waypoints on line, edit/reorder and portable handover; no routing engine by default. |
+| WP-4.9 | Assignment notifications | M4 | — | Deferred | Opt-in only after pilot feedback, delivery/permission and platform qualification. |
+
+
+### Additional P4 and cross-cutting acceptance
+
+The manual source directory must include municipality navigation before
+expanding to independently qualified adapters. A report's extent, validity,
+publication time, retrieval time, affected area and user observation are
+different. Source failure is not geographic absence or normal operation.
+Any incorporation into authored data is explicit and preserves provenance;
+cached last-known reports remain dated. No automatic workspace transmission.
+Source directory, warning geometry/relevance, service disruption and offline
+freshness map to WP-2.4, WP-3.1–3.4 and WP-3.11–3.12, GC-R11/12/22/23/32.
+Regional readiness and offline fallback map to WP-1.7/1.11/2.6/3.6.
+Nordic coverage is deferred until the Norwegian workflow and source rights qualify.
+
+### Continuation aliases (not separate delivery tasks)
+
+| Alias | Scope | Delivery links | Assurance links |
+| --- | --- | --- | --- |
+| GC-P01 | Local integrity | WP-1.3–1.5, WP-1.11 | GC-Q07/Q11 |
+| GC-P02 | Workspace recovery | WP-1.11, WP-2.8, WP-3.5, WP-3.8 | GC-Q11/Q12 |
+| GC-P03 | Durable drafts | WP-1.3, WP-1.11 | GC-Q11 |
+| GC-P04 | Map–Items–Plan–Brief | WP-1.6, WP-3.10, WP-4.1, WP-4.5 | GC-Q07 |
+| GC-P05 | Collaboration integrity | WP-2.2–2.3, WP-2.7–2.9 | GC-Q11 |
+| GC-P06 | Synchronization | WP-2.5, WP-3.5, WP-3.7–3.9 | GC-Q11 |
+| GC-P07 | Dependencies | WP-0.2, release gates | GC-Q13 |
+| GC-P08 | Interface and accessibility | WP-1.1, WP-1.3–1.9, WP-3.13 | GC-Q07 |
+| GC-P09 | Offline and sources | WP-1.2, WP-1.7, WP-1.11, WP-1.13, WP-2.4/2.4b, WP-2.6, WP-2.10, WP-3.1–3.4, WP-3.6, WP-3.11–3.12 | GC-Q12 |
+| GC-P10 | Integrated acceptance | M1–M4 exit criteria | GC-Q07/Q10–Q14 |
+| GC-P11 | Further product development | P0–P4 and M2–M5 | Applicable gates |
+
+
+### UX findings and owner addenda
+
+The [mobile audit](../07-design/mobile-recording-audit-2026-12-02.md) owns
+the recording evidence and detailed UX requirements. The following crosswalk
+preserves all 18 IDs without duplicating acceptance criteria.
+
+| UX ID | Requirement | Delivery links | Baseline |
+| --- | --- | --- | --- |
+| UX-01 | Reachable List creation | WP-1.6 | Merged #65; parity still verify |
+| UX-02 | Save confirmation | WP-1.3, WP-1.11 | Merged #65; negative writes |
+| UX-03 | Note-first editor | WP-1.3 | Open |
+| UX-04 | Map labels | WP-1.7 | Merged #69; national map separate |
+| UX-05 | Perspective and explicit map focus | WP-1.6, WP-2.10 | Partial #65/#68 |
+| UX-06 | Distinct Plan/Brief | WP-3.10, WP-4.1, WP-4.5 | Partial #77 |
+| UX-07 | Drawing clarity and invalid feedback | WP-1.3 | Partial |
+| UX-08 | Kind and touch selection | WP-1.3, WP-1.6 | Partial #67/#68 |
+| UX-09 | Offline/storage/freshness | WP-1.11, WP-2.4, WP-3.6 | Partial |
+| UX-10 | Recoverable delete | WP-1.5 | Partial |
+| UX-11 | Physical keyboard, zoom, assistive technology | WP-1.1, WP-1.8, WP-3.13 | Open |
+| UX-12 | Empty states and map controls | WP-1.3, WP-1.6 | Partial |
+| UX-13 | Shape/icon recognition | WP-1.6 | Partial #67/#68 |
+| UX-14 | Local-save acknowledgement | WP-1.3 | Merged #65 |
+| UX-15 | Quick task status and map card | WP-4.1 | Merged #68; stable links separate |
+| UX-16 | Settings, FAQ, localization | WP-1.9 | Candidate #81; language parity open |
+| UX-17 | Light/dark and compatible map | WP-1.9, WP-1.7 | Candidate #81; map palette open |
+| UX-18 | Recognition and progressive disclosure | WP-1.3, WP-1.6, WP-1.9 | Cross-cutting |
+
+
+### Engineering and qualification links
+
+Engineering is a parallel enabling track; use the existing
+[engineering index](../../agents/README.md) and
+[qualification register](../08-assurance/qualification-register.md).
+Do not duplicate or silently close the latter's evidence rows.
+
+| ID | Engineering work | Dispositions and qualification links |
+| --- | --- | --- |
+| GC-E01 | Live reconciliation | Recurring; GC-Q10, GC-Q14; exact refs, current PR/CI and release readback |
+| GC-E02 | Skill discovery | Implemented portable skills/router; GC-Q01 optional host enforcement |
+| GC-E03 | Upstream asset qualification | Selective adaptation; GC-Q08 optional; rights before adoption |
+| GC-E04 | Engineering pilot | Observed application of skills, no comparative effect claim; GC-Q02 |
+| GC-E05 | Fresh-agent evaluation | Open; GC-Q02, independent bounded evaluation, record errors/interventions |
+| GC-E06 | Recurrence prevention | Preflight and scope checks; GC-Q09 minimum Python compatibility optional until needed, GC-Q10 merge gate |
+| GC-E07 | Governance | GC-Q05 optional scaffold, GC-Q10 gate, GC-Q13 dependency qualification, GC-Q14 release |
+| GC-E08 | Synthetic graph | GC-Q03/Q04 optional; no real data or unqualified persistence |
+| GC-E09 | Runtime | GC-Q06 deferred; no unqualified autonomous host or operational AI |
+
+
+GC-Q07 ties to WP-1.1/1.3/1.8/1.9/3.13; GC-Q11 to
+WP-1.5/1.11/2.2–2.3/2.5/2.7–2.9/3.5/3.7–3.9;
+GC-Q12 to WP-1.2/1.7/1.11/1.13/2.4/2.4b/2.6/2.10/3.1–3.4/3.6/3.11–3.12;
+GC-Q13 and GC-Q14 remain revision-bound recurring security/release requirements.
+Q10 qualified for recorded gate arrangement; Q13 historical four moderate
+entries remediated by #26, not an evergreen zero-finding assertion.
+Q01–Q06 and Q08–Q09 remain optional per the register, not universal release
+gates. Portfolio credential incident/inventory coverage remains a separate
+clearance track, not evidence of a Green Core credential leak. See
+[operations](../09-operations/README.md), [release policy](../09-operations/release-policy.md)
+and the owner oversight [security register](https://chatgpt.com/space/page_86aa405f58708191b8f46eb19c863336).
+
+## Milestone order and exit decisions
+
+| Milestone | Current boundary | Exit gate |
+| --- | --- | --- |
+| GC-M00 / M0 / GC-M0-R | Repository and controlled reference intake established | Hosted technical baseline; no claim of product acceptance |
+| M1 Personal workspace | Partial, P0–P3 now immediate | Integrated useful Norwegian personal workflow, regional offline readiness, recovery, actual Android/iPhone interaction, keyboard/accessibility and owner acceptance; archive proposes one week of personal use without data loss |
+| M2 Community pilot | Reference collaboration only | M1 accepted; qualified server/restore/identity/access/recovery/privacy, MET/NVE notices and pilot agreement; archive proposes ≤30 trusted participants and four weeks with retrospective, subject to owner authorization |
+| M3 Resilient shared | Selected foundations | Region packs/resume, sync health, source polling, history, recovery rehearsal and scoped verification/accessibility |
+| M4 Mature coordination | Early personal task/brief features | Assigned/claimed/reviewed tasks, check-ins, board, templates, handover, exercise separation, routes/household workflow and exercise retrospective |
+| M5 Conditional | Deferred | Written trigger and separate acceptance/authorization |
+
+P0 correction, P1 and P2/P3 proceed in parallel. P4 directory/source
+qualification and safe shared-engineering corrections may proceed independently,
+but do not displace the personal-workspace exit gate. Do not block independent
+work on source access, provider quota or unavailable physical devices; revisit
+the blocker when feasible. Merge coherent slices and record evidence rather
+than treating PR throughput as a product metric.
+
+Integrated M1 benchmark: select a Norwegian place outside the fixture; select
+a licensed offline region; create a point, line and semi-transparent area with
+ordinary input; annotate/style/save and correct geometry; create notes/resources
+with source and observation/validity time; search/filter in Items; create and
+link a task, change status and export a usable brief; restart offline and
+repeat; exercise failed writes, accidental deletion and backup/restore.
+Measure on actual Android/iPhone plus hosted regression profiles, native
+keyboard and assistive technology; preserve local data and privacy.
+Do not mislabel a partial review deployment as M1 acceptance.
+
+M5 conditions (from archived programme, not automatic scope):
+- GC-A01 native shell: demonstrated storage/background limitation.
+- GC-A02 temporary location sharing: demonstrated pilot need and updated privacy analysis.
+- GC-A03 track recording: justified field use and device battery tests.
+- GC-A04 routing: concrete use case and engine/data licence.
+- GC-A05 Meshtastic/TAK bridge: repeated disconnected need and qualified isolation/licence.
+- GC-A06 institutional interoperability: named organization and defined exchange.
+- Multi-community hosting: second community demand, tenancy and support model.
+- Open-source release: explicit licensing/publication decision.
+- Commercial options: explicit owner decision; do not reshape the core milestones.
+
+## Retrospective and immediate next actions
+
+There are no original calendar deadlines. This is a sequencing and acceptance
+review, not a fabricated lateness metric. Technical integrity, automated
+testing and reference collaboration advanced faster than useful geographic
+coverage and everyday personal workflows. The small offline fixture served
+legitimate deterministic testing but should not have defined product extent.
+Missing geographic labels (WP-1.7) and narrow polygon-centric acceptance
+(WP-1.3) were known early gaps; labels and broader emulated drawing tests are
+now merged, not yet released/physically accepted. Save acknowledgement was a
+later owner requirement, now merged; do not retroactively treat the archived
+no-Save proposal as binding. Geometry editing, note-first interaction, non-pointer
+capture, physical-device qualification, deletion restoration, storage status,
+regional packages and useful end-to-end information/planning remain material
+M1 gaps. Nationwide mapping and address search, portable brief and geographic
+task relationships were accelerated by later direction; they are not missed
+original dated commitments. The independent brief and information merge now
+closes part of that gap. Later collaboration/security work is valuable and
+must be preserved, but is not a substitute for product acceptance.
+
+Next: reconcile #71/#75 browser failures without weakening assertions; preserve
+parallel #79/#80/#81 and overlapping #72/#76 ancestry; then prioritize geometry
+editing, note-first/mobile/keyboard interaction, regional package qualification,
+full language and map-theme parity and the integrated M1 exercise. Continue
+P4 source qualification independently. No provider request or operational
+sharing without existing release/identity/source gates.
+
+Record implementation, actual validation, integration, owner acceptance and
+release separately in the existing PR/checkpoint. Update this roadmap when scope,
+dependencies or acceptance materially change; dated baselines may be superseded
+by live evidence. Never mark a WP accepted solely from a merge.
