@@ -407,3 +407,25 @@ duplicate accessible field names and an empty-list button that moved when the
 map became ready. The tests continue to check geometry identity and writes,
 the actual zoom control, offline recovery, and the disabled transfer controls
 in exercise mode. Record final hosted and release outcomes on the PR.
+
+### Integrated personal workspace and external awareness
+
+#141, including the current #127 and #126 heads, landed at
+`f0d52ad4bc5ef4285e6bdcff0ab8d45a4536cfbe`. GitHub records all three PRs
+as merged. The candidate head `bd868cb536f683ffa00cf8858c182931d92669f9`,
+the [hosted runner checkout](https://github.com/ruishinor/green-core/actions/runs/46908648825)
+`1b9af5d83b6219d884e8c75ec6f7cf6299368e6c`, and the landed commit share
+tree `67ec8654606e68ce21bc9cca25f542b5746ac0a3`. The candidate passed
+188 integration and 214 browser tests, with two intentional mobile skips
+of the desktop-mouse polygon test. Both dependency audits succeeded,
+with zero findings in the full-tree report. The publication inventory
+contains the pinned offline fixture. The separate
+[main validation](https://github.com/ruishinor/green-core/actions/runs/46913081110)
+was running at this evidence cut. These checks support the emulated and
+disposable-reference workflows. Real-device acceptance, live source feeds
+and authorization to operate the shared pilot remain separate.
+
+The [public readback](https://github.com/ruishinor/green-core/actions/runs/46907125404)
+passed against the currently deployed revision `ae4045499211008f27f8210773478e8ff92c6bc0`.
+Its public task and offline restart passed in both browser profiles.
+The established Vercel hold remains in force.

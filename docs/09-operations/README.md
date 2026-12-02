@@ -64,9 +64,40 @@ data or new access authorization. The release is a bounded web reference
 slice, not operational acceptance. No further provider write authorized
 by the one-attempt instruction.
 
+### Public production readback
+
+The explicit [production readback workflow](../../.github/workflows/production-readback.yml)
+does not deploy, sign in, access a shared server or use real data. It reads
+the fixed public alias, records selected response headers, checks the
+fixture byte count/digest and HTTP Range, and exercises a synthetic personal
+task and offline restart in disposable desktop Chromium and mobile WebKit
+contexts using the public UI (no test hooks). The first PR may trigger this
+exercise; routine PRs do not. Subsequent approved runs use manual dispatch.
+
+Compare the fixture manifest against the intended deployed source and
+record the provider alias/source before and after the run. A successful
+run qualifies only these public surfaces at the observed deployment.
+Missing security headers, unexpected requests and browser failures require
+disposition; physical devices, real shared accounts and server restore
+remain separate gates. No credential or real operational data is needed.
+
+Observed on 2 December 2026: [run 46884483397](https://github.com/ruishinor/green-core/actions/runs/46884483397) passed public HTTP checks but both browser profiles timed out at the exact title locator. [Corrected run 46885477747](https://github.com/ruishinor/green-core/actions/runs/46885477747), head `92c72428c86f758bb2ff762f3ac828bdfeae9c1d`, passed HTTP checks and synthetic local task creation, offline restart and zero unexpected requests in both desktop Chromium and emulated mobile WebKit. Alias re-read after the run remained deployment `dpl_HbrXPT9rZddAqWj7n9R72exyZrpX`, deployed source `ae4045499211008f27f8210773478e8ff92c6bc0`. Root and service worker HTTP 200, basemap 4,623,647 bytes matching manifest digest, Range 206. Root HSTS present; CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy and Permissions-Policy absent. The earlier unverified-runtime statement above describes the original release attempt and is superseded only for the observed surfaces. Security hardening, physical-device acceptance, server restore, real identity and shared-session acceptance remain open. No deployment requested.
+
+On 2 December 2026, provider readback again mapped the public alias to
+`dpl_HbrXPT9rZddAqWj7n9R72exyZrpX` at `ae4045499211008f27f8210773478e8ff92c6bc0`.
+The shell and service worker returned HTTP 200. The 4,623,647-byte basemap
+matched the pinned SHA-256, and the 127-byte Range response matched its
+leading bytes. An isolated emulated WebKit browser saved a synthetic local
+task, loaded it after an offline restart and observed zero unexpected HTTP
+requests. [Hosted readback](https://github.com/ruishinor/green-core/actions/runs/46907125404)
+also passed public HTTP, exact map and Range checks and persisted the synthetic
+task offline in desktop Chromium and emulated mobile WebKit. Both profiles
+reported zero unexpected requests. This evidence applies to that deployed
+revision.
+
 ## Hosted validation execution incident — 2 December 2026
 
-The required GitHub Actions workflow is failing before runner assignment. Evidence:
+The required GitHub Actions workflow initially failed before runner assignment. Hosted execution resumed after the repository became public. Historical evidence:
 - [Previously successful run 46881819128](https://github.com/ruishinor/green-core/actions/runs/46881819128): assigned hosted runners and actual steps for all applicable jobs.
 - [Documentation candidate 46886113511](https://github.com/ruishinor/green-core/actions/runs/46886113511), [P0 46888469120](https://github.com/ruishinor/green-core/actions/runs/46888469120) and [graphical geometry 46890835499](https://github.com/ruishinor/green-core/actions/runs/46890835499): failed jobs report runner ID zero, empty runner name, zero steps; intake skipped. Commit check-run metadata reports one annotation per failed check but does not expose its message. The job logs/annotation detail are not available through the current connector. This is an execution/provisioning failure boundary, not an application-test result. The P0 candidate did not change workflow files or dependencies.
 - GitHub's [status history](https://www.githubstatus.com/history) on 2 December showed a Copilot provider incident resolved at 12:53 UTC, not a reported Actions incident explaining this repository's continued failures. A private-repository budget/payment restriction is plausible under [GitHub's compute billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) and [budget policy](https://docs.github.com/en/billing/how-tos/set-up-budgets); the actual account condition is not established.

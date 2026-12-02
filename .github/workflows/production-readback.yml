@@ -1,0 +1,108 @@
+name: Production readback (no deployment)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [".github/workflows/production-readback.yml"]
+permissions:
+  contents: read
+jobs:
+  production-readback:
+    if: github.event_name == 'workflow_dispatch' || (github.head_ref == 'gc/q14-live-readonly-smoke' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: reference-slice
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "26"
+      - name: Public HTTP and asset readback
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {createHash} from "node:crypto";
+          import {readFileSync} from "node:fs";
+          const base = "https://green-core-web.vercel.app";
+          const manifest = JSON.parse(readFileSync("test-assets/basemap/manifest.json", "utf8"));
+          const get = (path, headers = {}) => fetch(base + path, {headers, redirect:"error", signal:AbortSignal.timeout(30000)});
+          const root = await get("/");
+          const names = ["content-type","cache-control","strict-transport-security","content-security-policy","x-content-type-options","x-frame-options","referrer-policy","permissions-policy"];
+          console.log("PUBLIC_HTTP", JSON.stringify({status:root.status, headers:Object.fromEntries(names.map(n=>[n,root.headers.get(n)]))}));
+          assert.equal(root.status,200);
+          assert.match(root.headers.get("content-type") || "", /text\/html/);
+          assert.match(await root.text(), /<title>Green Core<\/title>/);
+          const sw = await get("/sw.js");
+          console.log("SERVICE_WORKER_HTTP", JSON.stringify({status:sw.status,type:sw.headers.get("content-type"),cache:sw.headers.get("cache-control")}));
+          assert.equal(sw.status,200);
+          assert.match(sw.headers.get("content-type") || "", /javascript/);
+          const map = await get("/basemap/" + manifest.filename);
+          assert.equal(map.status,200);
+          const bytes = Buffer.from(await map.arrayBuffer());
+          const digest = createHash("sha256").update(bytes).digest("hex");
+          console.log("BASEMAP_HTTP", JSON.stringify({status:map.status,bytes:bytes.length,sha256:digest}));
+          assert.equal(bytes.length,manifest.size);
+          assert.equal(digest,manifest.sha256);
+          const range = await get("/basemap/" + manifest.filename, {Range:"bytes=0-63"});
+          console.log("BASEMAP_RANGE", JSON.stringify({status:range.status,contentRange:range.headers.get("content-range")}));
+          assert.equal(range.status,206);
+          assert.equal(range.headers.get("content-range"),"bytes 0-63/" + manifest.size);
+          assert.deepEqual(Buffer.from(await range.arrayBuffer()),bytes.subarray(0,64));
+          JS
+      - name: Install frozen browser test dependencies
+        if: always()
+        run: npm ci --ignore-scripts
+      - name: Install emulated browser profiles
+        run: npx playwright install --with-deps chromium webkit
+      - name: Public browser acceptance without test hooks or server writes
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import {chromium,webkit,devices} from "@playwright/test";
+          const base = "https://green-core-web.vercel.app";
+          const title = "Synthetic local release smoke";
+          let failures = 0;
+          for (const [name,engine,profile] of [["desktop-chromium",chromium,devices["Desktop Chrome"]],["mobile-webkit",webkit,devices["iPhone 15"]]]) {
+            let browser, context;
+            const forbidden = [];
+            try {
+              browser = await engine.launch();
+              context = await browser.newContext({...profile, locale:"nb-NO"});
+              context.on("request",req=>{
+                const url = new URL(req.url());
+                if ((url.protocol === "http:" || url.protocol === "https:") &&
+                    (url.origin !== base || url.pathname.startsWith("/api/") || !["GET","HEAD"].includes(req.method())))
+                  forbidden.push({method:req.method(), external:url.origin!==base, api:url.pathname.startsWith("/api/")});
+              });
+              const page = await context.newPage();
+              page.setDefaultTimeout(30000);
+              await page.goto(base + "/", {waitUntil:"domcontentloaded"});
+              assert.equal(await page.title(),"Green Core");
+              await page.locator('[data-basemap="ready"]').waitFor();
+              await page.waitForFunction(()=>!!navigator.serviceWorker?.controller, null, {timeout:30000});
+              await page.getByRole("button",{name:"Plan",exact:true}).click();
+              await page.getByRole("button",{name:"Legg til oppgave",exact:true}).click();
+              const sheet = page.getByRole("region",{name:"Valgt objekt"});
+              const field = sheet.getByRole("textbox",{name:"Tittel"});
+              await field.fill(title);
+              await field.blur();
+              await page.getByRole("region",{name:"Plan"}).getByText(title,{exact:true}).waitFor();
+              await sheet.getByRole("button",{name:"Lukk",exact:true}).click();
+              await page.getByText(title,{exact:true}).waitFor();
+              await page.getByRole("button",{name:"Liste",exact:true}).click();
+              await page.getByText(title,{exact:true}).waitFor();
+              await context.setOffline(true);
+              await page.reload({waitUntil:"domcontentloaded"});
+              await page.getByRole("button",{name:"Plan",exact:true}).click();
+              await page.getByText(title,{exact:true}).waitFor();
+              await page.locator('[data-basemap="ready"]').waitFor();
+              assert.deepEqual(forbidden,[]);
+              console.log("PUBLIC_BROWSER",JSON.stringify({profile:name,result:"pass",syntheticLocalTask:true,offlineRestart:true,unexpectedRequests:forbidden.length}));
+            } catch(err) {
+              failures++;
+              console.error("PUBLIC_BROWSER",JSON.stringify({profile:name,result:"fail",unexpectedRequests:forbidden.length,error:String(err.message).slice(0,600), visibleRoles:await context?.pages()[0]?.locator("main").count().catch(()=>0)}));
+            } finally { await context?.close(); await browser?.close(); }
+          }
+          assert.equal(failures,0);
+          JS
