@@ -153,6 +153,32 @@ describe("invite-only access", () => {
   it("rejects unauthenticated requests", async () => {
     expect((await new Client("x@example.test").pull(W)).status).toBe(401);
   });
+  it("rejects authenticated workspace writes from missing or untrusted origins", async () => {
+    const before = await (await anna.req("/api/workspaces")).json();
+    const workspace = await (await anna.pull(W)).json();
+    const body = JSON.stringify({ name: "Origin boundary exercise", kind: "exercise" });
+    for (const origin of [undefined, "null", "https://untrusted.example.test", BASE + ".untrusted.example.test"]) {
+      const headers = new Headers({ cookie: anna.cookie, "content-type": "application/json" });
+      if (origin !== undefined) headers.set("origin", origin);
+      const res = await fetch(BASE + "/api/workspaces", { method: "POST", headers, body });
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "untrusted origin" });
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      const push = await fetch(BASE + `/api/workspaces/${W}/push`, {
+        method: "POST", headers, body: JSON.stringify({ ops: [
+          { type: "create", opId: randomUUID(), itemId: randomUUID(), fields: newItemFields("note", null), clientTime: now() },
+        ] }),
+      });
+      expect(push.status).toBe(403);
+      expect(push.headers.get("cache-control")).toBe("no-store");
+    }
+    expect(await (await anna.req("/api/workspaces")).json()).toEqual(before);
+    expect(await (await anna.pull(W)).json()).toEqual(workspace);
+    const read = await fetch(BASE + "/api/workspaces", { headers: { cookie: anna.cookie } });
+    expect(read.status).toBe(200);
+    const valid = await anna.req("/api/workspaces", { method: "POST", json: { name: "Trusted origin exercise", kind: "exercise" } });
+    expect(valid.status).toBe(201);
+  });
   it("rejects malformed JSON without writes and keeps the private response uncached", async () => {
     const before = await (await anna.req("/api/workspaces")).json();
     const workspace = await (await anna.pull(W)).json();
