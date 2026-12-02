@@ -59,13 +59,15 @@ test("line vertex insertion, removal, undo and failed save keep committed data u
   const editor=page.getByRole("region",{name:"Rediger geometri"});
   const select=editor.getByRole("combobox",{name:"Punkt"});
   await expect(select).toBeFocused();
-  await select.selectOption("1");
+  await select.selectOption({value:"1"});
+  await expect(select).toHaveValue("1");
   await editor.getByRole("button",{name:"Fjern valgt punkt"}).click();
   await expect(editor.getByRole("status")).toContainText("2 punkter");
   await expect(editor.getByRole("button",{name:"Fjern valgt punkt"})).toBeDisabled();
   await editor.getByRole("button",{name:"Angre siste endring"}).click();
   await expect(editor.getByRole("status")).toContainText("3 punkter");
-  await select.selectOption("1");
+  await select.selectOption({value:"1"});
+  await expect(select).toHaveValue("1");
   await editor.getByRole("button",{name:"Sett inn etter valgt punkt"}).click();
   const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
   const x=box.x+box.width*.5,y=box.y+box.height*.78;
@@ -109,7 +111,8 @@ test("graphical area removal and keyboard cancellation preserve the original rin
  await trigger.click();
  const editor=page.getByRole("region",{name:"Rediger geometri"});
  const vertex=editor.getByRole("combobox",{name:"Punkt"});
- await vertex.selectOption("2");
+ await vertex.selectOption({value:"2"});
+ await expect(vertex).toHaveValue("2");
  await editor.getByRole("button",{name:"Fjern valgt punkt"}).click();
  await expect(editor.getByRole("status")).toContainText("3 punkter");
  await expect(editor.getByRole("button",{name:"Fjern valgt punkt"})).toBeDisabled();
@@ -119,7 +122,8 @@ test("graphical area removal and keyboard cancellation preserve the original rin
  await expect(trigger).toBeFocused();
  expect(await rows()).toEqual(before);
  await trigger.click();
- await vertex.selectOption("2");
+ await vertex.selectOption({value:"2"});
+ await expect(vertex).toHaveValue("2");
  await editor.getByRole("button",{name:"Fjern valgt punkt"}).click();
  await editor.getByRole("button",{name:"Lagre geometri"}).click();
  await expect(editor).toHaveCount(0);
