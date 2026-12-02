@@ -13,6 +13,11 @@ test("private activity preview adds selected tasks once and persists after reloa
  await expect(plan.getByText("4 lagt til, 0 fantes allerede.",{exact:true})).toBeVisible();
  await apply.click();
  await expect(plan.getByText("0 lagt til, 4 fantes allerede.",{exact:true})).toBeVisible();
+ await plan.getByText("Oppgavestatus – samlet oversikt",{exact:true}).click();
+ const overview=plan.locator("details").filter({has:plan.getByText("Oppgavestatus – samlet oversikt",{exact:true})});
+ await expect(overview.locator("div").filter({has:overview.getByText("Åpen",{exact:true})}).locator("dd")).toHaveText("4");
+ await plan.getByLabel("Filtrer oppgavestatus",{exact:true}).selectOption("done");
+ await expect(overview.locator("div").filter({has:overview.getByText("Åpen",{exact:true})}).locator("dd")).toHaveText("4");
  await page.reload();
  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
  await nav.getByRole("button",{name:"Plan",exact:true}).click();

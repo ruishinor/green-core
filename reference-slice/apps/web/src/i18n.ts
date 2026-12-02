@@ -16,7 +16,7 @@ export const nb = {
   coordinationDisclosure: "Viser oppgaver i din lokale plan, uavhengig av valgt filter. Sier ikke noe om hvem som er tilgjengelig eller om oppgaver er mottatt.",
   coordinationUnavailable: "Oppgaveoversikten er ikke tilgjengelig.", unclassifiedTask: "Uavklart status",
   routeBriefDisclosure: "Brukerregistrert linje, ikke en bekreftet fremkommelig rute.",
-  routeTooLong: "Linjer med over 100 punkter kan eksporteres, men ikke omorganiseres her.",
+  routeTooLong: "Linjer med over 100 punkter kan ikke omorganiseres her.",
   orderedWaypoints: "Rutepunkter i rekkefølge",
   workspacePersonal: "Mitt område",
   workspaceExercise: "ØVELSE", openExerciseWorkspace: "Åpne øvingsområde", openPersonalWorkspace: "Tilbake til mitt område",
