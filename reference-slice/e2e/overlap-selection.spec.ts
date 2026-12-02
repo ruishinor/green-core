@@ -8,7 +8,20 @@ test("overlapping map items are explicitly selectable without changing their geo
   const canvas = page.locator(".maplibregl-canvas");
   const box = (await canvas.boundingBox())!;
   const x = box.x + box.width * .45, y = box.y + box.height * .42;
-  const tap = async () => { if (isMobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); };
+  // MapLibre 6.20.0 TapRecognizer deliberately combines map touches less
+  // than 500ms apart (src/ui/handler/tap_recognizer.ts). The mobile failure
+  // traces showed a zoom after two same-position touches 392ms/under 500ms
+  // apart, with intervening mouse-driven card actions. Exercise separate
+  // taps, not a double-tap zoom, without disabling the application gesture.
+  let lastMapTap = -Infinity;
+  const tap = async () => {
+    if (isMobile) {
+      const remaining = 500 - (performance.now() - lastMapTap);
+      if (remaining > 0) await page.waitForTimeout(remaining);
+      await page.touchscreen.tap(x, y);
+      lastMapTap = performance.now();
+    } else await page.mouse.click(x, y);
+  };
   const editor = page.getByRole("region", { name: "Valgt objekt" });
   for (const [name, title] of [["Punkt", "Møteplass"], ["Oppgave på kartet", "Sjekk adkomst"]]) {
     await page.getByRole("button", { name: "Legg til", exact: true }).click();
@@ -34,7 +47,9 @@ test("overlapping map items are explicitly selectable without changing their geo
   await chooser.getByRole("button", { name: /Møteplass/ }).click();
   await expect(card.getByText("Møteplass", { exact: true })).toBeVisible();
   await card.getByRole("button", { name: "Lukk", exact: true }).click();
+  await expect(card).toHaveCount(0);
   await tap();
+  await expect(chooser).toBeVisible();
   await chooser.getByRole("button", { name: /Sjekk adkomst/ }).click();
   await expect(card.getByText("Sjekk adkomst", { exact: true })).toBeVisible();
   expect(await rows()).toEqual(before);
