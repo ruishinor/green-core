@@ -13,6 +13,7 @@ import { layers, namedFlavor } from "@protomaps/basemaps";
 import { TerraDraw, TerraDrawPolygonMode, TerraDrawLineStringMode, TerraDrawPointMode, TerraDrawModeUndoRedo, ValidateNotSelfIntersecting } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { Geometry, Item, Style } from "@gc/domain";
+import { KARTVERKET_LAYER, KARTVERKET_SOURCE, kartverketTiles, outsideLocalCoverage, type MapMode } from "./map-sources.ts";
 
 export type DrawKind = "area" | "line" | "point" | "task";
 const MODE: Record<DrawKind, string> = { area: "polygon", line: "linestring", point: "point", task: "point" };
@@ -41,7 +42,8 @@ export interface MapCoreEvents {
   drawn: (kind: DrawKind, geometry: Geometry) => void;
   select: (id: string | null) => void;
   drawingProgress: (committedPoints: number) => void;
-  outsideCoverage: (outside: boolean) => void;
+  localCoverage: (outside: boolean) => void;
+  onlineMapError: () => void;
 }
 
 export class MapCore {
@@ -51,22 +53,49 @@ export class MapCore {
   private drawing: DrawKind | null = null;
   private drawStyle: Style | null = null;
   readonly ready: Promise<void>;
+  private basemapMode: MapMode = "local";
+  private localLayers: { id: string; visibility: "visible" | "none" }[] = [];
 
   constructor(container: HTMLElement, opts: { pmtilesUrl: string; center: [number, number]; zoom: number }) {
     this.map = new MlMap({ container, style: basemapStyle(opts.pmtilesUrl), center: opts.center, zoom: opts.zoom, maxZoom: 18, attributionControl: false });
     this.map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    // Recorded reference-fixture extraction bounds, not a surveyed coverage polygon.
-    this.map.on("moveend", () => {
-      const c = this.map.getCenter();
-      this.handlers.outsideCoverage?.(c.lng < 10.98 || c.lng > 11.12 || c.lat < 59.93 || c.lat > 59.99);
+    this.map.on("moveend", () => { const c = this.map.getCenter(); this.handlers.localCoverage?.(outsideLocalCoverage(c.lng, c.lat)); });
+    this.map.on("error", (event) => {
+      // No inference from empty tiles or navigator.onLine alone.
+      const e = event as typeof event & { sourceId?: string; error: Error & { url?: string } };
+      if (this.basemapMode !== "local" && (e.sourceId === KARTVERKET_SOURCE || e.error?.url?.startsWith("https://cache.kartverket.no/")))
+        this.handlers.onlineMapError?.();
     });
     this.ready = new Promise((resolve, reject) => this.map.once("load", () => {
-      try { this.setupLayers(); this.setupDraw(); resolve(); }
+      try { this.localLayers = this.map.getStyle().layers.map(l => ({id:l.id, visibility: l.layout?.visibility === "none" ? "none" : "visible"})); this.setupLayers(); this.setupDraw(); resolve(); }
       catch (error) { reject(error); }
     }));
   }
 
   on<K extends keyof MapCoreEvents>(k: K, h: MapCoreEvents[K]) { this.handlers[k] = h; }
+
+  // Switch the background in place. Do not replace the style, the Terra Draw
+  // instance, item source, selected feature state, camera or local cache.
+  setBasemap(mode: MapMode, retry = false) {
+    if (mode === this.basemapMode && !(retry && mode !== "local")) return;
+    const m = this.map;
+    try {
+      if (m.getLayer(KARTVERKET_LAYER)) m.removeLayer(KARTVERKET_LAYER);
+      if (m.getSource(KARTVERKET_SOURCE)) m.removeSource(KARTVERKET_SOURCE);
+      if (mode !== "local") {
+        m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: [kartverketTiles(mode)], tileSize: 256, maxzoom: 18, attribution: "© Kartverket" });
+        m.addLayer({ id: KARTVERKET_LAYER, type: "raster", source: KARTVERKET_SOURCE, paint: { "raster-fade-duration": 0 } }, "gc-fill");
+      }
+      for (const layer of this.localLayers) m.setLayoutProperty(layer.id, "visibility", mode === "local" ? layer.visibility : "none");
+      this.basemapMode = mode;
+    } catch (error) {
+      if (m.getLayer(KARTVERKET_LAYER)) m.removeLayer(KARTVERKET_LAYER);
+      if (m.getSource(KARTVERKET_SOURCE)) m.removeSource(KARTVERKET_SOURCE);
+      for (const layer of this.localLayers) m.setLayoutProperty(layer.id, "visibility", layer.visibility);
+      this.basemapMode = "local";
+      throw error;
+    }
+  }
 
   private setupLayers() {
     const m = this.map;

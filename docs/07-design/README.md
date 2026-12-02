@@ -104,3 +104,9 @@ List creates non-geographic notes and resources using the same committed item/ou
 ## Portable personal brief (P3 candidate)
 
 A user-initiated plain-text download from Brief reads committed personal rows and excludes tombstones, drafts and external map data. It labels the export time, user-recorded source type, verification, status, observation/validity times, update time, note and position or approximate bounds. Full geometry remains in GeoJSON, not the human-readable summary. No automated sharing, external request, operational validation or backup equivalence. The UI warns that the file is unencrypted and contains potentially private information. The format is intentionally simple and human-readable.
+
+## Map location search (P1.3)
+
+Explicit address and place lookup through [GC-SRC-006](../05-sources/GC-SRC-006-kartverket-place-address.md). Provider sample 46871393137 verified both endpoints, CORS and returned EPSG:4326. Keep search separate from local Items; no autocomplete requests, reverse geocoding, geolocation, automatic import or app-managed search storage. Limit query to 100 characters and first ten results; explicit submit, timeout/abort, bounded response, reject unsupported CRS, distinguish failure/empty/partial result, preserve distinct municipalities. Selection explicitly says View on Norgeskart, focuses only the representation point and chooses online topo when starting from local mode. No user-authored object is created. Browser tests intercept all provider traffic, including tile requests; the separate map exercise tests raster display. Actual live browser and physical-device acceptance remain outstanding.
+
+Integrated map source selection retains the existing task/geometry layers, item source, camera and drawing instance. Restores original local layer visibility. Same-source retry re-creates failed online source. Hosted synthetic and live source evidence are separate; physical-device qualification outstanding.

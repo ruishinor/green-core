@@ -1,0 +1,52 @@
+import {test,expect} from "@playwright/test";
+test("explicit location search distinguishes names, focuses map and handles provider failure",async({page,context})=>{
+  const requests:URL[]=[];let failAddress=true;
+  const headers={"Access-Control-Allow-Origin":"*"};
+  await context.route("https://api.kartverket.no/stedsnavn/v1/**",async route=>{
+    requests.push(new URL(route.request().url()));
+    await route.fulfill({status:200,headers,json:{navn:[
+      {skrivemåte:"Ås",kommuner:[{kommunenavn:"Kommune A"}],representasjonspunkt:{koordsys:4326,øst:10,nord:60}},
+      {skrivemåte:"Ås",kommuner:[{kommunenavn:"Kommune B"}],representasjonspunkt:{koordsys:4326,øst:11,nord:61}}
+    ]}});
+  });
+  await context.route("https://ws.geonorge.no/adresser/v1/**",async route=>{
+    requests.push(new URL(route.request().url()));
+    await route.fulfill(failAddress?{status:503,headers,body:"Unavailable"}:{status:200,headers,json:{adresser:[{adressetekst:"Testgata 1",kommunenavn:"Testkommune",representasjonspunkt:{epsg:"4326",lon:5.3,lat:60.4}}]}});
+  });
+  // The distinct nationwide-map exercise checks raster rendering. This
+  // exercise intentionally refuses external tile requests after navigation.
+  await context.route("https://cache.kartverket.no/**",route=>route.abort());
+  await page.goto("/");
+  await page.waitForFunction(()=>(window as any).__gc?.ready===true);
+  const open=page.getByRole("button",{name:"Søk sted eller adresse"});
+  const dialog=page.getByRole("dialog",{name:"Søk sted eller adresse"});
+  await open.click();
+  const field=dialog.getByRole("searchbox",{name:"Stedsnavn eller adresse"});
+  await field.fill("Ås");
+  expect(requests).toHaveLength(0);
+  await dialog.getByRole("button",{name:"Søk",exact:true}).click();
+  await expect(dialog.getByRole("button",{name:"Vis på Norgeskart: Ås · Kommune A"})).toBeVisible();
+  await dialog.getByRole("button",{name:"Vis på Norgeskart: Ås · Kommune B"}).click();
+  await expect(dialog).not.toBeVisible();
+  expect(requests).toHaveLength(1);
+  expect(requests[0].searchParams.get("sok")).toBe("Ås");
+  expect(requests[0].searchParams.get("side")).toBe("1");
+  expect(await page.evaluate(()=>(window as any).__gc.core.map.getCenter().toArray())).toEqual([11,61]);
+  await expect(page.getByRole("link",{name:"© Kartverket",exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>(window as any).__gc.db.items.count())).toBe(0);
+  await open.click();
+  await dialog.getByLabel("Søk etter",{exact:true}).selectOption("address");
+  await field.fill("Testgata 1");
+  await dialog.getByRole("button",{name:"Søk",exact:true}).click();
+  await expect(dialog.getByRole("alert")).toContainText("Kunne ikke hente treff");
+  failAddress=false;
+  await dialog.getByRole("button",{name:"Søk",exact:true}).click();
+  await dialog.getByRole("button",{name:"Vis på Norgeskart: Testgata 1 · Testkommune"}).click();
+  await expect(dialog).not.toBeVisible();
+  const center=await page.evaluate(()=>(window as any).__gc.core.map.getCenter().toArray());
+  expect(center[0]).toBeCloseTo(5.3,5);expect(center[1]).toBeCloseTo(60.4,5);
+  expect(requests).toHaveLength(3);
+  expect(requests[2].searchParams.get("side")).toBe("0");
+  expect(requests.every(u=>u.searchParams.get("treffPerSide")==="10"&&u.searchParams.get("utkoordsys")==="4326")).toBe(true);
+  expect(await page.evaluate(()=>(window as any).__gc.db.items.count())).toBe(0);
+});

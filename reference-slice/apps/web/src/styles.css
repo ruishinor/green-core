@@ -89,3 +89,17 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .card-note { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .map-card .sheet-head strong { font-size: 14px; }
 .source-directory a { display: flex; min-height: 44px; align-items: center; color: #174d87; }
+
+.map-switch { position: absolute; top: 8px; left: 8px; z-index: 2; max-width: min(240px, calc(100% - 64px)); }
+.map-switch-button { display: flex; align-items: center; gap: 6px; padding: 0 8px; }
+.map-choices { display: grid; gap: 6px; }
+.map-choices button[aria-pressed="true"] { border: 2px solid var(--accent); }
+.map-coverage-warning { margin: 4px 0; padding: 6px; background: var(--bg); border: 1px solid #6e7781; border-radius: 8px; font-size: 13px; }
+
+.map-switch-actions { display:flex; gap:4px; align-items:center; }
+.map-search-button { padding:0; display:grid; place-items:center; }
+.location-popover { max-width:min(340px,calc(100vw - 20px)); max-height:min(540px,calc(100dvh - 100px)); overflow:auto; }
+.location-search-form, .location-search-form label { display:grid; gap:6px; min-width:0; }
+.location-search-form input, .location-search-form select { width:100%; min-height:44px; font:inherit; color:var(--fg); background:var(--bg); border:1px solid #6e7781; border-radius:8px; padding:6px; }
+.location-results { list-style:none; padding:0; margin:8px 0; display:grid; gap:4px; }
+.location-results .row { padding:6px 8px; }
