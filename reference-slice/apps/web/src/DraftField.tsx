@@ -1,12 +1,14 @@
 // Keep the editable draft until its asynchronous IndexedDB write is acknowledged.
 // A rejected write must not reset the visible value or be described as saved.
 // This covers the mounted field; durable recovery across reload/close is a separate gate.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { TextField, Label, Input, TextArea, Button } from "react-aria-components";
 import { readDrafts, writeDraft, removeMatchingDraft, type JournalEntry } from "./draft-journal.ts";
 import { t } from "./i18n.ts";
 
-export function DraftField(props: { journalScope?: string; label: string; value: string; onCommit: (v: string) => Promise<void>; multiline?: boolean; placeholder?: string; delayMs?: number }) {
+export type DraftFieldHandle = { flush: () => Promise<boolean> };
+
+export function DraftField(props: { saveRef?: Ref<DraftFieldHandle>; journalScope?: string; label: string; value: string; onCommit: (v: string) => Promise<void>; multiline?: boolean; placeholder?: string; delayMs?: number }) {
   const { journalScope, label, value, onCommit, multiline, placeholder, delayMs = 400 } = props;
   const [draft, setDraft] = useState(value);
   const [failed, setFailed] = useState(false);
@@ -19,6 +21,7 @@ export function DraftField(props: { journalScope?: string; label: string; value:
   const draftRef = useRef(value);
   const dirty = useRef(false);
   const writing = useRef(false);
+  const inFlight = useRef<Promise<boolean> | null>(null);
   const mounted = useRef(true);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const commitRef = useRef(onCommit);
@@ -47,40 +50,42 @@ export function DraftField(props: { journalScope?: string; label: string; value:
   // Do not overwrite newer keystrokes with a previous write's React update.
   useEffect(() => { if (!dirty.current && !writing.current) { setDraft(value); draftRef.current = value; } }, [value]);
 
-  const flush = useCallback(async function flushDraft(): Promise<void> {
+  const flush = useCallback((): Promise<boolean> => {
     clearTimeout(timer.current);
-    if (!dirty.current || writing.current) return;
-    const submitted = draftRef.current;
-    const submittedJournal = journalEntry.current;
-    const recovered = recoveredEntry.current;
-    writing.current = true;
-    try {
-      await commitRef.current(submitted);
-      if (mounted.current) setFailed(false);
-      dirty.current = draftRef.current !== submitted;
-      // Only clear the exact journal version acknowledged by the repository.
-      // A newer edit made during the write remains independently recoverable.
-      try {
-        if (submittedJournal?.value === submitted) removeMatchingDraft(localStorage, submittedJournal);
-        if (recovered?.value === submitted) {
-          removeMatchingDraft(localStorage, recovered);
-          // Another tab may have replaced the recovered journal while saving.
-          // Re-read rather than hiding a newer entry with the same key.
-          if (mounted.current) refreshRecovery();
-          if (recoveredEntry.current === recovered) recoveredEntry.current = null;
-        }
-      } catch { if (mounted.current) setJournalFailed(true); }
-    } catch {
-      // Keep the draft dirty. Retry explicitly or after another edit, not in a tight loop.
-      dirty.current = true;
-      if (mounted.current) setFailed(true);
-      return;
-    } finally {
-      writing.current = false;
-    }
-    // A newer value arrived during the previous write; persist it in order.
-    if (dirty.current) await flushDraft();
+    // Explicit save, blur, timers and teardown all share the same acknowledgement.
+    if (inFlight.current) return inFlight.current;
+    if (!dirty.current) return Promise.resolve(true);
+    const drain = async () => {
+      while (dirty.current) {
+        const submitted = draftRef.current;
+        const submittedJournal = journalEntry.current;
+        const recovered = recoveredEntry.current;
+        writing.current = true;
+        try {
+          await commitRef.current(submitted);
+          if (mounted.current) setFailed(false);
+          dirty.current = draftRef.current !== submitted;
+          try {
+            if (submittedJournal?.value === submitted) removeMatchingDraft(localStorage, submittedJournal);
+            if (recovered?.value === submitted) {
+              removeMatchingDraft(localStorage, recovered);
+              if (mounted.current) refreshRecovery();
+              if (recoveredEntry.current === recovered) recoveredEntry.current = null;
+            }
+          } catch { if (mounted.current) setJournalFailed(true); }
+        } catch {
+          dirty.current = true;
+          if (mounted.current) setFailed(true);
+          return false;
+        } finally { writing.current = false; }
+      }
+      return true;
+    };
+    const result = drain().finally(() => { inFlight.current = null; });
+    inFlight.current = result;
+    return result;
   }, [refreshRecovery]);
+  useImperativeHandle(props.saveRef, () => ({ flush }), [flush]);
 
   useEffect(() => {
     mounted.current = true;

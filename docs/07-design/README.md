@@ -44,3 +44,36 @@ subsequent read. A failed task creation or deletion leaves the existing view
 available for retry. A failed undo retains its action; a successful undo
 uses the restored row returned by the transaction. Failure to remember a
 style preference is distinct from failure to save the object's style.
+
+Explicit Save is an acknowledgement action, not a replacement for automatic
+field persistence or draft recovery. Wait for the current text drafts and
+in-flight style/status edits to settle; show confirmation only after successful
+commit acknowledgement. Keep the editor open after confirmation. A failed save
+leaves the draft and retry available. Empty List directs the user to available
+Map or Plan actions; selection in List opens the editor without changing the
+perspective. Preserve non-map work when map initialization fails.
+
+See [mobile recording audit](mobile-recording-audit-2026-12-02.md) for observed
+interaction issues and remaining acceptance work.
+
+Object kind is recognizable through a simple original shape glyph and a
+name, not the user's chosen colour. Initial glyphs cover the current six
+kinds; this is not a semantic incident-symbol library or map marker taxonomy.
+Plan offers a separate per-task status control without opening the editor;
+use the same committed update path, prevent duplicate in-flight changes,
+and retain the old value and report a rejected write. No task status on
+unrelated geometry. A contextual map card, geographic task association,
+settings/FAQ, complete language selection and validated light/dark theme
+are further additive requirements in the recording audit, not replaced
+by this slice.
+
+Line drawing progress uses the pinned Terra Draw 1.40.0 line geometry snapshot
+(minus its one provisional trailing coordinate; insertion is disabled), not
+the polygon-only committedCoordinateCount property. See the upstream
+[versioned line implementation](https://github.com/JamesLMilner/terra-draw/blob/terra-draw%401.40.0/packages/terra-draw/src/modes/linestring/linestring.mode.ts).
+The original [first-tap regression](https://github.com/ruishinor/green-core/actions/runs/46853639547)
+failed at two line vertices across all three browser profiles. The previous
+fallback remained at one, disabling Finish; repeated taps were not a valid
+workaround. Independently test point capture, and line count, undo, Finish
+and the exact stored coordinates. The owner's physical-device symptom still
+requires device verification; no claim about every missed tap or latency.
