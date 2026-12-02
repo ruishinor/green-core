@@ -84,9 +84,10 @@ jobs:
               await page.getByRole("button",{name:"Plan",exact:true}).click();
               await page.getByRole("button",{name:"Legg til oppgave",exact:true}).click();
               const sheet = page.getByRole("region",{name:"Valgt objekt"});
-              const field = sheet.getByRole("textbox",{name:"Tittel",exact:true});
+              const field = sheet.getByRole("textbox",{name:"Tittel"});
               await field.fill(title);
               await field.blur();
+              await page.getByRole("region",{name:"Plan"}).getByText(title,{exact:true}).waitFor();
               await sheet.getByRole("button",{name:"Lukk",exact:true}).click();
               await page.getByText(title,{exact:true}).waitFor();
               await page.getByRole("button",{name:"Liste",exact:true}).click();
@@ -100,7 +101,7 @@ jobs:
               console.log("PUBLIC_BROWSER",JSON.stringify({profile:name,result:"pass",syntheticLocalTask:true,offlineRestart:true,unexpectedRequests:forbidden.length}));
             } catch(err) {
               failures++;
-              console.error("PUBLIC_BROWSER",JSON.stringify({profile:name,result:"fail",unexpectedRequests:forbidden.length,error:String(err.message).slice(0,600)}));
+              console.error("PUBLIC_BROWSER",JSON.stringify({profile:name,result:"fail",unexpectedRequests:forbidden.length,error:String(err.message).slice(0,600), visibleRoles:await context?.pages()[0]?.locator("main").count().catch(()=>0)}));
             } finally { await context?.close(); await browser?.close(); }
           }
           assert.equal(failures,0);
