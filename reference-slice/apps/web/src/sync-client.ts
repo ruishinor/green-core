@@ -1,5 +1,5 @@
 // Client half of the op-log protocol. Safe to call repeatedly; safe to interrupt at any point.
-import type { OpResult } from "@gc/domain";
+import { PushResponse, PullResponse } from "@gc/domain";
 import type { GreenCoreDB } from "./local-db.ts";
 
 export interface SyncDeps { baseUrl: string; fetch: typeof fetch; headers?: () => Record<string, string> }
@@ -42,12 +42,9 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
         method: "POST", headers: { "content-type": "application/json", ...deps.headers?.() },
         body: JSON.stringify({ ops: batch.map((b) => b.op) }) });
       if (!res.ok) throw new Error(`push HTTP ${res.status}`);
-      const { results } = (await res.json()) as { results: OpResult[] };
-      if (!Array.isArray(results) || results.some((r) => !r || typeof r.opId !== "string" ||
-        !["applied", "duplicate", "conflict", "rejected"].includes(r.status) ||
-        ((r.status === "applied" || r.status === "duplicate") && (!Number.isSafeInteger(r.version) || r.version < 1)))) {
-        throw new Error("invalid push results");
-      }
+      const parsed = PushResponse.safeParse(await res.json());
+      if (!parsed.success) throw new Error("invalid push results");
+      const { results } = parsed.data;
       const resultIds = new Set(results.map((r) => r.opId));
       if (results.length !== batch.length || resultIds.size !== batch.length || batch.some((b) => !resultIds.has(b.opId))) {
         throw new Error("incomplete or mismatched push results");
@@ -72,7 +69,19 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
     while (more) {
       const res = await deps.fetch(`${deps.baseUrl}/api/workspaces/${workspaceId}/pull?since=${since}`, { headers: deps.headers?.() });
       if (!res.ok) throw new Error(`pull HTTP ${res.status}`);
-      const page = await res.json();
+      // Validate the entire response before touching IndexedDB, even if a local
+      // pending operation would block processing of an earlier row.
+      const parsed = PullResponse.safeParse(await res.json());
+      if (!parsed.success) throw new Error("invalid pull response");
+      const page = parsed.data;
+      let expectedCursor = since;
+      for (const item of page.items) {
+        if (item.seq <= expectedCursor || item.workspaceId !== workspaceId) {
+          throw new Error("invalid pull page order or workspace");
+        }
+        expectedCursor = item.seq;
+      }
+      if (page.cursor !== expectedCursor || (page.more && expectedCursor === since)) throw new Error("invalid pull cursor");
       const progress = await db.transaction("rw", db.items, db.outbox, db.meta, async () => {
         // If another context advanced the durable cursor while this request was
         // in flight, discard the stale page and retry from the stored cursor.
@@ -80,33 +89,30 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
         if (!Number.isSafeInteger(storedCursor) || storedCursor < 0) throw new Error("invalid stored cursor");
         if (storedCursor !== since) {
           if (storedCursor < since) throw new Error("local cursor changed during sync");
-          return { cursor: storedCursor, blocked: false, stale: true };
+          return { cursor: storedCursor, blocked: false, stale: true, pulled: 0 };
         }
         const pendingIds = new Set((await db.outbox.where("workspaceId").equals(workspaceId).toArray()).map((o) => o.op.itemId));
         // Cursor must describe only the prefix actually applied, not the whole response.
         // GC-AUD-021: an item skipped while a local edit is pending has to remain retrievable.
-        let appliedCursor = since;
+        let appliedCursor = since, pulled = 0;
         for (const it of page.items) {
           const { seq, ...item } = it;
-          if (!Number.isSafeInteger(seq) || seq <= appliedCursor || item.workspaceId !== workspaceId) {
-            throw new Error("invalid pull page order or workspace");
-          }
           if (pendingIds.has(item.id)) {
             await db.meta.put({ key, value: appliedCursor });
-            return { cursor: appliedCursor, blocked: true };
+            return { cursor: appliedCursor, blocked: true, pulled };
           }
           const local = await db.items.get(item.id);
           if (local && local.workspaceId !== workspaceId) throw new Error("local item identity collision");
           if (!local || item.version >= local.version) {
             await db.items.put({ ...item, syncState: local?.syncState === "conflict" ? "conflict" : "synced" });
-            rep.pulled++;
+            pulled++;
           }
           appliedCursor = seq;
         }
-        if (page.cursor !== appliedCursor || (page.more && appliedCursor === since)) throw new Error("invalid pull cursor");
         await db.meta.put({ key, value: appliedCursor });
-        return { cursor: appliedCursor, blocked: false };
+        return { cursor: appliedCursor, blocked: false, pulled };
       });
+      rep.pulled += progress.pulled;
       since = progress.cursor; more = ("stale" in progress && progress.stale) || (!progress.blocked && page.more);
     }
   } catch (e) { rep.error = String((e as Error).message ?? e); }
