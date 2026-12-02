@@ -4,7 +4,7 @@
 .app { display: flex; flex-direction: column; height: 100%; }
 .topbar { display: flex; gap: 4px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--bg); min-height: 52px; }
 .ws-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; } .spacer { flex: 1; }
-.status-chip { font-size: 14px; color: var(--muted); border-radius: 999px; padding: 0 12px; white-space: nowrap; }
+.status-chip { font-size: 14px; color: var(--muted); border-radius: 999px; padding: 0 12px; white-space: normal; min-width: 0; overflow-wrap: anywhere; }
 .status-chip.offline { color: #7a4100; background: #fff4e5; border-color: #f0b566; font-weight: 600; } .status-chip.warn { border-color: #f0b566; }
 .details { padding: 12px 16px; max-width: 320px; outline: none; } .details p { margin: 0 0 8px; }
 .stage { position: relative; flex: 1; min-height: 0; } .map { position: absolute; inset: 0; }

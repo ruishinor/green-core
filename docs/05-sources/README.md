@@ -23,3 +23,8 @@ cache name with the same fixture bytes. It checks explicit offline failure,
 continued local Plan access, retention of the previous cache and online
 repair. This is not a two-build service worker transition or a physical
 device exercise.
+
+
+### Worker update boundary
+
+The application worker uses normal waiting activation rather than immediate takeover; installed updates are disclosed through the storage status without automatic reload. Save work and close all controlled tabs before reopening. The lifecycle exercise serves the actual emitted worker and shell through an isolated origin, varying the HTML marker and injected precache manifest to simulate a missing B resource and subsequent complete B. It checks A offline continuity, waiting activation, B offline startup and retained local task. This is a synthetic deployment transition with the same map fixture and application JS, not two independently built deployments or a physical-device result. Chromium only for this exercise; the existing wider browser suite remains intact.

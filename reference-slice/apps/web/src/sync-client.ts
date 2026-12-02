@@ -11,6 +11,9 @@ export interface SyncReport { pushed: number; duplicates: number; conflicts: num
 const active = new Set<string>();
 const busyReport = (): SyncReport => ({ pushed: 0, duplicates: 0, conflicts: 0, rejected: 0, pulled: 0, error: "sync already in progress" });
 export async function syncOnce(db: GreenCoreDB, workspaceId: string, deps: SyncDeps): Promise<SyncReport> {
+  // The personal archive is local-only by contract. Do not even resolve credentials
+  // or mark its queued operations attempted for a network request.
+  if (workspaceId === PERSONAL_WORKSPACE_ID) return { ...busyReport(), error: "personal workspace is local only" };
   const key = JSON.stringify([db.name, workspaceId]);
   if (active.has(key)) return busyReport();
   active.add(key);
@@ -54,7 +57,7 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
       if (results.length !== batch.length || resultIds.size !== batch.length || batch.some((b) => !resultIds.has(b.opId))) {
         throw new Error("incomplete or mismatched push results");
       }
-      const committed = await db.transaction("rw", db.outbox, db.items, db.recovery, async () => {
+      const committed = await db.transaction("rw", db.outbox, db.items, db.recovery, db.meta, async () => {
         const counts = { pushed: 0, duplicates: 0, conflicts: 0, rejected: 0 };
         for (const r of results) {
           const entry = batch.find((b) => b.opId === r.opId)!;
@@ -80,6 +83,11 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
           }
           await db.outbox.delete(r.opId);
         }
+        // A rejected edit can leave the authoritative item unchanged, already
+        // behind the cursor. Re-read it on the next pull; preserve rejected
+        // intention in the recovery ledger, not as an apparent server field.
+        if (counts.conflicts || counts.rejected)
+          await db.meta.put({ key: `cursor:${workspaceId}`, value: 0 });
         return counts;
       });
       // Only report acknowledgements that committed locally.

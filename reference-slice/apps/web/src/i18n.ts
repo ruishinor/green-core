@@ -48,7 +48,8 @@ export const nb = {
   mapLoading: "Kartet lastes. Du kan bruke Liste, Plan og Oversikt imens.",
   mapUnavailable: "Kartet er ikke tilgjengelig. Du kan fortsatt bruke Liste, Plan og Oversikt.",
   unsavedDrawing: "Ulagret tegning", savingDrawing: "Lagrer tegning …",
-  drawingSaveFailed: "Tegningen ble ikke lagret. Prøv igjen eller forkast den. Den kan gå tapt hvis du lukker siden.",
+  drawingSaveFailed: "Tegningen ble ikke lagret. Prøv igjen eller forkast den.",
+  drawingJournalFailed: "Noen tegneutkast kunne ikke sikres eller leses. Ikke lukk siden før tegningen er lagret.",
   discardDrawing: "Forkast tegning",
   draftJournalFailed: "Utkast kunne ikke sikres lokalt. Ikke lukk siden før teksten er lagret.",
   draftRecovery: (label: string) => `Tidligere utkast: ${label}`,
@@ -59,6 +60,8 @@ export const nb = {
   draftSaveFailed: (label: string) => `${label}: Kunne ikke lagre. Behold feltet åpent og prøv igjen.`,
   draftRetry: (label: string) => `Prøv å lagre ${label} igjen`,
   savedLocalShort: "Lokal arbeidsflate", offlineShort: "Frakoblet", basemapMissingShort: "kart mangler",
+  updateWaitingShort: "oppdatering klar",
+  updateWaiting: "Oppdatering klar. Lagre arbeidet og lukk alle faner med Green Core før du åpner det igjen.",
   statusDetails: "Lagringsstatus", more: "Mer", mapAttribution: "Kartgrunnlag",
   kindName: (k: string) => ({ area: "Område", line: "Linje", point: "Punkt", task: "Oppgave", note: "Notat", resource: "Ressurs" } as Record<string, string>)[k] ?? k,
 };

@@ -20,4 +20,5 @@ registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html")));
 registerRoute(({ url }) => url.origin === self.location.origin && url.pathname === BASEMAP_PATH,
   new CacheFirst({ cacheName: BASEMAP_CACHE, plugins: [new RangeRequestsPlugin(), { cacheWillUpdate: async () => null }], matchOptions: { ignoreVary: true } }));
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
-self.skipWaiting();
+// Do not take over an older shell or trigger an implicit reload. The browser
+// activates a fully installed update when the older controlled clients close.
