@@ -13,7 +13,8 @@ test("import, link, plan, save, brief and preference persistence work across an 
     await page.waitForFunction(()=> (window as any).__gc?.ready===true);
     await expect(page.getByRole("status").first()).toContainText("Frakoblet");
     await page.getByRole("button",{name:"Mer",exact:true}).click();
-    await page.getByRole("menuitem",{name:"Importer objekter (GeoJSON)"}).click();
+    await page.getByRole("menuitem",{name:"Importer objekter",exact:true}).click();
+    await page.getByRole("dialog",{name:"Importer objekter",exact:true}).getByRole("button",{name:"GeoJSON",exact:true}).click();
     const dialog=page.getByRole("dialog",{name:"Importer objekter (GeoJSON)"});
     await dialog.getByLabel("Velg GeoJSON-fil").setInputFiles({name:"offline.geojson",mimeType:"application/geo+json",buffer:Buffer.from(JSON.stringify({type:"FeatureCollection",features:[{type:"Feature",geometry:{type:"Point",coordinates:[11.05,59.95]},properties:{name:"Testpunkt"}}]}))});
     await expect(dialog.getByText("1 kan importeres · 0 hoppes over")).toBeVisible();
