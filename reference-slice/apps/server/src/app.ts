@@ -1,4 +1,5 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { auth } from "./auth.ts";
 import { asUser, pool } from "./db.ts";
@@ -36,6 +37,15 @@ app.use("/api/workspaces", async (c, next) => {
   await next();
 });
 
+// Invalid JSON is a client input error, not an internal server error.
+async function readJson(c: Context<{ Variables: Vars }>): Promise<unknown> {
+  try { return await c.req.json(); }
+  catch (err) {
+    if (err instanceof SyntaxError) throw new HTTPException(400, { message: "invalid JSON" });
+    throw err;
+  }
+}
+
 const uuid = z.uuid();
 async function roleOf(c: import("pg").PoolClient, ws: string): Promise<Role | null> {
   const r = await c.query("select gc_role($1) as role", [ws]);
@@ -43,7 +53,7 @@ async function roleOf(c: import("pg").PoolClient, ws: string): Promise<Role | nu
 }
 
 app.post("/api/workspaces", async (c) => {
-  const body = z.object({ name: z.string().min(1).max(120), kind: z.enum(["personal", "shared", "exercise"]) }).parse(await c.req.json());
+  const body = z.object({ name: z.string().min(1).max(120), kind: z.enum(["personal", "shared", "exercise"]) }).parse(await readJson(c));
   const u = c.get("user");
   const ws = await asUser(u.id, async (db) => {
     const r = await db.query("insert into workspaces (name, kind, created_by) values ($1,$2,$3) returning id", [body.name, body.kind, u.id]);
@@ -61,7 +71,7 @@ app.get("/api/workspaces", async (c) => {
 
 app.post("/api/workspaces/:ws/invitations", async (c) => {
   const ws = uuid.parse(c.req.param("ws"));
-  const body = z.object({ email: z.email(), role: z.enum(["coordinator", "member", "viewer"]) }).parse(await c.req.json());
+  const body = z.object({ email: z.email(), role: z.enum(["coordinator", "member", "viewer"]) }).parse(await readJson(c));
   const u = c.get("user");
   return asUser(u.id, async (db) => {
     if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
@@ -70,7 +80,7 @@ app.post("/api/workspaces/:ws/invitations", async (c) => {
     if (!role) return c.json({ error: "not found" }, 404); // do not reveal existence
     if (!canManageMembers(role)) return c.json({ error: "forbidden" }, 403);
     await db.query(`insert into invitations (workspace_id, email, role, invited_by) values ($1,$2,$3,$4)
-      on conflict (workspace_id, email) do update set role = excluded.role,
+      on conflict (workspace_id, (lower(email))) do update set role = excluded.role,
       expires_at = case when invitations.accepted_at is null and invitations.expires_at <= now()
         then excluded.expires_at else invitations.expires_at end,
       invited_by = case when invitations.accepted_at is null and invitations.expires_at <= now()
@@ -99,7 +109,7 @@ app.get("/api/workspaces/:ws/members", async (c) => {
 app.patch("/api/workspaces/:ws/members/:member", async (c) => {
   const ws = uuid.parse(c.req.param("ws"));
   const member = z.string().min(1).max(256).parse(c.req.param("member"));
-  const body = z.object({ role: z.enum(["coordinator", "member", "viewer"]) }).strict().parse(await c.req.json());
+  const body = z.object({ role: z.enum(["coordinator", "member", "viewer"]) }).strict().parse(await readJson(c));
   return asUser(c.get("user").id, async db => {
     if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
     await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
@@ -134,7 +144,7 @@ app.delete("/api/workspaces/:ws/members/:member", async (c) => {
 
 app.post("/api/workspaces/:ws/push", async (c) => {
   const ws = uuid.parse(c.req.param("ws"));
-  const parsed = PushRequest.safeParse(await c.req.json());
+  const parsed = PushRequest.safeParse(await readJson(c));
   if (!parsed.success) return c.json({ error: "invalid", detail: parsed.error.issues.slice(0, 5) }, 400);
   const u = c.get("user");
   const results = [];
@@ -183,6 +193,7 @@ app.get("/api/workspaces/:ws/conflicts", async (c) => {
 });
 
 app.onError((err, c) => {
+  if (err instanceof HTTPException && err.status === 400) return c.json({ error: "invalid" }, 400);
   if (err instanceof z.ZodError) return c.json({ error: "invalid", detail: err.issues.slice(0, 5) }, 400);
   console.error(err);
   return c.json({ error: "internal" }, 500);

@@ -9,8 +9,7 @@ import type { AddressInfo } from "node:net";
 // Independently build B from the same source with a different test-only JS
 // marker. Serve the real A and B emitted HTML, worker and hashed assets;
 // fail one required B script request during install. The map fixture is unchanged.
-test("failed shell update preserves A; complete B waits for A clients to close", async ({ page, context, browserName }) => {
-  test.skip(browserName !== "chromium", "This lifecycle exercise is scoped to Chromium");
+test("failed shell update preserves A; complete B waits for A clients to close", async ({ page, context }) => {
   test.setTimeout(150_000);
   const dist = new URL("../apps/web/dist/", import.meta.url);
   const root = new URL("../", import.meta.url);
@@ -66,6 +65,28 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     proxy.on("error", () => { if (!res.headersSent) res.writeHead(502); res.end(); });
     req.pipe(proxy);
   });
+  const attachWorkerState = async (target: typeof page, phase: string) => {
+    const snapshot = await target.evaluate(async () => {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const keys = await caches.keys();
+      const maps = [];
+      for (const name of keys.filter(key => key.startsWith("gc-basemaps"))) {
+        const cache = await caches.open(name);
+        const entries = [];
+        for (const request of await cache.keys()) {
+          const response = await cache.match(request);
+          if (!response) continue;
+          const bytes = await response.arrayBuffer();
+          const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
+          entries.push({ path: new URL(request.url).pathname, status: response.status, size: bytes.byteLength, hash });
+        }
+        maps.push({ name, entries });
+      }
+      return { generation: document.documentElement.getAttribute("data-gc-test-generation"), basemap: document.querySelector("[data-basemap]")?.getAttribute("data-basemap"), active: reg?.active?.state, waiting: reg?.waiting?.state, installing: reg?.installing?.state, controller: navigator.serviceWorker.controller?.state, keys, maps };
+    });
+    await test.info().attach(phase, { body: JSON.stringify(snapshot, null, 2), contentType: "application/json" });
+    console.log("worker-generation", phase, JSON.stringify(snapshot));
+  };
   try {
     await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
     const origin = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
@@ -73,6 +94,7 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     await expect(page.locator("html")).toHaveAttribute("data-gc-test-generation", "A");
     await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready", { timeout: 30_000 });
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await attachWorkerState(page, "A-initial");
     await page.getByRole("button", { name: "Plan", exact: true }).click();
     await page.getByRole("button", { name: "Legg til oppgave" }).click();
     const sheet = page.getByRole("region", { name: "Valgt objekt" });
@@ -112,6 +134,7 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     await page.getByRole("button", { name: "Plan", exact: true }).click();
     await expect(page.getByRole("region", { name: "Plan" }).getByText("Bevart ved oppdatering")).toBeVisible();
 
+    await attachWorkerState(page, "A-after-failed-install");
     await context.setOffline(false);
     missing = false;
     expect(await update()).toMatchObject({ result: "installed", sameController: true });
@@ -120,20 +143,35 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-gc-test-generation", "A");
     await page.close();
-    const next = await context.newPage();
-    await next.goto(origin);
-    await next.waitForFunction(() => !!navigator.serviceWorker.controller);
+    // A navigation that still gets A must release its controlled client again.
+    // Repeated reloads of the same A client can prevent waiting B from activating.
+    let next: typeof page | undefined;
     await expect(async () => {
-      await next.reload();
-      await expect(next.locator("html")).toHaveAttribute("data-gc-test-generation", "B", { timeout: 1000 });
-    }).toPass({ timeout: 15_000 });
+      const probe = await context.newPage();
+      try {
+        await probe.goto(origin);
+        await probe.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, { timeout: 5000 });
+        await expect(probe.locator("html")).toHaveAttribute("data-gc-test-generation", "B", { timeout: 1000 });
+        next = probe;
+      } finally {
+        if (next !== probe) await probe.close();
+      }
+    }).toPass({ timeout: 30_000, intervals: [100, 250, 500, 1000] });
+    if (!next) throw new Error("generation B did not obtain a controlled client");
+    const activePage: typeof page = next;
+    // Record browser cache and worker state without fetching or repairing the map.
+    await attachWorkerState(activePage, "B-before-offline");
     await context.setOffline(true);
-    await next.reload();
-    await expect(next.locator("html")).toHaveAttribute("data-gc-test-generation", "B");
-    await expect(next.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready");
-    await next.getByRole("button", { name: "Plan", exact: true }).click();
-    await expect(next.getByRole("region", { name: "Plan" }).getByText("Bevart ved oppdatering")).toBeVisible();
-    await next.close();
+    await activePage.reload();
+    await expect(activePage.locator("html")).toHaveAttribute("data-gc-test-generation", "B");
+    try {
+      await expect(activePage.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready");
+    } finally {
+      await attachWorkerState(activePage, "B-offline");
+    }
+    await activePage.getByRole("button", { name: "Plan", exact: true }).click();
+    await expect(activePage.getByRole("region", { name: "Plan" }).getByText("Bevart ved oppdatering")).toBeVisible();
+    await activePage.close();
   } finally {
     await context.setOffline(false);
     server.closeAllConnections();

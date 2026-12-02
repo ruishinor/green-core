@@ -65,6 +65,27 @@ describe("invite-only access", () => {
     expect(list.length).toBe(1);
     expect(list.map((w: any) => [w.id, w.role])).toEqual([[W, "member"]]);
   });
+  it("uses one invitation identity across email casing and applies the last explicit role", async () => {
+    const created = await anna.req("/api/workspaces", { method: "POST", json: { name: "Invitation identity exercise", kind: "exercise" } });
+    expect(created.status).toBe(201);
+    const ws = (await created.json()).id as string;
+    const member = new Client("invitation-case@example.test");
+    const endpoint = `/api/workspaces/${ws}/invitations`;
+    expect((await anna.req(endpoint, { method: "POST", json: { email: "Invitation-Case@EXAMPLE.TEST", role: "member" } })).status).toBe(201);
+    expect((await anna.req(endpoint, { method: "POST", json: { email: member.email, role: "viewer" } })).status).toBe(201);
+    const admin = new pg.Client({ connectionString: process.env.GC_OWNER_DATABASE_URL });
+    await admin.connect();
+    try {
+      const rows = await admin.query("select role, accepted_at from invitations where workspace_id=$1 and lower(email)=$2", [ws, member.email]);
+      expect(rows.rows).toEqual([{ role: "viewer", accepted_at: null }]);
+      expect((await member.signUp()).ok).toBe(true);
+      expect((await (await member.req("/api/workspaces")).json()).map((w: any) => [w.id, w.role])).toEqual([[ws, "viewer"]]);
+      // Reissuing to an existing account does not change its current membership.
+      expect((await anna.req(endpoint, { method: "POST", json: { email: "INVITATION-CASE@example.test", role: "member" } })).status).toBe(201);
+      expect((await (await member.req("/api/workspaces")).json()).map((w: any) => [w.id, w.role])).toEqual([[ws, "viewer"]]);
+      expect((await admin.query("select count(*)::int as n from invitations where workspace_id=$1 and lower(email)=$2", [ws, member.email])).rows).toEqual([{ n: 1 }]);
+    } finally { await admin.end(); }
+  });
   it("renews an explicitly reissued expired unused invitation without granting access before renewal", async () => {
     const created = await anna.req("/api/workspaces", { method: "POST", json: { name: "Invitation renewal exercise", kind: "exercise" } });
     expect(created.status).toBe(201);
@@ -91,6 +112,43 @@ describe("invite-only access", () => {
   });
   it("rejects unauthenticated requests", async () => {
     expect((await new Client("x@example.test").pull(W)).status).toBe(401);
+  });
+  it("rejects malformed JSON without writes and keeps the private response uncached", async () => {
+    const before = await (await anna.req("/api/workspaces")).json();
+    const workspace = await (await anna.pull(W)).json();
+    for (const [path, method] of [
+      ["/api/workspaces", "POST"], [`/api/workspaces/${W}/invitations`, "POST"],
+      [`/api/workspaces/${W}/members/invalid-target`, "PATCH"], [`/api/workspaces/${W}/push`, "POST"],
+    ] as const) {
+      const res = await anna.req(path, { method, headers: { "content-type": "application/json" }, body: "{" });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid" });
+      expect(res.headers.get("cache-control")).toBe("no-store");
+    }
+    expect(await (await anna.req("/api/workspaces")).json()).toEqual(before);
+    expect(await (await anna.pull(W)).json()).toEqual(workspace);
+  });
+  it("revokes the signed-out session without revoking an independent session", async () => {
+    const created = await anna.req("/api/workspaces", { method: "POST", json: { name: "Session lifecycle exercise", kind: "exercise" } });
+    expect(created.status).toBe(201);
+    const ws = (await created.json()).id as string;
+    const first = new Client("session-lifecycle@example.test");
+    expect((await anna.req(`/api/workspaces/${ws}/invitations`, { method: "POST", json: { email: first.email, role: "member" } })).status).toBe(201);
+    expect((await first.signUp()).ok).toBe(true);
+    const other = new Client(first.email);
+    expect((await other.signInOrUp()).ok).toBe(true);
+    expect((await first.pull(ws)).status).toBe(200);
+    expect((await other.pull(ws)).status).toBe(200);
+    const stale = new Client(first.email);
+    stale.cookie = first.cookie;
+    expect(stale.cookie).not.toBe(other.cookie);
+    expect((await first.req("/api/auth/sign-out", { method: "POST", json: {} })).ok).toBe(true);
+    expect((await stale.pull(ws)).status).toBe(401);
+    const op: Op = { type: "create", opId: randomUUID(), itemId: randomUUID(), fields: newItemFields("note", null), clientTime: now() };
+    expect((await stale.push(ws, [op])).status).toBe(401);
+    expect((await other.pull(ws)).status).toBe(200);
+    expect((await other.push(ws, [op])).status).toBe(200);
+    expect((await (await other.pull(ws)).json()).items).toHaveLength(1);
   });
   it("marks authenticated workspace and authentication responses, including denials, no-store", async () => {
     const anonymous = new Client("anonymous-cache@example.test");
