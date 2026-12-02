@@ -376,3 +376,87 @@ Owner reports GitHub Actions usage exhaustion and changed repository visibility.
 - [46895486505](https://github.com/ruishinor/green-core/actions/runs/46895486505) succeeded on #137 head c3c882d14f2715a8a75efbb8d90f3ef1e35bbac5. Source cutouts: mainland overview 52,728,043 bytes z0–8; Svalbard overview 1,052,223 bytes z0–8; Jan Mayen overview 226,947 bytes z0–8; Bergen detail 3,721,423 bytes z0–14. Artifact [15615658379](https://github.com/ruishinor/green-core/actions/runs/46895486505/artifacts/15615658379), 57,735,427 bytes; reported ZIP SHA-256 311d6dabde4ebf409cd081fd9ef83e435e037f020395f8f87f041799480c811a. Logs and artifact metadata inspected, actual ZIP not independently downloaded. Acquisition is now demonstrated in hosted staging; source rights, actual renderer/coverage and physical-device readiness, runtime installation and release remain unqualified. No map package added to public application.
 - #141 original rerun 46894477725 failed at typecheck: apps/web/src/main.tsx(42,53) TS2339 persisted on Event. Corrected candidate 5cc36249abe24e5a390edc28a078c0f41520172e uses WindowEventMap via window.addEventListener, retains bfcache reload and lease release. Require new hosted validation, no test bypass. #127 latest head 18513167ff54f4a93b2495162b81c2b2e68b0c19, #140, #126, #124 were running browser suites at observation. Local git DNS still fails. Preserve other candidates, reconcile current base and avoid counting overlapping work twice.
 - Production policy unchanged: GitHub visibility/usage recovery does not lift separate Vercel quota hold or qualify production. No deployment requested.
+
+## Civilian coordination integration candidate — 2 December 2026
+
+Reconciled #102/#104 (routes), #105/#107 (templates), #114 (scoped overview and server exercise boundary) and #118 (isolated local exercise). Base `363d67b180a98913c58bcb15ea653bc5fe219341`; retain all candidate ancestry while using one route and one template UI. Retain route text export, 100-vertex editing bound, selected template tasks, normalized duplicate matching, atomic rollback, archive tests and exercise transfer restrictions. Existing roadmap statuses are not accepted merely because candidates exist. Required integrated hosted validation, current-base merge eligibility and physical-device acceptance remain outstanding. Shared board and guest/presence require M2 qualification; assignment notifications remain deferred pending pilot evidence. No provider deployment requested.
+
+Validation readback: integrated head `58bb67b4f2716e159a909b1cabc65113619a0738`, tree `9af2b1a16d0841005510540e1d994d39c380fc06`, zero behind main at comparison. [46886538948](https://github.com/ruishinor/green-core/actions/runs/46886538948) failed twice before the reference-intake job (skipped); scope and engineering jobs expose no steps and logs return BlobNotFound/404. Cause unestablished; not an observed application-test failure. Earlier [46884464222](https://github.com/ruishinor/green-core/actions/runs/46884464222) reference-intake succeeded, but application aggregate and required docs failed. Do not substitute earlier narrower runs for full integrated checks. Local checkout attempt returned DNS resolution failure. New candidate includes cross-feature browser tests for filter-independent counts, exercise route transfer guard and exercise template isolation. WP-1.4/WP-1.8 #119 already proposes explicit coordinate insertion/removal/correction for bounded 2D lines; reconcile that workflow rather than introducing a competing coordinate editor. Named waypoint metadata and shared presence/notifications remain distinct. No deployment.
+
+
+## P3 / civilian follow-up candidate #129 — 2 December 2026
+
+Parent integration #104 at `ab4cf545ccca8ae16625ff031f273408629a95ea`;
+canonical main last observed `363d67b180a98913c58bcb15ea653bc5fe219341`.
+Parent [46887138812](https://github.com/ruishinor/green-core/actions/runs/46887138812)
+failed before reference application execution; scope/engineering job logs
+returned BlobNotFound (404), with no reported steps. Do not attribute a
+specific provider cause without evidence. Follow-up #129 added stable
+template seed identities (`08f87ad07f95c09849e9de9d2b5690de914bbf21`),
+separate exercise recovery archive/explicit erasure
+(`b429211d7da7198d44525283cbf3ac0f589d88ab`), and personal household
+point associations (`eee72c05db9c69c78d87ad49dfd77e3e1eab33c3`).
+[46887761210](https://github.com/ruishinor/green-core/actions/runs/46887761210),
+[46888534811](https://github.com/ruishinor/green-core/actions/runs/46888534811)
+and [46888889538](https://github.com/ruishinor/green-core/actions/runs/46888889538)
+failed before reference-intake (skipped); no passing application run on
+these exact revisions. Local git checkout independently returned
+DNS resolution failure; Node 22.16.0 does not match the pinned CI runtime.
+No local application run or independent reviewer. Added offline integrated
+exercise regression for route editing, template rename/reapply, aggregate
+counts and personal/exercise separation; separate lifecycle tests cover
+exclusive browser lease, archive boundaries and scoped erasure. Not executed
+on the follow-up candidate at this record.
+
+Decisions: retain #119 coordinate editing and #101 deleted-item recovery
+rather than duplicate them; reconcile #88 printable and #92 interchange
+export surfaces against exercise mode before integrating. Keep template
+identity in existing local item UUIDs, no separate store. Distinct
+exercise-only recovery copy is explicit and unencrypted; ordinary personal
+transfer remains blocked. Exercise retention is user-controlled, no automatic
+expiry; actual browser lifecycle and storage failure acceptance required.
+Shared board/volunteer guest/presence require M2 account, server, role,
+privacy and pilot qualification. Do not collect third-party contact data
+without a governed policy. M2 candidates #98/#106/#111/#115/#120/#125
+are not qualified solely by existence. Assignment notifications deferred.
+Reconcile current main and parent; no merge, release, or production request
+claimed here. Retry hosted validation only when useful new runner evidence
+is available; preserve required checks and all concurrent work.
+
+## Preparedness and lifecycle integration
+
+Reconciled #129 observed head `95a99e25e6efdc7f4743e9e1fe681cb3d7f67ed3` and #131 `b23e29a4a8fa323a0343933391e6cde8ce983e15`: retain one exclusive exercise tab lease, distinct exercise archive and ordinary household task-point links. Separate private place/contact CRUD and optional geometry overlays retained. Retention date stored separately to preserve archive compatibility; exercise erasure includes separate records and retention. Actual #131 run 46889431102 failed before reference-intake (skipped); exact integrated tests not executed locally (DNS). No merge or deployment; preserve both branch ancestors. Custom templates and synthetic assignments remain separate work.
+
+Custom exercise planning follow-up: bounded custom template CRUD, explicit atomic application, synthetic assignment CRUD and scoped erasure. The exercise-only rehearsal uses existing task identities and fictional roles; actual shared assignments and pilot feedback remain gated. The exercise archive excludes these separate planning definitions. Reconcile the integrated parent and required checks before merge.
+
+## Civilian geometry integration — 2 December 2026
+
+Candidate `civilian/geometry-coordination-integrated`, implementation through `1e864c445f66bf0c335ab43ea8b87577ba4b1a5c`. Main observed `363d67b180a98913c58bcb15ea653bc5fe219341`. Integrates #136 geometry head `2aaab92bb13ac705d48cf68590c9bd15a3f4d081` (including #119) and #134 civilian head `2b3bfb6e10c8e58bc8bd59440da388109271e898` (including #129/#131), with their ancestry retained. Later independent #136 mapping work is not included. Reuses #88 printable HTML/sketch from `fb72e49f43351cb9521b709bcd9b2c967e1f2f5d`; later attributed raster snapshot remains separate. Named waypoint metadata is personal/exercise-local only, attached to unique full coordinates; reordering preserves it, removal/movement requires explicit name removal, duplicate-position naming rejected. Native GeoJSON, committed text/HTML and versioned archives retain names; XML exchange discloses loss. Shared create/patch rejection, stale naming, language-stable built-in seed application, HTML escaping and exercise export boundaries have regression cases. Exercise erasure/mode switch guards include pending preparedness writes. No real participant data or shared coordination activation. Parent runs 46890790144 and 46891939117 failed before application execution; new integrated validation required. Local checkout DNS failure precludes local application verification. No merge or deployment claimed. See PR for exact-head validation and disposition.
+
+## P0 graphical correction and hosted execution investigation — 2 December 2026
+
+Canonical base inspected `363d67b180a98913c58bcb15ea653bc5fe219341`; #127 prior head `e5f84b9793e6eed6cfb079a122f5ccc2b6e37654`. #136 at `82013a20f0bffcb864fff6a1cf55554e599a7aaa` implements staged graphical editing on a broader parallel stack. The #127 continuation selectively adapts its graphical component and overlay to the single coordinate editor and preserves #123 overlap-selection ancestry. It does not claim the broader #136 stack or later #119 point/shape alternative merged. Preserve their branches and reconcile other parallel work before final integration. New scope: explicit map-handle selection, labelled vertex selection, bounded insert/remove/undo, stage-only geometry, atomic stale/live/personal guarded save, cancellation and focus return, and line/area tests including write failure and offline reload. Self-review and source comparison only; native drag, assistive technology and actual mobile device exercise outstanding.
+
+Hosted runner failure boundary is confirmed by raw GitHub job metadata, not a red test. See [incident and recovery procedure](../09-operations/README.md#hosted-validation-execution-incident--2-december-2026). Required ruleset 28481248 remains active, strict up-to-date `docs` status and no bypass. No deploy or cost changes. Do not close P0 or merge until current candidate and required checks actually pass.
+
+### P0 continuous pointer editing continuation
+
+Base remains `363d67b180a98913c58bcb15ea653bc5fe219341`; prior #127 `c89015ef882583ff376f7e6f3f2ac185a3ececd3`. Parallel #136 advanced to `9cf148f2d3bb64368fa5246a6b2da41fecbe1812` with regional/offline and related UX work; preserve that branch. Its comparable keyboard safeguards are already represented in #127. New work extends the same staged map editor rather than replacing it: explicit 44px pointer targets, capture-scoped gesture, animation-frame preview, single undo per valid release, invalid/cancelled release restoration, compatibility-click guard, scoped focus and reachable actions, and blank-map navigation. No new persistence protocol, dependency or workflow. Isolated `geometry-drag.ts` exact blob `5b42e086f278547bf76df39ea1e0d1902aaf8c33` passed `tsc --noEmit --strict --target ES2023` and ten Node assertions using Node 22.16; not full repository Node 24+ qualification. Browser regressions authored; native pointer/touch/pen and actual device results remain outstanding. Prior #136 run 46893949577 and #127 46892257718 still show zero executed steps and no assigned runner. Preserve strict required checks; no deployment.
+
+Final self-review: preserve topbar structure, move geometry actions after note/title, test covered-panel release. The exact pointer-handler blob `a5a8bd12871c0baf8d25b872866e9e71b8fd34eb` transpiled without syntax diagnostics; local isolated Chromium adapter run could not start due to administrator-blocked loopback navigation. No browser gestures or full app tests were executed locally. See PR evidence for exact hosted outcome.
+
+
+### Restored browser failure investigation
+
+Run [46895995186](https://github.com/ruishinor/green-core/actions/runs/46895995186) on 18513167ff54f4a93b2495162b81c2b2e68b0c19: 106 integration, 140 browser passes, 8 browser failures. Six geometry failures used ambiguous native selectOption string matching zero-based values and one-based labels; changed tests to explicit value plus value assertions, preserving exact geometry and atomic-save assertions. Two mobile overlap failures: downloaded artifact 15616432391 and independently matched ZIP SHA-256 55bba3c2fc10a3e3d10fd85469c7c0e4f44d9dff66fe3ef17028a3d503f90ebe; inspected error-context, screenshots and trace actions/frames. Chromium same-position map touches were 392ms apart; frames show zoom, not second chooser. WebKit also had under-500ms taps. Pinned [MapLibre 6.20.0 tap recognizer](https://github.com/maplibre/maplibre-gl-js/blob/v6.20.0/src/ui/handler/tap_recognizer.ts) treats taps under 500ms as a multi-tap; [zoom handler](https://github.com/maplibre/maplibre-gl-js/blob/v6.20.0/src/ui/handler/tap_zoom.ts) zooms and prevents default. Separate synthetic map gestures by that documented interval, assert card closure and chooser visibility; no disabling zoom, no forced locator or removal of persistence assertions. Rapid real-user reselection/zoom ambiguity remains a UX consideration. Corrected tests not yet executed; require integrated hosted validation on current base.
+
+### Combined personal and civilian acceptance candidate
+
+Reconciled the current #127 branch with #141 and the offline milestone at
+`02ad5646443432769acc409cc1131eaaef5e6243`. The combined editor keeps one
+staged drag/tap flow with keyboard selection, undo, cancellation and explicit
+atomic save. Point coordinates use their labelled latitude and longitude form,
+and lines and areas share the shape form. Cross-tab draft discovery and
+exercise-scoped recovery coexist. Named waypoints, versioned archives, private
+preparedness and isolated exercise planning remain in scope. Shared assignments,
+actual participant data and operational use remain gated.

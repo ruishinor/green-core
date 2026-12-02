@@ -35,3 +35,27 @@ test("system appearance, direct toggle and preferences persist without altering 
  await settings.getByRole("button",{name:"Lukk",exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test("local map appearance changes paint without replacing map or workspace layers",async({page})=>{
+ await page.emulateMedia({colorScheme:"light"});
+ await page.goto("/");await page.waitForFunction(()=>!!(window as any).__gc?.ready);
+ const snapshot=()=>page.evaluate(()=>{
+   const map=(window as any).__gc.core.map;
+   const style=map.getStyle();
+   return {base:style.layers.filter((l:any)=>l.source==="protomaps"||l.type==="background"),
+     authored:style.layers.filter((l:any)=>l.source==="gc-items"),
+     sources:style.sources,center:map.getCenter().toArray(),zoom:map.getZoom()};
+ });
+ const before=await snapshot();
+ await page.evaluate(()=>{(window as any).__gcThemeOriginalMap=(window as any).__gc.core.map;});
+ await page.getByRole("button",{name:"Bytt til mørkt utseende"}).click();
+ await expect.poll(async()=>JSON.stringify((await snapshot()).base)).not.toBe(JSON.stringify(before.base));
+ const dark=await snapshot();
+ expect(dark.base.map((l:any)=>l.id)).toEqual(before.base.map((l:any)=>l.id));
+ expect(dark.authored).toEqual(before.authored);
+ expect(dark.sources).toEqual(before.sources);
+ expect(dark.center).toEqual(before.center);expect(dark.zoom).toEqual(before.zoom);
+ expect(await page.evaluate(()=> (window as any).__gcThemeOriginalMap===(window as any).__gc.core.map)).toBe(true);
+ await page.getByRole("button",{name:"Bytt til lyst utseende"}).click();
+ await expect.poll(async()=>JSON.stringify((await snapshot()).base)).toBe(JSON.stringify(before.base));
+});

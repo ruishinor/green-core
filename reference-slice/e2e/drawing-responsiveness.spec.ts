@@ -63,3 +63,33 @@ test("point accepts one ordinary tap and commits exactly once", async ({ page, i
   expect((await rows())[0]).toMatchObject({ kind: "point", geometry: { type: "Point" } });
   await info.attach("point-tap-observations", { body: JSON.stringify({ profile: info.project.name, mobile: isMobile, pointFirstTapToEditorMs: Date.now()-start }, null, 2), contentType: "application/json" });
 });
+
+
+test("crossing area gives feedback without committing and can be corrected", async ({ page, isMobile }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => (window as any).__gc?.ready === true);
+  await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
+  const rows = () => page.evaluate(async () => (await (window as any).__gc.db.items.toArray()).filter((i: any) => !i.deleted));
+  await page.getByRole("button", { name: "Legg til", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Område", exact: true }).click();
+  const toolbar = page.getByRole("region", { name: "Tegning" });
+  await tap(page, isMobile, 0.25, 0.38);
+  await expect(toolbar.getByText(/1 punkt$/)).toBeVisible();
+  await tap(page, isMobile, 0.70, 0.65);
+  await expect(toolbar.getByText(/2 punkter/)).toBeVisible();
+  await tap(page, isMobile, 0.70, 0.38);
+  await expect(toolbar.getByText(/3 punkter/)).toBeVisible();
+  await tap(page, isMobile, 0.25, 0.65);
+  await expect(toolbar.getByRole("alert")).toContainText("Området kan ikke krysse seg selv");
+  await expect(toolbar.getByText(/3 punkter/)).toBeVisible();
+  expect(await rows()).toHaveLength(0);
+  await toolbar.getByRole("button", { name: "Angre punkt" }).click();
+  await expect(toolbar.getByText(/2 punkter/)).toBeVisible();
+  await expect(toolbar.getByRole("alert")).toHaveCount(0);
+  await tap(page, isMobile, 0.25, 0.65);
+  await expect(toolbar.getByText(/3 punkter/)).toBeVisible();
+  await toolbar.getByRole("button", { name: "Ferdig", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Valgt objekt" })).toBeVisible();
+  await expect.poll(rows).toHaveLength(1);
+  expect((await rows())[0].geometry.coordinates[0]).toHaveLength(4);
+});

@@ -1,0 +1,37 @@
+import {test,expect} from "@playwright/test";
+test("local map palette changes in place, preserving authored colour and drawing",async({page,isMobile})=>{
+ await page.emulateMedia({colorScheme:"light"});
+ await page.goto("/");
+ await page.waitForFunction(()=> (window as any).__gc?.ready===true);
+ await page.waitForFunction(()=> (window as any).__gc.core.map.areTilesLoaded());
+ const snapshot=()=>page.evaluate(()=>{
+  const m=(window as any).__gc.core.map;
+  return m.getStyle().layers.filter((l:any)=>l.source==="protomaps"||l.type==="background").map((l:any)=>({id:l.id,paint:l.paint}));
+ });
+ const before=await snapshot();
+ await page.evaluate(()=>{(window as any).__originalMap=(window as any).__gc.core.map;});
+ await page.getByRole("button",{name:"Legg til",exact:true}).click();
+ await page.getByRole("menuitem",{name:"Punkt",exact:true}).click();
+ const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
+ const tap=async(x:number,y:number)=>{if(isMobile)await page.touchscreen.tap(box.x+box.width*x,box.y+box.height*y);else await page.mouse.click(box.x+box.width*x,box.y+box.height*y);};
+ await tap(.45,.45);
+ const editor=page.getByRole("region",{name:"Valgt objekt"});
+ await expect(editor).toBeVisible();
+ await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+ const records=()=>page.evaluate(async()=>await (window as any).__gc.db.items.toArray());
+ const stored=await records();
+ await page.getByRole("button",{name:"Legg til",exact:true}).click();
+ await page.getByRole("menuitem",{name:"Område",exact:true}).click();
+ await tap(.35,.35);
+ await expect(page.getByText("1 punkt",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Bytt til mørkt utseende"}).click();
+ await expect.poll(snapshot).not.toEqual(before);
+ await expect(page.getByText("1 punkt",{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=> (window as any).__originalMap===(window as any).__gc.core.map)).toBe(true);
+ expect(await records()).toEqual(stored);
+ await page.getByRole("button",{name:"Bytt til lyst utseende"}).click();
+ await expect.poll(snapshot).toEqual(before);
+ await expect(page.getByText("1 punkt",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Avbryt",exact:true}).click();
+ expect(await records()).toEqual(stored);
+});

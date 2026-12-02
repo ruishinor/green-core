@@ -2,7 +2,7 @@
 // Import does not restore identities, history, membership, outbox or conflicts.
 // GPX and KML are lossy interchange formats: geometry + name + description only.
 import { gpx as gpxToGeoJSON, kml as kmlToGeoJSON } from "@tmcw/togeojson";
-import { Geometry, ItemFields, newItemFields, type Item } from "@gc/domain";
+import { Geometry, ItemFields, newItemFields, assertWaypointNames, type Item } from "@gc/domain";
 
 export const EXPORT_FORMAT = "green-core/items@1";
 
@@ -31,13 +31,18 @@ export function fromGeoJSON(json: any): ImportReport {
     const geom = g.success ? g.data : null;
     const kind = !geom ? "note" : geom.type === "Point" ? "point" : geom.type === "LineString" ? "line" : "area";
     const own = ItemFields.partial().safeParse(f.properties ?? {});
+    if (json?.greenCore?.format === EXPORT_FORMAT && !own.success) {
+      rep.skipped.push({ index, reason: "unsupported Green Core item fields" });
+      return; // Never silently reinterpret a declared Green Core record as foreign data.
+    }
     if (json?.greenCore?.format === EXPORT_FORMAT && own.success) {
       const { relatedItemId, prerequisiteTaskIds, priority, dueAt, ...fields } = own.data;
       // Interchange does not restore record identities. Never bind an imported UUID
       // to a possibly unrelated item in the destination workspace.
       for(const id of [relatedItemId,...(prerequisiteTaskIds??[])])if(id)rep.unresolvedLinks.push({index,sourceItemId:id});
       const schedule=fields.kind==="task"?{...(priority!==undefined?{priority}:{}),...(dueAt!==undefined?{dueAt}:{})}:{};
-      rep.fields.push(ItemFields.parse({ ...newItemFields(kind, geom), ...fields, ...schedule, geometry: geom }));
+      try {const parsed=ItemFields.parse({ ...newItemFields(kind, geom), ...fields, ...schedule, geometry: geom });assertWaypointNames(parsed);rep.fields.push(parsed);}
+      catch {rep.skipped.push({index,reason:"invalid Green Core waypoint or item fields"});}
       return;
     }
     const p = f.properties ?? {};
@@ -52,7 +57,12 @@ export function fromGeoJSON(json: any): ImportReport {
 export function fromGPX(xmlText: string, parse: (s: string) => Document): ImportReport { return fromGeoJSON(gpxToGeoJSON(parse(xmlText))); }
 export function fromKML(xmlText: string, parse: (s: string) => Document): ImportReport { return fromGeoJSON(kmlToGeoJSON(parse(xmlText))); }
 
-const esc = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" }[c]!));
+// XML 1.0 cannot represent some Unicode code points even as character references.
+const esc = (s: string) => {
+  if (/[^\u0009\u000a\u000d\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u.test(s))
+    throw new Error("Text contains characters not supported by XML 1.0");
+  return s.replace(/[<>&'"\r]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;", "\r": "&#13;" }[c]!));
+};
 const ll = (c: number[]) => `${c[0]},${c[1]}`;
 
 export function toKML(items: Item[], name: string): string {

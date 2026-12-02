@@ -1,0 +1,51 @@
+import { test, expect } from "@playwright/test";
+
+test("stored point readback, explicit copy, fallback and unchanged local rows", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
+  await page.getByRole("button", { name: "Mer", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Importer objekter (GeoJSON)" }).click();
+  const dialog = page.getByRole("dialog", { name: "Importer objekter (GeoJSON)" });
+  await dialog.getByLabel("Velg GeoJSON-fil").setInputFiles({
+    name: "readback.geojson", mimeType: "application/geo+json",
+    buffer: Buffer.from(JSON.stringify({ type: "FeatureCollection", features: [
+      { type: "Feature", geometry: { type: "Point", coordinates: [11.1234567, 59.9876543] }, properties: { name: "Testpunkt" } },
+      { type: "Feature", geometry: { type: "LineString", coordinates: [[11, 59], [12, 60]] }, properties: { name: "Testlinje" } },
+    ] })),
+  });
+  await expect(dialog.getByText("2 kan importeres · 0 hoppes over")).toBeVisible();
+  await dialog.getByRole("button", { name: "Importer viste objekter" }).click();
+  await expect(dialog.getByRole("status")).toContainText("2 objekter importert");
+  await dialog.getByRole("button", { name: "Lukk", exact: true }).click();
+  const rows = () => page.evaluate(async () => ({
+    items: await (window as any).__gcWorkspace.db.items.toArray(),
+    outbox: await (window as any).__gcWorkspace.db.outbox.toArray(),
+  }));
+  const before = await rows();
+  await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Liste", exact: true }).click();
+  const list = page.getByRole("region", { name: "Liste" });
+  await list.getByRole("button", { name: /Testpunkt/ }).click();
+  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  await sheet.getByText("Posisjon", { exact: true }).click();
+  const input = sheet.getByRole("textbox", { name: "Breddegrad, lengdegrad (WGS84)" });
+  await expect(input).toHaveValue("59.9876543, 11.1234567");
+  await expect(input).toHaveAttribute("readonly", "");
+  // Simulate platform clipboard outcomes without reading or overwriting the real clipboard.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      writeText: async (value: string) => { (window as any).__gcCopied = value; },
+    } });
+  });
+  expect(await page.evaluate(() => (window as any).__gcCopied)).toBeUndefined();
+  await sheet.getByRole("button", { name: "Kopier koordinater" }).click();
+  await expect(sheet.getByRole("status")).toHaveText("Koordinatene er kopiert.");
+  expect(await page.evaluate(() => (window as any).__gcCopied)).toBe("59.9876543, 11.1234567");
+  await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error("fixture denied"); }; });
+  await sheet.getByRole("button", { name: "Kopier koordinater" }).click();
+  await expect(sheet.getByRole("status")).toContainText("Kunne ikke kopiere");
+  await expect(input).toHaveValue("59.9876543, 11.1234567");
+  await sheet.getByRole("button", { name: "Lukk", exact: true }).click();
+  await list.getByRole("button", { name: /Testlinje/ }).click();
+  await expect(sheet.getByText("Posisjon", { exact: true })).toHaveCount(0);
+  expect(await rows()).toEqual(before);
+});
