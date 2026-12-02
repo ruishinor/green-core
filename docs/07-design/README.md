@@ -142,3 +142,7 @@ The existing conversion library is reused without a new dependency. Import is lo
 ## Compact source and time information (P2 candidate)
 
 List shows the existing source and user-assessed verification beside item kind. Map card shows observation and validity separately, with an explicit not-recorded state, not substituted creation time. The personal workspace does not authenticate author identity; editor and text brief disclose that rather than inventing a person or exposing an internal identifier. Unknown source/verification display values use an explicit unknown label; strict persisted/domain validation is unchanged, and future-enum round-trip compatibility is not qualified. No data migration or new source provider.
+
+## Geographic notes and resources (P2 candidate)
+
+Map creation offers Note on map and Resource on map, using the existing point mode, stable drawing identity, journal and atomic item/outbox path. A titled geographic note renders a bounded text label with local fonts and a contrasting halo; an untitled note remains a selectable point. Resources use an original briefcase-like marker, distinct from task check and plain point. List, filters, backup and export retain the same records and full text. No new fields, dependency, source request or remote glyphs. The existing P1/P0 renderer candidates require reconciliation; physical-device selection, label density and contrast remain unqualified.

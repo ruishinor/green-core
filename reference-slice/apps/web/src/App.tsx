@@ -473,10 +473,10 @@ export function App() {
         </section>}
         {drawing && (
           <div className="drawbar" role="region" aria-label={t.drawing}>
-            <p>{drawing === "area" ? t.drawHintArea : drawing === "line" ? t.drawHintLine : drawing === "task" ? t.drawHintTask : t.drawHintPoint} <b>{t.points(points)}</b></p>
+            <p>{drawing === "area" ? t.drawHintArea : drawing === "line" ? t.drawHintLine : drawing === "task" ? t.drawHintTask : drawing === "note" ? t.drawHintNote : drawing === "resource" ? t.drawHintResource : t.drawHintPoint} <b>{t.points(points)}</b></p>
             <div className="row-buttons">
-              {drawing !== "point" && drawing !== "task" && <Button onPress={() => core.current?.undoPoint()} isDisabled={points === 0}>{t.undoPoint}</Button>}
-              {drawing !== "point" && drawing !== "task" && <Button className="primary" onPress={() => core.current?.finishDrawing()} isDisabled={points < (drawing === "area" ? 3 : 2)}>{t.finish}</Button>}
+              {(drawing === "area" || drawing === "line") && <Button onPress={() => core.current?.undoPoint()} isDisabled={points === 0}>{t.undoPoint}</Button>}
+              {(drawing === "area" || drawing === "line") && <Button className="primary" onPress={() => core.current?.finishDrawing()} isDisabled={points < (drawing === "area" ? 3 : 2)}>{t.finish}</Button>}
               <Button onPress={() => { core.current?.cancelDrawing(); setDrawing(null); }}>{t.cancel}</Button>
             </div>
           </div>)}
@@ -499,6 +499,7 @@ export function App() {
             <Button className="fab" aria-label={t.add}>＋ {t.add}</Button>
             <Popover placement="top end"><Menu onAction={(k) => start(k as DrawKind)} aria-label={t.add}>
               <MenuItem id="area"><KindIcon kind="area"/>{t.area}</MenuItem><MenuItem id="line"><KindIcon kind="line"/>{t.line}</MenuItem><MenuItem id="point"><KindIcon kind="point"/>{t.point}</MenuItem><MenuItem id="task"><KindIcon kind="task"/>{t.taskOnMap}</MenuItem>
+              <MenuItem id="note"><KindIcon kind="note"/>{t.noteOnMap}</MenuItem><MenuItem id="resource"><KindIcon kind="resource"/>{t.resourceOnMap}</MenuItem>
             </Menu></Popover>
           </MenuTrigger>)}
         {selected && !drawing && preview && view === "map" && (

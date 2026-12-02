@@ -75,7 +75,7 @@ export async function importPersonalItems(db: GreenCoreDB, input: ItemFields[]):
 
 // A completed personal drawing has an immutable identity before its first save.
 // Retrying after a lost acknowledgement never creates a second item.
-export function commitPersonalDrawing(db: GreenCoreDB, id: string, kind: "area" | "line" | "point" | "task", geometry: Geometry, style: Style): Promise<LocalItem> {
+export function commitPersonalDrawing(db: GreenCoreDB, id: string, kind: "area" | "line" | "point" | "task" | "note" | "resource", geometry: Geometry, style: Style): Promise<LocalItem> {
   return writeNewItem(db, PERSONAL_WORKSPACE_ID, "local-user", kind, geometry, style, id);
 }
 

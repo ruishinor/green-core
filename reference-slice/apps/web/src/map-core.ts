@@ -14,8 +14,8 @@ import { TerraDraw, TerraDrawPolygonMode, TerraDrawLineStringMode, TerraDrawPoin
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { Geometry, Item, Style } from "@gc/domain";
 
-export type DrawKind = "area" | "line" | "point" | "task";
-const MODE: Record<DrawKind, string> = { area: "polygon", line: "linestring", point: "point", task: "point" };
+export type DrawKind = "area" | "line" | "point" | "task" | "note" | "resource";
+const MODE: Record<DrawKind, string> = { area: "polygon", line: "linestring", point: "point", task: "point", note: "point", resource: "point" };
 
 let protocolRegistered = false;
 export function basemapStyle(pmtilesUrl: string): StyleSpecification {
@@ -75,8 +75,8 @@ export class MapCore {
     m.addLayer({ id: "gc-fill", type: "fill", source: "gc-items", filter: isPoly, paint: { "fill-color": ["get", "fill"], "fill-opacity": ["get", "fillOpacity"] } });
     m.addLayer({ id: "gc-outline", type: "line", source: "gc-items", filter: ["!=", ["geometry-type"], "Point"],
       paint: { "line-color": ["get", "stroke"], "line-width": ["case", ["boolean", ["feature-state", "selected"], false], ["+", ["get", "strokeWidth"], 3], ["get", "strokeWidth"]] } });
-    m.addLayer({ id: "gc-point", type: "circle", source: "gc-items", filter: ["==", ["geometry-type"], "Point"],
-      paint: { "circle-color": ["get", "fill"], "circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], ["case", ["==", ["get", "kind"], "task"], 15, 11], ["==", ["get", "kind"], "task"], 12, 8], "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } });
+    m.addLayer({ id: "gc-point", type: "circle", source: "gc-items", filter: ["all", ["==", ["geometry-type"], "Point"], ["any", ["!=", ["get", "kind"], "note"], ["==", ["get", "label"], ""]]],
+      paint: { "circle-color": ["get", "fill"], "circle-radius": ["case", ["boolean", ["feature-state", "selected"], false], ["case", ["in", ["get", "kind"], ["literal", ["task", "resource"]]], 15, 11], ["in", ["get", "kind"], ["literal", ["task", "resource"]]], 12, 8], "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } });
     // A task carries a distinct square/check glyph over the user's coloured point.
     // Generate the tiny original icon locally; no fonts or external assets.
     const icon = document.createElement("canvas");
@@ -90,7 +90,19 @@ export class MapCore {
       m.addLayer({ id: "gc-task-markers", type: "symbol", source: "gc-items", filter: ["all", ["==", ["geometry-type"], "Point"], ["==", ["get", "kind"], "task"]],
         layout: { "icon-image": "gc-task-mark", "icon-allow-overlap": true, "icon-ignore-placement": true } });
     }
-    for (const id of ["gc-fill", "gc-outline", "gc-point"]) {
+    // A titled geographic note is a text annotation, not a separate geometry or style schema.
+    // Keep a selectable point until a nonblank title is committed; local font rendering needs no remote glyph endpoint.
+    m.addLayer({ id: "gc-note-labels", type: "symbol", source: "gc-items", filter: ["all", ["==", ["geometry-type"], "Point"], ["==", ["get", "kind"], "note"], ["!=", ["get", "label"], ""]],
+      layout: { "text-field": ["get", "label"], "text-font": ["sans-serif"], "text-size": 14, "text-max-width": 12, "text-allow-overlap": true, "text-ignore-placement": true },
+      paint: { "text-color": ["case", ["boolean", ["feature-state", "selected"], false], "#174a8b", "#1b1f23"], "text-halo-color": "#ffffff", "text-halo-width": 2 } });
+    if (ctx) {
+      ctx.clearRect(0,0,32,32);ctx.fillStyle="#fff";ctx.fillRect(3,8,26,20);
+      ctx.strokeStyle="#1b1f23";ctx.lineWidth=3;ctx.strokeRect(3,8,26,20);ctx.strokeRect(10,3,12,5);
+      ctx.beginPath();ctx.moveTo(3,17);ctx.lineTo(29,17);ctx.stroke();
+      m.addImage("gc-resource-mark",ctx.getImageData(0,0,32,32),{pixelRatio:2});
+      m.addLayer({id:"gc-resource-markers",type:"symbol",source:"gc-items",filter:["all",["==",["geometry-type"],"Point"],["==",["get","kind"],"resource"]],layout:{"icon-image":"gc-resource-mark","icon-allow-overlap":true,"icon-ignore-placement":true}});
+    }
+    for (const id of ["gc-fill", "gc-outline", "gc-point", "gc-note-labels"]) {
       m.on("click", id, (e) => { if (!this.drawing && e.features?.[0]) { this.handlers.select?.(String(e.features[0].id)); e.preventDefault(); } });
       m.on("mouseenter", id, () => { if (!this.drawing) m.getCanvas().style.cursor = "pointer"; });
       m.on("mouseleave", id, () => { if (!this.drawing) m.getCanvas().style.cursor = ""; });
@@ -155,7 +167,7 @@ export class MapCore {
     const src = this.map.getSource("gc-items") as GeoJSONSource | undefined;
     src?.setData({ type: "FeatureCollection", features: items.filter((i) => i.geometry && !i.deleted).map((i) => ({
       type: "Feature", id: i.id, geometry: i.geometry as any,
-      properties: { id: i.id, title: i.title, kind: i.kind, fill: i.style.fill, fillOpacity: i.style.fillOpacity, stroke: i.style.stroke, strokeWidth: i.style.strokeWidth } })) });
+      properties: { id: i.id, title: i.title, label: Array.from(i.title.trim()).slice(0,80).join(""), kind: i.kind, fill: i.style.fill, fillOpacity: i.style.fillOpacity, stroke: i.style.stroke, strokeWidth: i.style.strokeWidth } })) });
   }
   focusGeometry(g: Geometry) {
     if (g.type === "Point") {

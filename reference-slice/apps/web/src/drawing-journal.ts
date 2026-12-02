@@ -14,7 +14,7 @@ function parse(value: string): DrawingDraft {
   const geometry = Geometry.parse(d.geometry), style = Style.parse(d.style);
   if (!(d.kind === "area" && geometry.type === "Polygon" ||
         d.kind === "line" && geometry.type === "LineString" ||
-        (d.kind === "point" || d.kind === "task") && geometry.type === "Point")) throw new Error("Invalid drawing kind");
+        (d.kind === "point" || d.kind === "task" || d.kind === "note" || d.kind === "resource") && geometry.type === "Point")) throw new Error("Invalid drawing kind");
   return { id: d.id, kind: d.kind, geometry, style };
 }
 export function journalDrawing(store: Store, d: DrawingDraft): PendingDrawing {
