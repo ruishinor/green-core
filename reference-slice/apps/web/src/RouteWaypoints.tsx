@@ -8,7 +8,8 @@ import { t } from "./i18n.ts";
 export function RouteWaypoints({ item, onMove, onName, onDownload }: { item: LocalItem; onMove: (expected: Line, from: number, to: number) => Promise<void>; onName: (expected:Line,names:readonly WaypointName[],position:WaypointName["position"],name:string)=>Promise<void>; onDownload?:()=>Promise<string> }) {
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<"saved" | "failed" | "nameSaved" | "nameFailed" | null>(null);
+  const [message, setMessage] = useState<"saved" | "failed" | "nameSaved" | "nameFailed" | "downloadFailed" | null>(null);
+  const nameSnapshot=useRef<{line:Line;names:readonly WaypointName[]} | null>(null);
   const [nameTarget,setNameTarget]=useState("");
   const [nameInput,setNameInput]=useState("");
   if (item.kind !== "line" || item.geometry?.type !== "LineString") return null;
@@ -17,9 +18,9 @@ export function RouteWaypoints({ item, onMove, onName, onDownload }: { item: Loc
   for(const position of line.coordinates){const key=positionKey(position);positionCounts.set(key,(positionCounts.get(key)??0)+1);}
   const selected=line.coordinates.find(point=>positionKey(point)===nameTarget&&positionCounts.get(nameTarget)===1);
   async function saveName(){
-    if(lock.current||!selected)return;
+    if(lock.current||!selected||!nameSnapshot.current)return;
     lock.current=true;setBusy(true);setMessage(null);
-    try{await onName(line,item.waypointNames??[],selected,nameInput);setMessage("nameSaved");setNameTarget("");setNameInput("");}
+    try{await onName(nameSnapshot.current.line,nameSnapshot.current.names,selected,nameInput);nameSnapshot.current=null;setMessage("nameSaved");setNameTarget("");setNameInput("");}
     catch{setMessage("nameFailed");}
     finally{lock.current=false;setBusy(false);}
   }
@@ -36,9 +37,9 @@ export function RouteWaypoints({ item, onMove, onName, onDownload }: { item: Loc
     try {
     const url = URL.createObjectURL(new Blob([await onDownload()], { type: "text/plain;charset=utf-8" }));
     const link = document.createElement("a");
-    link.href = url; link.download = "green-core-rutepunkter.txt"; link.click();
+    link.href = url; link.download = t.routeFilename; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {setMessage("failed");} finally {lock.current=false;setBusy(false);}
+    } catch {setMessage("downloadFailed");} finally {lock.current=false;setBusy(false);}
   };
   return <details>
     <summary>{t.routeWaypoints} ({line.coordinates.length})</summary>
@@ -50,17 +51,18 @@ export function RouteWaypoints({ item, onMove, onName, onDownload }: { item: Loc
         <Button isDisabled={busy || i === line.coordinates.length - 1} onPress={() => void move(i, i + 1)}>{t.waypointDown(i + 1)}</Button>
       </div>
     </li>)}</ol>}
-    {line.coordinates.length<=MAX_EDITABLE_WAYPOINTS&&<fieldset disabled={busy}>
+    {(line.coordinates.length<=200||!!item.waypointNames?.length)&&<fieldset disabled={busy}>
       <legend>{t.waypointNameHeading}</legend><p>{t.waypointNameDisclosure}</p>
       <label>{t.waypointChoose}<select aria-label={t.waypointChoose} value={selected?nameTarget:""} onChange={e=>{
         const key=e.target.value,point=line.coordinates.find(p=>positionKey(p)===key);
+        nameSnapshot.current=point?{line,names:item.waypointNames??[]}:null;
         setNameTarget(key);setNameInput(point?waypointName(item,point)??"":"");setMessage(null);
       }}><option value="">{t.waypointChoose}</option>
-      {line.coordinates.map((point,index)=>positionCounts.get(positionKey(point))===1?<option key={positionKey(point)} value={positionKey(point)}>{index+1}. {point.slice(0,2).join(", ")}</option>:null)}</select></label>
+      {line.coordinates.map((point,index)=>positionCounts.get(positionKey(point))===1&&(line.coordinates.length<=200||waypointName(item,point))?<option key={positionKey(point)} value={positionKey(point)}>{index+1}. {point.slice(0,2).join(", ")}</option>:null)}</select></label>
       <label>{t.waypointNameLabel}<input aria-label={t.waypointNameLabel} maxLength={80} disabled={!selected} value={nameInput} onChange={e=>setNameInput(e.target.value)}/></label>
       <button disabled={!selected} onClick={()=>void saveName()}>{t.waypointNameSave}</button>
     </fieldset>}
-    {message && <p role={message === "failed" || message==="nameFailed" ? "alert" : "status"}>{message === "failed" ? t.waypointFailed : message==="nameFailed"?t.waypointNameFailed:message==="nameSaved"?t.waypointNameSaved:t.waypointSaved}</p>}
+    {message && <p role={message === "failed" || message==="nameFailed" || message==="downloadFailed" ? "alert" : "status"}>{message === "failed" ? t.waypointFailed : message==="downloadFailed"?t.routeDownloadFailed:message==="nameFailed"?t.waypointNameFailed:message==="nameSaved"?t.waypointNameSaved:t.waypointSaved}</p>}
     {onDownload&&<><Button isDisabled={busy} onPress={()=>void download()}>{t.routeDownload}</Button><p>{t.routePrivate}</p></>}
   </details>;
 }

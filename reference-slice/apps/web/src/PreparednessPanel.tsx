@@ -4,7 +4,7 @@ import {PreparednessDB,readPreparedness,savePreparedness,removePreparedness,type
 import type {WorkspaceMode} from "./workspace-mode.ts";
 import {t} from "./i18n.ts";
 
-export function PreparednessPanel({mode}:{mode:WorkspaceMode}){
+export function PreparednessPanel({mode,onBusy}:{mode:WorkspaceMode;onBusy?:(busy:boolean)=>void}){
  const [db]=useState(()=>new PreparednessDB(mode));
  const [records,setRecords]=useState<PreparednessRecord[]>([]),[ready,setReady]=useState(false);
  const [kind,setKind]=useState<"place"|"contact">("place"),[editing,setEditing]=useState<PreparednessRecord>();
@@ -16,19 +16,19 @@ export function PreparednessPanel({mode}:{mode:WorkspaceMode}){
  function reset(){setEditing(undefined);setLabel("");setLon("");setLat("");setMethod("");setRemoveId(undefined);}
  function edit(row:PreparednessRecord){setEditing(row);setKind(row.kind);setLabel(row.label);setRemoveId(undefined);if(row.kind==="place"){setLon(String(row.longitude));setLat(String(row.latitude));setMethod("");}else{setMethod(row.method);setLon("");setLat("");}}
  async function save(){
-  if(lock.current||!ready)return;lock.current=true;setBusy(true);setFailed(false);setMessage("");
+  if(lock.current||!ready)return;lock.current=true;onBusy?.(true);setBusy(true);setFailed(false);setMessage("");
   try{
    if(kind==="place"&&(!longitude.trim()||!latitude.trim()))throw Error("Missing coordinates");
    await savePreparedness(db,kind==="place"?{kind,label,longitude:Number(longitude.replace(",",".")),latitude:Number(latitude.replace(",","."))}:{kind,label,method},editing);
    reset();setMessage(t.preparednessSaved);
   }catch{setFailed(true);setMessage(t.preparednessFailed);}
-  finally{lock.current=false;setBusy(false);}
+  finally{lock.current=false;onBusy?.(false);setBusy(false);}
  }
  async function remove(row:PreparednessRecord){
-  if(lock.current||removeId!==row.id)return;lock.current=true;setBusy(true);setMessage("");setFailed(false);
+  if(lock.current||removeId!==row.id)return;lock.current=true;onBusy?.(true);setBusy(true);setMessage("");setFailed(false);
   try{await removePreparedness(db,row);if(editing?.id===row.id)reset();setRemoveId(undefined);setMessage(t.preparednessDeleted);}
   catch{setFailed(true);setMessage(t.preparednessFailed);}
-  finally{lock.current=false;setBusy(false);}
+  finally{lock.current=false;onBusy?.(false);setBusy(false);}
  }
  return <details className="preparedness-panel"><summary>{t.preparedness}</summary>
   <p>{mode==="exercise"?t.preparednessExercise:t.preparednessPrivate}</p>

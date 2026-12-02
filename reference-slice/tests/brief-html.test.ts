@@ -92,3 +92,10 @@ describe("structured printable handover", () => {
     } finally { setLanguage(prior); }
   });
 });
+
+ it("retains ordered named waypoints as escaped handover content",()=>{
+ const line:Item={...record,kind:"line",geometry:{type:"LineString",coordinates:[[11,60],[12,61]]},waypointNames:[{position:[12,61],name:"<meeting & check>"}]};
+ const html=toBriefHtml([line],stamp);
+ expect(html).toContain("2. 12, 61 — &lt;meeting &amp; check&gt;");
+ expect(html).not.toContain("<meeting");
+ });

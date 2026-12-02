@@ -479,8 +479,10 @@ describe("personal-only planning boundary",()=>{
   expect((await (await anna.push(ws,[create])).json()).results[0].status).toBe("applied");
   const before=await (await anna.pull(ws)).json();
   const edits:Op[]=[{type:"patch",opId:randomUUID(),itemId:id,baseVersion:1,fields:{priority:"high"},clientTime:now()},
-    {type:"create",opId:randomUUID(),itemId:randomUUID(),fields:{...newItemFields("task",null),prerequisiteTaskIds:[id]},clientTime:now()}];
-  expect((await (await anna.push(ws,edits)).json()).results.map((r:any)=>r.status)).toEqual(["rejected","rejected"]);
+    {type:"create",opId:randomUUID(),itemId:randomUUID(),fields:{...newItemFields("task",null),prerequisiteTaskIds:[id]},clientTime:now()},
+    {type:"patch",opId:randomUUID(),itemId:id,baseVersion:1,fields:{waypointNames:[{position:[11,60],name:"Synthetic"}]},clientTime:now()},
+    {type:"create",opId:randomUUID(),itemId:randomUUID(),fields:{...newItemFields("line",{type:"LineString",coordinates:[[11,60],[12,61]]}),waypointNames:[{position:[11,60],name:"Synthetic"}]},clientTime:now()}];
+  expect((await (await anna.push(ws,edits)).json()).results.map((r:any)=>r.status)).toEqual(["rejected","rejected","rejected","rejected"]);
   expect(await (await anna.pull(ws)).json()).toEqual(before);
  });
 });

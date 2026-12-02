@@ -1,7 +1,7 @@
 import { PERSONAL_WORKSPACE_ID, positionKey, waypointName, type WaypointName, type Geometry, type Item } from "@gc/domain";
 import type { GreenCoreDB } from "./local-db.ts";
 import { patchItem } from "./repo.ts";
-import { t } from "./i18n.ts";
+import { t, catalogLabel } from "./i18n.ts";
 import { coordinateText, replacePersonalGeometry } from "./coordinate-geometry.ts";
 
 export const MAX_EDITABLE_WAYPOINTS=100;
@@ -63,6 +63,7 @@ export function routeText(item: Item): string {
     throw new Error("Route unavailable");
   const title = (item.title || t.untitled("line")).replace(/\r\n?/g, "\n").split("\n").map(s => "  " + s).join("\n");
   return [t.routeHeading, t.routeDisclosure, t.routePrivate, t.routeTitle + ":", title,
-    item.updatedAt, t.routeCoordinates,
+    t.sourceType+": "+catalogLabel(t.sources,item.sourceType),t.verification+": "+catalogLabel(t.verifications,item.verification),
+    t.observedAt+": "+(item.observedAt??t.notRecorded),t.validUntil+": "+(item.validUntil??t.notRecorded),t.updatedAt+": "+item.updatedAt, t.routeCoordinates,
     ...orderedWaypointLines(item)].join("\n") + "\n";
 }
