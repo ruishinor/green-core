@@ -147,7 +147,7 @@ baseline, not a permanent claim.
 | WP-1.8 | Non-pointer geographic creation | P0/P1.5 | GC-R31 | Partial | Keyboard and accessible list work exist; explicit non-pointer point and area creation, radius and address alternatives, focus return and screen-reader smoke; do not mandate crosshair UI or unqualified dependency. |
 | WP-1.9 | Language, contrast and compatibility | P2 | GC-R31 | Partial | Settings gear, FAQ and persisted system/light/dark choice #81 merged through #80; full Norwegian/English labels, errors, document language and accessibility names; map palette, focus and contrast, unknown enums. Wording lint advisory, not merge-blocking; accessibility remains substantive. |
 | WP-1.10 | Import/export | P2 | GC-R13 | Partial | Reference format logic; #80 GeoJSON preview/atomic import merged. Explicit confirmation, valid/skipped report, fresh IDs, rollback/retry, lossless GeoJSON where supported; KML/GPX import/export and lossy warnings require UI acceptance. |
-| WP-1.11 | Storage status and personal backup | P0/P1.4 | GC-R01, GC-R10 | Partial | Versioned committed workspace archive and restore UI, draft journals (text/completed geometry). Distinguish committed archive from drafts, eviction or cross-device recovery; persistence status, storage estimates, reminder and recoverable restore on actual devices. |
+| WP-1.11 | Storage status and personal backup | P0/P1.4 | GC-R01, GC-R10 | Partial | Versioned committed workspace archive (v1/v2/v3 readers) and restore UI, draft journals (text/completed geometry). Distinguish committed archive from drafts, eviction or cross-device recovery; persistence status, storage estimates, reminder and recoverable restore on actual devices. |
 | WP-1.12 | Location readback | P1.5 | GC-R30 | Open | Copy decimal coordinates, qualified UTM 32/33 and address when available; WGS84 canonical positions, independently checked transformations; no implicit provider request. |
 | WP-1.13 | Shelter snapshot | P4 | GC-R22 | Blocked for publication | DSB parser and service-level NLOD evidence; layer-specific rights, version/date, completeness and credit before publication; unknown capacity not zero. |
 | WP-2.1 | Shared server deployment | M2 | — | Open | Qualified host, migrations, health, scoped secrets, headers, backup/restore and rollback; explicit release approval, no real users before clearance. |
@@ -237,7 +237,7 @@ preserves all 18 IDs without duplicating acceptance criteria.
 | UX-12 | Empty states and map controls | WP-1.3, WP-1.6 | Partial |
 | UX-13 | Shape/icon recognition | WP-1.6 | Partial #67/#68 |
 | UX-14 | Local-save acknowledgement | WP-1.3 | Merged #65 |
-| UX-15 | Quick task status and map card | WP-4.1 | Merged #68; stable links separate |
+| UX-15 | Quick task status and map card | WP-4.1 | Merged #68; stable task links #79 merged |
 | UX-16 | Settings, FAQ, localization | WP-1.9 | Merged #81 via #80; language parity open |
 | UX-17 | Light/dark and compatible map | WP-1.9, WP-1.7 | Merged UI preference #81 via #80; map palette open |
 | UX-18 | Recognition and progressive disclosure | WP-1.3, WP-1.6, WP-1.9 | Cross-cutting |

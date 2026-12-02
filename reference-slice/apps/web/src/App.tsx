@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger } from "react-aria-components";
-import { DEFAULT_STYLE, type Style, type ItemFields } from "@gc/domain";
+import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
-import { createItem, commitPersonalDrawing, patchItem, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
+import { createItem, commitPersonalDrawing, patchItem, movePersonalPoint, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
 import { toBriefText } from "./brief-export.ts";
 import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t } from "./i18n.ts";
-import { CoordinateDialog } from "./CoordinateDialog.tsx";
-import { coordinateText, replacePersonalGeometry } from "./coordinate-geometry.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
 import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
@@ -19,6 +17,12 @@ import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
 import { KindIcon } from "./KindIcon.tsx";
+import { LocationReadback } from "./LocationReadback.tsx";
+import { StorageStatus } from "./StorageStatus.tsx";
+import { CoordinateDialog } from "./CoordinateDialog.tsx";
+import { coordinateText, replacePersonalGeometry } from "./coordinate-geometry.ts";
+import { PointCoordinatesDialog } from "./PointCoordinatesDialog.tsx";
+import type { CoordinatePair } from "./point-coordinates.ts";
 import { journalDrawing, recoverDrawings, clearDrawing, type PendingDrawing } from "./drawing-journal.ts";
 import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
 
@@ -58,8 +62,9 @@ export function App() {
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const [coordinateOpen,setCoordinateOpen]=useState<"create"|LocalItem|null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [shapeCoordinates,setShapeCoordinates]=useState<"create"|LocalItem|null>(null);
+  const [coordinateTarget, setCoordinateTarget] = useState<{ kind: "new" } | { kind: "edit"; id: string; point: CoordinatePair } | null>(null);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
   const observedSave = useRef<DraftFieldHandle>(null);
@@ -183,20 +188,21 @@ export function App() {
     }
   }, []);
 
+  const queueCompletedDrawing = useCallback((kind: DrawKind, geometry: Geometry) => {
+    let pending: PendingDrawing = { id: crypto.randomUUID(), kind, geometry, style: lastStyle };
+    try { pending = journalDrawing(localStorage, pending); }
+    catch { setDrawingJournalFailed(true); }
+    setPendingDrawings(xs => [...xs, pending]);
+    setDrawing(null);
+    void saveDrawing(pending);
+  }, [lastStyle, saveDrawing]);
   useEffect(() => {
     const c = core.current; if (!c) return;
     c.on("select", (id) => { setPreview(!!id); setSelectedId(id); });
     c.on("outsideCoverage", setOutsideCoverage);
     c.on("drawingProgress", setPoints);
-    c.on("drawn", (kind, geometry) => {
-      let pending: PendingDrawing = { id: crypto.randomUUID(), kind, geometry, style: lastStyle };
-      try { pending = journalDrawing(localStorage, pending); }
-      catch { setDrawingJournalFailed(true); }
-      setPendingDrawings(xs => [...xs, pending]);
-      setDrawing(null);
-      void saveDrawing(pending);
-    });
-  }, [lastStyle, saveDrawing]);
+    c.on("drawn", queueCompletedDrawing);
+  }, [queueCompletedDrawing]);
 
   const start = (kind: DrawKind) => { setView("map"); setPreview(false); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
   // `id` is explicit so a field flushing on unmount writes to the item it was editing.
@@ -344,7 +350,7 @@ export function App() {
           </Button>
           <Popover placement="bottom start"><Dialog className="details" aria-label={t.statusDetails}>
             <p>{online ? t.savedLocal : t.offline}</p>
-            {(persist === "best-effort" || persist === "unsupported") && <p>{t.storageBestEffort}</p>}
+            <StorageStatus persistence={persist} hasItems={items.length > 0}/>
             <p>{t.basemap[basemap]}</p>
             <p>{t.coverage}</p>
             {updateWaiting && <p>{t.updateWaiting}</p>}
@@ -387,7 +393,8 @@ export function App() {
             <div className="row-buttons">
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("note")}><KindIcon kind="note"/>{t.addNote}</Button>
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button>
-              <Button isDisabled={taskBusy || !!selected || !!pendingDrawing} onPress={()=>setCoordinateOpen("create")}>{t.coordinateCreate}</Button>
+              <Button isDisabled={taskBusy || !!selected || !!drawing || !!pendingDrawing} onPress={() => setCoordinateTarget({ kind: "new" })}>{t.pointByCoordinates}</Button>
+              <Button isDisabled={taskBusy || !!selected || !!drawing || !!pendingDrawing} onPress={()=>setShapeCoordinates("create")}>{t.shapeCoordinateCreate}</Button>
             </div>
             {items.length === 0 ? <div className="empty-list">
               <p>{t.empty}</p>
@@ -488,6 +495,7 @@ export function App() {
               <div className="row-kind">{t.kindName(selected.kind)} · {t.sources[selected.sourceType]} · {t.verifications[selected.verification]}</div>
               {selected.kind === "task" && selected.relatedItemId && <p>{t.relatedObject}: {linkLabel(selected)}</p>}
               {selected.note && <p className="card-note">{selected.note.slice(0, 240)}{selected.note.length > 240 ? "…" : ""}</p>}
+              <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry}/>
               {selected.kind === "task" && <label>{t.workStatus}<select aria-label={t.workStatus} className="quick-status" value={selected.workStatus} disabled={statusBusy.includes(selected.id)}
                 onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"], selected.id)}>
                 {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
@@ -559,7 +567,12 @@ export function App() {
               </RadioGroup>)}
             <DraftField saveRef={noteSave} key={`note-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
               onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
-            {selected.geometry && (coordinateText(selected.geometry)!==null ? <Button onPress={()=>setCoordinateOpen(selected)}>{t.coordinateEdit}</Button> : <p>{t.coordinateUnsupported}</p>)}
+            <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry}/>
+            {selected.geometry?.type === "Point" && selected.geometry.coordinates.length === 2 && <Button isDisabled={deleting} onPress={() => {
+              if (selected.geometry?.type !== "Point") return;
+              setCoordinateTarget({ kind: "edit", id: selected.id, point: [selected.geometry.coordinates[0], selected.geometry.coordinates[1]] });
+            }}>{t.editPointCoordinates}</Button>}
+            {selected.geometry && selected.geometry.type!=="Point" && (coordinateText(selected.geometry)!==null ? <Button isDisabled={deleting} onPress={()=>setShapeCoordinates(selected)}>{t.shapeCoordinateEdit}</Button> : <p>{t.shapeCoordinateUnsupported}</p>)}
             <details className="item-provenance">
               <summary>{t.provenance}</summary>
               <p>{t.manualAssessment}</p>
@@ -610,17 +623,25 @@ export function App() {
         <a href="https://www.varsom.no/flom-og-jordskred/varsling/" target="_blank" rel="noopener noreferrer">{t.nveSource}</a>
         <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
       </dialog>}
-      {importOpen && <ImportDialog db={db} onClose={() => setImportOpen(false)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
-      {coordinateOpen && <CoordinateDialog geometry={coordinateOpen==="create"?undefined:coordinateOpen.geometry!} onClose={()=>setCoordinateOpen(null)} onCommit={async geometry=>{
-        if(coordinateOpen==="create"){
-          const kind=geometry.type==="Point"?"point":geometry.type==="LineString"?"line":"area";
-          const item=await createItem(db,PERSONAL_WS,ACTOR,kind,geometry,lastStyle);
-          setItems(xs=>[...xs.filter(x=>x.id!==item.id),item]);setPreview(false);setSelectedId(item.id);
+      {shapeCoordinates && <CoordinateDialog geometry={shapeCoordinates==="create"?undefined:shapeCoordinates.geometry!} onClose={()=>setShapeCoordinates(null)} onCommit={async geometry=>{
+        if(shapeCoordinates==="create"){
+          if(geometry.type!=="LineString"&&geometry.type!=="Polygon")throw new Error("unsupported shape");
+          queueCompletedDrawing(geometry.type==="LineString"?"line":"area",geometry);
         }else{
-          const next=await replacePersonalGeometry(db,coordinateOpen.id,coordinateOpen.geometry!,geometry);
+          const next=await replacePersonalGeometry(db,shapeCoordinates.id,shapeCoordinates.geometry!,geometry);
           setItems(xs=>xs.map(x=>x.id===next.id?next:x));
         }
       }}/>}
+      {coordinateTarget && <PointCoordinatesDialog initial={coordinateTarget.kind === "edit" ? coordinateTarget.point : undefined}
+        onClose={() => setCoordinateTarget(null)} onCommit={async point => {
+          if (coordinateTarget.kind === "new") {
+            queueCompletedDrawing("point", { type: "Point", coordinates: point });
+          } else {
+            const next = await movePersonalPoint(db, coordinateTarget.id, coordinateTarget.point, point);
+            setItems(xs => xs.map(row => row.id === next.id ? next : row));
+          }
+        }}/>}
+      {importOpen && <ImportDialog db={db} onClose={() => setImportOpen(false)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div>
   );
