@@ -1,7 +1,7 @@
 import {test,expect} from "@playwright/test";
 test("import preview does not write; cancel, retry after atomic failure, reload",async({page})=>{
  await page.goto("/");await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
- const open=async()=>{await page.getByRole("button",{name:"Mer",exact:true}).click();await page.getByRole("menuitem",{name:"Importer objekter (GeoJSON)"}).click();};
+ const open=async()=>{await page.getByRole("button",{name:"Mer",exact:true}).click();await page.getByRole("menuitem",{name:"Importer objekter",exact:true}).click();await page.getByRole("dialog",{name:"Importer objekter",exact:true}).getByRole("button",{name:"GeoJSON",exact:true}).click();};
  const dialog=page.getByRole("dialog",{name:"Importer objekter (GeoJSON)"});
  const file={name:"test.geojson",mimeType:"application/geo+json",buffer:Buffer.from(JSON.stringify({type:"FeatureCollection",features:[{type:"Feature",geometry:{type:"Point",coordinates:[11.05,59.95]},properties:{name:"Importert møteplass"}},{type:"Feature",geometry:{type:"Point",coordinates:[999,0]},properties:{}}]}))};
  const rows=()=>page.evaluate(async()=> (await (window as any).__gcWorkspace.db.items.toArray()));
