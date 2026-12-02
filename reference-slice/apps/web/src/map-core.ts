@@ -13,7 +13,9 @@ import { localBasemapLayers, basemapPaintChanges } from "./basemap-palette.ts";
 import { TerraDraw, TerraDrawPolygonMode, TerraDrawLineStringMode, TerraDrawPointMode, TerraDrawModeUndoRedo, ValidateNotSelfIntersecting } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { Geometry, Item, Style } from "@gc/domain";
+import type { ShelterReferenceSnapshot } from "./shelter-reference.ts";
 import { GeometryPointerHandles } from "./geometry-pointer-handles.ts";
+import { KARTVERKET_LAYER, KARTVERKET_SOURCE, kartverketTiles, outsideLocalCoverage, type MapMode } from "./map-sources.ts";
 
 export type DrawKind = "area" | "line" | "point" | "task" | "note" | "resource";
 const MODE: Record<DrawKind, string> = { area: "polygon", line: "linestring", point: "point", task: "point", note: "point", resource: "point" };
@@ -39,6 +41,7 @@ export interface MapCoreEvents {
   drawingProgress: (committedPoints: number) => void;
   drawingValidity: (valid: boolean) => void;
   outsideCoverage: (outside: boolean) => void;
+  onlineMapError: () => void;
 }
 
 export class MapCore {
@@ -52,6 +55,8 @@ export class MapCore {
   private drawStyle: Style | null = null;
   readonly ready: Promise<void>;
   private basemapTheme: "light" | "dark" = "light";
+  private basemapMode: MapMode = "local";
+  private localLayers: {id: string; visibility: "visible" | "none"}[] = [];
 
   constructor(container: HTMLElement, opts: { pmtilesUrl: string; center: [number, number]; zoom: number }) {
     this.map = new MlMap({ container, style: basemapStyle(opts.pmtilesUrl), center: opts.center, zoom: opts.zoom, maxZoom: 18, attributionControl: false });
@@ -59,10 +64,14 @@ export class MapCore {
     // Recorded reference-fixture extraction bounds, not a surveyed coverage polygon.
     this.map.on("moveend", () => {
       const c = this.map.getCenter();
-      this.handlers.outsideCoverage?.(c.lng < 10.98 || c.lng > 11.12 || c.lat < 59.93 || c.lat > 59.99);
+      this.handlers.outsideCoverage?.(outsideLocalCoverage(c.lng,c.lat));
+    });
+    this.map.on("error", event => {
+      const e = event as typeof event & {sourceId?: string; error: Error & {url?: string}};
+      if (this.basemapMode !== "local" && (e.sourceId === KARTVERKET_SOURCE || e.error?.url?.startsWith("https://cache.kartverket.no/"))) this.handlers.onlineMapError?.();
     });
     this.ready = new Promise((resolve, reject) => this.map.once("load", () => {
-      try { this.setupLayers(); this.setupDraw(); resolve(); }
+      try { this.localLayers = this.map.getStyle().layers.map(l => ({id:l.id,visibility:this.map.getLayoutProperty(l.id,"visibility")==="none"?"none":"visible"})); this.setupLayers(); this.setupDraw(); resolve(); }
       catch (error) { reject(error); }
     }));
   }
@@ -98,8 +107,35 @@ export class MapCore {
     }
   }
 
+  // Switch the background in place. Do not replace the style, the Terra Draw
+  // instance, item source, selected feature state, camera or local cache.
+  setBasemap(mode: MapMode, retry = false) {
+    if (mode === this.basemapMode && !(retry && mode !== "local")) return;
+    const m = this.map;
+    try {
+      if (m.getLayer(KARTVERKET_LAYER)) m.removeLayer(KARTVERKET_LAYER);
+      if (m.getSource(KARTVERKET_SOURCE)) m.removeSource(KARTVERKET_SOURCE);
+      if (mode !== "local") {
+        m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: [kartverketTiles(mode)], tileSize: 256, maxzoom: 18, attribution: "© Kartverket" });
+        m.addLayer({ id: KARTVERKET_LAYER, type: "raster", source: KARTVERKET_SOURCE, paint: { "raster-fade-duration": 0 } }, m.getLayer("gc-shelter-reference") ? "gc-shelter-reference" : "gc-fill");
+      }
+      for (const layer of this.localLayers) m.setLayoutProperty(layer.id, "visibility", mode === "local" ? layer.visibility : "none");
+      this.basemapMode = mode;
+    } catch (error) {
+      if (m.getLayer(KARTVERKET_LAYER)) m.removeLayer(KARTVERKET_LAYER);
+      if (m.getSource(KARTVERKET_SOURCE)) m.removeSource(KARTVERKET_SOURCE);
+      for (const layer of this.localLayers) m.setLayoutProperty(layer.id, "visibility", layer.visibility);
+      this.basemapMode = "local";
+      throw error;
+    }
+  }
+
   private setupLayers() {
     const m = this.map;
+    // Independently controlled reference source, below authored objects. Never selectable as an item.
+    m.addSource("gc-shelter-reference", {type:"geojson", data:{type:"FeatureCollection",features:[]}});
+    m.addLayer({id:"gc-shelter-reference",type:"circle",source:"gc-shelter-reference",layout:{visibility:"none"},paint:{"circle-color":"#65439b","circle-radius":8,"circle-stroke-color":"#ffffff","circle-stroke-width":2}});
+    m.addLayer({id:"gc-shelter-reference-label",type:"symbol",source:"gc-shelter-reference",layout:{visibility:"none","text-field":"S","text-font":["sans-serif"],"text-size":11,"text-allow-overlap":true},paint:{"text-color":"#ffffff"}});
     m.addSource("gc-items", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id" });
     const isPoly = ["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]] as any;
     m.addLayer({ id: "gc-fill", type: "fill", source: "gc-items", filter: isPoly, paint: { "fill-color": ["get", "fill"], "fill-opacity": ["get", "fillOpacity"] } });
@@ -251,6 +287,16 @@ export class MapCore {
     const west = Math.min(...coords.map(c => c[0])), east = Math.max(...coords.map(c => c[0]));
     const south = Math.min(...coords.map(c => c[1])), north = Math.max(...coords.map(c => c[1]));
     this.map.fitBounds([[west, south], [east, north]], { duration: 0, padding, maxZoom: g.type === "Point" ? Math.max(14, this.map.getZoom()) : 16 });
+  }
+
+  setShelterReference(snapshot: ShelterReferenceSnapshot | null) {
+    const src = this.map.getSource("gc-shelter-reference") as GeoJSONSource | undefined;
+    if (!src) return;
+    src.setData({type:"FeatureCollection",features:(snapshot?.rows ?? []).map(row => ({
+      type:"Feature",id:row.id,geometry:{type:"Point",coordinates:[row.lon,row.lat]},properties:{places:row.places}
+    }))});
+    for (const id of ["gc-shelter-reference", "gc-shelter-reference-label"])
+      this.map.setLayoutProperty(id,"visibility",snapshot ? "visible" : "none");
   }
 
   setItems(items: Item[]) {

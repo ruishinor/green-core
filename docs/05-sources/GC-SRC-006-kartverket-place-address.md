@@ -36,3 +36,11 @@ uses fixed public city names/address, two results, no retained bodies.
 Check CORS and actual schemas at the intended browser origin. Browser
 tests use synthetic fixtures only. Do not declare live service
 qualification until actual results and browser smoke are observed.
+
+
+[Run 46871393137](https://github.com/ruishinor/green-core/actions/runs/46871393137), sample job 143426199935: bounded fixed-public query logs report one result each, JSON, EPSG:4326 and CORS for address and place. Bodies not retained; no real user query. This qualifies the sampled HTTP contract only; actual browser, ambiguity, broader coverage and failure acceptance remain separate.
+
+
+### Stored point address readback (WP-1.12)
+
+[Current Kartverket developer guide](https://proxy.kartverket.no/api-og-data/eiendomsdata/brukarrettleiing-adresse-api), updated 2 November 2026, documents geographic `/punktsok` with `lat`, `lon`, `radius`, `treffPerSide` and `side`; the [official API](https://api.kartverket.no/adresser/v1/) identifies the same point-search operation. This is a separate disclosure/consent boundary from text search because it transmits a stored personal point. Candidate acceptance: explicit user action after explaining that the selected coordinates and IP leave the device, bounded radius and result limit, request only necessary address fields, no automatic lookup on selection/pan/open/reload, timeout/cancel and result bound, distinguish nearby registered address from the actual stored position (no implied entrance or access), no address history or automatic geometry/provenance mutation. If offline or denied, preserve local coordinate readback. Qualify live response schema, endpoint and CORS using fixed synthetic/public test inputs before enabling; reuse the existing explicit search candidate's proven mechanics where compatible. No live request or address result stored in this review.

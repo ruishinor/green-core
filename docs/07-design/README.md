@@ -353,3 +353,22 @@ A gesture's compatibility click is suppressed until a new pointer begins, includ
 The drag regression uses ordinary mouse input across hosted profiles and Chromium's emulated touch input protocol for the mobile Chromium profile. It checks the 44px target, hit testing, intermediate handle movement, unchanged committed rows/outbox and camera during drag, cancellation, single-step undo, explicit save and exact offline reload. A desktop mouse scenario checks crossing-edge rejection and blank-map panning. Error feedback appears at the start of the scrollable body and the action footer remains separate. WebKit mouse emulation is not native iOS touch qualification. The isolated screen-space helper passed strict local TypeScript and ten Node assertions (Git blob 5b42e086f278547bf76df39ea1e0d1902aaf8c33); no integrated execution is inferred.
 
 Move existing geometry actions directly after the note and title (preserving note-first order) rather than burying them below appearance and task settings. Disable the existing settings trigger during an edit without adding another topbar wrapper. The drag regression includes release over the edit panel. Local syntax-only transpilation of exact gesture blob `a5a8bd12871c0baf8d25b872866e9e71b8fd34eb` and the helper produced no diagnostics. An isolated local Chromium harness with a stub map adapter was blocked at loopback navigation (`ERR_BLOCKED_BY_ADMINISTRATOR`), before any input checks. It is not a passing browser result; do not circumvent the environment restriction.
+
+
+### Explicit online map and place search
+
+P1.2/P1.3: keep local default and current camera, map instance, appearance, authored features and editing. Source selection in the personal map is explicit and session-only; provider sees IP and viewed tile extent; no app-managed cache or bulk download. Offline reverts to local and shows outside-coverage disclosure. Colour and grey topography are not distinct street datasets. Search submits only the entered phrase; selecting a result focuses its representation point before enabling the online map so initial requests do not target the previous private extent. No automatic import; no exercise-mode network lookup. Retain source-specific credit, bounded results, cancellation and distinct failure. See [GC-SRC-005](../05-sources/GC-SRC-005-kartverket-online-basemap.md) and [GC-SRC-006](../05-sources/GC-SRC-006-kartverket-place-address.md). Live browser and physical-device acceptance pending.
+
+- Offline-region focus reconciled from #136: explicitly recheck the pinned Lillestrøm archive before switching/focusing; stale ready state cannot override missing bytes. No additional regional package claim. Original cache-loss and record-integrity scenario transferred.
+
+
+
+### Explicit cached map for printable personal brief
+
+An optional separate HTML download renders only the pinned local fixture with the exact committed personal records. Preserve the existing geometry sketch, all named waypoints, provenance, private/exercise transfer restrictions and plain HTML option. No live canvas screenshot, tile fetch or cache repair; missing/corrupt cache, unsupported bounds or render error yields a visible omission message and unchanged text/sketch. Attribution, source date and extent accompany the static raster; physical print and live device acceptance remain open. See [GC-SRC-001](../05-sources/GC-SRC-001-protomaps-basemap.md). Current-base regression is required before merge.
+
+
+
+### Location readback and separate reference visibility
+
+WP-1.12: WGS84 stored point and copied UTM metres are distinct from live position or survey accuracy. Use the already locked proj4 version. Nearby-address search is an explicit personal-workspace action: disclose transfer of stored coordinates and IP to Kartverket before submitting; limit radius/results/response, no history or auto-persistence; cancellation and failure do not change records. Exercise mode retains offline coordinate readback only. Live API/browser acceptance remains outstanding. WP-1.13: independently controlled default-off reference layer; no qualified shelter snapshot is registered, so control is disabled and official information remains linked. Synthetic test injection only in E2E build, no dataset publication or operational availability inference. Authored visibility, preparation overlays and editing remain independent.

@@ -172,3 +172,21 @@ a { color: var(--link); }
 .source-record input, .source-record select, .source-record textarea { min-width: 0; width: 100%; box-sizing: border-box; background: var(--bg); color: var(--fg); font: inherit; }
 .source-record input, .source-record select, .source-record button { min-height: 44px; }
 .source-record textarea { resize: vertical; }
+
+/* Explicit basemap/source choice; keep the controls out of active editing. */
+.map-switch { position: absolute; top: 8px; left: 8px; z-index: 2; max-width: min(240px, calc(100% - 64px)); }
+.map-switch-button { display: flex; align-items: center; gap: 6px; padding: 0 8px; }
+.map-choices { display: grid; gap: 6px; }
+.map-choices button[aria-pressed="true"] { border: 2px solid var(--accent); }
+.map-coverage-warning { margin: 4px 0; padding: 6px; background: var(--bg); border: 1px solid #6e7781; border-radius: 8px; font-size: 13px; }
+.map-switch-actions { display:flex; gap:4px; align-items:center; }
+.map-search-button { padding:0; display:grid; place-items:center; }
+.location-popover { max-width:min(340px,calc(100vw - 20px)); max-height:min(540px,calc(100dvh - 100px)); overflow:auto; }
+.location-search-form, .location-search-form label { display:grid; gap:6px; min-width:0; }
+.location-search-form input, .location-search-form select { width:100%; min-height:44px; font:inherit; color:var(--fg); background:var(--bg); border:1px solid #6e7781; border-radius:8px; padding:6px; }
+.location-results { list-style:none; padding:0; margin:8px 0; display:grid; gap:4px; }
+.location-results .row { padding:6px 8px; }
+.map-search-button { min-width:44px; min-height:44px; }
+.map-switch-button { min-height:44px; }
+
+.map-switch ~ .preview-legend { top:auto; bottom:60px; }
