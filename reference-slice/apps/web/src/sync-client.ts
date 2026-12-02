@@ -91,7 +91,7 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
             await db.recovery.add({ opId: r.opId, workspaceId, op: entry.op,
               result: r, recordedAt: new Date().toISOString() });
             r.status === "conflict" ? counts.conflicts++ : counts.rejected++;
-            if (local) await db.items.update(local.id, { syncState: "conflict" });
+            if (local) await db.items.update(local.id, { syncState: "conflict", recoveryNeedsPull: true });
           }
           await db.outbox.delete(r.opId);
         }
@@ -153,7 +153,9 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
           const local = await db.items.get(item.id);
           if (local && local.workspaceId !== workspaceId) throw new Error("local item identity collision");
           if (!local || item.version >= local.version) {
-            await db.items.put({ ...item, ...(workspaceId === PERSONAL_WORKSPACE_ID ? {} : { observedVersion: item.version }), syncState: local?.syncState === "conflict" ? "conflict" : "synced" });
+            await db.items.put({ ...item, ...(workspaceId === PERSONAL_WORKSPACE_ID ? {} : { observedVersion: item.version }),
+              ...(local?.syncState === "conflict" || local?.recoveryNeedsPull !== undefined ? { recoveryNeedsPull: false } : {}),
+              syncState: local?.syncState === "conflict" ? "conflict" : "synced" });
             pulled++;
           }
           appliedCursor = seq;
