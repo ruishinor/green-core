@@ -26,3 +26,40 @@ Later read-only provider reconciliation on 2 December 2026 found alias
 alias observation, not the release policy. No deployment, promotion or
 runtime smoke performed by this continuation. The provider quota hold
 remains active; current main is newer than that deployment.
+
+
+## Authorized production deployment — 2 December 2026
+
+The owner explicitly authorized one production attempt. The existing
+`green-core-web` Vercel project accepted exactly one Git deployment request
+for canonical main `ae4045499211008f27f8210773478e8ff92c6bc0`. The provider
+returned deployment `dpl_HbrXPT9rZddAqWj7n9R72exyZrpX`, target production,
+READY. Separate alias lookup confirms
+[green-core-web.vercel.app](https://green-core-web.vercel.app) points to that
+deployment. The prior READY deployment `dpl_56wbCC8wjBCHAegYm3Mbz6Hqve7y`
+(source `d1b814e3b964192b81d42a8b71b93f34e5fc1d11`) remains the recorded
+rollback target; rollback was not executed.
+
+[Integrated CI 46848363143](https://github.com/ruishinor/green-core/actions/runs/46848363143)
+passed all five jobs, 77 integration and 48 emulated browser tests, both
+audit steps (full tree zero findings). Its tested virtual merge
+`e9f9d7ef7df1c117dfe0cbb301d66652ed7624ae` and the deployed commit
+share exact tree `1f9dc19944d45e318f15b6cfc734b7f725407375`. Post-merge
+[46850528847](https://github.com/ruishinor/green-core/actions/runs/46850528847)
+was in progress at release request; the required PR gate had passed.
+Provider build logs confirm the web workspace build and verified map
+fixture of 4,623,647 bytes with SHA-256
+`c4f4d55433b1724321277a9d2c42c7910b112d6eea3674ead1e0d12a85274ac9`.
+Vite chunk-size and deprecated build-option warnings were reported, not
+build errors.
+
+Provider READY, alias, source and build-log verification are not an
+independent live HTTP or browser smoke. Direct web retrieval was unavailable
+and the local network could not resolve the alias; live headers, served
+asset digest, interaction and offline restart remain unverified. The
+intermittent WebKit cache continuity issue remains under investigation;
+the positive browser suite does not exclude an online map repair. No
+server deployment, operational sharing, live external source, real member
+data or new access authorization. The release is a bounded web reference
+slice, not operational acceptance. No further provider write authorized
+by the one-attempt instruction.
