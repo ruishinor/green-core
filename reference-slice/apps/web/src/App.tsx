@@ -106,9 +106,12 @@ export function App() {
   useEffect(() => { if (mapState === "ready") core.current?.setItems(items); }, [items, mapState]);
   useEffect(() => { if (mapState === "ready") core.current?.setSelected(selectedId); }, [selectedId, items, mapState]);
   useEffect(() => {
-    // Preserve the existing combined-readiness test hook, not a product runtime API.
-    if (import.meta.env.VITE_E2E === "1" && workspaceState === "ready" && mapState === "ready")
-      (window as any).__gc = { core: core.current, db, ready: true };
+    // Test-only workspace readiness is independent of map initialization.
+    // Preserve the existing combined-readiness hook for map exercises.
+    if (import.meta.env.VITE_E2E === "1" && workspaceState === "ready") {
+      (window as any).__gcWorkspace = { db };
+      if (mapState === "ready") (window as any).__gc = { core: core.current, db, ready: true };
+    }
   }, [workspaceState, mapState]);
 
   // Terra Draw has already cleared the completed shape. Keep its payload until
