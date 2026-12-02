@@ -1,6 +1,12 @@
 // Norwegian bokmål is the default UI language. Keep every user-facing string here.
 export const nb = {
   appName: "Green Core",
+  orderedWaypoints: "Rutepunkter i rekkefølge",
+  routeDisclosure: "Lengdegrad, breddegrad. Endring av rekkefølge lagres med én gang. Linjen er din plan, ikke en bekreftet fremkommelig rute.",
+  routeTooLong: "Linjer med over 100 punkter kan eksporteres, men ikke omorganiseres her.",
+  waypointEarlier: "Flytt opp", waypointLater: "Flytt ned",
+  moveWaypointEarlier: (n:number)=>`Flytt rutepunkt ${n} opp`, moveWaypointLater: (n:number)=>`Flytt rutepunkt ${n} ned`,
+  routeSaved: "Rekkefølgen er lagret lokalt.", routeFailed: "Kunne ikke lagre rekkefølgen. Lukk og åpne objektet på nytt før du prøver igjen.",
   workspacePersonal: "Mitt område",
   add: "Legg til",
   area: "Område", line: "Linje", point: "Punkt",

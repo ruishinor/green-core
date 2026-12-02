@@ -45,6 +45,7 @@ export function toBriefText(items: Item[], exportedAt: string): string {
     "Gyldig til: " + (item.validUntil ?? "Ikke registrert"),
     "Sist endret: " + item.updatedAt,
     positionSummary(item.geometry),
+    ...(item.kind === "line" && item.geometry?.type === "LineString" ? [t.orderedWaypoints + " (WGS84):", t.routeDisclosure, ...item.geometry.coordinates.map((p,i)=>`  ${i+1}. ${p.slice(0,2).join(", ")}`)] : []),
     "Notat:",
     indented(item.note || "Ingen notattekst"),
   ].join("\n"); });

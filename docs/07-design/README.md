@@ -120,3 +120,7 @@ A task can reference one existing geographic non-task record in the same local p
 ## Personal task planning (P3 candidate)
 
 Optional priority, deadline and up to twenty prerequisite tasks extend the existing personal item model. Deadline is independent of validity and uses the explicit UTC save/journal path. Prerequisites are stable IDs checked in the same transaction, with an acyclic graph including tombstones. Missing/deleted/cancelled/not-done targets remain unresolved; no automatic work status or safety decision. Plan and Brief expose priority, deadline and unmet prerequisites. Shared API rejects explicit planning fields until a separately qualified collaboration contract. GeoJSON interchange strips identity references and reports them unresolved. No scheduling engine or automated assignments.
+
+## Personal ordered waypoints (WP-4.8 candidate)
+
+A line's existing GeoJSON coordinates are the sole ordered waypoint source. Personal line editors expose numbered coordinates and explicit earlier/later controls for lines of at most 100 vertices. Each action commits atomically through the existing item/outbox transaction, rejecting changed geometry, deleted items and foreign workspaces. No new field, migration, routing engine, duplicate point records or navigation guarantee. Brief text includes the ordered coordinates; GeoJSON and personal backups retain geometry as before. Larger lines remain exportable. Coordinate insertion, named stops, accessibility/device acceptance and shared routes remain outstanding.
