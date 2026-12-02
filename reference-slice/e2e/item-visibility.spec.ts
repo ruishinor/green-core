@@ -17,11 +17,12 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   const rendered=()=>page.evaluate(()=> (window as any).__gc.core.map.queryRenderedFeatures({layers:["gc-task-markers"]}).length);
   await expect.poll(rendered).toBeGreaterThan(0);
   await page.getByRole("button",{name:"Mer",exact:true}).click();
+  await expect(page.getByRole("menuitem",{name:"Kartlag og synlighet"})).toHaveCount(0);
   await expect(page.getByRole("menuitem",{name:"Vis objekttyper på kartet"})).toHaveCount(0);
   await page.keyboard.press("Escape");
-  const trigger = page.getByRole("button",{name:"Vis objekttyper på kartet",exact:true});
+  const trigger = page.getByRole("button",{name:"Kartlag og synlighet",exact:true});
   await trigger.click();
-  const dialog=page.getByRole("dialog",{name:"Vis objekttyper på kartet"});
+  const dialog=page.getByRole("dialog",{name:"Kartlag og synlighet"});
   await dialog.getByRole("checkbox",{name:"Oppgave",exact:true}).uncheck();
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
   await expect(trigger).toBeFocused();
@@ -48,8 +49,8 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
 test("reference visibility is independent, unavailable without a snapshot and does not write workspace records", async ({page}) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  const open=async()=>{await page.getByRole("button",{name:"Vis objekttyper på kartet",exact:true}).click();};
-  const dialog=page.getByRole("dialog",{name:"Vis objekttyper på kartet"});
+  const open=async()=>{await page.getByRole("button",{name:"Kartlag og synlighet",exact:true}).click();};
+  const dialog=page.getByRole("dialog",{name:"Kartlag og synlighet"});
   const shelter=dialog.getByRole("checkbox",{name:"Offentlige tilfluktsrom"});
   const rows=()=>page.evaluate(async()=>{const db=(window as any).__gcWorkspace.db;return {items:await db.items.toArray(),outbox:await db.outbox.toArray()};});
   const visible=()=>page.evaluate(()=>(window as any).__gc.core.map.getLayoutProperty("gc-shelter-reference","visibility"));
