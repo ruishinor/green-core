@@ -29,6 +29,12 @@ provider state](README.md#authorized-production-deployment--2-december-2026).
 It does not authorize automatic builds, additional retries or a change to
 the routine release policy.
 
+A subsequent explicit owner approval on 2 December authorized one further
+production attempt for main `98175969`. It succeeded; see the [second release
+record](README.md#second-explicitly-authorized-production-release--2-december-2026).
+This exception is also consumed. The standing hold remains applicable to
+unapproved attempts; no quota bypass, billing changes or automatic builds.
+
 ## Repository control
 
 The web application's Vercel configuration disables automatic Git deployments
