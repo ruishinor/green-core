@@ -130,3 +130,7 @@ Integrated import drops identity-bearing relationships and reports unresolved co
 ## Local appearance and FAQ (P2 candidate)
 
 A one-tap appearance switch and gear open a compact settings/FAQ interface. Default follows system, explicit light/dark persisted in a separate localStorage preference; a write failure is disclosed. Preferences neither alter IndexedDB nor join archive metadata. Semantic UI tokens and native form color scheme change without remounting the map/editor, filtering the canvas or recoloring authored objects. Basemap remains unchanged and is explicitly disclosed; dark cartography, complete bilingual localization, visual contrast and physical-device qualification remain outstanding. No new dependencies or provider calls.
+
+### Stored-point location readback (WP-1.12)
+
+The selected point card and editor disclose the stored WGS84 latitude and longitude, in that explicit order, without adding precision or requesting the device position. Copy is deliberate, local and reports failure with a selectable read-only fallback. No geometry, outbox or workspace change; no external lookup. Lines, areas and items without a point do not acquire an invented location. Qualified UTM 32/33 transformations, address readback, non-point readback semantics, bilingual integration and native mobile clipboard acceptance remain outstanding. This is the first bounded slice, not complete WP-1.12 acceptance.
