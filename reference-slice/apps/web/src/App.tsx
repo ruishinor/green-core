@@ -9,6 +9,8 @@ import { toBriefText } from "./brief-export.ts";
 import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t } from "./i18n.ts";
+import { CoordinateDialog } from "./CoordinateDialog.tsx";
+import { coordinateText, replacePersonalGeometry } from "./coordinate-geometry.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
 import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
@@ -56,6 +58,7 @@ export function App() {
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [coordinateOpen,setCoordinateOpen]=useState<"create"|LocalItem|null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
@@ -384,6 +387,7 @@ export function App() {
             <div className="row-buttons">
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("note")}><KindIcon kind="note"/>{t.addNote}</Button>
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button>
+              <Button isDisabled={taskBusy || !!selected || !!pendingDrawing} onPress={()=>setCoordinateOpen("create")}>{t.coordinateCreate}</Button>
             </div>
             {items.length === 0 ? <div className="empty-list">
               <p>{t.empty}</p>
@@ -555,6 +559,7 @@ export function App() {
               </RadioGroup>)}
             <DraftField saveRef={noteSave} key={`note-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
               onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
+            {selected.geometry && (coordinateText(selected.geometry)!==null ? <Button onPress={()=>setCoordinateOpen(selected)}>{t.coordinateEdit}</Button> : <p>{t.coordinateUnsupported}</p>)}
             <details className="item-provenance">
               <summary>{t.provenance}</summary>
               <p>{t.manualAssessment}</p>
@@ -606,6 +611,16 @@ export function App() {
         <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
       </dialog>}
       {importOpen && <ImportDialog db={db} onClose={() => setImportOpen(false)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
+      {coordinateOpen && <CoordinateDialog geometry={coordinateOpen==="create"?undefined:coordinateOpen.geometry!} onClose={()=>setCoordinateOpen(null)} onCommit={async geometry=>{
+        if(coordinateOpen==="create"){
+          const kind=geometry.type==="Point"?"point":geometry.type==="LineString"?"line":"area";
+          const item=await createItem(db,PERSONAL_WS,ACTOR,kind,geometry,lastStyle);
+          setItems(xs=>[...xs.filter(x=>x.id!==item.id),item]);setPreview(false);setSelectedId(item.id);
+        }else{
+          const next=await replacePersonalGeometry(db,coordinateOpen.id,coordinateOpen.geometry!,geometry);
+          setItems(xs=>xs.map(x=>x.id===next.id?next:x));
+        }
+      }}/>}
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div>
   );
