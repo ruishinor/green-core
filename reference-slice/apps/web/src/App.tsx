@@ -38,6 +38,7 @@ export function App() {
   const sourcesDialog = useRef<HTMLDialogElement>(null);
   const [drawing, setDrawing] = useState<DrawKind | null>(null);
   const [points, setPoints] = useState(0);
+  const [invalidDrawing, setInvalidDrawing] = useState(false);
   const [pendingDrawings, setPendingDrawings] = useState<PendingDrawing[]>([]);
   const pendingDrawing = pendingDrawings[0];
   const [drawingJournalFailed, setDrawingJournalFailed] = useState(false);
@@ -180,6 +181,7 @@ export function App() {
     c.on("select", (id) => { setPreview(!!id); setSelectedId(id); });
     c.on("outsideCoverage", setOutsideCoverage);
     c.on("drawingProgress", setPoints);
+    c.on("drawingValidity", valid => setInvalidDrawing(!valid));
     c.on("drawn", (kind, geometry) => {
       let pending: PendingDrawing = { id: crypto.randomUUID(), kind, geometry, style: lastStyle };
       try { pending = journalDrawing(localStorage, pending); }
@@ -438,6 +440,7 @@ export function App() {
         {drawing && (
           <div className="drawbar" role="region" aria-label="Tegning">
             <p>{drawing === "area" ? t.drawHintArea : drawing === "line" ? t.drawHintLine : drawing === "task" ? t.drawHintTask : t.drawHintPoint} <b>{t.points(points)}</b></p>
+            {invalidDrawing && <p role="alert">{t.invalidArea}</p>}
             <div className="row-buttons">
               {drawing !== "point" && drawing !== "task" && <Button onPress={() => core.current?.undoPoint()} isDisabled={points === 0}>{t.undoPoint}</Button>}
               {drawing !== "point" && drawing !== "task" && <Button className="primary" onPress={() => core.current?.finishDrawing()} isDisabled={points < (drawing === "area" ? 3 : 2)}>{t.finish}</Button>}

@@ -24,6 +24,7 @@ export const nb = {
   metSource: "Værvarsler – Meteorologisk institutt", nveSource: "Flom og jordskred – Varsom",
   points: (n: number) => `${n} punkt${n === 1 ? "" : "er"}`,
   undoPoint: "Angre punkt", finish: "Ferdig", cancel: "Avbryt",
+  invalidArea: "Området kan ikke krysse seg selv. Velg et annet hjørne eller angre siste punkt.",
   savedLocal: "Bare på denne enheten",
   offline: "Frakoblet – bare på denne enheten",
   storageBestEffort: "Nettleseren kan slette lokale data ved plassmangel",
