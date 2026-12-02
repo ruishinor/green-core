@@ -298,7 +298,7 @@ export function App() {
 
   // Terra Draw has already cleared the completed shape. Keep its payload until
   // the atomic item/outbox transaction acknowledges it, including after a failure.
-  const saveDrawing = useCallback(async (pending: PendingDrawing) => {
+  const saveDrawing = useCallback(async (pending: PendingDrawing, openEditor = true) => {
     if (drawingSaveInFlight.current) return;
     drawingSaveInFlight.current = true;
     setSavingDrawing(true);
@@ -308,7 +308,7 @@ export function App() {
       // retrying the create and producing a duplicate.
       setItems(xs => item.deleted ? xs.filter(x => x.id !== item.id) : [...xs.filter(x => x.id !== item.id), item]);
       setPreview(false);
-      setSelectedId(item.deleted ? null : item.id);
+      setSelectedId(item.deleted || !openEditor ? null : item.id);
       if (!item.deleted) setHiddenKinds(xs => xs.filter(kind => kind !== item.kind));
       try { if (pending.journal) clearDrawing(localStorage, pending); } catch { setDrawingJournalFailed(true); }
       setPendingDrawings(xs => xs.filter(x => x.id !== pending.id));
@@ -320,13 +320,13 @@ export function App() {
     }
   }, []);
 
-  const queueCompletedDrawing = useCallback((kind: DrawKind, geometry: Geometry) => {
+  const queueCompletedDrawing = useCallback((kind: DrawKind, geometry: Geometry, openEditor = true) => {
     let pending: PendingDrawing = { id: crypto.randomUUID(), kind, geometry, style: lastStyle };
     try { pending = journalDrawing(localStorage, pending, JOURNAL_WS); }
     catch { setDrawingJournalFailed(true); }
     setPendingDrawings(xs => [...xs, pending]);
     setDrawing(null);
-    void saveDrawing(pending);
+    void saveDrawing(pending, openEditor);
   }, [lastStyle, saveDrawing]);
   useEffect(() => {
     const c = core.current; if (!c) return;
@@ -336,7 +336,7 @@ export function App() {
     c.on("onlineMapError", () => setOnlineMapFailed(true));
     c.on("drawingProgress", setPoints);
     c.on("drawingValidity", valid => setInvalidDrawing(!valid));
-    c.on("drawn", queueCompletedDrawing);
+    c.on("drawn", (kind, geometry) => queueCompletedDrawing(kind, geometry, false));
   }, [queueCompletedDrawing]);
 
   const chooseMap = (mode: MapMode) => {
@@ -893,7 +893,7 @@ export function App() {
                 {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
               </select></label>}
               
-              {selected.validUntil&&validityEnded(selected)&&<div className="row-kind">{t.validUntil}: {localTime(selected.validUntil)} · {t.overviewPastDate}</div>}
+              {selected.validUntil&&Date.parse(selected.validUntil)<=Date.now()&&<div className="row-kind">{t.validUntil}: {localTime(selected.validUntil)} · {t.overviewPastDate}</div>}
             </div>
           </section>)}
         {selected && !drawing && !graphicalEdit && !preview && (
@@ -913,6 +913,7 @@ export function App() {
             <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE}/>
             {selected.geometry && graphicalGeometrySupported(selected.geometry) && mapState === "ready" && <Button ref={editMapButton} isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={() => {
               setHiddenKinds(xs => xs.filter(kind => kind !== selected.kind));
+              setHiddenIds(xs => xs.filter(id => id !== selected.id));
               setOverlapIds([]); setGraphicalEdit({ item: selected, previousView: view }); setPreview(false); setView("map");
             }}>{t.editOnMap}</Button>}
             {selected.geometry?.type === "Point" && selected.geometry.coordinates.length === 2 && <Button isDisabled={deleting} onPress={() => {
@@ -1008,7 +1009,7 @@ export function App() {
               onCancel={e => { if (saveLock.current) e.preventDefault(); }}>
               <h2 id="save-dialog-title">{saveState === "saved" ? t.saveConfirmed : saveState === "failed" ? t.saveNotConfirmed : t.saving}</h2>
               <p role={saveState === "failed" ? "alert" : "status"}>{saveState === "saved" ? t.saveLocalConfirmed : saveState === "failed" ? t.saveNotConfirmedHint : t.saveWaiting}</p>
-              <Button className="primary" isDisabled={saveState === "saving"} onPress={() => saveDialog.current?.close()}>{t.ok}</Button>
+              <Button className="primary" isDisabled={saveState === "saving"} onPress={() => {saveDialog.current?.close(); if(saveState === "saved" && view === "map") {setSelectedId(null);setPreview(false);}}}>{t.ok}</Button>
             </dialog>
           </section>)}
         </div>
@@ -1040,9 +1041,8 @@ export function App() {
         <Button onPress={() => transferDialog.current?.close()}>{t.cancel}</Button>
       </dialog>}
       {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility" aria-labelledby="map-visibility-title" onClose={() => { setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
-        <h2 id="map-visibility-title">{t.mapVisibilityTitle}</h2>
+        <div className="help-heading"><h2 id="map-visibility-title">{t.mapVisibilityTitle}</h2><HelpHint label={t.mapVisibilityTitle} text={t.visibilityDisclosure}/></div>
         <div className="map-visibility-body">
-        <HelpHint label={t.mapVisibilityTitle} text={t.visibilityDisclosure}/>
         <fieldset className="map-item-visibility authored-visibility" aria-label={t.visibleMapItems}>
           <legend>{t.authoredObjectsHeading}</legend>
           {(["area", "line", "point", "task", "note", "resource"] as const).map(kind => <label key={kind}><input type="checkbox" checked={!hiddenKinds.includes(kind)} onChange={e => { const visible = e.target.checked; setHiddenKinds(xs => visible ? xs.filter(k => k !== kind) : [...new Set([...xs, kind])]); }}/><KindIcon kind={kind}/>{t.kindName(kind)}</label>)}
