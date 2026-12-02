@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { newItemFields, type Item } from "@gc/domain";
 import { buildBriefDiagram } from "../apps/web/src/brief-diagram.ts";
+import { BRIEF_FIXTURE_CREDIT, insideBriefFixture, validBriefPng } from "../apps/web/src/brief-map-contract.ts";
 import { toBriefHtml } from "../apps/web/src/brief-export.ts";
 import { getLanguage, setLanguage } from "../apps/web/src/i18n.ts";
 const stamp = "2026-12-02T10:00:00.000Z";
@@ -91,4 +92,28 @@ describe("structured printable handover", () => {
       expect(html).not.toContain("Deleted private record");
     } finally { setLanguage(prior); }
   });
+});
+
+describe("optional attributed cached map",()=>{
+ it("includes only bounded PNG output, and labels unavailable or invalid snapshots",()=>{
+  const before=getLanguage();
+  try{
+   setLanguage("en");
+   const image="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aH9sAAAAASUVORK5CYII=";
+   expect(validBriefPng(image)).toBe(true);
+   expect(insideBriefFixture([11.03,59.94,11.07,59.97])).toBe(true);
+   expect(insideBriefFixture([10,59.94,11.07,59.97])).toBe(false);
+   const html=toBriefHtml([record],stamp,{image,bounds:[11.03,59.94,11.07,59.97]});
+   expect(html).toContain('class="brief-basemap"');
+   expect(html).toContain(BRIEF_FIXTURE_CREDIT);
+   expect(html).toContain("30 November 2026");
+   const unavailable=toBriefHtml([record],stamp,{reason:"missing"});
+   expect(unavailable).toContain("The saved map could not be included");
+   expect(unavailable).not.toContain('class="brief-basemap"');
+   const invalid=toBriefHtml([record],stamp,{image:'https://example.invalid/x',bounds:[11.03,59.94,11.07,59.97]});
+   expect(invalid).not.toContain('src="https://example.invalid/x"');
+   expect(invalid).toContain("The saved map could not be included");
+   expect(toBriefHtml([record],stamp)).not.toContain(BRIEF_FIXTURE_CREDIT);
+  }finally{setLanguage(before);}
+ });
 });

@@ -88,6 +88,35 @@ test("import, link, plan, save, brief and preference persistence work across an 
       expect(pdf.subarray(0,5).toString("ascii")).toBe("%PDF-");
     }
     await printPage.close();
+    // Optional actual raster is generated only from verified local fixture bytes.
+    const mapDownload=page.waitForEvent("download",{timeout:30_000});
+    await page.getByRole("button",{name:"Download printable brief with local map (HTML)",exact:true}).click();
+    const mapFile=await mapDownload; const mapPath=await mapFile.path(); expect(mapPath).not.toBeNull();
+    const mapPage=await context.newPage(); await mapPage.setContent(await readFile(mapPath!,"utf8"));
+    const raster=mapPage.locator("img.brief-basemap");
+    await expect(raster).toBeVisible();
+    await expect.poll(()=>raster.evaluate((image:HTMLImageElement)=>[image.naturalWidth,image.naturalHeight])).toEqual([800,500]);
+    await expect(mapPage.locator(".map-credit")).toContainText("https://www.openstreetmap.org/copyright");
+    await expect(mapPage.locator(".map-credit")).toContainText("build 20261130");
+    await expect(mapPage.locator("svg.brief-diagram")).toBeVisible();
+    await mapPage.emulateMedia({media:"print"});
+    await expect(mapPage.locator(".map-credit")).toBeVisible();
+    await mapPage.screenshot({path:`e2e-artifacts/p3-static-map-${info.project.name}.png`,fullPage:true});
+    await mapPage.close();
+    // Remove only the synthetic context's current fixture, while offline.
+    expect(await page.evaluate(async()=>{
+      const names=(await caches.keys()).filter(n=>n.startsWith("gc-basemaps-v2-"));
+      let removed=false;
+      for(const name of names) removed=(await (await caches.open(name)).delete(location.origin+"/basemap/lillestrom.pmtiles"))||removed;
+      return removed;
+    })).toBe(true);
+    const fallbackDownload=page.waitForEvent("download",{timeout:30_000});
+    await page.getByRole("button",{name:"Download printable brief with local map (HTML)",exact:true}).click();
+    const fallbackFile=await fallbackDownload;const fallbackPath=await fallbackFile.path();expect(fallbackPath).not.toBeNull();
+    const fallbackHtml=await readFile(fallbackPath!,"utf8");
+    expect(fallbackHtml).toContain("The saved map could not be included");
+    expect(fallbackHtml).not.toContain('class="brief-basemap"');
+    expect(fallbackHtml).toContain("Kontroller testpunkt");
     await page.screenshot({path:`e2e-artifacts/p2-p3-offline-${info.project.name}.png`});
   } finally { await context.setOffline(false); }
 });
