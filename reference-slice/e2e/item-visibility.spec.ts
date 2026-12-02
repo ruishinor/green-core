@@ -16,10 +16,15 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   await editor.getByRole("button",{name:"Lukk",exact:true}).click();
   const rendered=()=>page.evaluate(()=> (window as any).__gc.core.map.queryRenderedFeatures({layers:["gc-task-markers"]}).length);
   await expect.poll(rendered).toBeGreaterThan(0);
-  await page.getByRole("button",{name:"Vis objekttyper på kartet",exact:true}).click();
+  await page.getByRole("button",{name:"Mer",exact:true}).click();
+  await expect(page.getByRole("menuitem",{name:"Vis objekttyper på kartet"})).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  const trigger = page.getByRole("button",{name:"Vis objekttyper på kartet",exact:true});
+  await trigger.click();
   const dialog=page.getByRole("dialog",{name:"Vis objekttyper på kartet"});
   await dialog.getByRole("checkbox",{name:"Oppgave",exact:true}).uncheck();
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
+  await expect(trigger).toBeFocused();
   await expect(page.getByText("Noen objekttyper er skjult",{exact:false})).toBeVisible();
   await expect.poll(rendered).toBe(0);
   expect(await rows()).toHaveLength(1);
