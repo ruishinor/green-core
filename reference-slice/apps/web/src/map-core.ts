@@ -9,7 +9,7 @@ import { Map as MlMap, NavigationControl, addProtocol, setWorkerUrl, type GeoJSO
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 setWorkerUrl(maplibreWorkerUrl);
 import { Protocol } from "pmtiles";
-import { layers, namedFlavor } from "@protomaps/basemaps";
+import { localBasemapLayers, basemapPaintChanges } from "./basemap-palette.ts";
 import { TerraDraw, TerraDrawPolygonMode, TerraDrawLineStringMode, TerraDrawPointMode, TerraDrawModeUndoRedo, ValidateNotSelfIntersecting } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { Geometry, Item, Style } from "@gc/domain";
@@ -23,13 +23,7 @@ export function basemapStyle(pmtilesUrl: string, theme: "light" | "dark" = "ligh
   // MapLibre 6.20 renders text with local fonts when no glyph URL is set.
   // Keep only road/place text labels from the existing tile extract; no sprites,
   // remote fonts or additional network sources. Preserve provider zoom/filter rules.
-  const base = layers("protomaps", namedFlavor(theme), { lang: "nb" }).flatMap<LayerSpecification>((l) => {
-    if (l.type !== "symbol") return [l];
-    if (!["roads", "places"].includes(l["source-layer"] ?? "") || !l.layout?.["text-field"]) return [];
-    const layout = Object.fromEntries(Object.entries(l.layout).filter(([k]) => !k.startsWith("icon-")));
-    const paint = Object.fromEntries(Object.entries(l.paint ?? {}).filter(([k]) => !k.startsWith("icon-")));
-    return [{ ...l, layout: { ...layout, "text-font": ["sans-serif"] }, paint } as typeof l];
-  });
+  const base = localBasemapLayers(theme === "dark");
   return {
     version: 8,
     sources: { protomaps: { type: "vector", url: `pmtiles://${pmtilesUrl}`, attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bidragsytere</a> · <a href="https://protomaps.com">Protomaps</a>' } },
@@ -51,11 +45,9 @@ export class MapCore {
   private drawing: DrawKind | null = null;
   private drawStyle: Style | null = null;
   readonly ready: Promise<void>;
-  private readonly basemapUrl: string;
   private basemapTheme: "light" | "dark" = "light";
 
   constructor(container: HTMLElement, opts: { pmtilesUrl: string; center: [number, number]; zoom: number }) {
-    this.basemapUrl = opts.pmtilesUrl;
     this.map = new MlMap({ container, style: basemapStyle(opts.pmtilesUrl), center: opts.center, zoom: opts.zoom, maxZoom: 18, attributionControl: false });
     this.map.addControl(new NavigationControl({ showCompass: false }), "top-right");
     // Recorded reference-fixture extraction bounds, not a surveyed coverage polygon.
@@ -76,21 +68,8 @@ export class MapCore {
   setBasemapAppearance(dark: boolean): boolean {
     const theme = dark ? "dark" : "light";
     if (theme === this.basemapTheme) return true;
-    type PaintLayer = LayerSpecification & { paint?: Record<string, unknown> };
-    const previous = basemapStyle(this.basemapUrl, this.basemapTheme).layers as PaintLayer[];
-    const next = basemapStyle(this.basemapUrl, theme).layers as PaintLayer[];
-    const edits: { id: string; key: string; before: unknown; after: unknown }[] = [];
-    if (previous.length !== next.length) return false;
-    for (const [index, layer] of previous.entries()) {
-      const target = next[index];
-      const { paint: before = {}, ...structure } = layer;
-      const { paint: after = {}, ...targetStructure } = target;
-      if (JSON.stringify(structure) !== JSON.stringify(targetStructure) || !this.map.getLayer(layer.id)) return false;
-      for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
-        if (JSON.stringify(before[key]) !== JSON.stringify(after[key]))
-          edits.push({ id: layer.id, key, before: before[key] ?? null, after: after[key] ?? null });
-      }
-    }
+    const edits = basemapPaintChanges(localBasemapLayers(this.basemapTheme === "dark"), localBasemapLayers(dark));
+    if (!edits.length || edits.some(edit => !this.map.getLayer(edit.id))) return false;
     // Object.entries erases the paint-property key/value type. Both values originate
     // from typed provider styles whose layer structure was checked above.
     type PaintKey = Parameters<MlMap["setPaintProperty"]>[1];
@@ -101,13 +80,13 @@ export class MapCore {
     try {
       for (const edit of edits) {
         applied.push(edit);
-        setPaint(edit.id, edit.key, edit.after);
+        setPaint(edit.id, edit.key, edit.next);
       }
       this.basemapTheme = theme;
       return true;
     } catch {
       for (const edit of applied.reverse()) {
-        try { setPaint(edit.id, edit.key, edit.before); } catch { /* report failure */ }
+        try { setPaint(edit.id, edit.key, edit.previous); } catch { /* report failure */ }
       }
       return false;
     }

@@ -91,9 +91,9 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .map-card .sheet-head strong { font-size: 14px; }
 .source-directory a { display: flex; min-height: 44px; align-items: center; color: #174d87; }
 
-/* Appearance is UI-only: never filter the map canvas or authored geometry. */
-:root { color-scheme: light; background: var(--bg); --link:#174d87; --focus:#0969da; --hover:#eef2f5; }
-:root[data-theme="dark"] { color-scheme: dark; --bg:#171e25; --fg:#e6edf3; --muted:#b0bdc8; --line:#667585; --accent:#23734b; --danger:#ffaba2; --link:#9ecbff; --focus:#82bfff; --hover:#344352; }
+/* Appearance changes UI tokens and compatible basemap paint, never authored geometry. */
+:root { color-scheme: light; background: var(--bg); --link:#174d87; --focus:#0969da; --hover:#eef2f5; --control-border:#6e7781; }
+:root[data-theme="dark"] { color-scheme: dark; --bg:#171e25; --fg:#e6edf3; --muted:#b0bdc8; --line:#667585; --accent:#23734b; --danger:#ffaba2; --link:#9ecbff; --focus:#82bfff; --hover:#344352; --control-border:#8898a8; }
 .perspectives, .archive-dialog, .save-dialog, .react-aria-Input, .react-aria-TextArea, .sheet select { background:var(--bg);color:var(--fg); }
 .react-aria-MenuItem[data-focused] { background:var(--hover); }
 .map-attribution a,.source-directory a { color:var(--link); }
@@ -119,3 +119,17 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .map-item-visibility { display: grid; gap: 4px; padding: 8px; margin: 0 0 12px; }
 .map-item-visibility label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .map-item-visibility input { width: 20px; height: 20px; }
+
+/* Control boundaries and focus must remain identifiable in both interface themes. */
+button, .react-aria-Button, .react-aria-Input, .react-aria-TextArea, .sheet select,
+.quick-status, .item-filters input, .item-filters select, .settings-panel select,
+.archive-dialog select { border-color: var(--control-border); }
+.primary, .perspectives button[aria-pressed="true"] { border-color: var(--accent); }
+.ghost { border-color: transparent; }
+.status-chip.offline { border-color: #976a31; }
+.status-chip.warn:not(.offline) { border-color: var(--control-border); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible,
+summary:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.react-aria-MenuItem[data-focus-visible] { outline: 2px solid var(--focus); outline-offset: -2px; }
+.archive-dialog select { min-height: 44px; font: inherit; color: var(--fg); background: var(--bg); border-width: 1px; border-style: solid; border-radius: 8px; }
+a { color: var(--link); }

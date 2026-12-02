@@ -150,3 +150,7 @@ Map creation offers Note on map and Resource on map, using the existing point mo
 ## Compatible local basemap appearance (P2 candidate)
 
 The existing Protomaps light/dark flavours are applied only as paint changes to the identical local basemap layer structure. Incompatible structure or a failed change is disclosed; no replacement style, provider request, map remount, authored layer modification or drawing-adapter reconstruction is introduced. Browser regression compares the actual map instance, base paint, sources, authored layers, camera and restoration. Online provider compatibility, visual contrast, live drawing and physical-device qualification remain separate gates.
+
+## Control boundary and focus contrast (P2 candidate)
+
+Control borders are separate from decorative dividers. The light/dark control-border tokens are #6e7781/#8898a8 against #ffffff/#171e25 (calculated 4.55:1 and 5.69:1); native keyboard focus uses the theme-specific focus token. Native selects, text fields and dialog actions share these tokens. The regression measures computed text, boundary and keyboard focus contrast on an actual editor field in both themes; the retained alternative palette tests qualify the same paint planner and active drawing. This does not establish full WCAG conformance, contrast of arbitrary user-authored colours, or physical device acceptance.
