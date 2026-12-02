@@ -62,3 +62,30 @@ describe("portable position sketch", () => {
     expect(buildBriefDiagram(Array.from({length:501},()=>record))).toEqual({reason:"unsupported"});
   });
 });
+
+describe("structured printable handover", () => {
+  it("distinguishes open tasks and records needing review, and keeps all details", () => {
+    const prior = getLanguage();
+    try {
+      setLanguage("en");
+      const html = toBriefHtml([
+        {...record,title:"Active & pending",workStatus:"open",dueAt:"2026-12-03T09:00:00.000Z",priority:"high"},
+        {...record,title:"Finished task",workStatus:"done",verification:"confirmed",validUntil:"2026-12-01T09:00:00.000Z"},
+        {...record,title:"Current record",workStatus:"done",verification:"confirmed"},
+        {...record,title:"Deleted private record",deleted:true},
+      ],stamp);
+      const summary = html.slice(html.indexOf("<section>"),html.indexOf("</section>"));
+      expect(summary).toContain("What is recorded?");
+      expect(summary).toContain("What needs checking?");
+      expect(summary).toContain("Stated validity has ended");
+      expect(summary).toContain("Finished task");
+      expect(summary).not.toContain("Current record");
+      const next = summary.slice(summary.indexOf("What remains?"));
+      expect(next).toContain("Active &amp; pending");
+      expect(next).toContain("2026-12-03T09:00:00.000Z");
+      expect(next).not.toContain("Finished task");
+      expect(html).toContain("Current record");
+      expect(html).not.toContain("Deleted private record");
+    } finally { setLanguage(prior); }
+  });
+});
