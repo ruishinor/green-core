@@ -10,6 +10,7 @@ import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
+import { DeletedItemsDialog } from "./DeletedItemsDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
@@ -52,6 +53,7 @@ export function App() {
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [deletedItemsOpen, setDeletedItemsOpen] = useState(false);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
   const observedSave = useRef<DraftFieldHandle>(null);
@@ -347,9 +349,10 @@ export function App() {
         <span className="spacer" />
         <MenuTrigger>
           <Button className="ghost" aria-label={t.more}>{t.more}</Button>
-          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "sources") setSourcesOpen(true); }}>
+          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "deleted") setDeletedItemsOpen(true); if (k === "sources") setSourcesOpen(true); }}>
             <MenuItem id="export" isDisabled={workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
             <MenuItem id="sources">{t.officialSources}</MenuItem>
+            <MenuItem id="deleted" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || deleting || taskBusy}>{t.deletedItemsTitle}</MenuItem>
             <MenuItem id="archive" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
           </Menu></Popover>
         </MenuTrigger>
@@ -597,6 +600,9 @@ export function App() {
         <a href="https://www.varsom.no/flom-og-jordskred/varsling/" target="_blank" rel="noopener noreferrer">{t.nveSource}</a>
         <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
       </dialog>}
+      {deletedItemsOpen && <DeletedItemsDialog db={db} onClose={() => setDeletedItemsOpen(false)} onRestored={item => {
+        setItems(xs => [...xs.filter(x => x.id !== item.id), item]); setToast(null);
+      }} />}
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div>
   );
