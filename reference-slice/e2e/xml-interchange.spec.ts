@@ -2,7 +2,7 @@ import {test,expect} from "@playwright/test";
 import {readFile} from "node:fs/promises";
 test("KML/GPX local interchange previews, rejects XML declarations and discloses omitted items",async({page})=>{
  await page.goto("/");await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
- const open=async(name:string)=>{await page.getByRole("button",{name:"Mer",exact:true}).click();await page.getByRole("menuitem",{name,exact:true}).click();};
+ const open=async(name:string)=>{const action=name.split(" (")[0];await page.getByRole("button",{name:"Mer",exact:true}).click();await page.getByRole("menuitem",{name:action,exact:true}).click();await page.getByRole("dialog",{name:action,exact:true}).getByRole("button",{name:"KML / GPX",exact:true}).click();};
  const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
  await open("Importer objekter (KML/GPX)");
  const dialog=page.getByRole("dialog",{name:"Importer objekter (KML/GPX)"});
