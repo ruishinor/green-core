@@ -40,6 +40,7 @@ export function basemapStyle(pmtilesUrl: string): StyleSpecification {
 export interface MapCoreEvents {
   drawn: (kind: DrawKind, geometry: Geometry) => void;
   select: (id: string | null) => void;
+  selectOverlaps: (ids: string[]) => void;
   drawingProgress: (committedPoints: number) => void;
   outsideCoverage: (outside: boolean) => void;
 }
@@ -90,12 +91,23 @@ export class MapCore {
       m.addLayer({ id: "gc-task-markers", type: "symbol", source: "gc-items", filter: ["all", ["==", ["geometry-type"], "Point"], ["==", ["get", "kind"], "task"]],
         layout: { "icon-image": "gc-task-mark", "icon-allow-overlap": true, "icon-ignore-placement": true } });
     }
-    for (const id of ["gc-fill", "gc-outline", "gc-point"]) {
-      m.on("click", id, (e) => { if (!this.drawing && e.features?.[0]) { this.handlers.select?.(String(e.features[0].id)); e.preventDefault(); } });
+    const selectableLayers = () => ["gc-fill", "gc-outline", "gc-point", "gc-task-markers", "gc-note-labels", "gc-resource-markers"].filter(id => !!m.getLayer(id));
+    for (const id of selectableLayers()) {
       m.on("mouseenter", id, () => { if (!this.drawing) m.getCanvas().style.cursor = "pointer"; });
       m.on("mouseleave", id, () => { if (!this.drawing) m.getCanvas().style.cursor = ""; });
     }
-    m.on("click", (e) => { if (!this.drawing && !(e as any).defaultPrevented) this.handlers.select?.(null); });
+    m.on("click", (e) => {
+      if (this.drawing) return;
+      const { x, y } = e.point;
+      const layers = selectableLayers();
+      if (!layers.length) { this.handlers.select?.(null); return; }
+      // Small screen-space tolerance; deduplicate the same item across
+      // polygon fill/outline, tile boundaries and marker decoration.
+      const hits = m.queryRenderedFeatures([[x - 12, y - 12], [x + 12, y + 12]], { layers });
+      const ids = [...new Set(hits.flatMap(feature => typeof feature.id === "string" ? [feature.id] : []))];
+      if (ids.length > 1) this.handlers.selectOverlaps?.(ids);
+      else this.handlers.select?.(ids[0] ?? null);
+    });
   }
 
   private setupDraw() {

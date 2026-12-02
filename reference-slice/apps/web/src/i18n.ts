@@ -9,6 +9,7 @@ export const nb = {
   drawHintPoint: "Trykk på kartet der punktet skal være.",
   taskOnMap: "Oppgave på kartet", drawHintTask: "Trykk på kartet der oppgaven skal utføres.",
   itemInfo: "Objektinformasjon", edit: "Rediger", showOnMap: "Vis på kart",
+  chooseMapItem: "Velg kartobjekt",
   searchItems: "Søk i objekter", filterKind: "Type", allKinds: "Alle", noMatches: "Ingen treff",
   filterStatus: "Filtrer oppgavestatus",
   taskPlanning:"Oppgaveplanlegging",priority:"Prioritet",priorities:{low:"Lav",normal:"Normal",high:"Høy"},

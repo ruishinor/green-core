@@ -33,6 +33,7 @@ export function App() {
   const [items, setItems] = useState<LocalItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
+  const [overlapIds, setOverlapIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<"all" | ItemFields["kind"]>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | ItemFields["workStatus"]>("all");
@@ -182,7 +183,8 @@ export function App() {
 
   useEffect(() => {
     const c = core.current; if (!c) return;
-    c.on("select", (id) => { setPreview(!!id); setSelectedId(id); });
+    c.on("select", (id) => { setOverlapIds([]); setPreview(!!id); setSelectedId(id); });
+    c.on("selectOverlaps", ids => { setSelectedId(null); setPreview(false); setOverlapIds(ids); });
     c.on("outsideCoverage", setOutsideCoverage);
     c.on("drawingProgress", setPoints);
     c.on("drawn", (kind, geometry) => {
@@ -195,7 +197,7 @@ export function App() {
     });
   }, [lastStyle, saveDrawing]);
 
-  const start = (kind: DrawKind) => { setView("map"); setPreview(false); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
+  const start = (kind: DrawKind) => { setOverlapIds([]); setView("map"); setPreview(false); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
   // `id` is explicit so a field flushing on unmount writes to the item it was editing.
   const updateById = async (id: string, patch: ItemPatch) => {
     const next = await patchItem(db, id, ACTOR, patch);
@@ -363,7 +365,7 @@ export function App() {
         </MenuTrigger>
       </header>
       <nav className="perspectives" aria-label={t.perspectives}>
-        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || taskBusy} onPress={() => { setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
+        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || taskBusy} onPress={() => { setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
       </nav>
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
@@ -473,6 +475,20 @@ export function App() {
               <MenuItem id="area"><KindIcon kind="area"/>{t.area}</MenuItem><MenuItem id="line"><KindIcon kind="line"/>{t.line}</MenuItem><MenuItem id="point"><KindIcon kind="point"/>{t.point}</MenuItem><MenuItem id="task"><KindIcon kind="task"/>{t.taskOnMap}</MenuItem>
             </Menu></Popover>
           </MenuTrigger>)}
+        {overlapIds.length > 0 && !selected && !drawing && !pendingDrawing && view === "map" && (
+          <section className="sheet map-card" role="region" aria-label={t.chooseMapItem}>
+            <div className="sheet-head">
+              <strong className="row-title">{t.chooseMapItem}</strong>
+              <Button onPress={() => setOverlapIds([])}>{t.close}</Button>
+            </div>
+            <div className="sheet-body">
+              {items.filter(item => overlapIds.includes(item.id)).map(item =>
+                <Button key={item.id} className="row" onPress={() => {
+                  setOverlapIds([]); setSelectedId(item.id); setPreview(true);
+                }}><KindIcon kind={item.kind}/><span className="row-title">{item.title || t.untitled(item.kind)}<span className="row-kind">{t.kindName(item.kind)}</span></span></Button>)}
+            </div>
+          </section>
+        )}
         {selected && !drawing && preview && view === "map" && (
           <section className="sheet map-card" role="region" aria-label={t.itemInfo}>
             <div className="sheet-head">

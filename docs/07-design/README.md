@@ -130,3 +130,16 @@ Integrated import drops identity-bearing relationships and reports unresolved co
 ## Local appearance and FAQ (P2 candidate)
 
 A one-tap appearance switch and gear open a compact settings/FAQ interface. Default follows system, explicit light/dark persisted in a separate localStorage preference; a write failure is disclosed. Preferences neither alter IndexedDB nor join archive metadata. Semantic UI tokens and native form color scheme change without remounting the map/editor, filtering the canvas or recoloring authored objects. Basemap remains unchanged and is explicitly disclosed; dark cartography, complete bilingual localization, visual contrast and physical-device qualification remain outstanding. No new dependencies or provider calls.
+
+
+## Overlapping map items (UX-08/13)
+
+A map click or tap queries only rendered authored item layers within 12 CSS px
+of the input position and deduplicates by stable item ID. One hit keeps the
+existing compact card; multiple hits show a non-modal chooser with kind glyph,
+title and kind name. Selecting an entry opens the ordinary card, not a new
+record. No selection write or geometry modification. Draw mode remains isolated.
+The browser regression creates a point and task at the same position, selects
+both through ordinary controls and compares unchanged committed rows. Physical
+touch, screen reader and map label/online-provider interactions remain separate
+acceptance checks.
