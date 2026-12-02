@@ -49,7 +49,6 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
     } catch { setMessage("failed"); }
   };
   return <>
-    <HelpHint label={t.officialSources} text={t.sourcesNotFetched+" "+t.sourceLinkDisclosure}/>
     {primary.map(entry => <SourceLink key={entry.id} href={entry.href}>{entry.label}</SourceLink>)}
     <details>
       <summary>{t.serviceSources}</summary>
@@ -70,7 +69,6 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
     </details>
     <details className="source-record">
       <summary>{t.sourceRecord}</summary>
-      <HelpHint label={t.sourceRecord} text={t.sourceRecordDisclosure}/>
       <form onSubmit={e => { e.preventDefault(); void save(); }}>
         <label htmlFor="record-source">{t.sourceRecordChoose}</label>
         <select id="record-source" value={source?.id ?? ""} disabled={busy} required onChange={e => { setSourceId(e.target.value); setMessage(null); }}>

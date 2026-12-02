@@ -24,11 +24,10 @@ test("explicit nationwide map switch preserves local objects and returns offline
   await page.getByRole("button",{name:"Kart",exact:true}).click();
   await page.evaluate(() => (window as any).__gc.core.map.jumpTo({center:[5.3221,60.393],zoom:13}));
   await expect(page.getByText("Utenfor det lokale kartutsnittet.",{exact:true})).toBeVisible();
-  const open = page.getByRole("button",{name:"Velg kartgrunnlag"});
+  const open = page.getByRole("button",{name:"Velg kartgrunnlag", exact:true});
   await open.click();
-  await page.getByRole("button",{name:"Om Norgeskart (nett)",exact:true}).click();
-  await expect(page.getByRole("tooltip")).toContainText("Kartverket mottar IP-adressen");
-  await page.keyboard.press("Escape");
+  await expect(page.getByText("Nettkart sender IP-adressen din og kartutsnittet til Kartverket.",{exact:true})).toBeVisible();
+  expect(requests).toHaveLength(0);
   await page.getByRole("button",{name:"Norgeskart (nett)",exact:true}).click();
   await expect(page.getByRole("link",{name:"© Kartverket",exact:true})).toBeVisible();
   await expect(open).toContainText("Norgeskart (nett)");
@@ -40,7 +39,7 @@ test("explicit nationwide map switch preserves local objects and returns offline
   expect(await page.evaluate(() => (window as any).__gc.core.map.getCenter().lng)).toBeCloseTo(5.3221,3);
   // The provider request contains only the fixed tile template and integer tile coordinates.
   expect(requests.every(u=>/^https:\/\/cache\.kartverket\.no\/v1\/wmts\/1\.0\.0\/(topo|topograatone)\/default\/webmercator\/\d+\/\d+\/\d+\.png$/.test(u))).toBe(true);
-  const dialog=page.getByRole("dialog",{name:"Velg kartgrunnlag"});
+  const dialog=page.getByRole("dialog",{name:"Velg kartgrunnlag", exact:true});
   if (!(await dialog.isVisible())) await open.click();
   await dialog.getByRole("button",{name:"Gråtonekart (nett)",exact:true}).click();
   await expect(open).toContainText("Gråtonekart (nett)");

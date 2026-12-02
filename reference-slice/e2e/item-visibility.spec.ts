@@ -100,11 +100,13 @@ test("hide a selected marking without deleting it or hiding its type", async ({p
   await selectPlacedMarking(page,"point",isMobile,false);
   const before=await rows();
   expect(before.items).toHaveLength(2);
-  const ids=()=>page.evaluate(()=>Array.from(new Set((window as any).__gc.core.map.querySourceFeatures("gc-items").map((f:any)=>f.properties.id))));
+  const ids=()=>page.evaluate(()=>Array.from(new Set((window as any).__gc.core.map.querySourceFeatures("gc-items").map((f:any)=>f.properties.id))).sort());
+  const firstId=before.items.find(item=>item.title==="Første punkt")!.id;
+  const secondId=before.items.find(item=>!item.title)!.id;
   await expect.poll(async()=> (await ids()).length).toBe(2);
   await card.getByRole("button",{name:"Skjul",exact:true}).click();
   await expect(card).toHaveCount(0);
-  await expect.poll(async()=> (await ids()).length).toBe(1);
+  await expect.poll(ids).toEqual([firstId]);
   expect(await rows()).toEqual(before);
   await page.getByRole("button",{name:"Kartlag og synlighet",exact:true}).click();
   const dialog=page.getByRole("dialog",{name:"Kartlag og synlighet"});
@@ -113,8 +115,63 @@ test("hide a selected marking without deleting it or hiding its type", async ({p
   await expect(dialog.getByRole("tooltip")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog.getByRole("tooltip")).toHaveCount(0);
+  await dialog.getByRole("checkbox",{name:"Punkt",exact:true}).uncheck();
+  await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
+  await expect.poll(ids).toEqual([]);
+  await page.getByRole("navigation").getByRole("button",{name:"Liste",exact:true}).click();
+  const list=page.getByRole("region",{name:"Liste"});
+  await list.getByRole("button",{name:"Punkt uten navn",exact:false}).click();
+  await editor.getByRole("button",{name:"Vis på kart",exact:true}).click();
+  await expect(card.getByText("Punkt uten navn",{exact:true})).toBeVisible();
+  await expect(card).toBeFocused();
+  await expect.poll(ids).toEqual([secondId]);
+  await card.getByRole("button",{name:"Lukk",exact:true}).click();
+  await expect(page.locator(".maplibregl-canvas")).toBeFocused();
+  await page.getByRole("button",{name:"Kartlag og synlighet",exact:true}).click();
   await dialog.getByRole("button",{name:"Vis alle markeringer",exact:true}).click();
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
   await expect.poll(async()=> (await ids()).length).toBe(2);
   expect(await rows()).toEqual(before);
+});
+
+test("contextual help stays in the viewport and can be dismissed without closing the dialog", async ({page,hasTouch}, info) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.goto("/");
+  const trigger = page.getByRole("button",{name:"Kartlag og synlighet",exact:true});
+  await trigger.focus();
+  await trigger.press("Enter");
+  const dialog = page.getByRole("dialog",{name:"Kartlag og synlighet"});
+  const help = dialog.getByRole("button",{name:"Om Kartlag og synlighet",exact:true});
+  const tooltip = dialog.getByRole("tooltip");
+  await expect(dialog.getByRole("heading",{name:"Kartlag og synlighet",exact:true})).toBeFocused();
+  await expect(tooltip).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(help).toBeFocused();
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toBeInViewport({ratio:1});
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toHaveCount(0);
+  await expect(help).toBeFocused();
+
+  if (hasTouch) await help.tap();
+  else await help.hover();
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toBeInViewport({ratio:1});
+  const box=(await tooltip.boundingBox())!;
+  expect(await tooltip.evaluate((element,point) => element.contains(document.elementFromPoint(point.x,point.y)), {
+    x:box.x+box.width/2,
+    y:box.y+box.height/2,
+  })).toBe(true);
+  if (!hasTouch) {
+    await tooltip.hover();
+    await expect(tooltip).toBeVisible();
+    await help.click();
+  }
+  await page.screenshot({path:`e2e-artifacts/layers-help-320-${info.project.name}.png`});
+  await dialog.getByRole("heading").click();
+  await expect(tooltip).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
 });

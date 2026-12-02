@@ -16,10 +16,11 @@ export function SettingsPanel({appearance,language,languageFailed,changeLanguage
     <h2>{t.settings}</h2>
     <label>{t.language}<select aria-label={t.language} value={language} onChange={e=>changeLanguage(e.target.value as Language)}><option value="nb" lang="nb">Norsk bokmål</option><option value="en" lang="en">English</option></select></label>
     {languageFailed&&<p role="alert">{t.languageFailed}</p>}
-    <label>{t.appearance}<select aria-label={t.appearance} value={appearance.preference} onChange={e=>appearance.choose(e.target.value as ThemePreference)}>
-     {(["system","light","dark"] as const).map(value=><option key={value} value={value}>{t.themes[value]}</option>)}
-    </select></label>
-    <HelpHint label={t.appearance} text={t.appearanceScope}/>
+    <HelpHint label={t.appearance} text={t.appearanceScope}>
+     <label>{t.appearance}<select aria-label={t.appearance} value={appearance.preference} onChange={e=>appearance.choose(e.target.value as ThemePreference)}>
+      {(["system","light","dark"] as const).map(value=><option key={value} value={value}>{t.themes[value]}</option>)}
+     </select></label>
+    </HelpHint>
     {appearance.failed&&<p role="alert">{t.appearanceFailed}</p>}
     <h3>{t.faq}</h3>
     {t.faqEntries.map(([question,answer])=><details key={question}><summary>{question}</summary><p>{answer}</p></details>)}

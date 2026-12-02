@@ -20,7 +20,7 @@ test("system appearance, direct toggle and preferences persist without altering 
  const gear=page.getByRole("button",{name:"Innstillinger"});
  await gear.click();
  const settings=page.getByRole("dialog",{name:"Innstillinger"});
- await settings.getByLabel("Utseende").selectOption("dark");
+ await settings.getByRole("combobox", {name:"Utseende", exact:true}).selectOption("dark");
  await expect(root).toHaveAttribute("data-theme","dark");
  await settings.getByText("Hvor lagres arbeidet mitt?",{exact:true}).click();
  await expect(settings.getByText("På denne enheten. Arbeidet deles ikke automatisk.")).toBeVisible();
@@ -30,7 +30,7 @@ test("system appearance, direct toggle and preferences persist without altering 
  await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
  await expect(root).toHaveAttribute("data-theme","dark");
  expect(await items()).toEqual(before);
- await gear.click();await settings.getByLabel("Utseende").selectOption("system");
+ await gear.click();await settings.getByRole("combobox", {name:"Utseende", exact:true}).selectOption("system");
  await expect(root).toHaveAttribute("data-theme","light");
  await settings.getByRole("button",{name:"Lukk",exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

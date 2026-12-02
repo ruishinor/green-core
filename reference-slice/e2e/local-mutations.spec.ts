@@ -50,18 +50,24 @@ test("task, delete and undo acknowledge committed writes and allow retry after r
   await expect(sheet).toBeVisible();
   expect(await counts()).toEqual(created);
   await page.locator(".toast").getByRole("button", { name: "Lukk" }).click();
-  await sheet.getByRole("button", { name: "Slett", exact: true }).click();
+  // Keep the one-second shortcut available while inspecting the transaction
+  // and injecting an undo failure. The real expiry has its own browser test.
+  const time = Date.now();
+  await page.clock.install({ time });
+  await page.clock.pauseAt(time + 10_000);
+  await sheet.getByRole("button", { name: "Slett", exact: true }).press("Enter");
   await expect(sheet).toHaveCount(0);
   const toast = page.locator(".toast");
   await expect(toast).toContainText("Slettet");
   expect(await counts()).toEqual({ items: [{ id, deleted: true }], ops: ["create", "delete"] });
 
   await failNextWrite();
-  await toast.getByRole("button", { name: "Angre", exact: true }).click();
+  await toast.getByRole("button", { name: "Angre", exact: true }).press("Enter");
   await expect(error).toBeVisible();
   await expect(toast.getByRole("button", { name: "Angre", exact: true })).toBeVisible();
   expect(await counts()).toEqual({ items: [{ id, deleted: true }], ops: ["create", "delete"] });
-  await toast.getByRole("button", { name: "Angre", exact: true }).click();
+  await toast.getByRole("button", { name: "Angre", exact: true }).press("Enter");
+  await page.clock.resume();
   await expect(toast).toHaveCount(0);
   await expect(plan.getByRole("button", { name: /Oppgave uten navn/ })).toBeVisible();
   expect(await counts()).toEqual(created);

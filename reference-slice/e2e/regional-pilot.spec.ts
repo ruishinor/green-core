@@ -39,8 +39,8 @@ test("explicit verified second region survives offline restart and rejects missi
     await page.waitForFunction(()=>(window as any).__gc?.ready===true);
     await page.waitForFunction(()=>!!navigator.serviceWorker?.controller);
     await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30000});
-    const trigger=page.getByRole("button",{name:"Velg kartgrunnlag"});
-    const dialog=page.getByRole("dialog",{name:"Velg kartgrunnlag"});
+    const trigger=page.getByRole("button",{name:"Velg kartgrunnlag", exact:true});
+    const dialog=page.getByRole("dialog",{name:"Velg kartgrunnlag", exact:true});
     const rows=()=>page.evaluate(async()=>({items:await (window as any).__gc.db.items.toArray(),outbox:await (window as any).__gc.db.outbox.toArray()}));
     const fixtureReady=()=>page.evaluate(async()=>{
       const key="gc-basemaps-v2-c4f4d55433b1724321277a9d2c42c7910b112d6eea3674ead1e0d12a85274ac9";

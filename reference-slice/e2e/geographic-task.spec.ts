@@ -32,7 +32,7 @@ test("geographic task is found, viewed and updated without full editing", async 
   await card.getByRole("button", { name: "Lukk", exact: true }).click();
   await nav.getByRole("button", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
-  await list.getByLabel("Søk i objekter").fill("adkomst");
+  await list.getByLabel("Søk i listen").fill("adkomst");
   const row = list.getByRole("button", { name: /Kontroller møteplass/ });
   await expect(row).toBeVisible();
   await list.getByLabel("Type", { exact: true }).selectOption("point");

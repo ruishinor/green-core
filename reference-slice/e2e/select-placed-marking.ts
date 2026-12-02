@@ -4,13 +4,7 @@ import { expect, type Page } from "@playwright/test";
 export async function selectPlacedMarking(page: Page, kind: string, mobile: boolean, edit = true) {
   const editor = page.getByRole("region", {name:"Valgt objekt"});
   const card = page.getByRole("region", {name:"Objektinformasjon"});
-  await expect.poll(async () => page.evaluate(async k => {
-    const rows = await (window as any).__gcWorkspace.db.items.toArray();
-    return rows.some((i:any) => i.kind === k && !i.deleted && !i.title);
-  },kind)).toBe(true);
-  await expect(editor).toHaveCount(0);
-  await expect(card).toHaveCount(0);
-  const target = await page.waitForFunction(async k => {
+  const locate = () => page.evaluate(async k => {
     const w = window as any;
     const rows = await w.__gcWorkspace.db.items.toArray();
     const row = rows.filter((i:any)=>i.kind===k&&!i.deleted&&!i.title).sort((a:any,b:any)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0];
@@ -31,8 +25,19 @@ export async function selectPlacedMarking(page: Page, kind: string, mobile: bool
     }
     return null;
   },kind);
-  const p=await target.jsonValue() as {x:number;y:number};
-  if(mobile){await page.waitForTimeout(500);await page.touchscreen.tap(p.x,p.y);}else await page.mouse.click(p.x,p.y);
+  let target: Awaited<ReturnType<typeof locate>> | undefined;
+  await expect.poll(async () => {
+    target = await locate();
+    return target !== null;
+  }, {message: `Expected a committed, rendered ${kind} with an unobstructed map hit`}).toBe(true);
+  await expect(editor).toHaveCount(0);
+  await expect(card).toHaveCount(0);
+  // Separate the new selection tap from the placement gesture. MapLibre
+  // otherwise recognizes nearby taps within 500ms as a double-tap zoom.
+  if (mobile) await page.waitForTimeout(500);
+  if (!target) throw new Error(`No rendered hit for ${kind}`);
+  if (mobile) await page.touchscreen.tap(target.x,target.y);
+  else await page.mouse.click(target.x,target.y);
   const chooser = page.getByRole("region",{name:"Velg kartobjekt"});
   await expect(card.or(chooser)).toBeVisible();
   if(await chooser.isVisible()){

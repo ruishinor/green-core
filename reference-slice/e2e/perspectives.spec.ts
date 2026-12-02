@@ -110,7 +110,7 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
   await page.screenshot({ path: `e2e-artifacts/brief-320-${info.project.name}.png` });
   await page.getByRole("button", { name: "Innstillinger", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "Innstillinger" });
-  await settings.getByLabel("Utseende").selectOption("dark");
+  await settings.getByRole("combobox", {name:"Utseende", exact:true}).selectOption("dark");
   await settings.getByRole("button", { name: "Lukk", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.screenshot({ path: `e2e-artifacts/brief-320-dark-${info.project.name}.png` });

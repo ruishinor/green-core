@@ -34,10 +34,11 @@ test("direct map shortcuts focus the intended point, reset and transient deletio
   expect(await rows()).toEqual([original]);
   await nav.getByRole("button",{name:"Liste",exact:true}).click();
   await list.getByRole("button",{name:/Testmål/}).click();
-  await editor.getByRole("button",{name:"Slett",exact:true}).click();
   const notice=page.locator(".toast-success");
-  await expect(notice).toHaveText(/Slettet/);
-  await expect(page.locator(".notice-band .toast-success")).toBeVisible();
+  await Promise.all([
+    expect(page.locator(".notice-band .toast-success:visible")).toHaveText(/Slettet/),
+    editor.getByRole("button",{name:"Slett",exact:true}).click(),
+  ]);
   await expect(notice).toHaveCount(0,{timeout:2500});
   await expect.poll(async()=> (await rows())[0]?.deleted).toBe(true);
   await nav.getByRole("button",{name:"Plan",exact:true}).click();

@@ -295,6 +295,7 @@ a { color: var(--link); }
   .work-stack.other-work.has-work { max-height: calc(100% - 16px); }
 }
 @media (max-width: 320px) {
+  .perspectives { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.25fr); }
   .map-visibility .authored-visibility { grid-template-columns: 1fr; }
 }
 
@@ -307,6 +308,7 @@ a { color: var(--link); }
 .map-card .sheet-body {gap:6px;}
 @media(max-width:899px){.work-stack.map-work.has-work:not(.compact-work){max-height:calc(100% - 16px);}}
 .help-line {display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;}
+.settings-panel .help-line label {flex:1;min-width:0;}
 .help-alone {justify-content:flex-end;}
 button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--muted);}
 .help-trigger > span {display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border:1px solid currentColor;border-radius:50%;font-weight:650;font-size:13px;}
