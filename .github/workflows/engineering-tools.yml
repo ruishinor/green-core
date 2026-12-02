@@ -1,0 +1,47 @@
+name: Engineering tools validation
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Python quality and SQLite
+        run: |
+          python3 -m pip install --disable-pip-version-check flake8==7.3.0 pytest==8.4.2
+          python3 -m flake8 data/graph_memory tests/test_graph_csv.py
+          python3 -m pytest -q tests/test_graph_csv.py
+          python3 data/graph_memory/load_data.py demo-hub
+      - name: Node routing and scaffold verification
+        run: |
+          node --test agents/context.test.mjs
+          node --check agents/setup-new.mjs
+          node agents/context.mjs /context-check resume-project 0,1
+          node agents/context.mjs /code-review 2 0,1
+      - name: Markdown lint and spelling for changed owned documents
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            git diff --name-only --diff-filter=ACMR -z "$BASE" HEAD -- '*.md' > /tmp/gc-docs
+          else
+            git ls-files -z -- AGENTS.md 'agents/*.md' 'data/graph_memory/*.md' 'research/agent-skills-audit.md' > /tmp/gc-docs
+          fi
+          python3 - <<'PY'
+          import pathlib
+          import subprocess
+          paths = [p for p in pathlib.Path("/tmp/gc-docs").read_bytes().decode().split("\0")
+                   if p and not p.startswith("research-archive/")]
+          if paths:
+              subprocess.run(["npx", "--yes", "markdownlint-cli2@0.18.1", *paths], check=True)
+              subprocess.run(["npx", "--yes", "cspell@8.19.4", "--no-progress", *paths], check=True)
+          PY
