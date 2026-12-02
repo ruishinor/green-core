@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider } from "react-aria-components";
+import { Button, Menu, MenuItem, MenuSection, Header, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider } from "react-aria-components";
 import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import { LOCAL_REGION, type MapMode } from "./map-sources.ts";
@@ -460,6 +460,8 @@ export function App() {
     finally { statusWrites.current.delete(id); setStatusBusy([...statusWrites.current]); }
   };
   const tasks = items.filter(i => i.kind === "task");
+  const outstandingTasks = tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress");
+  const otherBriefItems = items.filter(i => i.kind !== "task" || (i.workStatus !== "open" && i.workStatus !== "in_progress"));
   const visibleTasks = tasks.filter(i => planStatusFilter === "all" || i.workStatus === planStatusFilter);
   const dependencyLabel=(task:LocalItem,id:string)=>{
     const target=prerequisiteTarget(task,id,items);
@@ -477,6 +479,21 @@ export function App() {
     {item.dueAt&&<span className="row-kind">{t.deadline}: <time dateTime={item.dueAt}>{new Date(item.dueAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></span>}
     {!!pendingPrerequisites(item,items).length&&<span className="row-kind">{t.pendingPrerequisites(pendingPrerequisites(item,items).length)}</span>}
   </>;
+  const briefRow = (i: LocalItem) => <li key={i.id} className="brief-item">
+    <Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
+    <p className="brief-provenance">{t.kindName(i.kind)} · {catalogLabel(t.verifications,i.verification)} · {catalogLabel(t.sources,i.sourceType)}</p>
+    {i.kind === "task" && <p className="brief-task-status">{t.workStatuses[i.workStatus]}</p>}
+    {i.kind === "task" && i.relatedItemId && <p>{t.relatedObject}: {linkLabel(i)}</p>}
+    {i.kind==="task"&&<>{scheduleSummary(i)}{(i.prerequisiteTaskIds??[]).map(id=><p key={id}>{t.prerequisite}: {dependencyLabel(i,id)}</p>)}</>}
+    {i.observedAt && <p className="brief-time">{t.observedAt}: {localTime(i.observedAt)}</p>}
+    {i.validUntil && <p className="brief-time">{t.validUntil}: {localTime(i.validUntil)}{Date.parse(i.validUntil)<=Date.now() && <strong className="brief-expired"> · {t.handoverExpired}</strong>}</p>}
+    {(!i.observedAt || !i.validUntil || i.note) && <details className="brief-details"><summary>{i.note ? t.noteAndDetails : t.handoverDetails}</summary>
+      {!i.observedAt && <p>{t.observedAt}: {t.notRecorded}</p>}
+      {!i.validUntil && <p>{t.validUntil}: {t.notRecorded}</p>}
+      {i.note && <p className="brief-note">{i.note}</p>}
+    </details>}
+    {mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="context-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}
+  </li>;
   const setStyle = async (style: Partial<Style>) => {
     try { await update({ style }); }
     catch { setToast({ key: "actionFailed" }); }
@@ -551,8 +568,10 @@ export function App() {
             </span>
           </Button>
           <Popover placement="bottom start"><Dialog className="details" aria-label={t.statusDetails}>
+            <h3 className="status-heading">{t.storageStatusHeading}</h3>
             <p>{online ? t.savedLocal : t.offline}</p>
             <StorageStatus persistence={persist} hasItems={items.length > 0} exercise={EXERCISE}/>
+            <h3 className="status-heading">{t.map}</h3>
             <p>{t.basemap[basemap]}</p>
             <p>{t.coverage}</p>
             {mapAppearanceFailed && <p role="status">{t.mapAppearanceFailed}</p>}
@@ -572,9 +591,6 @@ export function App() {
                 location.assign(workspaceModeUrl(location.href, EXERCISE ? "personal" : "exercise"));
               return;
             }
-            if(k==="preparednessPlaces"){setShowPlaces(v=>!v);return;}
-            if(k==="exercisePreview"&&!EXERCISE){setShowExercise(v=>!v);return;}
-            if(k==="visibility"){setVisibilityOpen(true);return;}
             if(k==="deleted" && workspaceState==="ready" && !selected && !drawing && !pendingDrawing && !deleting && !taskBusy){setDeletedItemsOpen(true);return;}
             if (EXERCISE) {
               if(k==="exerciseData" && workspaceState==="ready" && !selected && !drawing && !savingDrawing && !taskBusy && !preparednessBusy && !dependencyBusy && !statusBusy.length && !deleting) setExerciseDataOpen(true);
@@ -582,18 +598,21 @@ export function App() {
             }
             if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "import") setImportOpen("geojson"); if (k === "import-xml") setImportOpen("xml"); if (k === "export-xml") setExportXmlOpen(true); if (k === "sources") setSourcesOpen(true);
           }}>
-            <MenuItem id="workspaceMode" isDisabled={!!selected || !!drawing || !!pendingDrawing || taskBusy || preparednessBusy || savingDrawing || deleting || dependencyBusy || !!statusBusy.length}>{EXERCISE ? t.openPersonalWorkspace : t.openExerciseWorkspace}</MenuItem>
-            {EXERCISE && <MenuItem id="exerciseData" isDisabled={workspaceState!=="ready"||!!selected||!!drawing||savingDrawing||taskBusy||preparednessBusy||dependencyBusy||!!statusBusy.length||deleting}>{t.exerciseDataTitle}</MenuItem>}
-            <MenuItem id="preparednessPlaces" isDisabled={mapState!=="ready"}>{showPlaces?t.hidePreparednessPlaces:t.showPreparednessPlaces}</MenuItem>
-            {!EXERCISE&&<MenuItem id="exercisePreview" isDisabled={mapState!=="ready"}>{showExercise?t.hideExercisePreview:t.showExercisePreview}</MenuItem>}
-            <MenuItem id="export" isDisabled={EXERCISE || workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
-            <MenuItem id="import" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
-            <MenuItem id="sources" isDisabled={EXERCISE}>{t.officialSources}</MenuItem>
-            <MenuItem id="archive" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
-            <MenuItem id="import-xml" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importXml}</MenuItem>
-            <MenuItem id="export-xml" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.exportXml}</MenuItem>
-            <MenuItem id="visibility" isDisabled={view !== "map" || workspaceState !== "ready" || mapState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.visibleMapItems}</MenuItem>
-            <MenuItem id="deleted" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || deleting || taskBusy}>{t.deletedItemsTitle}</MenuItem>
+            <MenuSection><Header>{t.workspaceMenuHeading}</Header>
+              <MenuItem id="workspaceMode" isDisabled={!!selected || !!drawing || !!pendingDrawing || taskBusy || preparednessBusy || savingDrawing || deleting || dependencyBusy || !!statusBusy.length}>{EXERCISE ? t.openPersonalWorkspace : t.openExerciseWorkspace}</MenuItem>
+              {EXERCISE && <MenuItem id="exerciseData" isDisabled={workspaceState!=="ready"||!!selected||!!drawing||savingDrawing||taskBusy||preparednessBusy||dependencyBusy||!!statusBusy.length||deleting}>{t.exerciseDataTitle}</MenuItem>}
+            </MenuSection>
+            <MenuSection><Header>{t.transferMenuHeading}</Header>
+              <MenuItem id="import" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
+              <MenuItem id="import-xml" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importXml}</MenuItem>
+              <MenuItem id="export" isDisabled={EXERCISE || workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
+              <MenuItem id="export-xml" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.exportXml}</MenuItem>
+              <MenuItem id="archive" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
+              <MenuItem id="deleted" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || deleting || taskBusy}>{t.deletedItemsTitle}</MenuItem>
+            </MenuSection>
+            <MenuSection><Header>{t.informationMenuHeading}</Header>
+              <MenuItem id="sources" isDisabled={EXERCISE}>{t.officialSources}</MenuItem>
+            </MenuSection>
           </Menu></Popover>
         </MenuTrigger>
       </header>
@@ -609,9 +628,9 @@ export function App() {
           <Button className="map-reset" aria-label={t.resetMapView} onPress={resetMapView}>
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 10a9 9 0 1 1 2.6 8.5M3 4v6h6"/></svg>
           </Button>}
-        {!EXERCISE && view === "map" && mapState === "ready" && workspaceState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && !selected && !overlapIds.length && <div className="map-switch">
+        {view === "map" && mapState === "ready" && workspaceState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && !selected && !overlapIds.length && <div className="map-switch">
           <div className="map-switch-actions">
-            <DialogTrigger>
+            {!EXERCISE && <><DialogTrigger>
               <Button className="map-switch-button" aria-label={t.mapLayers}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></svg>
                 {mapMode === "local" ? t.localMap : mapMode === "topo" ? t.onlineTopo : t.onlineGray}
@@ -627,10 +646,11 @@ export function App() {
                 <p>{t.localMapDetails}</p>
               </>}</Dialog></Popover>
             </DialogTrigger>
-            <LocationSearch online={online && !regionChecking} onSelect={showLocation}/>
+            <LocationSearch online={online && !regionChecking} onSelect={showLocation}/></>}
+            <Button className="map-visibility-trigger" aria-label={t.visibleMapItems} isDisabled={regionChecking} onPress={()=>setVisibilityOpen(true)}>{t.mapVisibilityShort}</Button>
           </div>
-          {mapMode === "local" && outsideCoverage && <p className="map-coverage-warning">{t.localOutside}</p>}
-          {onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
+          {!EXERCISE && mapMode === "local" && outsideCoverage && <p className="map-coverage-warning">{t.localOutside}</p>}
+          {!EXERCISE && onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
         </div>}
         {view==="map"&&mapState==="ready"&&(showPlaces||showExercise)&&<div className="preview-legend" role="status">
           {overlayFailed?t.preparednessOverlayFailed:<>{showPlaces&&(EXERCISE?t.exercisePreviewLegend:t.preparednessLegend)}{showPlaces&&showExercise?" · ":""}{showExercise&&t.exercisePreviewLegend}</>}
@@ -647,8 +667,9 @@ export function App() {
             <Button onPress={() => setView("list")}>{t.list}</Button>
           </section>}
         {workspaceState === "ready" && view === "list" && (
-          <section className="list" aria-label={t.list} inert={!!pendingDrawing}>
-            <div className="row-buttons">
+          <section className="list perspective-panel items-panel" aria-label={t.list} inert={!!pendingDrawing}>
+            <h2>{t.list}</h2>
+            <div className="row-buttons item-create-actions">
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("note")}><KindIcon kind="note"/>{t.addNote}</Button>
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button>
               <Button isDisabled={taskBusy || !!selected || !!drawing || !!pendingDrawing} onPress={() => setCoordinateTarget({ kind: "new" })}>{t.pointByCoordinates}</Button>
@@ -681,7 +702,8 @@ export function App() {
                   <small>{i.kind === "task" ? t.workStatuses[i.workStatus] : i.note.slice(0, 60)}</small></Button>{i.geometry&&mapState==="ready"&&<Button className="map-row-action" aria-label={t.showOnMap} onPress={()=>showItemOnMap(i)}>{t.map}</Button>}</li>))}</ul></>)}
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
-          <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
+          <h2>{t.plan}</h2><p className="view-intro">{t.planDisclosure}</p>
+          <Button className="primary" isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
           <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
           <PreparednessPanel key={`preparedness-${exerciseDataEpoch}`} mode={MODE} onBusy={setPreparednessBusy}
             canFocus={mapState==="ready"&&!selected&&!taskBusy&&!preparednessBusy&&!regionChecking&&!deleting&&!drawing&&!pendingDrawing&&!graphicalEdit} onFocus={showPreparednessOnMap}/>
@@ -689,7 +711,6 @@ export function App() {
             const result=await applyExerciseTemplate(prep,db,row,lastStyle);
             setItems(xs=>[...xs,...result.added.filter(item=>!xs.some(x=>x.id===item.id))]);return result;
           }}/> }
-          <Button isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
           <ActivityTemplates disabled={taskBusy||!!selected} onApply={addTemplate}/>
           {!EXERCISE && <HouseholdPlaces items={items} disabled={taskBusy||!!selected} canFocus={mapState==="ready"}
             onLink={(taskId,expected,targetId)=>updateSetting(taskId,{relatedItemId:targetId},async()=>{
@@ -712,25 +733,25 @@ export function App() {
               {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
             </select>{mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="task-map-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}</li>)}</ul>}
         </section>}
-        {workspaceState === "ready" && view === "brief" && <section className="list perspective-panel" aria-label={t.brief}>
-          <h2>{t.brief}</h2><p>{t.briefDisclosure}</p>
-          <p>{EXERCISE ? t.exerciseNoTransfer : t.briefExportDisclosure}</p>
-          {!EXERCISE && <><Button onPress={() => void downloadBrief()} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefExport}</Button>
-          <Button onPress={()=>void downloadBrief("html")} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefHtmlExport}</Button>
-          <Button onPress={()=>void downloadBrief("html",true)} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefMapDownload}</Button>
-          <p>{t.briefMapDisclosure}</p>{briefBusy && <p role="status">{t.briefMapWorking}</p>}</>}
-          <p>{t.briefCounts(items.length, tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress").length)}</p>
-          <ul>{items.map(i => <li key={i.id} className="brief-item">
-            <Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
-            <p>{t.kindName(i.kind)} · {catalogLabel(t.verifications,i.verification)} · {catalogLabel(t.sources,i.sourceType)}</p>
-            <p>{t.observedAt}: {i.observedAt ? <time dateTime={i.observedAt}>{new Date(i.observedAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time> : t.notRecorded}</p>
-            <p>{t.validUntil}: {i.validUntil ? <time dateTime={i.validUntil}>{new Date(i.validUntil).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time> : t.notRecorded}</p>
-            {i.kind === "task" && <p>{t.workStatuses[i.workStatus]}</p>}
-            {i.kind === "task" && i.relatedItemId && <p>{t.relatedObject}: {linkLabel(i)}</p>}
-            {i.kind==="task"&&<>{scheduleSummary(i)}{(i.prerequisiteTaskIds??[]).map(id=><p key={id}>{t.prerequisite}: {dependencyLabel(i,id)}</p>)}</>}
-            {i.note && <details><summary>{t.note}</summary><p className="brief-note">{i.note}</p></details>}
-            {mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}
-          </li>)}</ul>
+        {workspaceState === "ready" && view === "brief" && <section className="list perspective-panel overview-panel" aria-label={t.brief}>
+          <h2>{t.brief}</h2><p className="view-intro">{t.briefDisclosure}</p>
+          <p className="overview-counts">{t.briefCounts(items.length, outstandingTasks.length)}</p>
+          {outstandingTasks.length > 0 && <section className="overview-section">
+            <h3>{t.handoverNext}</h3><p className="view-intro">{t.handoverNextNotice}</p>
+            <ul>{outstandingTasks.map(briefRow)}</ul>
+          </section>}
+          {otherBriefItems.length > 0 && <section className="overview-section">
+            <h3>{t.handoverDetails}</h3><ul>{otherBriefItems.map(briefRow)}</ul>
+          </section>}
+          {items.length === 0 && <p>{t.empty}</p>}
+          <section className="overview-export">
+            <h3>{t.briefTransferHeading}</h3>
+            <p className="view-intro">{EXERCISE ? t.exerciseNoTransfer : t.briefExportDisclosure}</p>
+            {!EXERCISE && <><div className="brief-export-actions"><Button onPress={() => void downloadBrief()} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefExport}</Button>
+            <Button onPress={()=>void downloadBrief("html")} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefHtmlExport}</Button>
+            <Button onPress={()=>void downloadBrief("html",true)} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefMapDownload}</Button></div>
+            <p className="view-intro">{t.briefMapDisclosure}</p>{briefBusy && <p role="status">{t.briefMapWorking}</p>}</>}
+          </section>
         </section>}
         {drawing && (
           <div className="drawbar" role="region" aria-label={t.drawing}>
@@ -931,10 +952,13 @@ export function App() {
         <h2 id="map-visibility-title">{t.visibleMapItems}</h2>
         <p>{t.visibilityDisclosure}</p>
         <fieldset className="map-item-visibility" aria-label={t.visibleMapItems}>
+          <legend>{t.authoredObjectsHeading}</legend>
           {(["area", "line", "point", "task", "note", "resource"] as const).map(kind => <label key={kind}><input type="checkbox" checked={!hiddenKinds.includes(kind)} onChange={e => { const visible = e.target.checked; setHiddenKinds(xs => visible ? xs.filter(k => k !== kind) : [...new Set([...xs, kind])]); }}/><KindIcon kind={kind}/>{t.kindName(kind)}</label>)}
         </fieldset>
         <fieldset className="map-item-visibility">
           <legend>{t.referenceLayers}</legend>
+          <label><input type="checkbox" checked={showPlaces} onChange={e=>setShowPlaces(e.target.checked)}/>{t.preparednessPlacesLayer}</label>
+          {!EXERCISE && <label><input type="checkbox" checked={showExercise} onChange={e=>setShowExercise(e.target.checked)}/>{t.exerciseGeometryLayer}</label>}
           <label><input type="checkbox" disabled={!shelterSnapshot} checked={sheltersVisible && !!shelterSnapshot} onChange={e => setSheltersVisible(e.target.checked)}/>{t.publicShelters}</label>
           {shelterSnapshot ? <p>{shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : t.shelterSnapshot(shelterSnapshot.sourceDate, shelterSnapshot.rows.length)}</p> : <p>{t.shelterUnavailable}</p>}
           <p>{t.shelterMeaning}</p>
