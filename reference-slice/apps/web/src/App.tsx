@@ -655,7 +655,7 @@ export function App() {
               <Button className="primary" isDisabled={saveState === "saving"} onPress={() => saveDialog.current?.close()}>{t.ok}</Button>
             </dialog>
           </section>)}
-        {toast && (
+        {toast && !graphicalEdit && (
           <div className="toast" role="status"><span>{t[toast.key]}</span>{toast.undo && <Button onPress={toast.undo}>{t.undo}</Button>}
             <Button aria-label={t.close} onPress={() => setToast(null)}>×</Button></div>)}
       </main>

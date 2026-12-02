@@ -121,7 +121,11 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .map .maplibregl-ctrl-group button:focus-visible { outline: 3px solid var(--focus, #0969da); outline-offset: -3px; }
 
 /* Keep the staged editor separate from the map and committed object sheet. */
-.geometry-edit { max-height: 48%; overflow: auto; overscroll-behavior: contain; }
+.geometry-edit { max-height: 48%; overflow: clip; display: flex; flex-direction: column; padding: 0; }
+.geometry-edit-body { min-height: 0; flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; padding: 10px 12px; }
+.geometry-edit-actions { flex: 0 0 auto; padding: 8px 12px; border-top: 1px solid var(--line); }
+.geometry-edit-actions button { flex: 1 1 auto; }
+@media (min-width: 900px) { .geometry-edit { max-height: calc(100% - 16px); } }
 .geometry-edit label { display: block; margin-bottom: 8px; }
 .geometry-edit select { min-height: 44px; min-width: 80px; font: inherit; color: var(--fg); background: var(--bg); }
 .geometry-edit button { min-height: 44px; }
@@ -132,5 +136,6 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .gc-vertex-handle { width: 44px; height: 44px; display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .gc-vertex-handle span { display:block; width: 14px; height: 14px; border: 2px solid #17345a; border-radius: 50%; background: #fff; pointer-events: none; }
 .gc-vertex-handle[data-active="true"] span, .gc-vertex-handle[data-dragging="true"] span { width: 22px; height: 22px; background: #1b6cdb; border-color: #17345a; }
+.gc-vertex-handle[data-active="true"] { z-index: 1; }
 .gc-vertex-handle[data-dragging="true"] { cursor: grabbing; z-index: 2; }
 .gc-vertex-handle[data-enabled="false"] { pointer-events: none; }

@@ -13,10 +13,17 @@ export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:M
   const [busy,setBusy]=useState(false),[dragging,setDragging]=useState(false);
   const panel=useRef<HTMLElement>(null);
   const draggingRef=useRef(false);
+  const restoreFocus=useRef(false);
   const lock=useRef(false);
   const initial=useRef(geometry);
   const focus=useRef<HTMLSelectElement>(null);
   useEffect(()=>{if(panel.current)core.focusGeometryForEdit(initial.current,panel.current);focus.current?.focus({preventScroll:true});return()=>core.clearGeometryEdit();},[core]);
+  useEffect(()=>{
+    if(!dragging && restoreFocus.current){
+      restoreFocus.current=false;
+      if(document.activeElement===document.body) focus.current?.focus({preventScroll:true});
+    }
+  },[dragging]);
   const parse=(next:Pair[])=>parseCoordinates(type,next.map(p=>p.join(" ")).join("\n"));
   function change(next:Pair[],index:number){
     try{parse(next);}
@@ -36,7 +43,10 @@ export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:M
       enabled: !insert && !busy,
       select: index => { if(!lock.current){setActive(index);setInsert(false);setError(null);} },
       move: (index,point) => { if(!lock.current){const next=points.slice();next[index]=point;change(next,index);} },
-      dragging: value => {draggingRef.current=value;setDragging(value);}
+      dragging: value => {
+        if(value) restoreFocus.current=!!panel.current?.contains(document.activeElement);
+        draggingRef.current=value;setDragging(value);
+      }
     });
   });
   async function save(){
@@ -51,6 +61,7 @@ export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:M
   const minimum=type==="Polygon"?3:type==="LineString"?2:1;
   const locked=busy||dragging;
   return <section ref={panel} className="drawbar geometry-edit" role="region" aria-label={t.editGeometry} onKeyDown={e => { if (e.key === "Escape" && !lock.current) { e.preventDefault(); onClose(); } }}>
+    <div className="geometry-edit-body">
     <p>{type === "Point" ? t.geometryPointInstructions : t.geometryInstructions}</p>
     <p role="status">{dragging ? t.geometryDragging : `${t.vertexCount(points.length)} · ${t.vertex} ${active + 1}`}</p>
     <label>{t.vertex} <select ref={focus} aria-label={t.vertex} value={active} disabled={locked} onChange={e=>{setActive(Number(e.target.value));setInsert(false);}}>
@@ -65,7 +76,8 @@ export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:M
       <button disabled={locked||!history.length} onClick={()=>{const previous=history[history.length-1];setHistory(history.slice(0,-1));setPoints(previous);setActive(Math.min(active,previous.length-1));setInsert(false);setError(null);}}>{t.undoGeometry}</button>
     </div>
     {error&&<p role="alert">{error==="invalid"?t.geometryInvalid:t.geometrySaveFailed}</p>}
-    <div className="row-buttons">
+    </div>
+    <div className="row-buttons geometry-edit-actions">
       <button className="primary" disabled={locked} onClick={()=>void save()}>{busy?t.saving:t.geometrySave}</button>
       <button disabled={locked} onClick={onClose}>{t.geometryCancel}</button>
     </div>

@@ -22,7 +22,13 @@ export class GeometryPointerHandles {
   private gesture: Gesture | null = null;
   private frame = 0;
   private pending: Pair | null = null;
-  constructor(private readonly map: MlMap, private readonly preview: (points: Pair[], active: number) => void) {}
+  private suppressClick = false;
+  constructor(private readonly map: MlMap, private readonly preview: (points: Pair[], active: number) => void) {
+    window.addEventListener("pointerdown", this.newPointer, true);
+  }
+  // A compatibility click following a captured/cancelled gesture cannot
+  // become a second tap-to-place. A fresh pointerdown clears the guard.
+  blocksMapClick() { return this.suppressClick || this.gesture !== null; }
 
   update(edit: Edit) {
     const previous = this.edit;
@@ -65,7 +71,7 @@ export class GeometryPointerHandles {
     const origin = this.map.project(this.handles[index].marker.getLngLat());
     try { element.setPointerCapture(e.pointerId); } catch { return; }
     this.gesture = { id: e.pointerId, index, element, start: [e.clientX, e.clientY], origin: [origin.x, origin.y], moved: false };
-    window.addEventListener("pointerdown", this.additionalPointer, true);
+    this.suppressClick = true;
     window.addEventListener("blur", this.cancel);
     window.addEventListener("keydown", this.escape, true);
     document.addEventListener("visibilitychange", this.hidden);
@@ -93,7 +99,7 @@ export class GeometryPointerHandles {
   };
   private position(e: PointerEvent, g: Gesture): Pair {
     const canvas = this.map.getCanvas(), rect = canvas.getBoundingClientRect();
-    const p = dragPosition(g.origin, g.start, [e.clientX, e.clientY], [canvas.clientWidth / rect.width, canvas.clientHeight / rect.height]);
+    const p = dragPosition(g.origin, g.start, [e.clientX, e.clientY], [canvas.clientWidth / Math.max(1, rect.width), canvas.clientHeight / Math.max(1, rect.height)]);
     const coord = this.map.unproject(p).wrap();
     return [coord.lng, coord.lat];
   }
@@ -111,7 +117,10 @@ export class GeometryPointerHandles {
     this.finish(true, moved ? this.position(e, g) : undefined);
   };
   private cancelPointer = (e: PointerEvent) => { if (e.pointerId === this.gesture?.id) this.finish(false); };
-  private additionalPointer = (e: PointerEvent) => { if (this.gesture && e.pointerId !== this.gesture.id) this.finish(false); };
+  private newPointer = (e: PointerEvent) => {
+    if (this.gesture) { if (e.pointerId !== this.gesture.id) this.finish(false); }
+    else this.suppressClick = false;
+  };
   private cancel = () => this.finish(false);
   private hidden = () => { if (document.hidden) this.finish(false); };
   private escape = (e: KeyboardEvent) => {
@@ -124,13 +133,13 @@ export class GeometryPointerHandles {
     this.gesture = null; this.pending = null;
     if (this.frame) cancelAnimationFrame(this.frame);
     this.frame = 0;
-    window.removeEventListener("pointerdown", this.additionalPointer, true);
     window.removeEventListener("blur", this.cancel);
     window.removeEventListener("keydown", this.escape, true);
     document.removeEventListener("visibilitychange", this.hidden);
     this.map.off("movestart", this.cancel);
     delete g.element.dataset.dragging;
-    if (g.element.hasPointerCapture(g.id)) g.element.releasePointerCapture(g.id);
+    // Capture may already have been implicitly released by the browser.
+    try { if (g.element.hasPointerCapture(g.id)) g.element.releasePointerCapture(g.id); } catch { /* already released */ }
     if (!edit) return;
     this.handles[g.index]?.marker.setLngLat(edit.points[g.index]);
     this.preview(edit.points, edit.active);
@@ -143,6 +152,7 @@ export class GeometryPointerHandles {
 
   clear() {
     this.finish(false);
+    window.removeEventListener("pointerdown", this.newPointer, true);
     this.edit = null;
     for (const handle of this.handles) handle.marker.remove();
     this.handles = [];

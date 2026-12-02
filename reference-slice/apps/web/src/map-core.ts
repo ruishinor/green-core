@@ -108,7 +108,7 @@ export class MapCore {
       if (this.drawing) return;
       const { x, y } = e.point;
       if (this.geometryEdit) {
-        if ((e.originalEvent?.target as Element | null)?.closest?.(".gc-vertex-handle")) return;
+        if (this.geometryHandles?.blocksMapClick() || (e.originalEvent?.target as Element | null)?.closest?.(".gc-vertex-handle")) return;
         const hit = m.queryRenderedFeatures([[x-12,y-12],[x+12,y+12]], { layers: ["gc-geometry-preview-vertices"] })[0];
         const index = hit?.properties?.vertex;
         const p = e.lngLat.wrap();
