@@ -81,7 +81,7 @@ describe("structured printable handover", () => {
       const summary = html.slice(html.indexOf("<section>"),html.indexOf("</section>"));
       expect(summary).toContain("What is recorded?");
       expect(summary).toContain("What needs checking?");
-      expect(summary).toContain("Stated validity has ended");
+      expect(summary).toContain("May be out of date");
       expect(summary).toContain("Finished task");
       expect(summary).not.toContain("Current record");
       const next = summary.slice(summary.indexOf("What remains?"));
