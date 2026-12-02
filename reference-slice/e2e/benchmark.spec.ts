@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 // The Green Core interaction benchmark: draw an area, give it a semi-transparent style,
 // add a note, and keep using the map — then prove it survived a reload and works offline.
 import { test, expect, type Page } from "@playwright/test";
@@ -77,6 +77,83 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   await expect(sheet.getByRole("button", { name: "Lukk" })).toBeInViewport();
   await expect(sheet.getByRole("button", { name: "Slett" })).toBeInViewport();
   await page.screenshot({ path: `e2e-artifacts/benchmark-${info.project.name}.png` });
+  // GC-Q07: isolate the mobile Chromium white obstruction without presuming
+  // whether it is a DOM overlay, focused editor, viewport or rendering artifact.
+  // The existing benchmark uses only synthetic data. Do not record text values.
+  const layout = () => page.evaluate(() => {
+    const rect = (el: Element) => {
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+      return { tag: el.tagName, classes: el.getAttribute("class"), role: el.getAttribute("role"),
+        x: r.x, y: r.y, width: r.width, height: r.height,
+        position: s.position, zIndex: s.zIndex, background: s.backgroundColor,
+        opacity: s.opacity, pointerEvents: s.pointerEvents, display: s.display,
+        overflow: s.overflow };
+    };
+    const stage = document.querySelector(".stage")!.getBoundingClientRect();
+    const points = [0.20, 0.50, 0.80].map(fx => {
+      const x = stage.x + stage.width * fx, y = stage.y + stage.height * 0.25;
+      return { x, y, stack: document.elementsFromPoint(x, y).slice(0, 8).map(rect) };
+    });
+    const viewport = window.visualViewport;
+    return { innerWidth, innerHeight, devicePixelRatio,
+      visualViewport: viewport ? { width: viewport.width, height: viewport.height,
+        offsetTop: viewport.offsetTop, offsetLeft: viewport.offsetLeft, scale: viewport.scale } : null,
+      active: document.activeElement ? rect(document.activeElement) : null,
+      elements: [...document.querySelectorAll(".stage, .map, .maplibregl-canvas, .sheet, .sheet textarea, .react-aria-Popover, [role=dialog]")].map(rect),
+      hitTests: points, scrollWidth: document.documentElement.scrollWidth };
+  });
+  const focusedLayout = await layout();
+  await page.getByRole("textbox", { name: "Notat" }).evaluate(el => (el as HTMLElement).blur());
+  await expect(page.getByRole("textbox", { name: "Notat" })).not.toBeFocused();
+  await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
+  await expect(sheet).toBeVisible();
+  await page.screenshot({ path: `e2e-artifacts/benchmark-blurred-${info.project.name}.png` });
+  const blurredLayout = await layout();
+  writeFileSync(`e2e-artifacts/editor-layout-${info.project.name}.json`, JSON.stringify({ focused: focusedLayout, blurred: blurredLayout }, null, 2));
+  // A non-interactive overlay may be omitted from elementsFromPoint. Inspect
+  // every rendered DOM element crossing the unobstructed upper map region.
+  const paintCandidates = await page.evaluate(() => {
+    const stage = document.querySelector(".stage")!.getBoundingClientRect();
+    const x = stage.x + stage.width / 2, y = stage.y + stage.height / 4;
+    return [...document.querySelectorAll("*")].flatMap(el => {
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+      if (r.width <= 0 || r.height <= 0 || x < r.left || x > r.right || y < r.top || y > r.bottom ||
+          s.display === "none" || s.visibility === "hidden") return [];
+      return [{ tag: el.tagName, classes: el.getAttribute("class"), pointerEvents: s.pointerEvents,
+        background: s.backgroundColor, position: s.position, zIndex: s.zIndex, opacity: s.opacity,
+        transform: s.transform, x: r.x, y: r.y, width: r.width, height: r.height }];
+    });
+  });
+  writeFileSync(`e2e-artifacts/editor-paint-${info.project.name}.json`, JSON.stringify(paintCandidates, null, 2));
+  // Read the WebGL canvas within a render callback, before the drawing buffer
+  // may be cleared. A blank export is inconclusive, not a rendering failure.
+  const canvasData = await page.evaluate(async () => {
+    const map = (window as any).__gc.core.map;
+    return await new Promise<string>(resolve => {
+      const onRender = () => {
+        clearTimeout(deadline);
+        try { resolve(map.getCanvas().toDataURL("image/png")); }
+        catch { resolve(""); }
+      };
+      // This optional diagnostic must not hang the functional benchmark.
+      const deadline = setTimeout(() => { map.off("render", onRender); resolve(""); }, 3000);
+      map.once("render", onRender);
+      map.triggerRepaint();
+    });
+  });
+  if (canvasData.startsWith("data:image/png;base64,")) {
+    writeFileSync(`e2e-artifacts/editor-canvas-${info.project.name}.png`, Buffer.from(canvasData.split(",")[1], "base64"));
+  }
+  // Hide only the existing editor for a comparison frame, not as a fix.
+  await sheet.evaluate(el => { (el as HTMLElement).style.visibility = "hidden"; });
+  try {
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await page.screenshot({ path: `e2e-artifacts/benchmark-editor-hidden-${info.project.name}.png` });
+  } finally {
+    // The role locator excludes hidden elements; restore through the stable DOM class.
+    await page.locator(".sheet").evaluate(el => { (el as HTMLElement).style.removeProperty("visibility"); });
+  }
+  await expect(sheet).toBeVisible();
 
   // 6b. Export through the "Mer" menu produces a geographic object exchange file (not a workspace backup)
   const dl = page.waitForEvent("download");

@@ -79,11 +79,20 @@ export const Op = z.discriminatedUnion("type", [
 export type Op = z.infer<typeof Op>;
 
 export const PushRequest = z.object({ ops: z.array(Op).min(1).max(500) });
-export type OpResult =
-  | { opId: string; status: "applied"; version: number; seq: number }
-  | { opId: string; status: "duplicate"; version: number; seq: number }
-  | { opId: string; status: "conflict"; conflictId: string; conflictingFields: string[]; serverVersion: number }
-  | { opId: string; status: "rejected"; reason: string };
+const PositiveVersion = z.number().int().positive();
+const PositiveSeq = z.number().int().positive();
+export const OpResult = z.discriminatedUnion("status", [
+  z.object({ opId: z.uuid(), status: z.literal("applied"), version: PositiveVersion, seq: PositiveSeq }),
+  z.object({ opId: z.uuid(), status: z.literal("duplicate"), version: PositiveVersion, seq: PositiveSeq }),
+  z.object({ opId: z.uuid(), status: z.literal("conflict"), conflictId: z.uuid(), conflictingFields: z.array(z.string()).min(1), serverVersion: PositiveVersion }),
+  z.object({ opId: z.uuid(), status: z.literal("rejected"), reason: z.string().min(1) }),
+]);
+export type OpResult = z.infer<typeof OpResult>;
+export const PushResponse = z.object({ results: z.array(OpResult).max(500) });
+export const PullResponse = z.object({
+  items: z.array(Item.extend({ version: PositiveVersion, seq: PositiveSeq })).max(500),
+  cursor: z.number().int().min(0), more: z.boolean(),
+});
 
 /**
  * Field-level conflict rule (pure, shared by server and tests).

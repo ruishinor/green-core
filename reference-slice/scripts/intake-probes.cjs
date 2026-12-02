@@ -23,7 +23,10 @@ function table(initial, key) {
   const m = new Map(initial.map(x => [x[key], structuredClone(x)]));
   return { m, get: async k => structuredClone(m.get(k)), put: async x => {m.set(x[key], structuredClone(x));}, bulkPut: async xs => {for(const x of xs)m.set(x[key], structuredClone(x));}, update: async(k,p)=>{if(m.has(k))m.set(k,{...m.get(k),...structuredClone(p)});}, delete: async k=>m.delete(k), where: field=>({equals:v=>({toArray:async()=>[...m.values()].filter(x=>x[field]===v).map(x=>structuredClone(x)),sortBy:async s=>[...m.values()].filter(x=>x[field]===v).sort((a,b)=>String(a[s]).localeCompare(String(b[s]))).map(x=>structuredClone(x))})}) };
 }
-const {syncOnce} = load('apps/web/src/sync-client.ts');
+// These dependency-light probes use synthetic non-UUID identities and incomplete
+// item rows. Runtime Zod schemas are exercised in tests/sync-response.test.ts.
+const fixtureSchema = {safeParse: data => ({success:true,data})};
+const {syncOnce} = load('apps/web/src/sync-client.ts',null,{'@gc/domain':{PushResponse:fixtureSchema,PullResponse:fixtureSchema}});
 const now = '2026-12-01T10:00:00Z';
 function mockDb() {return {items:table([{id:'i',workspaceId:'w',version:1,note:'initial',syncState:'synced'}],'id'),outbox:table([],'opId'),meta:table([],'key'),transaction:async(...args)=>args.at(-1)()};}
 const response = x => ({ok:true,json:async()=>x});
