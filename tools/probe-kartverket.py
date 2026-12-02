@@ -92,6 +92,31 @@ def query():
                 raise ValueError("invalid geographic coordinate")
         print(json.dumps({"check":kind,"mime":mime,"rows":len(rows),"epsg":4326,"cors":True}))
 
+def nearby():
+    from urllib.parse import urlencode
+    # Fixed public city-centre point, not a stored user position.
+    url = ADDR.rsplit("/", 1)[0] + "/punktsok"
+    params = {
+        "lon": "10.7522", "lat": "59.9139", "radius": "100",
+        "koordsys": "4326", "utkoordsys": "4326", "treffPerSide": "5", "side": "0",
+        "filtrer": "adresser.adressetekst,adresser.kommunenavn,adresser.meterDistanseTilPunkt",
+    }
+    data, mime = fetch(url + "?" + urlencode(params), cors=True)
+    if mime != "application/json" or len(data) > 64 * 1024:
+        raise ValueError("unexpected nearby response type or size")
+    rows = json.loads(data).get("adresser")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 5:
+        raise ValueError("no usable bounded nearby sample")
+    for row in rows:
+        for key in ("adressetekst", "kommunenavn"):
+            value = row.get(key)
+            if not isinstance(value, str) or not value.strip() or len(value) > 250 or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+                raise ValueError("unexpected nearby address field")
+        d = row.get("meterDistanseTilPunkt")
+        if type(d) not in (int, float) or not math.isfinite(d) or not 0 <= d <= 100:
+            raise ValueError("unexpected nearby distance")
+    print(json.dumps({"check":"nearby","mime":mime,"rows":len(rows),"bytes":len(data),"cors":True}))
+
 def main():
     checks = [
         ("capabilities", check_caps),
@@ -102,6 +127,7 @@ def main():
         ("Tromsø", lambda:tile(18.9553,69.6492,14,"topo","Tromsø")),
         ("grey", lambda:tile(6.154,62.4722,14,"topograatone","Ålesund")),
         ("search", query),
+        ("nearby", nearby),
     ]
     failures = 0
     for name, fn in checks:
