@@ -130,3 +130,7 @@ Integrated import drops identity-bearing relationships and reports unresolved co
 ## Local appearance and FAQ (P2 candidate)
 
 A one-tap appearance switch and gear open a compact settings/FAQ interface. Default follows system, explicit light/dark persisted in a separate localStorage preference; a write failure is disclosed. Preferences neither alter IndexedDB nor join archive metadata. Semantic UI tokens and native form color scheme change without remounting the map/editor, filtering the canvas or recoloring authored objects. Basemap remains unchanged and is explicitly disclosed; dark cartography, complete bilingual localization, visual contrast and physical-device qualification remain outstanding. No new dependencies or provider calls.
+
+## Local map item visibility (P2 candidate)
+
+More → Show item types on map controls only rendered geographic items for the current session. Hidden types are disclosed in the map status; all records remain available in List, Plan, Brief, export and storage. Explicit Show on map, linked-object focus and committed new drawings restore the applicable type. No persistence schema, source-provider or basemap change; controls are unavailable during selection/drawing to avoid hiding active work. Bokmål/English strings are kept in the existing catalog. Physical-device and integrated contrast acceptance remain separate.

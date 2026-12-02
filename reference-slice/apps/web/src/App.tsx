@@ -41,6 +41,9 @@ export function App() {
   const [kindFilter, setKindFilter] = useState<"all" | ItemFields["kind"]>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | ItemFields["workStatus"]>("all");
   const [planStatusFilter, setPlanStatusFilter] = useState<"all" | ItemFields["workStatus"]>("all");
+  const [hiddenKinds, setHiddenKinds] = useState<ItemFields["kind"][]>([]);
+  const [visibilityOpen, setVisibilityOpen] = useState(false);
+  const visibilityDialog = useRef<HTMLDialogElement>(null);
   const [outsideCoverage, setOutsideCoverage] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const sourcesDialog = useRef<HTMLDialogElement>(null);
@@ -90,6 +93,9 @@ export function App() {
   useEffect(() => {
     if (sourcesOpen && sourcesDialog.current && !sourcesDialog.current.open) sourcesDialog.current.showModal();
   }, [sourcesOpen]);
+  useEffect(() => {
+    if (visibilityOpen && visibilityDialog.current && !visibilityDialog.current.open) visibilityDialog.current.showModal();
+  }, [visibilityOpen]);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -161,7 +167,7 @@ export function App() {
       button?.setAttribute("title", label);
     }
   }, [language, mapState]);
-  useEffect(() => { if (mapState === "ready") core.current?.setItems(items); }, [items, mapState]);
+  useEffect(() => { if (mapState === "ready") core.current?.setItems(items.filter(i => !hiddenKinds.includes(i.kind))); }, [items, mapState, hiddenKinds]);
   useEffect(() => { if (mapState === "ready") core.current?.setSelected(selectedId); }, [selectedId, items, mapState]);
   useEffect(() => {
     // Test-only workspace readiness is independent of map initialization.
@@ -185,6 +191,7 @@ export function App() {
       setItems(xs => item.deleted ? xs.filter(x => x.id !== item.id) : [...xs.filter(x => x.id !== item.id), item]);
       setPreview(false);
       setSelectedId(item.deleted ? null : item.id);
+      if (!item.deleted) setHiddenKinds(xs => xs.filter(kind => kind !== item.kind));
       try { if (pending.journal) clearDrawing(localStorage, pending); } catch { setDrawingJournalFailed(true); }
       setPendingDrawings(xs => xs.filter(x => x.id !== pending.id));
     } catch {
@@ -351,7 +358,7 @@ export function App() {
         <DialogTrigger>
           <Button className={`status-chip ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`} aria-label={t.statusDetails}>
             <span role="status" aria-live="polite" data-basemap={basemap}>
-              {online ? t.savedLocalShort : t.offlineShort}{basemap === "failed" ? ` · ${t.basemapMissingShort}` : ""}{view === "map" && outsideCoverage ? ` · ${t.outsideCoverage}` : ""}{updateWaiting ? ` · ${t.updateWaitingShort}` : ""}
+              {online ? t.savedLocalShort : t.offlineShort}{basemap === "failed" ? ` · ${t.basemapMissingShort}` : ""}{view === "map" && outsideCoverage ? ` · ${t.outsideCoverage}` : ""}{updateWaiting ? ` · ${t.updateWaitingShort}` : ""}{view === "map" && hiddenKinds.length > 0 ? ` · ${t.hiddenMapItems}` : ""}
             </span>
           </Button>
           <Popover placement="bottom start"><Dialog className="details" aria-label={t.statusDetails}>
@@ -369,9 +376,10 @@ export function App() {
         <SettingsPanel appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
         <MenuTrigger>
           <Button className="ghost more-menu" aria-label={t.more}>{t.more}</Button>
-          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true); }}>
+          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true); if (k === "visibility") setVisibilityOpen(true); }}>
             <MenuItem id="export" isDisabled={workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
             <MenuItem id="import" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
+            <MenuItem id="visibility" isDisabled={view !== "map" || workspaceState !== "ready" || mapState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.visibleMapItems}</MenuItem>
             <MenuItem id="sources">{t.officialSources}</MenuItem>
             <MenuItem id="archive" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
           </Menu></Popover>
@@ -516,6 +524,7 @@ export function App() {
             <div className="sheet-body">
             {view !== "map" && mapState === "ready" && selected.geometry && <Button onPress={() => {
               if (!selected.geometry) return;
+              setHiddenKinds(xs => xs.filter(kind => kind !== selected.kind));
               core.current?.focusGeometry(selected.geometry);
               setView("map"); setPreview(true);
             }}>{t.showOnMap}</Button>}
@@ -553,6 +562,7 @@ export function App() {
               {selected.relatedItemId && !linkedObject && <p>{t.linkUnavailable}</p>}
               {linkedObject?.geometry && mapState === "ready" && <Button onPress={() => {
                 if (!linkedObject.geometry) return;
+                setHiddenKinds(xs => xs.filter(kind => kind !== linkedObject.kind));
                 core.current?.focusGeometry(linkedObject.geometry);
                 setSelectedId(linkedObject.id); setView("map"); setPreview(true);
               }}>{t.showRelatedObject}</Button>}
@@ -612,6 +622,14 @@ export function App() {
       <footer className="map-attribution" aria-label={t.mapAttribution}>
         {t.mapAttribution}: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>
       </footer>
+      {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility" aria-labelledby="map-visibility-title" onClose={() => setVisibilityOpen(false)}>
+        <h2 id="map-visibility-title">{t.visibleMapItems}</h2>
+        <p>{t.visibilityDisclosure}</p>
+        <fieldset className="map-item-visibility" aria-label={t.visibleMapItems}>
+          {(["area", "line", "point", "task", "note", "resource"] as const).map(kind => <label key={kind}><input type="checkbox" checked={!hiddenKinds.includes(kind)} onChange={e => { const visible = e.target.checked; setHiddenKinds(xs => visible ? xs.filter(k => k !== kind) : [...new Set([...xs, kind])]); }}/><KindIcon kind={kind}/>{t.kindName(kind)}</label>)}
+        </fieldset>
+        <div className="row-buttons"><Button onPress={() => setHiddenKinds([])}>{t.showAllMapItems}</Button><Button className="primary" onPress={() => visibilityDialog.current?.close()}>{t.close}</Button></div>
+      </dialog>}
       {sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
         onClose={() => setSourcesOpen(false)}>
         <h2 id="official-source-title">{t.officialSources}</h2>
