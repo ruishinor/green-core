@@ -22,6 +22,7 @@ import { KindIcon } from "./KindIcon.tsx";
 import { LocationReadback } from "./LocationReadback.tsx";
 import { StorageStatus } from "./StorageStatus.tsx";
 import { CoordinateDialog } from "./CoordinateDialog.tsx";
+import { GraphicalGeometryEditor } from "./GraphicalGeometryEditor.tsx";
 import { coordinateText, replacePersonalGeometry } from "./coordinate-geometry.ts";
 import { PointCoordinatesDialog } from "./PointCoordinatesDialog.tsx";
 import type { CoordinatePair } from "./point-coordinates.ts";
@@ -76,6 +77,7 @@ export function App() {
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [deletedItemsOpen, setDeletedItemsOpen] = useState(false);
+  const [graphicalEdit,setGraphicalEdit]=useState<LocalItem|null>(null);
   const [shapeCoordinates,setShapeCoordinates]=useState<"create"|LocalItem|null>(null);
   const [coordinateTarget, setCoordinateTarget] = useState<{ kind: "new" } | { kind: "edit"; id: string; point: CoordinatePair } | null>(null);
 
@@ -404,7 +406,7 @@ export function App() {
         <Button className="ghost appearance-toggle" aria-label={appearance.dark ? t.switchLight : t.switchDark} onPress={() => appearance.choose(appearance.dark ? "light" : "dark")}><ThemeIcon dark={appearance.dark}/></Button>
         <SettingsPanel appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
         <MenuTrigger>
-          <Button className="ghost more-menu" aria-label={t.more}>{t.more}</Button>
+          <Button className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit}>{t.more}</Button>
           <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "deleted") setDeletedItemsOpen(true); if (k === "import") setImportOpen("geojson"); if (k === "import-xml") setImportOpen("xml"); if (k === "export-xml") setExportXmlOpen(true); if (k === "sources") setSourcesOpen(true); if (k === "visibility") setVisibilityOpen(true); }}>
             <MenuItem id="export" isDisabled={workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
             <MenuItem id="import" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
@@ -418,7 +420,7 @@ export function App() {
         </MenuTrigger>
       </header>
       <nav className="perspectives" aria-label={t.perspectives}>
-        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || taskBusy} onPress={() => { setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
+        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || !!graphicalEdit || taskBusy} onPress={() => { setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
       </nav>
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
@@ -525,7 +527,11 @@ export function App() {
               }}>{t.discardDrawing}</Button>
             </div>
           </div>)}
-        {workspaceState === "ready" && mapState === "ready" && !drawing && !pendingDrawing && view === "map" && (
+        {graphicalEdit && core.current && <GraphicalGeometryEditor key={graphicalEdit.id} core={core.current} geometry={graphicalEdit.geometry!} onClose={()=>setGraphicalEdit(null)} onCommit={async next=>{
+          const saved=await replacePersonalGeometry(db,graphicalEdit.id,graphicalEdit.geometry!,next);
+          setItems(xs=>xs.map(x=>x.id===saved.id?saved:x));
+        }}/>}
+        {workspaceState === "ready" && mapState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && view === "map" && (
           <MenuTrigger>
             <Button className="fab" aria-label={t.add}>＋ {t.add}</Button>
             <Popover placement="top end"><Menu onAction={(k) => start(k as DrawKind)} aria-label={t.add}>
@@ -547,7 +553,7 @@ export function App() {
             </div>
           </section>
         )}
-        {selected && !drawing && preview && view === "map" && (
+        {selected && !drawing && !graphicalEdit && preview && view === "map" && (
           <section className="sheet map-card" role="region" aria-label={t.itemInfo}>
             <div className="sheet-head">
               <KindIcon kind={selected.kind}/><strong className="row-title">{selected.title || t.untitled(selected.kind)}</strong>
@@ -567,7 +573,7 @@ export function App() {
               <div className="row-kind">{t.validUntil}: {localTime(selected.validUntil)}</div>
             </div>
           </section>)}
-        {selected && !drawing && !preview && (
+        {selected && !drawing && !graphicalEdit && !preview && (
           <section className="sheet" role="region" aria-label={t.selected}>
             <div className="sheet-head">
               <Button onPress={() => setSelectedId(null)}>{t.close}</Button>
@@ -635,6 +641,9 @@ export function App() {
                 {t.opacities.map(([v, name]) => <Radio key={v} value={String(v)}>{name}</Radio>)}
               </RadioGroup>)}
             <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry}/>
+            {selected.geometry && coordinateText(selected.geometry)!==null && mapState==="ready" && <Button isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={()=>{
+              setHiddenKinds(xs=>xs.filter(k=>k!==selected.kind));setOverlapIds([]);setView("map");setPreview(false);setGraphicalEdit(selected);
+            }}>{t.editOnMap}</Button>}
             {selected.geometry?.type === "Point" && selected.geometry.coordinates.length === 2 && <Button isDisabled={deleting} onPress={() => {
               if (selected.geometry?.type !== "Point") return;
               setCoordinateTarget({ kind: "edit", id: selected.id, point: [selected.geometry.coordinates[0], selected.geometry.coordinates[1]] });

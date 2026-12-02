@@ -3,12 +3,12 @@ import type { GreenCoreDB } from "./local-db.ts";
 import { patchItem } from "./repo.ts";
 
 export type EditableShape = "Point" | "LineString" | "Polygon";
-type Pair = [number, number];
+export type Pair = [number, number];
 const MAX = 200;
 const equal = (a: Pair,b: Pair) => a[0] === b[0] && a[1] === b[1];
 const pair = (v: number[]): v is Pair => v.length === 2;
 const numeric = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i;
-function positions(g: Shape): Pair[] | null {
+export function positions(g: Shape): Pair[] | null {
   const values = g.type === "Point" ? [g.coordinates] : g.type === "LineString" ? g.coordinates :
     g.type === "Polygon" && g.coordinates.length === 1 ? g.coordinates[0].slice(0,-1) : null;
   return values && values.length <= MAX && values.every(pair) ? values : null;
@@ -63,6 +63,7 @@ export async function replacePersonalGeometry(db:GreenCoreDB,id:string,expected:
     const row=await db.items.get(id);
     if(!row||row.deleted||row.workspaceId!==PERSONAL_WORKSPACE_ID||JSON.stringify(row.geometry)!==JSON.stringify(expected))
       throw new Error("geometry no longer current");
+    if(JSON.stringify(row.geometry)===JSON.stringify(validated))return row;
     return patchItem(db,id,"local-user",{geometry:validated});
   });
 }

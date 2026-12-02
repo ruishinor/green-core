@@ -45,6 +45,7 @@ export class MapCore {
   private draw!: TerraDraw;
   private handlers: Partial<MapCoreEvents> = {};
   private drawing: DrawKind | null = null;
+  private geometryEdit: ((point: [number, number]) => void) | null = null;
   private drawStyle: Style | null = null;
   readonly ready: Promise<void>;
   private basemapTheme: "light" | "dark" = "light";
@@ -128,6 +129,9 @@ export class MapCore {
       m.addImage("gc-resource-mark",ctx.getImageData(0,0,32,32),{pixelRatio:2});
       m.addLayer({id:"gc-resource-markers",type:"symbol",source:"gc-items",filter:["all",["==",["geometry-type"],"Point"],["==",["get","kind"],"resource"]],layout:{"icon-image":"gc-resource-mark","icon-allow-overlap":true,"icon-ignore-placement":true}});
     }
+    m.addSource("gc-geometry-preview", {type:"geojson",data:{type:"FeatureCollection",features:[]}});
+    m.addLayer({id:"gc-geometry-preview-line",type:"line",source:"gc-geometry-preview",filter:["==",["geometry-type"],"LineString"],paint:{"line-color":"#1b6cdb","line-width":4,"line-dasharray":[2,1]}});
+    m.addLayer({id:"gc-geometry-preview-vertices",type:"circle",source:"gc-geometry-preview",filter:["==",["geometry-type"],"Point"],paint:{"circle-radius":["case",["boolean",["get","active"],false],11,6],"circle-color":["case",["boolean",["get","active"],false],"#1b6cdb","#ffffff"],"circle-stroke-color":"#17345a","circle-stroke-width":2}});
     const selectableLayers = () => ["gc-fill", "gc-outline", "gc-point", "gc-task-markers", "gc-note-labels", "gc-resource-markers"].filter(id => !!m.getLayer(id));
     for (const id of selectableLayers()) {
       m.on("mouseenter", id, () => { if (!this.drawing) m.getCanvas().style.cursor = "pointer"; });
@@ -135,6 +139,7 @@ export class MapCore {
     }
     m.on("click", (e) => {
       if (this.drawing) return;
+      if (this.geometryEdit) { const p=e.lngLat.wrap(); this.geometryEdit([p.lng,p.lat]); return; }
       const { x, y } = e.point;
       const layers = selectableLayers();
       if (!layers.length) { this.handlers.select?.(null); return; }
@@ -210,6 +215,19 @@ export class MapCore {
     this.map.getCanvas().style.cursor = "";
   }
   isDrawing() { return this.drawing !== null; }
+
+  /** Separate staged geometry; never write to the committed item source. */
+  showGeometryEdit(points: [number,number][], closed: boolean, active: number, onPosition: (point:[number,number])=>void) {
+    this.geometryEdit=onPosition;
+    const src=this.map.getSource("gc-geometry-preview") as GeoJSONSource | undefined;
+    const features: import("geojson").Feature[] = points.map((point,index)=>({type:"Feature",geometry:{type:"Point",coordinates:point},properties:{active:index===active}}));
+    if(points.length>1)features.unshift({type:"Feature",geometry:{type:"LineString",coordinates:closed?[...points,points[0]]:points},properties:{}});
+    src?.setData({type:"FeatureCollection",features});
+  }
+  clearGeometryEdit(){
+    this.geometryEdit=null;
+    (this.map.getSource("gc-geometry-preview") as GeoJSONSource | undefined)?.setData({type:"FeatureCollection",features:[]});
+  }
 
   setItems(items: Item[]) {
     const src = this.map.getSource("gc-items") as GeoJSONSource | undefined;
