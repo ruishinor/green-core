@@ -3,7 +3,7 @@ import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio,
 import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
-import { createItem, patchItem, deleteItem, undeleteItem, liveItems, type ItemPatch } from "./repo.ts";
+import { createItem, patchItem, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
 import { t } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
@@ -117,7 +117,12 @@ export function App() {
   const updateById = async (id: string, patch: ItemPatch) => {
     const next = await patchItem(db, id, ACTOR, patch);
     setItems((xs) => xs.map((x) => (x.id === next.id ? next : x)));
-    if (patch.style) { setLastStyle(next.style); await db.meta.put({ key: "lastStyle", value: next.style }); }
+    if (patch.style) {
+      setLastStyle(next.style);
+      // A preference failure cannot undo the already committed item edit.
+      try { await db.meta.put({ key: "lastStyle", value: next.style }); }
+      catch { setToast({ text: t.stylePreferenceFailed }); }
+    }
   };
   // Style controls send only the property they change; the repository merges (see repo.ts).
   const update = (patch: ItemPatch) => { if (selected) return updateById(selected.id, patch); };
@@ -128,7 +133,9 @@ export function App() {
     taskCreation.current = true; setTaskBusy(true);
     try {
       const item = await createItem(db, PERSONAL_WS, ACTOR, "task", null, lastStyle);
-      await reload(); setSelectedId(item.id);
+      // The transaction result is the acknowledgement, not a second read.
+      setItems(xs => [...xs.filter(x => x.id !== item.id), item]);
+      setSelectedId(item.id);
     } catch { setToast({ text: t.actionFailed }); }
     finally { taskCreation.current = false; setTaskBusy(false); }
   };
@@ -137,12 +144,37 @@ export function App() {
     catch { setToast({ text: t.actionFailed }); }
   };
   const tasks = items.filter(i => i.kind === "task");
+  const setStyle = async (style: Partial<Style>) => {
+    try { await update({ style }); }
+    catch { setToast({ text: t.actionFailed }); }
+  };
+  const deletionInFlight = useRef(false);
+  const [deleting, setDeleting] = useState(false);
   const remove = async () => {
-    if (!selected) return;
-    const snapshot = selected;
-    await deleteItem(db, snapshot.id, ACTOR);
-    setSelectedId(null); await reload();
-    setToast({ text: t.deleted, undo: async () => { const ok = await undeleteItem(db, snapshot.id); await reload(); setToast(ok ? null : { text: t.undoTooLate }); } });
+    if (!selected || deletionInFlight.current) return;
+    const id = selected.id;
+    deletionInFlight.current = true;
+    setDeleting(true);
+    try {
+      await deleteItem(db, id, ACTOR);
+      setItems(xs => xs.filter(x => x.id !== id));
+      setSelectedId(current => current === id ? null : current);
+      let undoInFlight = false;
+      const undo = async () => {
+        if (undoInFlight) return;
+        undoInFlight = true;
+        try {
+          const restored = await restoreDeletedItem(db, id);
+          if (restored) setItems(xs => [...xs.filter(x => x.id !== id), restored]);
+          setToast(current => current?.undo === undo ? (restored ? null : { text: t.undoTooLate }) : current);
+        } catch {
+          // Keep the same undo action available when the transaction rejects.
+          setToast(current => current?.undo === undo ? { text: t.actionFailed, undo } : current);
+        } finally { undoInFlight = false; }
+      };
+      setToast({ text: t.deleted, undo });
+    } catch { setToast({ text: t.actionFailed }); }
+    finally { deletionInFlight.current = false; setDeleting(false); }
   };
   const download = async () => {
     const blob = new Blob([JSON.stringify(toGeoJSON(items, { workspaceName: t.workspacePersonal, exportedAt: new Date().toISOString() }), null, 2)], { type: "application/geo+json" });
@@ -248,26 +280,28 @@ export function App() {
             <div className="sheet-head">
               <Button onPress={() => setSelectedId(null)}>{t.close}</Button>
               <span className="sheet-kind">{t.kindName(selected.kind)}</span>
-              <Button className="danger" onPress={remove}>{t.delete}</Button>
+              <Button className="danger" isDisabled={deleting} onPress={remove}>{t.delete}</Button>
             </div>
+            <div className="sheet-body">
             <DraftField key={`title-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
               onCommit={((id) => (v: string) => updateById(id, { title: v }))(selected.id)} />
             {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
               {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
             </select></label>}
             {selected.geometry && <RadioGroup className="swatches" aria-label={t.colour} value={selected.style.fill} orientation="horizontal"
-              onChange={(fill) => update({ style: { fill, stroke: fill } })}>
+              onChange={(fill) => void setStyle({ fill, stroke: fill })}>
               <Label className="group-label">{t.colour}</Label>
               {t.swatches.map(([hex, name]) => <Radio key={hex} value={hex} aria-label={name}><span className="swatch" style={{ background: hex }} /></Radio>)}
             </RadioGroup>}
             {selected.kind === "area" && (
               <RadioGroup className="opacity" aria-label={t.opacity} value={String(selected.style.fillOpacity)} orientation="horizontal"
-                onChange={(v) => update({ style: { fillOpacity: Number(v) } })}>
+                onChange={(v) => void setStyle({ fillOpacity: Number(v) })}>
                 <Label className="group-label">{t.opacity}</Label>
                 {t.opacities.map(([v, name]) => <Radio key={v} value={String(v)}>{name}</Radio>)}
               </RadioGroup>)}
             <DraftField key={`note-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
               onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
+            </div>
           </section>)}
         {toast && (
           <div className="toast" role="status">{toast.text}{toast.undo && <Button onPress={toast.undo}>{t.undo}</Button>}
