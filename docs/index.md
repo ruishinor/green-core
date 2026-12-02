@@ -15,6 +15,7 @@ Canonical project knowledge lives in portable Markdown under this directory. Ope
 - [Design principles](07-design/README.md)
 - [Assurance baseline](08-assurance/README.md)
 - [Operations and recovery](09-operations/README.md)
+- [Core product milestones P0–P4](10-roadmap/product-milestones.md)
 - [Current checkpoint](10-roadmap/checkpoint.md)
 - [Glossary](11-glossary/README.md)
 

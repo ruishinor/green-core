@@ -13,3 +13,11 @@ Capabilities may support independent civilian assistance and preparedness withou
 First useful slice: draw, style, annotate, store, reload, undo and export valid geographic objects, with responsive accessible interaction. Investigate narrow authenticated collaboration early enough to test architectural assumptions. Qualify offline resources and official sources before use. No selected renderer, framework, database, host or synchronisation engine yet.
 
 Deferred pending evidence: native/mesh, continuous tracking, automated safety determinations, institutional integrations, complex command structures. A warning intersection is relevance, not verified physical impact or safety.
+
+## Core product milestone — 2 December 2026
+
+Nationwide Norwegian mapping is an immediate product requirement. The
+current local extract is an offline test fixture, not the intended
+geographic boundary. Distinguish nationwide online coverage from explicitly
+managed licensed offline regions. Follow the [P0–P4 roadmap](../10-roadmap/product-milestones.md);
+retain the private workspace, accessible alternatives and source rights.
