@@ -345,6 +345,7 @@ Subsequent GitHub readback confirmed the actual runner checkouts:
   reconciled to retain only additional evidence and archive-format corrections.
   No release, physical-device acceptance, new source or provider write.
 
+
 ## Release reconciliation — 2 December 2026, 14:52 CET evidence cut
 
 - Live main `363d67b180a98913c58bcb15ea653bc5fe219341`; #121 directly confirmed merged. Its candidate [46885769759](https://github.com/ruishinor/green-core/actions/runs/46885769759) passed docs, scope, engineering and application aggregate; reference intake correctly skipped. This does not establish fresh full application validation. Post-merge application run [46884106630](https://github.com/ruishinor/green-core/actions/runs/46884106630) for earlier #80 completed with scope, engineering and reference-intake success, application and docs failure. Application job 143477935209 has no recorded steps; log retrieval returned 404 BlobNotFound. The connector's commit-run query filters PR events; no current-main post-merge result established.
@@ -443,3 +444,19 @@ Hosted runner failure boundary is confirmed by raw GitHub job metadata, not a re
 Base remains `363d67b180a98913c58bcb15ea653bc5fe219341`; prior #127 `c89015ef882583ff376f7e6f3f2ac185a3ececd3`. Parallel #136 advanced to `9cf148f2d3bb64368fa5246a6b2da41fecbe1812` with regional/offline and related UX work; preserve that branch. Its comparable keyboard safeguards are already represented in #127. New work extends the same staged map editor rather than replacing it: explicit 44px pointer targets, capture-scoped gesture, animation-frame preview, single undo per valid release, invalid/cancelled release restoration, compatibility-click guard, scoped focus and reachable actions, and blank-map navigation. No new persistence protocol, dependency or workflow. Isolated `geometry-drag.ts` exact blob `5b42e086f278547bf76df39ea1e0d1902aaf8c33` passed `tsc --noEmit --strict --target ES2023` and ten Node assertions using Node 22.16; not full repository Node 24+ qualification. Browser regressions authored; native pointer/touch/pen and actual device results remain outstanding. Prior #136 run 46893949577 and #127 46892257718 still show zero executed steps and no assigned runner. Preserve strict required checks; no deployment.
 
 Final self-review: preserve topbar structure, move geometry actions after note/title, test covered-panel release. The exact pointer-handler blob `a5a8bd12871c0baf8d25b872866e9e71b8fd34eb` transpiled without syntax diagnostics; local isolated Chromium adapter run could not start due to administrator-blocked loopback navigation. No browser gestures or full app tests were executed locally. See PR evidence for exact hosted outcome.
+
+
+### Restored browser failure investigation
+
+Run [46895995186](https://github.com/ruishinor/green-core/actions/runs/46895995186) on 18513167ff54f4a93b2495162b81c2b2e68b0c19: 106 integration, 140 browser passes, 8 browser failures. Six geometry failures used ambiguous native selectOption string matching zero-based values and one-based labels; changed tests to explicit value plus value assertions, preserving exact geometry and atomic-save assertions. Two mobile overlap failures: downloaded artifact 15616432391 and independently matched ZIP SHA-256 55bba3c2fc10a3e3d10fd85469c7c0e4f44d9dff66fe3ef17028a3d503f90ebe; inspected error-context, screenshots and trace actions/frames. Chromium same-position map touches were 392ms apart; frames show zoom, not second chooser. WebKit also had under-500ms taps. Pinned [MapLibre 6.20.0 tap recognizer](https://github.com/maplibre/maplibre-gl-js/blob/v6.20.0/src/ui/handler/tap_recognizer.ts) treats taps under 500ms as a multi-tap; [zoom handler](https://github.com/maplibre/maplibre-gl-js/blob/v6.20.0/src/ui/handler/tap_zoom.ts) zooms and prevents default. Separate synthetic map gestures by that documented interval, assert card closure and chooser visibility; no disabling zoom, no forced locator or removal of persistence assertions. Rapid real-user reselection/zoom ambiguity remains a UX consideration. Corrected tests not yet executed; require integrated hosted validation on current base.
+
+### Combined personal and civilian acceptance candidate
+
+Reconciled the current #127 branch with #141 and the offline milestone at
+`02ad5646443432769acc409cc1131eaaef5e6243`. The combined editor keeps one
+staged drag/tap flow with keyboard selection, undo, cancellation and explicit
+atomic save. Point coordinates use their labelled latitude and longitude form,
+and lines and areas share the shape form. Cross-tab draft discovery and
+exercise-scoped recovery coexist. Named waypoints, versioned archives, private
+preparedness and isolated exercise planning remain in scope. Shared assignments,
+actual participant data and operational use remain gated.
