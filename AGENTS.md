@@ -55,6 +55,9 @@
 
 ## Proportionate checks and product language
 
+- Owner decision, 2 December 2026: clinical, audit/evidence-referencing and documentation-style wording is not acceptable in the ordinary user-facing application, in any supported language. Write for the person's immediate task in familiar Norwegian or English. Explain unavoidable technical terms in context; do not hide safety, uncertainty, privacy, storage, sharing, or recovery limits. Internal engineering and assurance records remain precise. This is a product acceptance requirement, not a new automated prose gate.
+
+
 - Test public behaviour and material failure modes. Test-first is optional when reproduction or the test would be disproportionately expensive or unclear; explain the reason and validate the smallest justified change on the relevant surface. Do not require redundant tests or arbitrary coverage.
 - Copy, wording, spelling and editorial style checks are advisory, never merge blockers. Functional correctness, accessibility, accurate data and permissions remain real requirements. User-facing text uses everyday English or natural Norwegian: say what happened and what to do, not audit language. Avoid unnecessary scrolling and long explanations; show detail when requested. See [design principles](docs/07-design/README.md).
 - Preserve existing checks that catch material regressions; scope execution to changed inputs and release needs. Performance measurements and extra diagnostics run on purpose, not every change. Do not bypass required checks or weaken branch protections.
