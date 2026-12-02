@@ -219,6 +219,48 @@ describe("workspace isolation", () => {
   });
 });
 
+describe("workspace access changes", () => {
+  it("rechecks an existing session and cached operation after role downgrade and membership removal", async () => {
+    // Isolated synthetic workspace. The disposable database owner changes the
+    // fixture membership; this does not exercise a product revocation endpoint.
+    const created = await anna.req("/api/workspaces", { method: "POST", json: { name: "Access exercise", kind: "exercise" } });
+    expect(created.status).toBe(201);
+    const ws = (await created.json()).id as string;
+    const member = new Client("access-change@example.test");
+    expect((await anna.req(`/api/workspaces/${ws}/invitations`, { method: "POST", json: { email: member.email, role: "member" } })).status).toBe(201);
+    expect((await member.signUp()).ok).toBe(true);
+    const op: Op = { type: "create", opId: randomUUID(), itemId: randomUUID(), fields: newItemFields("note", null), clientTime: now() };
+    expect((await (await member.push(ws, [op])).json()).results[0]).toMatchObject({ status: "applied", version: 1 });
+    expect((await (await member.push(ws, [op])).json()).results[0]).toMatchObject({ status: "duplicate" });
+    const before = await (await anna.pull(ws)).json();
+    const admin = new pg.Client({ connectionString: process.env.GC_OWNER_DATABASE_URL });
+    await admin.connect();
+    try {
+      const changed = await admin.query(`update memberships set role = 'viewer' where workspace_id = $1
+        and user_id = (select id from "user" where email = $2)`, [ws, member.email]);
+      expect(changed.rowCount).toBe(1);
+      expect((await member.pull(ws)).status).toBe(200);
+      const denied = await (await member.push(ws, [op, { type: "patch", opId: randomUUID(),
+        itemId: op.itemId, baseVersion: 1, fields: { title: "denied exercise edit" }, clientTime: now() }])).json();
+      expect(denied.results).toHaveLength(2);
+      expect(denied.results).toEqual([
+        expect.objectContaining({ opId: op.opId, status: "rejected", reason: "role cannot write" }),
+        expect.objectContaining({ status: "rejected", reason: "role cannot write" }),
+      ]);
+      const removed = await admin.query(`delete from memberships where workspace_id = $1
+        and user_id = (select id from "user" where email = $2)`, [ws, member.email]);
+      expect(removed.rowCount).toBe(1);
+      const list = await member.req("/api/workspaces");
+      expect(list.status).toBe(200); // session still works; membership no longer does
+      expect((await list.json()).some((w: any) => w.id === ws)).toBe(false);
+      expect((await member.pull(ws)).status).toBe(404);
+      expect((await member.req(`/api/workspaces/${ws}/conflicts`)).status).toBe(404);
+      expect((await member.push(ws, [op])).status).toBe(404);
+      expect(await (await anna.pull(ws)).json()).toEqual(before);
+    } finally { await admin.end(); }
+  });
+});
+
 describe("geographic relationship: Turf vs PostGIS on real MET polygons", () => {
   it("agree for every alert × probe geometry", async () => {
     const notices = parseMetAlerts(JSON.parse(readFileSync(new URL("./fixtures/metalerts_current.json", import.meta.url), "utf8")), now()).items;
