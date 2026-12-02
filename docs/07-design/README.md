@@ -17,3 +17,17 @@ patterns from external projects are inputs, not authority or evidence of
 accessibility compliance.
 
 Local workspace loading is independent of map initialization. If the map cannot initialize, Items, Plan and Brief remain available after a successful local read; geographic capture is unavailable until the map is ready. A failed initial local read is not an empty workspace. Disable new capture and export until the local read succeeds; offer a reload rather than clearing data. Offline cache-access failures must be disclosed as failures, not indefinite checking. This does not qualify every WebGL or storage failure mode.
+
+## Plain language and compact views
+
+Use ordinary English or Norwegian Bokmål, suitable for readers who use
+English as a second language. Say what happened, what to do and what
+matters; avoid audit language, defensive qualifications and jargon in the
+main flow. Keep source, sharing and recovery limitations accurate and
+available where needed. Copy checks are advisory; functional and accessible
+controls still need to work.
+
+Brief is a quick overview, not a transcript of every note. Keep title,
+kind, status and source visible; open individual notes on demand. Keep
+primary actions reachable and avoid needless scrolling, without hiding
+necessary recovery instructions or forbidding normal list scrolling.

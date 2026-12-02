@@ -40,3 +40,6 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .perspectives { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 .perspectives button { min-width: 0; padding: 0 4px; } .perspectives button[aria-pressed="true"] { background: var(--accent); color: white; border-color: var(--accent); }
 .perspective-panel { padding: 16px; } .perspective-panel h2 { margin-top: 0; } .brief-item { border-bottom: 1px solid var(--line); padding-bottom: 8px; } .brief-item p { margin: 6px 0; overflow-wrap: anywhere; } .brief-note { white-space: pre-wrap; } .sheet select { display: block; width: 100%; min-height: 44px; font: inherit; }
+
+.brief-item summary { min-height: 44px; display: list-item; padding: 10px 0; cursor: pointer; }
+.brief-item summary:focus-visible { outline: 3px solid #0969da; outline-offset: 2px; }

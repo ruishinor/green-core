@@ -172,3 +172,21 @@ conflict detection does not distinguish devices using the same account.
 Do not change that rule without qualifying ordered local edits and
 concurrent replica behaviour together. Independent agent and host
 qualification remain open; no operational release authorized.
+
+## Consolidation baseline
+
+On 2 December 2026, PR #31 merged at
+`a66f68794d6b465fb8a178b37ce548de08f21dca`; its tree matches the
+validated candidate `fd1b511a7413f634c4fa157bc6a8e66414af9170`.
+Application 46788883281, engineering 46788883286 and docs 46788883231
+passed. The integrated #28/#29 post-merge application 46788648333 passed.
+PR #30's material documentation was incorporated into #31; live
+reconciliation found no remaining open PR before this consolidation.
+
+Owner approved a smaller active workflow and proportional testing:
+ordinary Resume, Investigate, Implement, Verify and Ship entry points;
+optional specialist tools, advisory editorial checks, targeted graph and
+performance runs, scoped application validation and demonstrable revision
+equivalence. No application runtime or data-store replacement. The
+existing performance and diagnostic code remains available for explicit
+runs. The mobile obstruction still needs a demonstrated correction.
