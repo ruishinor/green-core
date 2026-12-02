@@ -18,12 +18,12 @@ export type DrawKind = "area" | "line" | "point" | "task" | "note" | "resource";
 const MODE: Record<DrawKind, string> = { area: "polygon", line: "linestring", point: "point", task: "point", note: "point", resource: "point" };
 
 let protocolRegistered = false;
-export function basemapStyle(pmtilesUrl: string): StyleSpecification {
+export function basemapStyle(pmtilesUrl: string, theme: "light" | "dark" = "light"): StyleSpecification {
   if (!protocolRegistered) { addProtocol("pmtiles", new Protocol().tile); protocolRegistered = true; }
   // MapLibre 6.20 renders text with local fonts when no glyph URL is set.
   // Keep only road/place text labels from the existing tile extract; no sprites,
   // remote fonts or additional network sources. Preserve provider zoom/filter rules.
-  const base = layers("protomaps", namedFlavor("light"), { lang: "nb" }).flatMap<LayerSpecification>((l) => {
+  const base = layers("protomaps", namedFlavor(theme), { lang: "nb" }).flatMap<LayerSpecification>((l) => {
     if (l.type !== "symbol") return [l];
     if (!["roads", "places"].includes(l["source-layer"] ?? "") || !l.layout?.["text-field"]) return [];
     const layout = Object.fromEntries(Object.entries(l.layout).filter(([k]) => !k.startsWith("icon-")));
@@ -51,8 +51,11 @@ export class MapCore {
   private drawing: DrawKind | null = null;
   private drawStyle: Style | null = null;
   readonly ready: Promise<void>;
+  private readonly basemapUrl: string;
+  private basemapTheme: "light" | "dark" = "light";
 
   constructor(container: HTMLElement, opts: { pmtilesUrl: string; center: [number, number]; zoom: number }) {
+    this.basemapUrl = opts.pmtilesUrl;
     this.map = new MlMap({ container, style: basemapStyle(opts.pmtilesUrl), center: opts.center, zoom: opts.zoom, maxZoom: 18, attributionControl: false });
     this.map.addControl(new NavigationControl({ showCompass: false }), "top-right");
     // Recorded reference-fixture extraction bounds, not a surveyed coverage polygon.
@@ -67,6 +70,42 @@ export class MapCore {
   }
 
   on<K extends keyof MapCoreEvents>(k: K, h: MapCoreEvents[K]) { this.handlers[k] = h; }
+
+  // Change only paint on existing basemap layers. Never replace the map, its
+  // source, its user layers, or the live drawing adapter.
+  setBasemapAppearance(dark: boolean): boolean {
+    const theme = dark ? "dark" : "light";
+    if (theme === this.basemapTheme) return true;
+    type PaintLayer = LayerSpecification & { paint?: Record<string, unknown> };
+    const previous = basemapStyle(this.basemapUrl, this.basemapTheme).layers as PaintLayer[];
+    const next = basemapStyle(this.basemapUrl, theme).layers as PaintLayer[];
+    const edits: { id: string; key: string; before: unknown; after: unknown }[] = [];
+    if (previous.length !== next.length) return false;
+    for (const [index, layer] of previous.entries()) {
+      const target = next[index];
+      const { paint: before = {}, ...structure } = layer;
+      const { paint: after = {}, ...targetStructure } = target;
+      if (JSON.stringify(structure) !== JSON.stringify(targetStructure) || !this.map.getLayer(layer.id)) return false;
+      for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+        if (JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+          edits.push({ id: layer.id, key, before: before[key] ?? null, after: after[key] ?? null });
+      }
+    }
+    const applied: typeof edits = [];
+    try {
+      for (const edit of edits) {
+        applied.push(edit);
+        this.map.setPaintProperty(edit.id, edit.key, edit.after);
+      }
+      this.basemapTheme = theme;
+      return true;
+    } catch {
+      for (const edit of applied.reverse()) {
+        try { this.map.setPaintProperty(edit.id, edit.key, edit.before); } catch { /* report failure */ }
+      }
+      return false;
+    }
+  }
 
   private setupLayers() {
     const m = this.map;

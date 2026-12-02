@@ -146,3 +146,7 @@ List shows the existing source and user-assessed verification beside item kind. 
 ## Geographic notes and resources (P2 candidate)
 
 Map creation offers Note on map and Resource on map, using the existing point mode, stable drawing identity, journal and atomic item/outbox path. A titled geographic note renders a bounded text label with local fonts and a contrasting halo; an untitled note remains a selectable point. Resources use an original briefcase-like marker, distinct from task check and plain point. List, filters, backup and export retain the same records and full text. No new fields, dependency, source request or remote glyphs. The existing P1/P0 renderer candidates require reconciliation; physical-device selection, label density and contrast remain unqualified.
+
+## Compatible local basemap appearance (P2 candidate)
+
+The existing Protomaps light/dark flavours are applied only as paint changes to the identical local basemap layer structure. Incompatible structure or a failed change is disclosed; no replacement style, provider request, map remount, authored layer modification or drawing-adapter reconstruction is introduced. Browser regression compares the actual map instance, base paint, sources, authored layers, camera and restoration. Online provider compatibility, visual contrast, live drawing and physical-device qualification remain separate gates.

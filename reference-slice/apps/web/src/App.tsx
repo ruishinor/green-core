@@ -29,6 +29,7 @@ const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
 
 export function App() {
   const appearance = useAppearance();
+  const [mapAppearanceFailed, setMapAppearanceFailed] = useState(false);
   const [language, chooseLanguage] = useState(getLanguage);
   const [languageFailed, setLanguageFailed] = useState(false);
   const changeLanguage = (next: Language) => { setLanguageFailed(!setLanguage(next)); chooseLanguage(next); };
@@ -158,6 +159,13 @@ export function App() {
     } catch { setMapState("failed"); }
     return () => { active = false; core.current = null; c?.destroy(); };
   }, []);
+
+  useEffect(() => {
+    if (mapState === "ready" && core.current) {
+      try { setMapAppearanceFailed(!core.current.setBasemapAppearance(appearance.dark)); }
+      catch { setMapAppearanceFailed(true); }
+    }
+  }, [appearance.dark, mapState]);
 
   // Relabel the existing navigation controls without reconstructing the map or its drawing adapter.
   useEffect(() => {
@@ -369,6 +377,7 @@ export function App() {
             {(persist === "best-effort" || persist === "unsupported") && <p>{t.storageBestEffort}</p>}
             <p>{t.basemap[basemap]}</p>
             <p>{t.coverage}</p>
+            {mapAppearanceFailed && <p role="status">{t.mapAppearanceFailed}</p>}
             {updateWaiting && <p>{t.updateWaiting}</p>}
             {drawingJournalFailed && <p role="status">{t.drawingJournalFailed}</p>}
             {basemap === "failed" && online && <Button onPress={() => ensureOfflineBasemap(BASEMAP_URL, setBasemap)}>{t.retry}</Button>}
