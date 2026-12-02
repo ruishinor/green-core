@@ -27,9 +27,21 @@ export async function syncOnce(db: GreenCoreDB, workspaceId: string, deps: SyncD
   } finally { active.delete(key); }
 }
 
+// A missing cursor means a fresh read; a present corrupt cursor does not.
+async function readPullCursor(db: GreenCoreDB, key: string): Promise<number> {
+  const entry = await db.meta.get(key);
+  const value = entry ? entry.value : 0;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
+    throw new Error("invalid stored cursor");
+  return value;
+}
+
 async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps): Promise<SyncReport> {
   const rep: SyncReport = { pushed: 0, duplicates: 0, conflicts: 0, rejected: 0, pulled: 0 };
   try {
+    const key = `cursor:${workspaceId}`;
+    // Fail closed before changing queued attempts or contacting the server.
+    await readPullCursor(db, key);
     // 1. Push in creation order. Entries stay in the outbox until the server has answered.
     // Read-and-mark is ONE transaction. repo.ts merges new edits into entries with attempts === 0;
     // if reading and marking were separate, an edit merged in between would be overwritten by the
@@ -97,8 +109,7 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
       rep.rejected += committed.rejected;
     }
     // 2. Pull everything after our cursor. Server state wins for items with no pending local ops.
-    const key = `cursor:${workspaceId}`;
-    let since = ((await db.meta.get(key))?.value as number) ?? 0, more = true;
+    let since = await readPullCursor(db, key), more = true;
     while (more) {
       const res = await deps.fetch(`${deps.baseUrl}/api/workspaces/${workspaceId}/pull?since=${since}`, { cache: "no-store", headers: deps.headers?.() });
       if (!res.ok) throw new Error(`pull HTTP ${res.status}`);
@@ -108,7 +119,13 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
       if (!parsed.success) throw new Error("invalid pull response");
       const page = parsed.data;
       let expectedCursor = since;
+      const itemIds = new Set<string>();
       for (const item of page.items) {
+        // The server returns current rows, not repeated history entries. A page
+        // with two versions of the same UUID is invalid even with distinct seqs.
+        const identity = item.id.toLowerCase();
+        if (itemIds.has(identity)) throw new Error("duplicate pull item identity");
+        itemIds.add(identity);
         if (item.seq <= expectedCursor || item.workspaceId !== workspaceId) {
           throw new Error("invalid pull page order or workspace");
         }
@@ -118,8 +135,7 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
       const progress = await db.transaction("rw", db.items, db.outbox, db.meta, async () => {
         // If another context advanced the durable cursor while this request was
         // in flight, discard the stale page and retry from the stored cursor.
-        const storedCursor = ((await db.meta.get(key))?.value as number) ?? 0;
-        if (!Number.isSafeInteger(storedCursor) || storedCursor < 0) throw new Error("invalid stored cursor");
+        const storedCursor = await readPullCursor(db, key);
         if (storedCursor !== since) {
           if (storedCursor < since) throw new Error("local cursor changed during sync");
           return { cursor: storedCursor, blocked: false, stale: true, pulled: 0 };
