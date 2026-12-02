@@ -77,3 +77,7 @@ fallback remained at one, disabling Finish; repeated taps were not a valid
 workaround. Independently test point capture, and line count, undo, Finish
 and the exact stored coordinates. The owner's physical-device symptom still
 requires device verification; no claim about every missed tap or latency.
+
+## Portable personal brief (P3 candidate)
+
+A user-initiated plain-text download from Brief reads committed personal rows and excludes tombstones, drafts and external map data. It labels the export time, user-recorded source type, verification, status, observation/validity times, update time, note and position or approximate bounds. Full geometry remains in GeoJSON, not the human-readable summary. No automated sharing, external request, operational validation or backup equivalence. The UI warns that the file is unencrypted and contains potentially private information. The format is intentionally simple and human-readable.
