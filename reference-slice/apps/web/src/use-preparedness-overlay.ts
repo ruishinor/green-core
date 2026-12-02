@@ -22,7 +22,8 @@ export function usePreparednessOverlay(core:MapCore|null,ready:boolean,mode:Work
   function fail(id:"gc-private-places"|"gc-exercise-preview"){render(id,empty());if(active)setFailed(true);}
   // Always clear both before enabling the chosen projections. A later
   // emission from an unsubscribed observer cannot restore hidden data.
-  render("gc-private-places",empty());render("gc-exercise-preview",empty());
+  if(core.map.getSource("gc-private-places"))render("gc-private-places",empty());
+  if(core.map.getSource("gc-exercise-preview"))render("gc-exercise-preview",empty());
   if(showPlaces){
    const db=new PreparednessDB(mode);databases.push(db);
    const id=mode==="exercise"?"gc-exercise-preview":"gc-private-places";

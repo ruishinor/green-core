@@ -23,6 +23,7 @@ test("private and exercise preparedness records remain isolated; contacts never 
   const data=preparednessFeatures(rows);
   expect(data.features).toEqual([{type:"Feature",geometry:{type:"Point",coordinates:[12,61]},properties:{kind:"place"}}]);
   expect(JSON.stringify(data)).not.toContain(contact.label);
+  if(contact.kind!=="contact")throw Error("Expected contact");
   expect(JSON.stringify(data)).not.toContain(contact.method);
   expect(await ordinary.items.count()).toBe(0);expect(await ordinary.outbox.count()).toBe(0);
   expect(await exportPersonalArchive(ordinary)).not.toContain("Synthetic");

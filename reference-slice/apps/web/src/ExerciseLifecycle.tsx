@@ -10,7 +10,7 @@ export function ExerciseLifecycle(){
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[confirmed,setConfirmed]=useState(false),[status,setStatus]=useState(""),[failed,setFailed]=useState(false);
  const lock=useRef(false);
  useEffect(()=>{let active=true;const db=new GreenCoreDB(EXERCISE_DATABASE_NAME);
-  void db.meta.get(RETENTION_KEY).then(row=>{if(active){const value=retentionDate(row?.value);setStored(value);setDate(value??"");setReady(true);}}).catch(()=>{if(active){setFailed(true);setStatus(t.exerciseLifecycleFailed);}}).finally(()=>db.close());
+  void db.meta.get(RETENTION_KEY).then(row=>{if(active){const value=retentionDate(row?.value);setStored(value);setDate(value??"");setReady(true);}}).catch(()=>{if(active){setReady(true);setFailed(true);setStatus(t.exerciseLifecycleFailed);}}).finally(()=>db.close());
   return()=>{active=false;};
  },[]);
  async function run(erase:boolean){
