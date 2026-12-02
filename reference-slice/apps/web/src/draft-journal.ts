@@ -13,17 +13,24 @@ export function writeDraft(store: Store, scope: string, id: string, value: strin
 }
 export function readDrafts(store: Store, scope: string, onUnreadable?: () => void): JournalEntry[] {
   const entries: JournalEntry[] = [];
-  for (let i = 0; i < store.length; i++) {
-    const key = store.key(i);
-    if (!key?.startsWith(prefix(scope))) continue;
-    const raw = store.getItem(key);
-    if (raw === null) continue;
+  let count: number;
+  try { count = store.length; }
+  catch (error) {
+    if (!onUnreadable) throw error;
+    onUnreadable();
+    return entries;
+  }
+  for (let i = 0; i < count; i++) {
     try {
+      const key = store.key(i);
+      if (!key?.startsWith(prefix(scope))) continue;
+      const raw = store.getItem(key);
+      if (raw === null) continue;
       const parsed = JSON.parse(raw);
       if (typeof parsed?.value !== "string" || typeof parsed?.revision !== "string") throw new Error("invalid draft journal");
       entries.push({ key, value: parsed.value, raw });
     } catch (error) {
-      // Preserve unreadable bytes and continue to other entries only when the
+      // Preserve unreadable bytes and continue past individual read failures only when the
       // caller can disclose the partial recovery result.
       if (!onUnreadable) throw error;
       onUnreadable();

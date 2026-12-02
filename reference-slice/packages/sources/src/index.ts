@@ -64,7 +64,7 @@ const MetCollection = z.object({ type: z.literal("FeatureCollection"), features:
 export function parseAwarenessLevel(s: string): { level: ExternalNotice["level"]; colour: string | null } {
   const [n, colour] = s.split(";").map((x) => x.trim());
   const level = Number(n);
-  return { level: level >= 1 && level <= 4 ? (level as 1 | 2 | 3 | 4) : null, colour: colour ? colour.toLowerCase() : null };
+  return { level: Number.isInteger(level) && level >= 1 && level <= 4 ? (level as 1 | 2 | 3 | 4) : null, colour: colour ? colour.toLowerCase() : null };
 }
 
 export interface ParseReport<T> { items: T[]; rejected: { index: number; error: string }[] }
@@ -94,24 +94,39 @@ export function parseMetAlerts(json: unknown, retrievedAt: string): ParseReport<
 }
 
 // ---------- CAP 1.2 XML (NVE flood/landslide; MET CAP) ----------
-const xml = new XMLParser({ ignoreAttributes: false, removeNSPrefix: true, isArray: (name) => ["info", "area", "polygon", "parameter", "geocode"].includes(name) });
+const xml = new XMLParser({ ignoreAttributes: false, removeNSPrefix: true, parseTagValue: false, processEntities: false, isArray: (name) => ["info", "area", "polygon", "parameter", "geocode"].includes(name) });
 
 /** CAP polygons are "lat,lon lat,lon ..." (WGS84, lat first). GeoJSON needs [lon, lat]. */
 export function capPolygonToRing(s: string): [number, number][] {
+  const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
   const ring = s.trim().split(/\s+/).map((pair) => {
-    const [lat, lon] = pair.split(",").map(Number);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error(`bad CAP pair: ${pair}`);
+    const parts = pair.split(",");
+    if (parts.length !== 2 || parts.some(part => !decimal.test(part))) throw new Error("invalid CAP coordinate");
+    const [lat, lon] = parts.map(Number);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180)
+      throw new Error("invalid CAP coordinate");
     return [lon, lat] as [number, number];
   });
+  if (new Set(ring.map(p => JSON.stringify(p))).size < 3) throw new Error("CAP polygon needs three distinct vertices");
   const first = ring[0], last = ring[ring.length - 1];
   if (first[0] !== last[0] || first[1] !== last[1]) ring.push([first[0], first[1]]);
   return ring;
 }
 
 export function parseCap(xmlText: string, provider: "met" | "nve", retrievedAt: string, preferLang = "no"): ExternalNotice {
+  if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(xmlText) || XMLValidator.validate(xmlText) !== true)
+    throw new Error("invalid CAP XML");
   const doc = xml.parse(xmlText);
   const a = doc.alert;
-  if (!a) throw new Error("not a CAP alert document");
+  if (!a || typeof a !== "object" || Array.isArray(a)) throw new Error("not a CAP alert document");
+  const identity = z.object({
+    identifier: z.string().min(1).regex(/^[^,\s]+$/),
+    sender: z.string().min(1).regex(/^[^,\s]+$/),
+    sent: z.iso.datetime({ offset: true }),
+    msgType: z.enum(["Alert", "Update", "Cancel"]),
+    status: z.enum(["Actual", "Exercise", "System", "Test", "Draft"]),
+    scope: z.enum(["Public", "Restricted", "Private"]),
+  }).parse(a);
   const infos: any[] = a.info ?? [];
   const info = infos.find((i) => String(i.language ?? "").startsWith(preferLang)) ?? infos[0];
   if (!info) throw new Error("CAP alert has no info block");
@@ -123,11 +138,17 @@ export function parseCap(xmlText: string, provider: "met" | "nve", retrievedAt: 
   const { level, colour } = parseAwarenessLevel(params["awareness_level"] ?? "");
   // CAP <references>: space-separated "sender,identifier,sent" triplets.
   const referenceKeys = String(a.references ?? "").trim().split(/\s+/).filter(Boolean);
-  const references = referenceKeys.map((t) => t.split(",")[1]).filter(Boolean);
+  const references = referenceKeys.map((t) => {
+    const parts = t.split(",");
+    if (parts.length !== 3 || !parts[0] || !parts[1] || !z.iso.datetime({ offset: true }).safeParse(parts[2]).success)
+      throw new Error("invalid CAP reference identity");
+    return parts[1];
+  });
+  if (identity.msgType !== "Alert" && !references.length) throw new Error("CAP update/cancel has no reference");
   return {
-    provider, providerId: String(a.identifier), msgType: a.msgType, references, referenceKeys,
-    status: a.status == null ? null : String(a.status), scope: a.scope == null ? null : String(a.scope),
-    sender: a.sender == null ? null : String(a.sender), sent: a.sent == null ? null : String(a.sent), ingestion: "cap_event",
+    provider, providerId: identity.identifier, msgType: identity.msgType, references, referenceKeys,
+    status: identity.status, scope: identity.scope,
+    sender: identity.sender, sent: identity.sent, ingestion: "cap_event",
     event: String(info.event ?? ""), title: String(info.headline ?? info.event ?? ""),
     level, levelColour: colour, severity: info.severity ?? null, certainty: info.certainty ?? null,
     validFrom: info.onset ?? info.effective ?? (a.sent == null ? null : String(a.sent)), validTo: info.expires ?? null,
