@@ -884,7 +884,7 @@ export function App() {
                 <Button isDisabled={deleting} onPress={() => {setHiddenIds(xs=>[...new Set([...xs,selected.id])]);setSelectedId(null);setPreview(false);setOverlapIds([]);}}>{t.hideMarking}</Button>
                 <Button className="danger" isDisabled={deleting} onPress={remove}>{t.delete}</Button>
               </div>
-              {(selected.verification==="disputed"||selected.verification==="retracted")&&<div className="row-kind">{catalogLabel(t.verifications,selected.verification)}</div>
+              {(selected.verification==="disputed"||selected.verification==="retracted")&&<div className="row-kind">{catalogLabel(t.verifications,selected.verification)}</div>}
               {selected.kind === "task" && selected.relatedItemId && <p>{t.relatedObject}: {linkLabel(selected)}</p>}
               {selected.note && <p className="card-note">{selected.note.slice(0, 240)}{selected.note.length > 240 ? "…" : ""}</p>}
               <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE}/>
