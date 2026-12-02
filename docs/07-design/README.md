@@ -131,6 +131,83 @@ Integrated import drops identity-bearing relationships and reports unresolved co
 
 A one-tap appearance switch and gear open a compact settings/FAQ interface. Default follows system, explicit light/dark persisted in a separate localStorage preference; a write failure is disclosed. Preferences neither alter IndexedDB nor join archive metadata. Semantic UI tokens and native form color scheme change without remounting the map/editor, filtering the canvas or recoloring authored objects. Basemap remains unchanged and is explicitly disclosed; dark cartography, complete bilingual localization, visual contrast and physical-device qualification remain outstanding. No new dependencies or provider calls.
 
+## Local map item visibility (P2 candidate)
+
+More → Show item types on map controls only rendered geographic items for the current session. Hidden types are disclosed in the map status; all records remain available in List, Plan, Brief, export and storage. Explicit Show on map, linked-object focus and committed new drawings restore the applicable type. No persistence schema, source-provider or basemap change; controls are unavailable during selection/drawing to avoid hiding active work. Bokmål/English strings are kept in the existing catalog. Physical-device and integrated contrast acceptance remain separate.
+
+## KML/GPX local interchange (P2 candidate)
+
+The existing conversion library is reused without a new dependency. Import is local-only, bounded to 2 MiB and 500 converted features, rejects XML declarations containing DTD/entities, wrong roots and malformed XML, and uses the same preview, provenance reset and atomic persistence as GeoJSON. Unsupported XML elements may not produce features; the user is warned. KML/GPX export explicitly reports supported/omitted item counts before download; only geometry/name/note are exchanged, GPX omits areas, and neither format is a backup. No network fetch or shared workspace operation is introduced. File picker/device and hosted browser acceptance remain separate.
+
+## Compact source and time information (P2 candidate)
+
+List shows the existing source and user-assessed verification beside item kind. Map card shows observation and validity separately, with an explicit not-recorded state, not substituted creation time. The personal workspace does not authenticate author identity; editor and text brief disclose that rather than inventing a person or exposing an internal identifier. Unknown source/verification display values use an explicit unknown label; strict persisted/domain validation is unchanged, and future-enum round-trip compatibility is not qualified. No data migration or new source provider.
+
+## Geographic notes and resources (P2 candidate)
+
+Map creation offers Note on map and Resource on map, using the existing point mode, stable drawing identity, journal and atomic item/outbox path. A titled geographic note renders a bounded text label with local fonts and a contrasting halo; an untitled note remains a selectable point. Resources use an original briefcase-like marker, distinct from task check and plain point. List, filters, backup and export retain the same records and full text. No new fields, dependency, source request or remote glyphs. The existing P1/P0 renderer candidates require reconciliation; physical-device selection, label density and contrast remain unqualified.
+
+## Compatible local basemap appearance (P2 candidate)
+
+The existing Protomaps light/dark flavours are applied only as paint changes to the identical local basemap layer structure. Incompatible structure or a failed change is disclosed; no replacement style, provider request, map remount, authored layer modification or drawing-adapter reconstruction is introduced. Browser regression compares the actual map instance, base paint, sources, authored layers, camera and restoration. Online provider compatibility, visual contrast, live drawing and physical-device qualification remain separate gates.
+
+## Control boundary and focus contrast (P2 candidate)
+
+Control borders are separate from decorative dividers. The light/dark control-border tokens are #6e7781/#8898a8 against #ffffff/#171e25 (calculated 4.55:1 and 5.69:1); native keyboard focus uses the theme-specific focus token. Native selects, text fields and dialog actions share these tokens. The regression measures computed text, boundary and keyboard focus contrast on an actual editor field in both themes; the retained alternative palette tests qualify the same paint planner and active drawing. This does not establish full WCAG conformance, contrast of arbitrary user-authored colours, or physical device acceptance.
+
+### Interchange integrity follow-up
+
+Declared Green Core GeoJSON items with unsupported known-field values are reported as skipped, not silently reinterpreted as foreign features. The strict item schema and the imported/unverified reset remain unchanged. This is fail-closed compatibility, not unknown-enum round-trip support. KML/GPX export explicitly discloses that only longitude and latitude survive, not elevation or extra coordinates. XML 1.0-invalid characters cause a visible export failure with GeoJSON as an alternative; do not silently discard text. Escaping preserves carriage returns as references. Both actual XML downloads and existing two-dimensional round trips remain regression oracles.
+
+## Personal deleted-item recovery (WP-1.5)
+
+The More menu opens a personal deleted-items dialog, including after reload.
+The snapshot reads local tombstones and their pending delete operations in a
+single read transaction. Only a delete with zero delivery attempts is offered
+for restore; the existing atomic undo transaction rechecks eligibility before
+changing anything. Identity and prior committed fields are retained; failed
+writes remain retryable. Shared tombstones and synced undelete remain outside
+this UI; this is not a retention or browser-eviction guarantee.
+
+
+## Note-first editor (UX-03)
+
+The editable note precedes title, task details and appearance in the selected
+object editor, preserving stable draft keys and the existing committed-write
+acknowledgement. The geographic benchmark asserts that the note is reachable
+without scrolling immediately after Finish and persists before styling. Native
+keyboard, real-device map occupancy and assistive technology remain separate
+acceptance checks. No schema, recovery, map or style contract changes.
+
+
+## Map control targets (UX-12)
+
+Keep the native MapLibre zoom controls; set their actual button dimensions to
+44 CSS pixels and retain a visible keyboard focus indicator. The desktop
+editor reserves a separate control lane. Verify target dimensions and ordinary
+zoom actions across the hosted browser profiles. Physical touch, native zoom,
+contrast and covered controls during drawing remain separate acceptance work.
+
+
+## Invalid area feedback (UX-07)
+
+The existing polygon self-intersection validator remains authoritative. Its
+commit/finish rejection now produces an actionable alert in the drawing bar;
+valid input and undo clear it. Rejected vertices do not become persisted
+geometry, and valid preceding vertices remain available. The ordinary-input
+regression attempts a crossing area, checks that no record was written,
+corrects it with undo and finishes exactly one triangle. The pinned
+[polygon mode](https://github.com/JamesLMilner/terra-draw/blob/terra-draw%401.40.0/packages/terra-draw/src/modes/polygon/polygon.mode.ts)
+returns without updating when validation rejects. This changes feedback, not
+validation rules, renderer, schema or persistence. Actual phone interaction
+and complete language parity remain separately qualified.
+
+
+A non-empty late editor patch to a deleted item is rejected before changing
+its tombstone or outbox. The existing field journal retains a rejected draft;
+restore the item before applying that draft. Empty patches remain no-ops,
+and the shared server conflict contract is unchanged.
+
 ### Stored-point location readback (WP-1.12)
 
 The selected point card and editor disclose the stored WGS84 latitude and longitude, in that explicit order, without adding precision or requesting the device position. Copy is deliberate, local and reports failure with a selectable read-only fallback. No geometry, outbox or workspace change; no external lookup. Lines, areas and items without a point do not acquire an invented location. Qualified UTM 32/33 transformations, address readback, non-point readback semantics, bilingual integration and native mobile clipboard acceptance remain outstanding. This is the first bounded slice, not complete WP-1.12 acceptance.
@@ -146,3 +223,19 @@ The existing storage status details distinguish granted persistence, best-effort
 ## Explicit line/area coordinate entry and correction (WP-1.4 / WP-1.8)
 
 The point-specific coordinate form and its location readback are retained; List additionally offers keyboard-accessible creation of a line or simple area from decimal WGS84 coordinates. New geometry uses the existing stable-identity completed-drawing journal and retry path. The editor offers explicit correction of supported line/area geometry without changing identity, style, notes or task links. Longitude precedes latitude, one whitespace-separated pair per line; decimal commas and dots are accepted. The area closes automatically; reject duplicate vertices, backtracking, self-intersection, invalid ranges and zero planar area. Do not rewrite holes, multipolygons, elevation, antimeridian-spanning polygons or more than 200 vertices. Save uses one committed mutation with a same-transaction stale-geometry and personal/live check; rejected corrections retain the dialog input, Cancel writes nothing. No provider request or location inference. Correction text is held in the open dialog, not journalled across reload. This is a non-pointer alternative, not map-handle reshaping, native assistive-technology or physical-device acceptance.
+
+## Overlapping map items (UX-08/13)
+
+A map click or tap queries only rendered authored item layers within 12 CSS px
+of the input position and deduplicates by stable item ID. One hit keeps the
+existing compact card; multiple hits show a non-modal chooser with kind glyph,
+title and kind name. Selecting an entry opens the ordinary card, not a new
+record. No selection write or geometry modification. Draw mode remains isolated.
+The browser regression creates a point and task at the same position, selects
+both through ordinary controls and compares unchanged committed rows. Physical
+touch, screen reader and map label/online-provider interactions remain separate
+acceptance checks.
+
+## Integrated personal UX candidate
+
+This candidate joins #103, #119 (including #110/#112/#124), #109 and #123. The note field retains its existing stable draft key and first position in the editor. Recovery, coordinate forms, storage readback and overlap selection are available in both app-owned catalogs. Map hits use only rendered authored layers (including labels and marker glyphs); hidden kinds cannot reappear through the chooser. Compatible local palette changes retain the map identity, authored layers and drawing adapter. No new provider or regional package is introduced. Geometry correction is explicit coordinate editing, not interactive vertex-handle editing. Hosted integration and native-device acceptance are required.

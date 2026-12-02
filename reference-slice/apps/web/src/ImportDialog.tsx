@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { importPersonalItems } from "./repo.ts";
 import type { GreenCoreDB, LocalItem } from "./local-db.ts";
-import { previewGeoJSON, MAX_IMPORT_BYTES } from "./import-preview.ts";
+import { previewGeoJSON, previewMapXML, MAX_IMPORT_BYTES } from "./import-preview.ts";
 import { t } from "./i18n.ts";
-export function ImportDialog({db,onClose,onImported}:{db:GreenCoreDB;onClose:()=>void;onImported:(rows:LocalItem[])=>void}) {
+export function ImportDialog({db,onClose,onImported,format="geojson"}:{db:GreenCoreDB;onClose:()=>void;onImported:(rows:LocalItem[])=>void;format?:"geojson"|"xml"}) {
   const dialog=useRef<HTMLDialogElement>(null), lock=useRef(false);
   const [preview,setPreview]=useState<ReturnType<typeof previewGeoJSON>|null>(null);
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(false);
@@ -11,8 +11,8 @@ export function ImportDialog({db,onClose,onImported}:{db:GreenCoreDB;onClose:()=
   const read=async(file:File|undefined)=>{
     if(lock.current)return;
     lock.current=true;setBusy(true);setPreview(null);setMessage("");setError(false);
-    try { if(!file||file.size>MAX_IMPORT_BYTES)throw new Error("size");setPreview(previewGeoJSON(await file.text())); }
-    catch {setError(true);setMessage(t.importReadError);}
+    try { if(!file||file.size>MAX_IMPORT_BYTES)throw new Error("size");const text=await file.text();setPreview(format==="xml"?previewMapXML(text,file.name):previewGeoJSON(text)); }
+    catch {setError(true);setMessage(format==="xml"?t.importXmlReadError:t.importReadError);}
     finally{lock.current=false;setBusy(false);}
   };
   const commit=async()=>{
@@ -25,9 +25,9 @@ export function ImportDialog({db,onClose,onImported}:{db:GreenCoreDB;onClose:()=
     finally{lock.current=false;setBusy(false);}
   };
   return <dialog ref={dialog} className="archive-dialog" aria-labelledby="import-title" onCancel={e=>{e.preventDefault();if(!lock.current)onClose();}}>
-    <h2 id="import-title">{t.importGeoJSON}</h2>
-    <p>{t.importDisclosure}</p><p>{t.importLimits}</p>
-    <label>{t.importFile}<input type="file" accept=".geojson,.json,application/geo+json,application/json" disabled={busy}
+    <h2 id="import-title">{format==="xml"?t.importXml:t.importGeoJSON}</h2>
+    <p>{t.importDisclosure}</p><p>{t.importLimits}</p>{format==="xml"&&<p>{t.importXmlDisclosure}</p>}
+    <label>{format==="xml"?t.importXmlFile:t.importFile}<input type="file" accept={format==="xml"?".kml,.gpx,application/vnd.google-earth.kml+xml,application/gpx+xml":".geojson,.json,application/geo+json,application/json"} disabled={busy}
       onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void read(file);}}/></label>
     {preview&&<section aria-label={t.importPreview}>
       <h3>{t.importPreview}</h3><p>{t.importCount(preview.fields.length,preview.skipped.length)}</p>

@@ -34,3 +34,44 @@ dependency candidate. Evaluate optional agent-host and persistent graph
 expansion only when a bounded exercise shows value over simpler tools.
 Unresolved operational acceptance does not prevent safe documentation or
 development work, but cannot be relabelled as release readiness.
+
+## P2/P3 integrated offline and physical-device acceptance
+
+The candidate `reference-slice/e2e/p2-p3-offline.spec.ts` exercises actual
+cached-shell startup with Playwright network offline, GeoJSON preview and
+explicit import, task links, prerequisite/priority/deadline, acknowledged
+save, persisted language and appearance, a second offline restart and a
+downloaded localized brief. The existing drawing benchmark and worker
+lifecycle tests remain separate regressions. Candidate test presence is
+not a pass. Record actual run ID, tested commit/tree and outcome.
+
+For GC-Q07, GC-Q12 and GC-Q14, perform the equivalent end-to-end exercise
+on a physical Android/Chrome device and physical iPhone/Safari (browser
+and installed web app where supported). Use synthetic local data, an
+authorized build with a recorded source SHA, and no live accounts or
+operational locations. Record device/OS/browser version, viewport,
+installation mode, cache readiness, storage persistence response and
+network state. Include:
+
+1. Online initial load; verify map attribution and bounded coverage.
+2. Draw, select, edit, explicitly save; verify keyboard does not obstruct
+   essential actions and that focus returns after dismissing dialogs.
+3. Import a valid and an invalid feature; confirm preview, cancel without
+   writes, then import. Create a linked task, deadline and prerequisite.
+4. Change language and theme while an object is selected; preserve drafts,
+   drawing state, map position and item colours. Verify large text/native
+   zoom, focus order, TalkBack/VoiceOver, touch targets and contrast.
+5. Disable connectivity at device level, close and restart the app;
+   verify cache readiness, retained map features and all local records.
+   Edit and save offline; download a brief and backup and verify content.
+6. Reconnect; verify local data unchanged, no unintended sharing, and
+   normal operation after another restart. Record failures, screenshots
+   with synthetic data only, and explicit pass/fail per assertion.
+
+No physical device is exercised by the hosted browser matrix. Native OS
+picker strings are device-controlled. The UI theme and compatible local basemap candidate change separately;
+online provider compatibility, visual contrast and device acceptance remain separate.
+Do not close these gaps without physical observations, nor label the
+reference slice a production-qualified system.
+
+The combined candidate additionally tests coordinate capture/correction, recovery after offline restart, and preservation of language/theme. Storage-estimate fixtures verify the injected StorageManager behavior before checking the UI, to distinguish a WebKit fixture issue from a missing dialog or incorrect disclosure. This is not a confirmed repair of the previous WebKit storage failures. Nationwide place selection, regional rights/retention, native touch/keyboard and assistive technology remain distinct M1 acceptance gates.
