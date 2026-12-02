@@ -1,0 +1,61 @@
+name: Disposable server restore rehearsal
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/server-restore-rehearsal.yml"
+      - "reference-slice/scripts/restore-rehearsal.ts"
+      - "reference-slice/apps/server/migrations/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_PASSWORD: gc_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 8
+    env:
+      GC_ALLOW_RESTORE_REHEARSAL: '1'
+      GC_BASE_URL: http://127.0.0.1:8787
+      GC_BOOTSTRAP_OWNER_EMAIL: restore-owner@example.test
+    defaults:
+      run:
+        working-directory: reference-slice
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Isolated backup and restore, preserving role grants
+        env:
+          SERVICE_ID: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d "$RUNNER_TEMP/gc-restore.XXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          [[ "$SERVICE_ID" =~ ^[a-f0-9]{12,64}$ ]]
+          docker exec -i "$SERVICE_ID" psql -U postgres -v ON_ERROR_STOP=1 -v dbname=greencore_restore_source -f - < scripts/dev-db-setup.sql
+          GC_APP_DATABASE_URL=postgres://gc_app:gc_app_dev@127.0.0.1:5432/greencore_restore_source GC_OWNER_DATABASE_URL=postgres://gc_owner:gc_owner_dev@127.0.0.1:5432/greencore_restore_source node scripts/restore-rehearsal.ts seed "$work/state.json"
+          docker exec "$SERVICE_ID" pg_dump -U postgres -Fc -d greencore_restore_source > "$work/snapshot.dump"
+          test -s "$work/snapshot.dump"
+          sha256sum "$work/snapshot.dump" | cut -d' ' -f1
+          docker exec "$SERVICE_ID" createdb -U postgres -O gc_owner greencore_restore_target
+          docker exec -i "$SERVICE_ID" pg_restore -U postgres --exit-on-error -d greencore_restore_target < "$work/snapshot.dump"
+          GC_APP_DATABASE_URL=postgres://gc_app:gc_app_dev@127.0.0.1:5432/greencore_restore_target GC_OWNER_DATABASE_URL=postgres://gc_owner:gc_owner_dev@127.0.0.1:5432/greencore_restore_target node scripts/restore-rehearsal.ts verify "$work/state.json"
+          echo "Disposable restore rehearsal completed; no backup, session data or fixture state uploaded."
