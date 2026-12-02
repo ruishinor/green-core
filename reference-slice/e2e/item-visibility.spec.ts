@@ -16,8 +16,7 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   await editor.getByRole("button",{name:"Lukk",exact:true}).click();
   const rendered=()=>page.evaluate(()=> (window as any).__gc.core.map.queryRenderedFeatures({layers:["gc-task-markers"]}).length);
   await expect.poll(rendered).toBeGreaterThan(0);
-  await page.getByRole("button",{name:"Mer",exact:true}).click();
-  await page.getByRole("menuitem",{name:"Vis objekttyper på kartet"}).click();
+  await page.getByRole("button",{name:"Vis objekttyper på kartet",exact:true}).click();
   const dialog=page.getByRole("dialog",{name:"Vis objekttyper på kartet"});
   await dialog.getByRole("checkbox",{name:"Oppgave",exact:true}).uncheck();
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
@@ -44,7 +43,7 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
 test("reference visibility is independent, unavailable without a snapshot and does not write workspace records", async ({page}) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  const open=async()=>{await page.getByRole("button",{name:"Mer",exact:true}).click();await page.getByRole("menuitem",{name:"Vis objekttyper på kartet"}).click();};
+  const open=async()=>{await page.getByRole("button",{name:"Vis objekttyper på kartet",exact:true}).click();};
   const dialog=page.getByRole("dialog",{name:"Vis objekttyper på kartet"});
   const shelter=dialog.getByRole("checkbox",{name:"Offentlige tilfluktsrom"});
   const rows=()=>page.evaluate(async()=>{const db=(window as any).__gcWorkspace.db;return {items:await db.items.toArray(),outbox:await db.outbox.toArray()};});
