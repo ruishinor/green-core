@@ -2,6 +2,12 @@
 export const nb = {
   appName: "Green Core",
   workspacePersonal: "Mitt område",
+  locationSearch: "Søk sted eller adresse", locationSearchKind: "Søk etter", placeName: "Sted", address: "Adresse",
+  locationQuery: "Stedsnavn eller adresse", search: "Søk", searching: "Søker …", searchOffline: "Søk krever nett.",
+  locationSearchDisclosure: "Søkeordet sendes til Kartverket. Velg et treff for å vise stedet på Norgeskart. Ikke bruk søket til private notater.",
+  locationSearchFailed: "Kunne ikke hente treff. Prøv igjen.", locationNoResults: "Ingen treff.",
+  locationDiscarded: "Noen treff manglet gyldige koordinater.", locationFirstResults: "Opptil 10 treff. Avgrens søket ved behov.",
+  showSearchResult: (title:string,detail:string) => `Vis på Norgeskart: ${title}${detail?" · "+detail:""}`,
   mapLayers: "Velg kartgrunnlag", localMap: "Lokalt kart", onlineTopo: "Norgeskart (nett)", onlineGray: "Gråtonekart (nett)",
   mapNetworkDisclosure: "Norgeskart hentes fra Kartverket. Kartverket mottar IP-adressen din og kartutsnittet du ser på, ikke objekter eller notater.",
   localMapDetails: "Lokalt kart: Lillestrøm og omegn, 30.11.2026. Ikke landsdekkende.",

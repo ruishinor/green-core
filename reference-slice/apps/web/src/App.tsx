@@ -3,6 +3,8 @@ import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio,
 import { DEFAULT_STYLE, type Style, type ItemFields } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import type { MapMode } from "./map-sources.ts";
+import { LocationSearch } from "./LocationSearch.tsx";
+import type { SearchResult } from "./location-search.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
 import { createItem, commitPersonalDrawing, patchItem, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
@@ -176,6 +178,12 @@ export function App() {
       setOnlineMapFailed(false);
     }
   }, [online, mapMode]);
+  const showLocation = (result:SearchResult) => {
+    if (!online || !core.current || mapState!=="ready") return;
+    if(mapMode==="local") chooseMap("topo");
+    // An address is a point; a named place may represent a large area.
+    core.current.map.jumpTo({ center:[result.lon,result.lat], zoom:result.kind==="address"?16:13 });
+  };
   const start = (kind: DrawKind) => { setView("map"); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
   // `id` is explicit so a field flushing on unmount writes to the item it was editing.
   const updateById = async (id: string, patch: ItemPatch) => {
@@ -317,6 +325,7 @@ export function App() {
         <div ref={mapEl} className="map" aria-label="Kart" role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready"} />
         {workspaceState === "ready" && mapState === "ready" && view === "map" && !drawing && !pendingDrawing && (
           <div className="map-switch">
+            <div className="map-switch-actions">
             <DialogTrigger>
               <Button className="map-switch-button" aria-label={t.mapLayers}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></svg>
@@ -330,6 +339,8 @@ export function App() {
                 <p>{t.localMapDetails}</p>
               </Dialog></Popover>
             </DialogTrigger>
+            <LocationSearch online={online} onSelect={showLocation}/>
+            </div>
             {mapMode === "local" && outsideLocal && <p className="map-coverage-warning">{t.localOutside}</p>}
             {onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
           </div>
