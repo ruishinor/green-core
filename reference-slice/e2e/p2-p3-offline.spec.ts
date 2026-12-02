@@ -57,7 +57,7 @@ test("import, link, plan, save, brief and preference persistence work across an 
     await page.getByRole("navigation",{name:"Workspace views"}).getByRole("button",{name:"Overview",exact:true}).click();
     await expect(page.getByRole("region",{name:"Overview"}).getByText("Priority: High",{exact:true})).toBeVisible();
     const download=page.waitForEvent("download");
-    await page.getByRole("button",{name:"Download brief (text)"}).click();
+    await page.getByRole("button",{name:"Download overview (text)"}).click();
     const file=await download;
     expect(file.suggestedFilename()).toBe("green-core-brief.txt");
     const path=await file.path(); expect(path).not.toBeNull();
@@ -68,7 +68,7 @@ test("import, link, plan, save, brief and preference persistence work across an 
     expect(content).toContain("Prerequisite:\n  Forbered øvelse · Open");
     expect(content).toContain("Deadline (UTC): 2026-12-03T09:00:00.000Z");
     const printableDownload = page.waitForEvent("download");
-    await page.getByRole("button",{name:"Download printable brief (HTML)"}).click();
+    await page.getByRole("button",{name:"Download printable overview (HTML)"}).click();
     const printable = await printableDownload;
     expect(printable.suggestedFilename()).toBe("green-core-brief.html");
     const htmlPath = await printable.path(); expect(htmlPath).not.toBeNull();
@@ -91,7 +91,7 @@ test("import, link, plan, save, brief and preference persistence work across an 
     await printPage.close();
     // Optional actual raster is generated only from verified local fixture bytes.
     const mapDownload=page.waitForEvent("download",{timeout:30_000});
-    await page.getByRole("button",{name:"Download printable brief with local map (HTML)",exact:true}).click();
+    await page.getByRole("button",{name:"Download printable overview with local map (HTML)",exact:true}).click();
     const mapFile=await mapDownload; const mapPath=await mapFile.path(); expect(mapPath).not.toBeNull();
     const mapPage=await context.newPage(); await mapPage.setContent(await readFile(mapPath!,"utf8"));
     const raster=mapPage.locator("img.brief-basemap");
@@ -112,7 +112,7 @@ test("import, link, plan, save, brief and preference persistence work across an 
       return removed;
     })).toBe(true);
     const fallbackDownload=page.waitForEvent("download",{timeout:30_000});
-    await page.getByRole("button",{name:"Download printable brief with local map (HTML)",exact:true}).click();
+    await page.getByRole("button",{name:"Download printable overview with local map (HTML)",exact:true}).click();
     const fallbackFile=await fallbackDownload;const fallbackPath=await fallbackFile.path();expect(fallbackPath).not.toBeNull();
     const fallbackHtml=await readFile(fallbackPath!,"utf8");
     expect(fallbackHtml).toContain("The saved map could not be included");
@@ -140,6 +140,7 @@ test("offline coordinate capture, correction and recovery retain identity throug
     await page.getByRole("combobox",{name:"Språk"}).selectOption("en");
     await page.getByRole("dialog",{name:"Settings"}).getByRole("button",{name:"Close",exact:true}).click();
     await page.getByRole("navigation",{name:"Workspace views"}).getByRole("button",{name:"List",exact:true}).click();
+    await page.getByText("Add using coordinates",{exact:true}).click();
     await page.getByRole("button",{name:"Add point using coordinates"}).click();
     const form=page.getByRole("dialog",{name:"Add point using coordinates"});
     await form.getByRole("textbox",{name:"Latitude (WGS84)"}).fill("59.95");
