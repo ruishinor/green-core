@@ -1,0 +1,64 @@
+import {useEffect,useRef,useState} from "react";
+import type {Geometry} from "@gc/domain";
+import type {MapCore} from "./map-core.ts";
+import {positions,parseCoordinates,type Pair,type EditableShape} from "./coordinate-geometry.ts";
+import {t} from "./i18n.ts";
+
+export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:MapCore;geometry:Geometry;onClose:()=>void;onCommit:(next:Geometry)=>Promise<void>}){
+  const type=geometry.type as EditableShape;
+  const [points,setPoints]=useState<Pair[]>(()=>positions(geometry)!.map(p=>[...p] as Pair));
+  const [active,setActive]=useState(0),[insert,setInsert]=useState(false);
+  const [history,setHistory]=useState<Pair[][]>([]);
+  const [error,setError]=useState<"invalid"|"save"|null>(null);
+  const [busy,setBusy]=useState(false);
+  const lock=useRef(false);
+  const initial=useRef(geometry);
+  const focus=useRef<HTMLSelectElement>(null);
+  useEffect(()=>{core.focusGeometry(initial.current);focus.current?.focus({preventScroll:true});return()=>core.clearGeometryEdit();},[core]);
+  const parse=(next:Pair[])=>parseCoordinates(type,next.map(p=>p.join(" ")).join("\n"));
+  function change(next:Pair[],index:number){
+    try{parse(next);}
+    catch{setError("invalid");return;}
+    setHistory(xs=>[...xs.slice(-49),points]);setPoints(next);setActive(index);setError(null);setInsert(false);
+  }
+  useEffect(()=>{
+    core.showGeometryEdit(points,type==="Polygon",active,(point,vertex)=>{
+      if(lock.current)return;
+      if (!insert && vertex !== null && vertex >= 0 && vertex < points.length) { setActive(vertex); setError(null); return; }
+      const next=points.slice();
+      const index=insert?active+1:active;
+      if(insert)next.splice(index,0,point);else next[index]=point;
+      change(next,index);
+    });
+  });
+  async function save(){
+    if(lock.current)return;
+    let next:Geometry;
+    try{next=parse(points);}catch{setError("invalid");return;}
+    lock.current=true;setBusy(true);setError(null);
+    try{await onCommit(next);onClose();}
+    catch{setError("save");}
+    finally{lock.current=false;setBusy(false);}
+  }
+  const minimum=type==="Polygon"?3:type==="LineString"?2:1;
+  return <section className="drawbar geometry-edit" role="region" aria-label={t.editGeometry} onKeyDown={e => { if (e.key === "Escape" && !lock.current) { e.preventDefault(); onClose(); } }}>
+    <p>{t.geometryInstructions}</p>
+    <p role="status">{t.vertexCount(points.length)} · {t.vertex} {active + 1}</p>
+    <label>{t.vertex} <select ref={focus} aria-label={t.vertex} value={active} disabled={busy} onChange={e=>{setActive(Number(e.target.value));setInsert(false);}}>
+      {points.map((_,i)=><option key={i} value={i}>{i+1}</option>)}
+    </select></label>
+    <div className="row-buttons">
+      {type!=="Point"&&<>
+      <button aria-pressed={!insert} disabled={busy} onClick={()=>setInsert(false)}>{t.moveVertex}</button>
+      <button aria-pressed={insert} disabled={busy||points.length>=200} onClick={()=>setInsert(true)}>{t.insertVertex}</button>
+      <button disabled={busy||points.length<=minimum} onClick={()=>change(points.filter((_,i)=>i!==active),Math.min(active,points.length-2))}>{t.removeVertex}</button>
+      </>}
+      <button disabled={busy||!history.length} onClick={()=>{const previous=history[history.length-1];setHistory(history.slice(0,-1));setPoints(previous);setActive(Math.min(active,previous.length-1));setInsert(false);setError(null);}}>{t.undoGeometry}</button>
+    </div>
+    {error&&<p role="alert">{error==="invalid"?t.geometryInvalid:t.geometrySaveFailed}</p>}
+    <div className="row-buttons">
+      <button className="primary" disabled={busy} onClick={()=>void save()}>{busy?t.saving:t.geometrySave}</button>
+      <button disabled={busy} onClick={onClose}>{t.geometryCancel}</button>
+    </div>
+  </section>;
+}

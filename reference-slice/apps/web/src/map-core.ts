@@ -40,6 +40,7 @@ export function basemapStyle(pmtilesUrl: string): StyleSpecification {
 export interface MapCoreEvents {
   drawn: (kind: DrawKind, geometry: Geometry) => void;
   select: (id: string | null) => void;
+  selectOverlaps: (ids: string[]) => void;
   drawingProgress: (committedPoints: number) => void;
   drawingValidity: (valid: boolean) => void;
   outsideCoverage: (outside: boolean) => void;
@@ -50,6 +51,7 @@ export class MapCore {
   private draw!: TerraDraw;
   private handlers: Partial<MapCoreEvents> = {};
   private drawing: DrawKind | null = null;
+  private geometryEdit: ((point: [number, number], vertex: number | null) => void) | null = null;
   private drawStyle: Style | null = null;
   readonly ready: Promise<void>;
 
@@ -91,12 +93,31 @@ export class MapCore {
       m.addLayer({ id: "gc-task-markers", type: "symbol", source: "gc-items", filter: ["all", ["==", ["geometry-type"], "Point"], ["==", ["get", "kind"], "task"]],
         layout: { "icon-image": "gc-task-mark", "icon-allow-overlap": true, "icon-ignore-placement": true } });
     }
-    for (const id of ["gc-fill", "gc-outline", "gc-point"]) {
-      m.on("click", id, (e) => { if (!this.drawing && e.features?.[0]) { this.handlers.select?.(String(e.features[0].id)); e.preventDefault(); } });
-      m.on("mouseenter", id, () => { if (!this.drawing) m.getCanvas().style.cursor = "pointer"; });
-      m.on("mouseleave", id, () => { if (!this.drawing) m.getCanvas().style.cursor = ""; });
+    m.addSource("gc-geometry-preview", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    m.addLayer({ id: "gc-geometry-preview-line", type: "line", source: "gc-geometry-preview", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": "#1b6cdb", "line-width": 4, "line-dasharray": [2, 1] } });
+    m.addLayer({ id: "gc-geometry-preview-vertices", type: "circle", source: "gc-geometry-preview", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": ["case", ["boolean", ["get", "active"], false], 11, 7], "circle-color": ["case", ["boolean", ["get", "active"], false], "#1b6cdb", "#ffffff"], "circle-stroke-color": "#17345a", "circle-stroke-width": 2 } });
+    const selectableLayers = () => ["gc-fill", "gc-outline", "gc-point", "gc-task-markers", "gc-note-labels", "gc-resource-markers"].filter(id => !!m.getLayer(id));
+    for (const id of selectableLayers()) {
+      m.on("mouseenter", id, () => { if (!this.drawing && !this.geometryEdit) m.getCanvas().style.cursor = "pointer"; });
+      m.on("mouseleave", id, () => { if (!this.drawing && !this.geometryEdit) m.getCanvas().style.cursor = ""; });
     }
-    m.on("click", (e) => { if (!this.drawing && !(e as any).defaultPrevented) this.handlers.select?.(null); });
+    m.on("click", e => {
+      if (this.drawing) return;
+      const { x, y } = e.point;
+      if (this.geometryEdit) {
+        const hit = m.queryRenderedFeatures([[x-12,y-12],[x+12,y+12]], { layers: ["gc-geometry-preview-vertices"] })[0];
+        const index = hit?.properties?.vertex;
+        const p = e.lngLat.wrap();
+        this.geometryEdit([p.lng,p.lat], typeof index === "number" && Number.isInteger(index) ? index : null);
+        return;
+      }
+      const layers = selectableLayers();
+      if (!layers.length) { this.handlers.select?.(null); return; }
+      const hits = m.queryRenderedFeatures([[x-12,y-12],[x+12,y+12]], {layers});
+      const ids = [...new Set(hits.flatMap(feature => typeof feature.id === "string" ? [feature.id] : []))];
+      if (ids.length > 1) this.handlers.selectOverlaps?.(ids);
+      else this.handlers.select?.(ids[0] ?? null);
+    });
   }
 
   private setupDraw() {
@@ -162,6 +183,19 @@ export class MapCore {
     this.map.getCanvas().style.cursor = "";
   }
   isDrawing() { return this.drawing !== null; }
+
+  /** Stage an independent overlay; the committed item source stays unchanged. */
+  showGeometryEdit(points: [number, number][], closed: boolean, active: number, onPosition: (point: [number, number], vertex: number | null) => void) {
+    this.geometryEdit = onPosition;
+    const src = this.map.getSource("gc-geometry-preview") as GeoJSONSource | undefined;
+    const features: import("geojson").Feature[] = points.map((point, index) => ({type: "Feature", geometry: {type: "Point", coordinates: point}, properties: {vertex: index, active: index === active}}));
+    if (points.length > 1) features.unshift({type: "Feature", geometry: {type: "LineString", coordinates: closed ? [...points, points[0]] : points}, properties: {}});
+    src?.setData({type: "FeatureCollection", features});
+  }
+  clearGeometryEdit() {
+    this.geometryEdit = null;
+    (this.map.getSource("gc-geometry-preview") as GeoJSONSource | undefined)?.setData({type: "FeatureCollection", features: []});
+  }
 
   setItems(items: Item[]) {
     const src = this.map.getSource("gc-items") as GeoJSONSource | undefined;

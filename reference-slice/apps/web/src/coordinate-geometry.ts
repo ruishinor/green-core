@@ -3,15 +3,23 @@ import type { GreenCoreDB } from "./local-db.ts";
 import { patchItem } from "./repo.ts";
 
 export type EditableShape = "Point" | "LineString" | "Polygon";
-type Pair = [number, number];
+export type Pair = [number, number];
 const MAX = 200;
 const equal = (a: Pair,b: Pair) => a[0] === b[0] && a[1] === b[1];
 const pair = (v: number[]): v is Pair => v.length === 2;
 const numeric = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i;
-function positions(g: Shape): Pair[] | null {
+export function positions(g: Shape): Pair[] | null {
   const values = g.type === "Point" ? [g.coordinates] : g.type === "LineString" ? g.coordinates :
     g.type === "Polygon" && g.coordinates.length === 1 ? g.coordinates[0].slice(0,-1) : null;
   return values && values.length <= MAX && values.every(pair) ? values : null;
+}
+/** Only a valid, unchanged, supported shape may enter graphical editing. */
+export function graphicalGeometrySupported(g: Shape): boolean {
+  if (g.type === "MultiPolygon") return false;
+  const text = coordinateText(g);
+  if (text === null) return false;
+  try { return JSON.stringify(parseCoordinates(g.type, text)) === JSON.stringify(g); }
+  catch { return false; }
 }
 export function coordinateText(g: Shape): string | null {
   return positions(g)?.map(p=>p.join(" ")).join("\n") ?? null;

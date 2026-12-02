@@ -119,3 +119,10 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
    The desktop editor leaves a separate lane for these controls. */
 .map .maplibregl-ctrl-group button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
 .map .maplibregl-ctrl-group button:focus-visible { outline: 3px solid var(--focus, #0969da); outline-offset: -3px; }
+
+/* Keep the staged editor separate from the map and committed object sheet. */
+.geometry-edit { max-height: 48%; overflow: auto; overscroll-behavior: contain; }
+.geometry-edit label { display: block; margin-bottom: 8px; }
+.geometry-edit select { min-height: 44px; min-width: 80px; font: inherit; color: var(--fg); background: var(--bg); }
+.geometry-edit button { min-height: 44px; }
+.geometry-edit button:focus-visible, .geometry-edit select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

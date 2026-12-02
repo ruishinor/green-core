@@ -19,7 +19,8 @@ import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
 import { KindIcon } from "./KindIcon.tsx";
 import { CoordinateDialog } from "./CoordinateDialog.tsx";
-import { coordinateText, replacePersonalGeometry } from "./coordinate-geometry.ts";
+import { GraphicalGeometryEditor } from "./GraphicalGeometryEditor.tsx";
+import { coordinateText, graphicalGeometrySupported, replacePersonalGeometry } from "./coordinate-geometry.ts";
 import { LocationReadback } from "./LocationReadback.tsx";
 import { StorageStatus } from "./StorageStatus.tsx";
 import { journalDrawing, recoverDrawings, clearDrawing, type PendingDrawing } from "./drawing-journal.ts";
@@ -42,6 +43,7 @@ export function App() {
   const [items, setItems] = useState<LocalItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
+  const [overlapIds, setOverlapIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<"all" | ItemFields["kind"]>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | ItemFields["workStatus"]>("all");
@@ -69,6 +71,20 @@ export function App() {
   const [deletedItemsOpen, setDeletedItemsOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [coordinateOpen, setCoordinateOpen] = useState<"create" | LocalItem | null>(null);
+  const [graphicalEdit, setGraphicalEdit] = useState<{ item: LocalItem; previousView: typeof view } | null>(null);
+  const editMapButton = useRef<HTMLButtonElement>(null);
+  const restoreGeometryFocus = useRef(false);
+  const endGraphicalEdit = () => {
+    if (!graphicalEdit) return;
+    restoreGeometryFocus.current = true;
+    setView(graphicalEdit.previousView); setGraphicalEdit(null);
+  };
+  useEffect(() => {
+    if (!graphicalEdit && restoreGeometryFocus.current) {
+      restoreGeometryFocus.current = false;
+      editMapButton.current?.focus();
+    }
+  }, [graphicalEdit]);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
   const observedSave = useRef<DraftFieldHandle>(null);
@@ -213,14 +229,15 @@ export function App() {
   }, [lastStyle, saveDrawing]);
   useEffect(() => {
     const c = core.current; if (!c) return;
-    c.on("select", (id) => { setPreview(!!id); setSelectedId(id); });
+    c.on("select", (id) => { setOverlapIds([]); setPreview(!!id); setSelectedId(id); });
+    c.on("selectOverlaps", ids => { setSelectedId(null); setPreview(false); setOverlapIds(ids); });
     c.on("outsideCoverage", setOutsideCoverage);
     c.on("drawingProgress", setPoints);
     c.on("drawingValidity", valid => setInvalidDrawing(!valid));
     c.on("drawn", queueCompletedDrawing);
   }, [queueCompletedDrawing]);
 
-  const start = (kind: DrawKind) => { setView("map"); setPreview(false); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
+  const start = (kind: DrawKind) => { setOverlapIds([]); setView("map"); setPreview(false); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
   // `id` is explicit so a field flushing on unmount writes to the item it was editing.
   const updateById = async (id: string, patch: ItemPatch) => {
     const next = await patchItem(db, id, ACTOR, patch);
@@ -378,7 +395,7 @@ export function App() {
         <Button className="ghost appearance-toggle" aria-label={appearance.dark ? t.switchLight : t.switchDark} onPress={() => appearance.choose(appearance.dark ? "light" : "dark")}><ThemeIcon dark={appearance.dark}/></Button>
         <SettingsPanel appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
         <MenuTrigger>
-          <Button className="ghost more-menu" aria-label={t.more}>{t.more}</Button>
+          <Button className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit}>{t.more}</Button>
           <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "deleted") setDeletedItemsOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true); }}>
             <MenuItem id="export" isDisabled={workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
             <MenuItem id="import" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
@@ -389,7 +406,7 @@ export function App() {
         </MenuTrigger>
       </header>
       <nav className="perspectives" aria-label={t.perspectives}>
-        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || taskBusy} onPress={() => { setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
+        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || !!graphicalEdit || taskBusy} onPress={() => { setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
       </nav>
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
@@ -494,14 +511,28 @@ export function App() {
               }}>{t.discardDrawing}</Button>
             </div>
           </div>)}
-        {workspaceState === "ready" && mapState === "ready" && !drawing && !pendingDrawing && view === "map" && (
+        {graphicalEdit && core.current && <GraphicalGeometryEditor key={graphicalEdit.item.id} core={core.current} geometry={graphicalEdit.item.geometry!} onClose={endGraphicalEdit} onCommit={async next => {
+          const item = graphicalEdit.item;
+          const saved = await replacePersonalGeometry(db, item.id, item.geometry!, next);
+          setItems(xs => xs.map(x => x.id === saved.id ? saved : x));
+        }} />}
+        {workspaceState === "ready" && mapState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && view === "map" && (
           <MenuTrigger>
             <Button className="fab" aria-label={t.add}>＋ {t.add}</Button>
             <Popover placement="top end"><Menu onAction={(k) => start(k as DrawKind)} aria-label={t.add}>
               <MenuItem id="area"><KindIcon kind="area"/>{t.area}</MenuItem><MenuItem id="line"><KindIcon kind="line"/>{t.line}</MenuItem><MenuItem id="point"><KindIcon kind="point"/>{t.point}</MenuItem><MenuItem id="task"><KindIcon kind="task"/>{t.taskOnMap}</MenuItem>
             </Menu></Popover>
           </MenuTrigger>)}
-        {selected && !drawing && preview && view === "map" && (
+        {overlapIds.length > 0 && !selected && !drawing && !pendingDrawing && !graphicalEdit && view === "map" && (
+          <section className="sheet map-card" role="region" aria-label={t.chooseMapItem}>
+            <div className="sheet-head"><strong className="row-title">{t.chooseMapItem}</strong><Button onPress={() => setOverlapIds([])}>{t.close}</Button></div>
+            <div className="sheet-body">{items.filter(item => overlapIds.includes(item.id)).map(item =>
+              <Button key={item.id} className="row" onPress={() => { setOverlapIds([]); setSelectedId(item.id); setPreview(true); }}>
+                <KindIcon kind={item.kind}/><span className="row-title">{item.title || t.untitled(item.kind)}<span className="row-kind">{t.kindName(item.kind)}</span></span>
+              </Button>)}</div>
+          </section>
+        )}
+        {selected && !drawing && !graphicalEdit && preview && view === "map" && (
           <section className="sheet map-card" role="region" aria-label={t.itemInfo}>
             <div className="sheet-head">
               <KindIcon kind={selected.kind}/><strong className="row-title">{selected.title || t.untitled(selected.kind)}</strong>
@@ -519,7 +550,7 @@ export function App() {
               </select></label>}
             </div>
           </section>)}
-        {selected && !drawing && !preview && (
+        {selected && !drawing && !graphicalEdit && !preview && (
           <section className="sheet" role="region" aria-label={t.selected}>
             <div className="sheet-head">
               <Button onPress={() => setSelectedId(null)}>{t.close}</Button>
@@ -585,6 +616,9 @@ export function App() {
                 {t.opacities.map(([v, name]) => <Radio key={v} value={String(v)}>{name}</Radio>)}
               </RadioGroup>)}
             <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry}/>
+            {selected.geometry && graphicalGeometrySupported(selected.geometry) && mapState === "ready" && <Button ref={editMapButton} isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={() => {
+              setOverlapIds([]); setGraphicalEdit({ item: selected, previousView: view }); setPreview(false); setView("map");
+            }}>{t.editOnMap}</Button>}
             {selected.geometry && (coordinateText(selected.geometry) !== null ? <Button isDisabled={deleting} onPress={() => setCoordinateOpen(selected)}>{t.coordinateEdit}</Button> : <p>{t.coordinateUnsupported}</p>)}
             <details className="item-provenance">
               <summary>{t.provenance}</summary>
