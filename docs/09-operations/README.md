@@ -95,6 +95,17 @@ task offline in desktop Chromium and emulated mobile WebKit. Both profiles
 reported zero unexpected requests. This evidence applies to that deployed
 revision.
 
+## Hosted validation execution incident — 2 December 2026
+
+The required GitHub Actions workflow initially failed before runner assignment. Hosted execution resumed after the repository became public. Historical evidence:
+- [Previously successful run 46881819128](https://github.com/ruishinor/green-core/actions/runs/46881819128): assigned hosted runners and actual steps for all applicable jobs.
+- [Documentation candidate 46886113511](https://github.com/ruishinor/green-core/actions/runs/46886113511), [P0 46888469120](https://github.com/ruishinor/green-core/actions/runs/46888469120) and [graphical geometry 46890835499](https://github.com/ruishinor/green-core/actions/runs/46890835499): failed jobs report runner ID zero, empty runner name, zero steps; intake skipped. Commit check-run metadata reports one annotation per failed check but does not expose its message. The job logs/annotation detail are not available through the current connector. This is an execution/provisioning failure boundary, not an application-test result. The P0 candidate did not change workflow files or dependencies.
+- GitHub's [status history](https://www.githubstatus.com/history) on 2 December showed a Copilot provider incident resolved at 12:53 UTC, not a reported Actions incident explaining this repository's continued failures. A private-repository budget/payment restriction is plausible under [GitHub's compute billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) and [budget policy](https://docs.github.com/en/billing/how-tos/set-up-budgets); the actual account condition is not established.
+
+Recovery: inspect the specific [failed job annotation](https://github.com/ruishinor/green-core/actions/runs/46888469120/job/143485799180) in GitHub's signed-in interface; record the exact message without credentials or account/payment details. If billing or budget is indicated, the billing owner checks usage, applicable budgets with stop-usage enabled, payment status and the account's billing cycle. Do not change budgets, payment methods, visibility or runner infrastructure without explicit authorization. If a provider incident or account restriction is not explained by those checks, escalate to GitHub Support with run/job IDs and timestamps. Resume with one consolidated candidate at the current main base after the condition changes; confirm an assigned runner and actual steps, then complete the existing required gate and post-merge verification. Do not treat a rerun request or zero-step failure as validation. Keep protections unchanged and avoid repeated competing validation attempts while the underlying condition persists.
+
+Local isolated validation is useful for defect investigation when a qualified checkout and dependencies are available, but cannot satisfy the strict hosted required gate. At observation the development container cannot resolve github.com; there is no local checkout. No cost or runner changes made.
+
 ## Closed-community pilot governance and reference boundaries
 
 See the [privacy and participation draft](closed-community-pilot.md), [reference membership audit](reference-membership-audit.md) and [shared snapshot reference](reference-shared-snapshot.md). These are not permission to operate a shared service.
