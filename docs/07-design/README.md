@@ -77,3 +77,22 @@ fallback remained at one, disabling Finish; repeated taps were not a valid
 workaround. Independently test point capture, and line count, undo, Finish
 and the exact stored coordinates. The owner's physical-device symptom still
 requires device verification; no claim about every missed tap or latency.
+
+Local map tasks use the ordinary point drawing mode but keep task identity,
+plan provenance, status and stable completed-drawing journal. No schema
+migration or automatic location lookup. The task's geographic location is
+an independent authored point, not a relationship to another item or a route.
+Ordinary selection of an existing map object opens a compact non-modal card;
+newly created objects still open the editor. Only task objects have task
+status. List supports local title/note/kind search and kind filtering; a
+geographic editor can explicitly show its geometry on Map. The task glyph
+is generated from original local primitives, not a reused symbol library.
+The local fixture's recorded coverage and acquisition date are disclosed;
+centre outside the recorded extraction bounds is not a surveyed absence of
+all tiles. Manual official-source links in More do not retrieve or display
+warnings, send authored coordinates or imply that no reports exist. Live
+provider ingestion remains behind GC-SRC-002/003 qualification gates.
+
+## Offline geographic labels (P1 candidate)
+
+MapLibre GL JS 6.20.0 generates local font glyphs when the style has no glyph URL. The existing Protomaps road/place text layers can therefore use the browser's sans-serif font without downloading font PBFs or sprites. Preserve provider zoom and feature filters, existing tile attribution, and user geometry. Exclude sprite-only symbols and unrelated label categories. The benchmark must demonstrate named rendered road and place features after offline reload, not merely populated vector tiles. See the [pinned renderer source](https://github.com/maplibre/maplibre-gl-js/blob/v6.20.0/src/render/glyph_manager.ts). This is not a new geographic dataset, wider coverage, or a qualified real-device cartographic review. Browser font and placement differences remain subject to visual acceptance.
