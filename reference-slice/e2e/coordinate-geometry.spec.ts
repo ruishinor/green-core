@@ -7,6 +7,7 @@ test("keyboard area creation, correction and cancellation preserve one object of
  await context.setOffline(true);
  try{
   await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByText("Legg til med koordinater",{exact:true}).press("Enter");
   const add=page.getByRole("button",{name:"Legg til linje eller område med koordinater"});
   await add.focus();await add.press("Enter");
   const dialog=page.getByRole("dialog",{name:"Legg til linje eller område med koordinater"});
@@ -43,7 +44,7 @@ test("keyboard area creation, correction and cancellation preserve one object of
   expect(await rows()).toMatchObject([{id:original.id,title:"Testområde",geometry:expected}]);
   await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
   expect(await rows()).toMatchObject([{id:original.id,title:"Testområde",geometry:expected}]);
-  await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();await add.click();
+  await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();await page.getByText("Legg til med koordinater",{exact:true}).click();await add.click();
   await dialog.getByRole("combobox",{name:"Type"}).selectOption("LineString");
   await text.fill("11.05 59.95\n11.06 59.96");await dialog.getByRole("button",{name:"Lagre koordinater"}).click();
   await expect(sheet).toBeVisible();
@@ -59,6 +60,7 @@ test("coordinate area survives a failed creation and reload, then accepts vertex
  await context.setOffline(true);
  try{
   await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByText("Legg til med koordinater",{exact:true}).press("Enter");
   const add=page.getByRole("button",{name:"Legg til linje eller område med koordinater"});
   await add.focus();await add.press("Enter");
   const dialog=page.getByRole("dialog",{name:"Legg til linje eller område med koordinater"});
