@@ -7,7 +7,7 @@ import { applyPersonalTemplate, templateIds } from "../apps/web/src/activity-che
 import { t } from "../apps/web/src/i18n.ts";
 import { exportPersonalArchive, restorePersonalArchive } from "../apps/web/src/workspace-archive.ts";
 test("concurrent template application creates only missing private tasks and retains existing status", async () => {
-  const db = new GreenCoreDB("templates-" + crypto.randomUUID()), dest = new GreenCoreDB("templates-copy-" + crypto.randomUUID());
+  const db = new GreenCoreDB("templates-" + crypto.randomUUID()), dest = new GreenCoreDB("templates-copy-" + crypto.randomUUID()), clean = new GreenCoreDB("templates-clean-" + crypto.randomUUID());
   try {
     const title = t.activityTemplates.cleanup.titles[0]!;
     const prior = await createItem(db, ws, "local-user", "task", null);
@@ -25,10 +25,15 @@ test("concurrent template application creates only missing private tasks and ret
     const household = (await db.items.where("workspaceId").equals(ws).toArray()).find(i=>i.title===t.activityTemplates.household.titles[0])!;
     await deleteItem(db, household.id, "local-user");
     expect((await applyPersonalTemplate(db,"local-user","household")).created).toBe(1);
-    await restorePersonalArchive(dest, await exportPersonalArchive(db));
-    expect(await dest.items.toArray()).toEqual(await db.items.where("workspaceId").equals(ws).toArray());
+    // A mixed database must remain ineligible for the personal archive.
+    await expect(exportPersonalArchive(db)).rejects.toThrow(/Only never-synced personal/);
+    await applyPersonalTemplate(clean, "local-user", "household");
+    await applyPersonalTemplate(clean, "local-user", "event");
+    await restorePersonalArchive(dest, await exportPersonalArchive(clean));
+    expect(await dest.items.toArray()).toEqual(await clean.items.toArray());
+    expect(await dest.outbox.toArray()).toEqual(await clean.outbox.toArray());
     expect((await db.items.get(shared.id))?.title).toBe(t.activityTemplates.cleanup.titles[1]);
-  } finally { await db.delete(); await dest.delete(); }
+  } finally { await db.delete(); await dest.delete(); await clean.delete(); }
 });
 test("failure in the second task rolls back the whole batch and outbox", async () => {
   const db = new GreenCoreDB("templates-rollback-" + crypto.randomUUID());
