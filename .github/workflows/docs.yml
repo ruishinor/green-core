@@ -7,7 +7,14 @@ on:
 permissions:
   contents: read
 jobs:
+  application-check:
+    uses: ./.github/workflows/reference-intake.yml
+  engineering-check:
+    uses: ./.github/workflows/engineering-tools.yml
   docs:
+    # Retain the existing required status name; application failures cannot pass it.
+    needs: [application-check, engineering-check]
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -15,3 +22,17 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tests/check_docs.py
+      - name: Require applicable application and engineering validation
+        if: always()
+        env:
+          APPLICATION: ${{ needs.application-check.result }}
+          ENGINEERING: ${{ needs.engineering-check.result }}
+        run: |
+          if [[ "$APPLICATION" != success ]]; then
+            echo "Applicable application validation did not pass: $APPLICATION"
+            exit 1
+          fi
+          if [[ "$ENGINEERING" != success ]]; then
+            echo "Applicable engineering validation did not pass: $ENGINEERING"
+            exit 1
+          fi

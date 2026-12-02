@@ -35,7 +35,7 @@ consume quota; do not treat cancellation as a free preview.
 
 ## Release checklist
 
-Use existing application CI on the exact candidate and final tree.
+Use applicable application CI and the [shipping procedure](../../agents/playbooks/shipping.md) for revision-bound verification or carefully demonstrated equivalence. Run the required checks, relevant release benchmarks and live acceptance; never waive required checks.
 Inspect the public build inventory, asset identity, source rights and
 disclosure scope. Record the provider project, target, source SHA,
 deployment ID, ready state and alias. Confirm the alias maps to the

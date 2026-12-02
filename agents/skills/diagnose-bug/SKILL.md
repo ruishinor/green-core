@@ -18,3 +18,5 @@ Inspect first failed step, run and tested revision before editing. Distinguish a
 ## Completion
 
 Root cause or uncertainty, failing/passing evidence, diff, residual limitations. Never claim unexecuted checks or unavailable artifacts.
+
+Test-first may be skipped when a useful failing test would be disproportionately expensive or unclear. Explain the limitation; verify the corrected behaviour on the affected surface without speculative changes.

@@ -18,6 +18,8 @@ test("one workspace supports task creation, status changes, list and local brief
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Kontroller møteplass");
   await sheet.getByLabel("Oppgavestatus").selectOption("done");
+  await sheet.getByRole("textbox", { name: "Notat" }).fill("Sjekk at alle har kommet fram.");
+  await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.note)).toBe("Sjekk at alle har kommet fram.");
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Kontroller møteplass");
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.workStatus)).toBe("done");
   await page.screenshot({ path: `e2e-artifacts/plan-editor-${info.project.name}.png` });
@@ -28,6 +30,10 @@ test("one workspace supports task creation, status changes, list and local brief
   await expect(brief.getByText("Kontroller møteplass")).toBeVisible();
   await expect(brief.getByText("Oppgave · Ikke bekreftet · Plan")).toBeVisible();
   await expect(brief.getByText("Ferdig", { exact: true })).toBeVisible();
+  const note = brief.getByText("Sjekk at alle har kommet fram.", { exact: true });
+  await expect(note).not.toBeVisible();
+  await brief.locator("summary").filter({ hasText: "Notat" }).click();
+  await expect(note).toBeVisible();
   await expect(map).toHaveJSProperty("inert", true);
   expect(await canFocusMapControl()).toBe(false);
   await page.screenshot({ path: `e2e-artifacts/brief-${info.project.name}.png` });

@@ -216,7 +216,7 @@ export function App() {
             <Button className="row" onPress={() => setSelectedId(i.id)}>{i.title || t.untitled(i.kind)}</Button>
             <p>{t.kindName(i.kind)} · {t.verifications[i.verification]} · {t.sources[i.sourceType]}</p>
             {i.kind === "task" && <p>{t.workStatuses[i.workStatus]}</p>}
-            {i.note && <p className="brief-note">{i.note}</p>}
+            {i.note && <details><summary>{t.note}</summary><p className="brief-note">{i.note}</p></details>}
           </li>)}</ul>
         </section>}
         {drawing && (

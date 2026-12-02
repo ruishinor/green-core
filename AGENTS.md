@@ -26,17 +26,17 @@
 
 ## Task execution and progressive context
 
-- Use [the engineering skill index](agents/README.md) to select the smallest relevant playbook from ordinary requests; do not require the owner to remember slash commands. Skills are subordinate to these standing rules and accepted project decisions.
+- Use the five ordinary entry points in [the engineering skill index](agents/README.md): Resume, Investigate, Implement, Verify, Ship. Load specialist skills only when relevant; do not require slash commands or a separate playbook for every action. Skills are subordinate to these standing rules and accepted project decisions.
 - Load Level 0: standing rules; Level 1: current checkpoint, live refs, open PRs and exact-revision validation; Level 2: relevant requirements, glossary, source records and accepted decisions; Level 3: affected code, tests and artifacts; Level 4: historical research only as needed. These are retrieval priorities, not an inflexible sequence.
 - Use the local, read-only context planner where useful. Inspect live state independently; a generated plan is not proof that its documents were read or are current.
 - For significant ambiguity, resolve what can be resolved from existing evidence before asking the owner. Use the clarification skill only for unresolved material choices. No automatic scaffold or dependency installation.
-- Complete the selected workflow with a revision-bound evidence record: actual checks and outcomes, missing checks, scope/risks, PR disposition and next action. Reconcile after a merge; a green badge alone is not release evidence. Never infer a merge from a request or a research report.
+- Record actual checks and outcomes, relevant limitations, PR disposition and next action once in the existing PR/checkpoint. Reuse applicable validation when its inputs and test scope are demonstrably unchanged; follow the shipping workflow. Reconcile after a merge; a green badge alone is not release evidence. Never infer a merge from a request or a research report.
 - Keep AI assistance in development by default. The synthetic graph is a research experiment, not an operational resource inventory, and cannot override canonical documents. Do not load secrets or real operational records into agent context. No autonomous runtime, external model transmission or deployment without a separately qualified environment and explicit release policy.
 
 ## Context acknowledgement and operational boundaries
 
-- Before any code write, explicitly record that Level 0 and Level 1 were read, the current milestone and the inspected base revision. Resolve stale checkpoint claims against live repository evidence.
-- Use the context router to retrieve only the next needed layer. A declared acknowledgement is not proof of reading; host controls must enforce any stronger access boundary.
+- Before changing code, read standing rules and current project state; inspect the base revision and relevant implementation. Resolve stale claims against live state. Record the base and material findings in the existing PR, not a separate ritual.
+- Retrieve only the next useful context. The local router and layer acknowledgements are optional navigation aids, not permissions or proof of reading.
 - Do not persist personal, sensitive, secret or real operational material in agent memory, graph stores, prompts, telemetry or logs. Cite domain claims at their point of use and distinguish synthetic examples.
 - If AI-generated operational planning is ever separately authorized, require a human-approved printable fallback chart with scope, date, task, owner role, source, uncertainty and manual continuation instructions. This is not authorization to provide operational AI or real resource data.
 
@@ -52,3 +52,9 @@
 - Transfer a demonstrated solution to a Green Core problem, not a sibling project's architecture or assumptions. Record the exact source revision, rights, fit, expected gain, alternatives and verification. Use original implementation when copying rights are unclear. Do not treat public repositories or data as unrestricted.
 - Use GitHub checks for routine development. Do not request a preview or production build per commit. Consolidate preview requests around useful review milestones. Production requires a validated significant change, milestone or explicit release approval; ask before routine promotion. Respect any active provider quota hold even when a generic task says to deploy.
 - Follow the [release policy](docs/09-operations/release-policy.md). A deployment request, a ready build, an alias, and a successful live smoke check are separate observations.
+
+## Proportionate checks and product language
+
+- Test public behaviour and material failure modes. Test-first is optional when reproduction or the test would be disproportionately expensive or unclear; explain the reason and validate the smallest justified change on the relevant surface. Do not require redundant tests or arbitrary coverage.
+- Copy, wording, spelling and editorial style checks are advisory, never merge blockers. Functional correctness, accessibility, accurate data and permissions remain real requirements. User-facing text uses everyday English or natural Norwegian: say what happened and what to do, not audit language. Avoid unnecessary scrolling and long explanations; show detail when requested. See [design principles](docs/07-design/README.md).
+- Preserve existing checks that catch material regressions; scope execution to changed inputs and release needs. Performance measurements and extra diagnostics run on purpose, not every change. Do not bypass required checks or weaken branch protections.

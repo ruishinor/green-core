@@ -1,19 +1,56 @@
 name: Reference intake validation
 on:
-  pull_request:
-    paths:
-      - 'reference-slice/**'
-      - '.github/workflows/reference-intake.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'reference-slice/**'
-      - '.github/workflows/reference-intake.yml'
+  workflow_call:
+    inputs:
+      performance:
+        description: Include the existing indicative rendering benchmarks
+        type: boolean
+        default: false
+      editor_diagnostics:
+        description: Capture additional mobile editor diagnostics
+        type: boolean
+        default: false
   workflow_dispatch:
+    inputs:
+      performance:
+        description: Include the existing indicative rendering benchmarks
+        type: boolean
+        default: false
+      editor_diagnostics:
+        description: Capture additional mobile editor diagnostics
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      affected: ${{ steps.scope.outputs.affected }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == workflow_dispatch ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "affected=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$BASE" HEAD -- reference-slice .github/workflows/reference-intake.yml .github/workflows/docs.yml; then
+            echo "affected=false" >> "$GITHUB_OUTPUT"
+            echo "Application inputs unchanged relative to $BASE; no new application run."
+          else
+            echo "affected=true" >> "$GITHUB_OUTPUT"
+          fi
   reference-intake:
+    needs: scope
+    if: needs.scope.outputs.affected == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     services:
@@ -32,6 +69,8 @@ jobs:
       GC_TEST_ADMIN_URL: postgres://postgres:gc_ci_only@127.0.0.1:5432/postgres
       GC_ALLOW_TEST_DB_RESET: '1'
       CI: 'true'
+      GC_RUN_PERF: ${{ inputs.performance && '1' || '0' }}
+      GC_EDITOR_DIAGNOSTICS: ${{ inputs.editor_diagnostics && '1' || '0' }}
     defaults:
       run:
         working-directory: reference-slice
@@ -119,3 +158,27 @@ jobs:
             reference-slice/e2e-artifacts/
           if-no-files-found: warn
           retention-days: 14
+  application:
+    name: application
+    if: always()
+    needs: [scope, reference-intake]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SCOPE: ${{ needs.scope.result }}
+      AFFECTED: ${{ needs.scope.outputs.affected }}
+      VALIDATION: ${{ needs.reference-intake.result }}
+    steps:
+      - name: Require applicable validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$SCOPE" != success ]]; then
+            echo "Application scope detection failed"; exit 1
+          elif [[ "$AFFECTED" == true && "$VALIDATION" == success ]]; then
+            echo "Affected application validation passed."
+          elif [[ "$AFFECTED" == false && "$VALIDATION" == skipped ]]; then
+            echo "Application inputs unchanged; full application suite not required."
+          else
+            echo "Unexpected or failed application validation: $AFFECTED / $VALIDATION"; exit 1
+          fi
