@@ -57,3 +57,28 @@ Downloaded existing Actions artifact 15615658379 from [run 46895486505](https://
 | Jan Mayen, Jan Mayen overview | 8 | Earth, land use, POI and water; no roads or places in sampled tile |
 
 These are encoded feature counts, not distinct real-world roads or buildings, and not rendered coverage or accuracy. All metadata advertise the nine expected Protomaps source layers (boundaries, buildings, earth, landcover, landuse, places, pois, roads, water). The source record and rights boundary remain in force. This independently closes archive-access and byte-identity uncertainty; it does not establish cartographic readability, public distribution clearance, device capacity, download/retry or selectable offline runtime. Bergen detail is the smallest useful additional urban pilot (3.55 MiB; zoom 14). The mainland overview is 50.29 MiB and max zoom 8, not street-level coverage. Do not bundle these bytes or imply nationwide offline navigation. Next implement/qualify a second explicit region against a pinned descriptor without replacing the Lillestrøm cache, preserve current cache and item identity on failure, and verify rendering/restart before extending the release registry. No source bytes were added to Git or uploaded to Vercel. Local repository checkout remains unavailable (github.com DNS failure).
+
+
+### Staged second-region browser candidate
+
+The Bergen detail pack is selected for a bounded, low-size second-region
+exercise against the existing fixture. Runtime candidate uses an allowlisted
+build-time descriptor and distinct content-addressed cache, verifies full
+bytes before cache write, and serves optional-region Range requests from
+cache only. Selection updates the existing vector source without replacing
+user layers, Terra Draw or the workspace. Selection resets to Lillestrøm
+on restart; the cached optional region can be explicitly reselected offline.
+A failed acquisition does not replace the existing fixture. The optional
+registry entry requires both E2E flags and is absent from ordinary builds.
+The separate regional-runtime workflow retrieves the exact historical ZIP
+while retained, verifies both digests, installs only the named Bergen member
+in an ignored test-build path and runs the dedicated browser exercise with
+corruption, cache identity, actual rendered vector features, offline restart,
+cache loss and unchanged workspace assertions. No public package or trace
+artifacts are uploaded. Expired artifact means qualification cannot run;
+no substitution or automatic upstream acquisition. Normal publication
+inventory still rejects all additional map files. Do not promote this
+candidate as nationwide offline or a complete user download workflow.
+Physical devices, actual coverage/legibility, publication/attribution,
+storage and release registry remain distinct gates. Static self-review only;
+local checkout/dependencies unavailable. Record actual hosted outcomes.

@@ -8,3 +8,6 @@ playwright-report/
 validation-output/
 apps/web/public/basemap/lillestrom.pmtiles
 apps/web/public/basemap/lillestrom.pmtiles.*.tmp
+
+# Staged regional browser exercise only; never commit or publish these bytes.
+apps/web/public/basemap/bergen-detail.pmtiles

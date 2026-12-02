@@ -1,0 +1,63 @@
+name: Staged regional runtime qualification
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/regional-runtime.yml
+      - reference-slice/apps/web/src/region-catalog.ts
+      - reference-slice/e2e/regional-pilot.spec.ts
+permissions:
+  contents: read
+  actions: read
+jobs:
+  regional-browser:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - name: Retrieve exact historical staging archive, no publication
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          archive="$RUNNER_TEMP/gc-regional.zip"
+          curl --fail --silent --show-error --location --connect-timeout 10 --max-time 120 --max-filesize 57735427 \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/ruishinor/green-core/actions/artifacts/15615658379/zip -o "$archive"
+          printf '%s  %s\n' '311d6dabde4ebf409cd081fd9ef83e435e037f020395f8f87f041799480c811a' "$archive" | sha256sum -c -
+          pack="reference-slice/apps/web/public/basemap/bergen-detail.pmtiles"
+          test ! -e "$pack"
+          unzip -p "$archive" bergen-detail/bergen-detail.pmtiles > "$pack"
+          test "$(wc -c < "$pack")" = 3721423
+          printf '%s  %s\n' 'd157a026b77a47555a2dc4582c886e0f009403cebcee8585ddbba12d5fc2b3ce' "$pack" | sha256sum -c -
+          rm "$archive"
+      - name: Frozen install and focused browser exercise
+        working-directory: reference-slice
+        env:
+          VITE_E2E_REGIONAL: '1'
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          node scripts/assemble-basemap.mjs
+          npm ci --ignore-scripts
+          npm run typecheck
+          npx --no-install playwright install --with-deps chromium webkit
+          npx --no-install playwright test e2e/regional-pilot.spec.ts
+      - name: Remove staged map and test build
+        if: always()
+        run: |
+          rm -f reference-slice/apps/web/public/basemap/bergen-detail.pmtiles
+          rm -rf reference-slice/apps/web/dist
+          rm -f "$RUNNER_TEMP/gc-regional.zip"
+      # Browser evidence may contain test map tiles. Do not upload traces,
+      # screenshots, archives or generated builds to this public repository.

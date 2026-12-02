@@ -467,6 +467,30 @@ Base `ad3948e91350acf92e23c50b8044619e2c6ce080` includes merged #144 (required [
 Production screenshots supplied by owner show the deletion notice overlaying the work panel, persisting across Map/List/Plan, and missing convenient reset. Candidate consolidates explicit map focus after perspective activation, card-aware camera fitting, row shortcuts, local reference-view reset, and a compact deletion acknowledgement stacked above the panel with 1000 ms expiry. Persistent Deleted Items recovery retained; failed writes remain visible. No screenshot/real record copied to Git. No runtime or device pass claimed. Branch #145 was at `a04928f7275ddbcd0fcf85735afd912199525109` before correction; stacked regional #146 requires reconciliation after this change. Fresh current-head CI required. Existing Vercel hold and integrated release gate remain.
 
 
+### Separate regional runtime qualification candidate
+
+After #145 correction, prepare a separate stacked draft against its exact
+head `1bab8b338ea07e4c45756c9b9662260d4f038fc2`. The previously acquired
+Bergen detail map is used in a dedicated test-only build, not distributed or
+enabled in the public registry. Generalize trusted local coverage and switch
+the vector source in place, verify whole package before independent cache
+write, block Range network fallback for the optional region, preserve the
+fixture and workspace, and exercise actual offline restart, wrong bytes and
+missing cache. The qualification job is bounded to the recorded artifact,
+no raw package/trace uploads, and may fail after the artifact expires. See
+[regional measurement](../05-sources/regional-package-measurement.md).
+Existing Lillestrøm behavior and publication allowlist remain; no claim
+that the candidate passes, no owner approval of live regional publication.
+Local checkout unavailable. Do not merge before #145, current required CI
+and actual staged regional browser qualification pass; reassess the final
+public region registry and device lifecycle separately.
+
+Reconciled stacked candidate with #145 owner-feedback head `2771d05e853e9063a5616d956c39ee44e1c1ee50`. Preserved regional acquisition test and nonoverlapping blobs, retained new map navigation and notice behavior; reset/focus uses selected regional center and clears stale camera padding. Test-only staging, no data publication. Fresh required and regional-specific validation needed.
+
+
+Regional qualification preflight: reconciled the two-line direct-navigation type correction from #145 head `022817c2c2a80ab3af76f927970015bda6827dcd` without changing regional selection behavior. The dedicated regional workflow omitted reconstruction of the pinned Lillestrøm fixture (the generated PMTiles is gitignored); now runs the existing deterministic assembly script before the frozen install/browser exercise. The staged test now creates a committed point and outbox entry before acquisition, checks unchanged rows and verifies reset to Bergen's active center. Static review only; local GitHub DNS unavailable. Fresh hosted required CI and regional browser evidence remain mandatory. No public source bytes, provider write or release.
+
+
 ### Independent map/search merge and consolidation readback — 2 December 2026
 
 #75 and its #71 ancestor now directly confirmed merged at `0cfeeccd1c66af1a17b637d56e011bb0acd2fb4f`. Required [46929547114](https://github.com/ruishinor/green-core/actions/runs/46929547114) and source [46929546787](https://github.com/ruishinor/green-core/actions/runs/46929546787) succeeded on virtual merge `7ee77b717f3d91c9d879dafae2de86b85627826e` (191 integration, 223 browser passed, two skips, both audits passed). Actual landed tree `afd8addb01de686e603b398d5b6990f5ca03e904` matches the tested virtual merge; #75 head to landed comparison has no file changes. Post-merge workflow not yet observed. Since #145 already included exact #75 head, this is an independent validated merge rather than a second implementation; retain #145 application tree and reconcile ancestry. Earlier #145 run 46927010668 failed WebKit point editing and nearby-address fixture; subsequent changes and owner feedback are unvalidated at their latest head, with no registered run/check on `022817c2c2a80ab3af76f927970015bda6827dcd` at readback. Require new exact-head gates. Existing production alias remains READY `dpl_7z1J5UcswnwuXeEt5rgmCJLpuJaq` at `98175969ee54b2df17f72caf6b3b76cc74a6902b`; no provider writes. No physical-device or regional publication clearance.
