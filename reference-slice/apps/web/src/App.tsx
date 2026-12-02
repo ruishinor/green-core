@@ -119,6 +119,15 @@ export function App() {
   const [showExercise,setShowExercise]=useState(false);
   const overlayFailed=usePreparednessOverlay(core.current,mapState==="ready",MODE,showPlaces,showExercise);
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
+  const [overviewNow, setOverviewNow] = useState(Date.now);
+  useEffect(() => {
+    if (view !== "brief") return;
+    const refresh = () => setOverviewNow(Date.now());
+    refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, [view]);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [preparednessBusy,setPreparednessBusy]=useState(false);
   const [exerciseDataOpen, setExerciseDataOpen] = useState(false);
@@ -469,6 +478,10 @@ export function App() {
   const tasks = items.filter(i => i.kind === "task");
   const outstandingTasks = tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress");
   const otherBriefItems = items.filter(i => i.kind !== "task" || (i.workStatus !== "open" && i.workStatus !== "in_progress"));
+  const validityEnded = (i: LocalItem) => i.validUntil !== null && Date.parse(i.validUntil) <= overviewNow;
+  const needsReview = (i: LocalItem) => i.verification !== "confirmed" || validityEnded(i);
+  const reviewItems = otherBriefItems.filter(needsReview);
+  const remainingBriefItems = otherBriefItems.filter(i => !needsReview(i));
   const visibleTasks = tasks.filter(i => planStatusFilter === "all" || i.workStatus === planStatusFilter);
   const dependencyLabel=(task:LocalItem,id:string)=>{
     const target=prerequisiteTarget(task,id,items);
@@ -493,7 +506,7 @@ export function App() {
     {i.kind === "task" && i.relatedItemId && <p>{t.relatedObject}: {linkLabel(i)}</p>}
     {i.kind==="task"&&<>{scheduleSummary(i)}{(i.prerequisiteTaskIds??[]).map(id=><p key={id}>{t.prerequisite}: {dependencyLabel(i,id)}</p>)}</>}
     {i.observedAt && <p className="brief-time">{t.observedAt}: {localTime(i.observedAt)}</p>}
-    {i.validUntil && <p className="brief-time">{t.validUntil}: {localTime(i.validUntil)}{Date.parse(i.validUntil)<=Date.now() && <strong className="brief-expired"> · {t.handoverExpired}</strong>}</p>}
+    {i.validUntil && <p className="brief-time">{t.validUntil}: {localTime(i.validUntil)}{validityEnded(i) && <strong className="brief-expired"> · {t.handoverExpired}</strong>}</p>}
     {(!i.observedAt || !i.validUntil || i.note) && <details className="brief-details"><summary>{i.note ? t.noteAndDetails : t.handoverDetails}</summary>
       {!i.observedAt && <p>{t.observedAt}: {t.notRecorded}</p>}
       {!i.validUntil && <p>{t.validUntil}: {t.notRecorded}</p>}
@@ -571,18 +584,22 @@ export function App() {
         <DialogTrigger>
           <Button className={`status-chip ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`} aria-label={t.statusDetails}>
             <span role="status" aria-live="polite" data-basemap={basemap}>
-              {online ? t.savedLocalShort : t.offlineShort}{basemap === "failed" ? ` · ${t.basemapMissingShort}` : ""}{view === "map" && mapMode === "local" && outsideCoverage ? ` · ${t.outsideCoverage}` : ""}{updateWaiting ? ` · ${t.updateWaitingShort}` : ""}{view === "map" && hiddenKinds.length > 0 ? ` · ${t.hiddenMapItems}` : ""}{view === "map" && sheltersVisible && shelterSnapshot ? ` · ${t.sheltersLegend}` : ""}
+              {t.savedLocalShort}{!online && <span className="status-offline"> · {t.offlineShort}</span>}{updateWaiting && <span> · {t.updateWaitingShort}</span>}{basemap === "failed" && <span> · {t.basemapMissingShort}</span>}
+              {view === "map" && mapMode === "local" && outsideCoverage && <span> · {t.outsideCoverage}</span>}
+              {view === "map" && hiddenKinds.length > 0 && <span className="map-state-text"> · {t.hiddenMapItems}</span>}
+              {view === "map" && sheltersVisible && shelterSnapshot && <span className="map-state-text"> · {t.sheltersLegend}</span>}
             </span>
           </Button>
           <Popover placement="bottom start"><Dialog className="details" aria-label={t.statusDetails}>
             <h3 className="status-heading">{t.storageStatusHeading}</h3>
-            <p>{online ? t.savedLocal : t.offline}</p>
+            <p>{t.savedLocal}</p>
             <StorageStatus persistence={persist} hasItems={items.length > 0} exercise={EXERCISE}/>
+            <h3 className="status-heading">{t.connectionStatusHeading}</h3><p>{online ? t.onlineStatus : t.offlineShort}</p>
             <h3 className="status-heading">{t.map}</h3>
             <p>{t.basemap[basemap]}</p>
             <p>{t.coverage}</p>
             {mapAppearanceFailed && <p role="status">{t.mapAppearanceFailed}</p>}
-            {updateWaiting && <p>{t.updateWaiting}</p>}
+            {updateWaiting && <><h3 className="status-heading">{t.applicationStatusHeading}</h3><p>{t.updateWaiting}</p></>}
             {drawingJournalFailed && <p role="status">{t.drawingJournalFailed}</p>}
             {basemap === "failed" && online && <Button onPress={() => ensureOfflineBasemap(BASEMAP_URL, setBasemap)}>{t.retry}</Button>}
           </Dialog></Popover>
@@ -654,7 +671,7 @@ export function App() {
               </>}</Dialog></Popover>
             </DialogTrigger>
             <LocationSearch online={online && !regionChecking} onSelect={showLocation}/></>}
-            <Button ref={visibilityTrigger} className="map-visibility-trigger" aria-label={t.visibleMapItems} isDisabled={regionChecking} onPress={()=>setVisibilityOpen(true)}>{t.mapVisibilityShort}</Button>
+            <Button ref={visibilityTrigger} className="map-visibility-trigger" aria-label={t.mapVisibilityTitle} isDisabled={regionChecking} onPress={()=>setVisibilityOpen(true)}>{t.mapVisibilityShort}</Button>
           </div>
           {!EXERCISE && mapMode === "local" && outsideCoverage && <p className="map-coverage-warning">{t.localOutside}</p>}
           {!EXERCISE && onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
@@ -747,8 +764,12 @@ export function App() {
             <h3>{t.handoverNext}</h3><p className="view-intro">{t.handoverNextNotice}</p>
             <ul>{outstandingTasks.map(briefRow)}</ul>
           </section>}
-          {otherBriefItems.length > 0 && <section className="overview-section">
-            <h3>{t.handoverDetails}</h3><ul>{otherBriefItems.map(briefRow)}</ul>
+          {reviewItems.length > 0 && <section className="overview-section">
+            <h3>{t.handoverReview}</h3><p className="view-intro">{t.handoverReviewNotice}</p>
+            <ul>{reviewItems.map(briefRow)}</ul>
+          </section>}
+          {remainingBriefItems.length > 0 && <section className="overview-section">
+            <h3>{t.handoverDetails}</h3><ul>{remainingBriefItems.map(briefRow)}</ul>
           </section>}
           {items.length === 0 && <p>{t.empty}</p>}
           <section className="overview-export">
@@ -979,7 +1000,7 @@ export function App() {
         <Button onPress={() => transferDialog.current?.close()}>{t.cancel}</Button>
       </dialog>}
       {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility" aria-labelledby="map-visibility-title" onClose={() => { setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
-        <h2 id="map-visibility-title">{t.visibleMapItems}</h2>
+        <h2 id="map-visibility-title">{t.mapVisibilityTitle}</h2>
         <p>{t.visibilityDisclosure}</p>
         <fieldset className="map-item-visibility" aria-label={t.visibleMapItems}>
           <legend>{t.authoredObjectsHeading}</legend>
