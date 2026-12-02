@@ -650,3 +650,47 @@ describe("explicit shared snapshot export", () => {
     } finally { await admin.end(); }
   });
 });
+
+
+describe("shared retention review", () => {
+  it("reports only selected workspace counts and dates without deleting records", async () => {
+    const ws = (await (await anna.req("/api/workspaces", { method: "POST", json: { name: "Retention review exercise", kind: "exercise" } })).json()).id;
+    const member = new Client("retention-review-member@example.test");
+    expect((await anna.req(`/api/workspaces/${ws}/invitations`, { method: "POST", json: { email: member.email, role: "member" } })).status).toBe(201);
+    expect((await member.signUp()).ok).toBe(true);
+    const expiredEmail = "expired-retention-review@example.test";
+    expect((await anna.req(`/api/workspaces/${ws}/invitations`, { method: "POST", json: { email: expiredEmail, role: "viewer" } })).status).toBe(201);
+    const admin = new pg.Client({ connectionString: process.env.GC_OWNER_DATABASE_URL });
+    await admin.connect();
+    try {
+      await admin.query("update invitations set expires_at=now()-interval '1 day' where workspace_id=$1 and email=$2", [ws, expiredEmail]);
+    } finally { await admin.end(); }
+    const kept = randomUUID(), deleted = randomUUID();
+    const fields = { ...newItemFields("note", null), title: "Private synthetic content excluded" };
+    const ops: Op[] = [kept, deleted].map(itemId => ({ type:"create", itemId, opId:randomUUID(), fields, clientTime:now() }));
+    expect((await (await anna.push(ws, ops)).json()).results.map((x:any)=>x.status)).toEqual(["applied","applied"]);
+    expect((await (await anna.push(ws, [{ type:"delete", itemId:deleted, opId:randomUUID(), baseVersion:1, clientTime:now() }])).json()).results[0].status).toBe("applied");
+    const path = `/api/workspaces/${ws}/retention-review`;
+    const before = await (await anna.pull(ws)).json();
+    expect((await member.req(path)).status).toBe(403);
+    expect((await cato.req(path)).status).toBe(404);
+    expect((await new Client("retention-review-anonymous@example.test").req(path)).status).toBe(401);
+    const res = await anna.req(path);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const review = await res.json();
+    expect(review).toMatchObject({version:1, scope:"workspace-server-records", policy:"not-configured", automaticDeletion:false, checkedAt:expect.any(String)});
+    expect(Object.fromEntries(review.categories.map((x:any)=>[x.category,x.count]))).toEqual({
+      liveItems:1, deletedItems:1, operations:3, openConflicts:0, resolvedConflicts:0, pendingInvitations:0,
+      expiredInvitations:1, acceptedInvitations:1, memberships:2, membershipAudit:2,
+    });
+    for (const row of review.categories) expect(row.oldest).toEqual(row.count ? expect.any(String) : null);
+    expect(JSON.stringify(review)).not.toContain(fields.title);
+    expect(JSON.stringify(review)).not.toContain(member.email);
+    expect(JSON.stringify(review)).not.toContain(expiredEmail);
+    expect(await (await anna.pull(ws)).json()).toEqual(before);
+    expect((await (await anna.req(path)).json()).categories).toEqual(review.categories);
+    const personal = (await (await anna.req("/api/workspaces", { method:"POST", json:{name:"Private review",kind:"personal"} })).json()).id;
+    expect((await anna.req(`/api/workspaces/${personal}/retention-review`)).status).toBe(400);
+  });
+});
