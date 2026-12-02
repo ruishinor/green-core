@@ -18,7 +18,7 @@ export function ActivityTemplates({onApply,disabled}:{onApply:(id:TemplateId,ind
    catch{setFailed(true);setMessage(t.templateFailed);}
    finally{lock.current=false;setBusy(false);}
  }
- return <details>
+ return <details className="activity-templates">
    <summary>{t.templates}</summary>
    <p>{t.templateDisclosure}</p>
    <label>{t.templateChoice}<select aria-label={t.templateChoice} disabled={busy||disabled} value={id} onChange={e=>{
