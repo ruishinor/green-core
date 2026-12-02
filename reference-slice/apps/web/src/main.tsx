@@ -39,7 +39,7 @@ else {
     }
   }, { once: true });
   // A bfcache-restored exercise document must acquire a fresh lease.
-  addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
+  window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 }
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   // An installed update waits for old tabs; never invoke the returned updateSW.
