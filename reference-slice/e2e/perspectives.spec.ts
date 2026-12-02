@@ -3,6 +3,10 @@ test("one workspace supports task creation, status changes, list and local brief
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   const map = page.locator(".map");
+  const credit = page.getByRole("link", { name: "© OpenStreetMap", exact: true });
+  await expect(credit).toBeVisible();
+  await expect(credit).toBeInViewport();
+  await expect(credit).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
   const canFocusMapControl = () => map.evaluate(el => {
     const control = el.querySelector<HTMLButtonElement>("button");
     if (!control) throw new Error("Map control missing");
@@ -22,6 +26,11 @@ test("one workspace supports task creation, status changes, list and local brief
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.note)).toBe("Sjekk at alle har kommet fram.");
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Kontroller møteplass");
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.workStatus)).toBe("done");
+  await expect(credit).toBeInViewport();
+  expect(await credit.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  })).toBe(true);
   await page.screenshot({ path: `e2e-artifacts/plan-editor-${info.project.name}.png` });
   await sheet.getByRole("button", { name: "Lukk" }).click();
   await page.screenshot({ path: `e2e-artifacts/plan-${info.project.name}.png` });
