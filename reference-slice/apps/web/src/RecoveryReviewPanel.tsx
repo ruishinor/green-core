@@ -1,6 +1,7 @@
 import * as React from "react";
 import { PERSONAL_WORKSPACE_ID, type ItemFields } from "@gc/domain";
 import type { RecoveryReview } from "./recovery-review.ts";
+import type { RecoveryChoice, SavedRecoveryChoice } from "./recovery-choice.ts";
 
 const copy = {
   nb: {
@@ -12,6 +13,7 @@ const copy = {
     stale: "Verdiene kan ha endret seg siden siste nedlasting.", pending: "Andre lokale endringer venter.",
     partial: "Andre felt i det samme forsøket kan allerede være lagret på serveren.",
     tombstone: "Sist nedlastede versjon er slettet.", deleteIntent: "Forsøket gjaldt sletting.",
+    choose: "Velg hva du vil gjøre", keep: "Behold sist nedlastede verdi", propose: "Lagre valgt endring som et nytt forslag", queued: "Nytt forslag venter på sending. Det er ikke bekreftet.", kept: "Sist nedlastede verdi er beholdt på denne enheten.", failed: "Kunne ikke lagre valget. Hent oppdaterte data og prøv igjen.",
     notSet: "Ikke angitt", version: "Versjon", noAction: "Behold forsøket til det kan gjennomgås med en bekreftet konto.",
     labels: { title:"Tittel", note:"Notat", geometry:"Geometri", style:"Utseende", verification:"Bekreftelse", sourceType:"Kildetype", workStatus:"Oppgavestatus", observedAt:"Observert", validUntil:"Gyldig til", kind:"Type", relatedItemId:"Tilknyttet objekt", priority:"Prioritet", dueAt:"Frist", prerequisiteTaskIds:"Forutsetninger" },
   },
@@ -24,6 +26,7 @@ const copy = {
     stale: "Values may have changed since the last download.", pending: "Other local changes are pending.",
     partial: "Other fields in the same attempt may already have been saved on the server.",
     tombstone: "The last downloaded version is deleted.", deleteIntent: "The attempt was to delete this item.",
+    choose: "Choose what to do", keep: "Keep the last downloaded value", propose: "Save the selected change as a new proposal", queued: "A new proposal is waiting to be sent. It is not confirmed.", kept: "The last downloaded value was kept on this device.", failed: "Could not save your choice. Get updated data and try again.",
     notSet: "Not set", version: "Version", noAction: "Keep the attempt until it can be reviewed with a verified account.",
     labels: { title:"Title", note:"Note", geometry:"Geometry", style:"Appearance", verification:"Verification", sourceType:"Source type", workStatus:"Task status", observedAt:"Observed", validUntil:"Valid until", kind:"Type", relatedItemId:"Related item", priority:"Priority", dueAt:"Deadline", prerequisiteTaskIds:"Prerequisites" },
   },
@@ -39,10 +42,11 @@ function display(value: unknown, notSet: string): string {
  * obtain and revoke the account-scoped data; this component is not that boundary.
  * Deliberately not mounted in the personal-only application.
  */
-export function RecoveryReviewPanel({ workspaceId, reviews, language = "nb" }: {
+export function RecoveryReviewPanel({ workspaceId, reviews, language = "nb", onChoice }: {
   workspaceId: string;
   reviews: readonly RecoveryReview[];
   language?: Language;
+  onChoice?: (opId: string, choice: RecoveryChoice) => Promise<SavedRecoveryChoice>;
 }) {
   const t = copy[language];
   const titleId = React.useId();
@@ -78,9 +82,40 @@ export function RecoveryReviewPanel({ workspaceId, reviews, language = "nb" }: {
               </dl>
             </div>)}
           </details>}
-          <p>{t.noAction}</p>
+          {review.choice ? <p>{review.choice.kind === "queued" ? t.queued : t.kept}</p> :
+            onChoice && conflict && op.type === "patch" && pulled && !pulled.deleted && compared.length > 0 ?
+            <RecoveryChoiceControls key={entry.opId + ":" + pulled.version} opId={entry.opId} version={pulled.version}
+              fields={compared.map(([key]) => key)} language={language} onChoice={onChoice}/> : <p>{t.noAction}</p>}
         </details>
       </li>;
     })}</ul>}
   </section>;
+}
+
+function RecoveryChoiceControls({opId,version,fields,language,onChoice}:{
+  opId:string;version:number;fields:string[];language:Language;
+  onChoice:(opId:string,choice:RecoveryChoice)=>Promise<SavedRecoveryChoice>;
+}) {
+  const t=copy[language], [selected,setSelected]=React.useState<string[]>([]);
+  const [saved,setSaved]=React.useState<SavedRecoveryChoice|null>(null);
+  const [busy,setBusy]=React.useState(false), [failed,setFailed]=React.useState(false);
+  const lock=React.useRef(false);
+  async function choose(choice:RecoveryChoice) {
+    if(lock.current || saved)return;
+    lock.current=true;setBusy(true);setFailed(false);
+    try { setSaved(await onChoice(opId,choice)); }
+    catch { setFailed(true); }
+    finally { lock.current=false;setBusy(false); }
+  }
+  if(saved)return <p role="status">{saved.kind==="queued"?t.queued:t.kept}</p>;
+  return <fieldset disabled={busy}>
+    <legend>{t.choose}</legend>
+    {fields.map(field=><label key={field} style={{display:"block"}}>
+      <input type="checkbox" checked={selected.includes(field)} onChange={e=>setSelected(old=>e.target.checked?[...old,field]:old.filter(x=>x!==field))}/>
+      {t.labels[field as keyof ItemFields]??field}
+    </label>)}
+    <button type="button" onClick={()=>void choose({kind:"keep",version})}>{t.keep}</button>
+    <button type="button" disabled={!selected.length || busy} onClick={()=>void choose({kind:"propose",version,fields:selected})}>{t.propose}</button>
+    {failed&&<p role="alert">{t.failed}</p>}
+  </fieldset>;
 }

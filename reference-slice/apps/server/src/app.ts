@@ -27,12 +27,18 @@ app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 app.use("/api/workspaces/*", async (c, next) => {
   const s = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!s) return c.json({ error: "unauthenticated" }, 401);
+  const expectedAccount = c.req.header("x-gc-account-id");
+  if (expectedAccount !== undefined && expectedAccount !== s.user.id)
+    return c.json({ error: "account changed" }, 409);
   c.set("user", { id: s.user.id, email: s.user.email });
   await next();
 });
 app.use("/api/workspaces", async (c, next) => {
   const s = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!s) return c.json({ error: "unauthenticated" }, 401);
+  const expectedAccount = c.req.header("x-gc-account-id");
+  if (expectedAccount !== undefined && expectedAccount !== s.user.id)
+    return c.json({ error: "account changed" }, 409);
   c.set("user", { id: s.user.id, email: s.user.email });
   await next();
 });

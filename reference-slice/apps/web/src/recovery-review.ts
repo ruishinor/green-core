@@ -1,17 +1,19 @@
 import { ItemFields, PERSONAL_WORKSPACE_ID } from "@gc/domain";
 import type { GreenCoreDB, SyncRecoveryEntry } from "./local-db.ts";
+import { recoveryChoiceKey, type SavedRecoveryChoice } from "./recovery-choice.ts";
 
 export type RecoveryReview = {
   entry: SyncRecoveryEntry;
   // Last materialised server row, never a claim of live server freshness.
   lastPulled: { version: number; deleted: boolean; fields: ItemFields } | null;
   pendingChanges: boolean;
+  choice?: SavedRecoveryChoice;
 };
 
 /** Read-only input for a later shared conflict review. No network, replay or deletion. */
 export async function readRecoveryReview(db: GreenCoreDB, workspaceId: string): Promise<RecoveryReview[]> {
   if (workspaceId === PERSONAL_WORKSPACE_ID) return [];
-  return db.transaction("r", db.recovery, db.items, db.outbox, async () => {
+  return db.transaction("r", db.recovery, db.items, db.outbox, db.meta, async () => {
     const entries = await db.recovery.where("workspaceId").equals(workspaceId).toArray();
     const pending = new Set((await db.outbox.where("workspaceId").equals(workspaceId).toArray()).map(row => row.op.itemId));
     const reviews: RecoveryReview[] = [];
@@ -21,7 +23,8 @@ export async function readRecoveryReview(db: GreenCoreDB, workspaceId: string): 
       const minimumVersion = entry.result.status === "conflict" ? entry.result.serverVersion : 1;
       const valid = item && item.workspaceId === workspaceId && !pendingChanges && item.syncState !== "pending" &&
         item.recoveryNeedsPull === false && item.observedVersion === item.version && item.version >= minimumVersion;
-      reviews.push({ entry, pendingChanges, lastPulled: valid ?
+      const choice = (await db.meta.get(recoveryChoiceKey(workspaceId, entry.opId)))?.value as SavedRecoveryChoice | undefined;
+      reviews.push({ entry, pendingChanges, ...(choice ? { choice } : {}), lastPulled: valid ?
         { version: item.version, deleted: item.deleted, fields: ItemFields.parse(item) } : null });
     }
     return reviews.sort((a,b) => b.entry.recordedAt.localeCompare(a.entry.recordedAt) || a.entry.opId.localeCompare(b.entry.opId));

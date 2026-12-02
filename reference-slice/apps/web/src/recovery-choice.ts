@@ -1,0 +1,51 @@
+import { ItemFields, PERSONAL_PLANNING_FIELDS, PERSONAL_WORKSPACE_ID, type ItemFields as Fields } from "@gc/domain";
+import { AccountGreenCoreDB } from "./account-db.ts";
+import { patchItem } from "./repo.ts";
+
+export type RecoveryChoice = { kind: "keep"; version: number } |
+  { kind: "propose"; version: number; fields: string[] };
+export type SavedRecoveryChoice = { kind: "kept-local" | "queued"; version: number; operationId?: string };
+export const recoveryChoiceKey = (workspaceId: string, opId: string) => "recovery-choice:" + workspaceId + ":" + opId;
+
+/** The caller must have obtained the current account ID and write permission
+ * from an authenticated controller. This only queues a NEW local patch; the
+ * server remains authoritative. Never use it to replay the original operation. */
+export async function saveRecoveryChoice(db: AccountGreenCoreDB, accountId: string, workspaceId: string,
+  opId: string, choice: RecoveryChoice): Promise<SavedRecoveryChoice> {
+  if (!(db instanceof AccountGreenCoreDB) || db.accountId !== accountId || workspaceId === PERSONAL_WORKSPACE_ID)
+    throw new Error("Wrong account or workspace");
+  if (!Number.isSafeInteger(choice.version) || choice.version <= 0) throw new Error("Invalid reviewed version");
+  return db.transaction("rw", db.recovery, db.items, db.outbox, db.meta, async () => {
+    const key = recoveryChoiceKey(workspaceId, opId);
+    if (await db.meta.get(key)) throw new Error("This attempt has already been reviewed");
+    const entry = await db.recovery.get(opId);
+    if (!entry || entry.workspaceId !== workspaceId || entry.op.opId !== opId ||
+        entry.result.status !== "conflict" || entry.op.type !== "patch")
+      throw new Error("Only a disputed patch can be reviewed here");
+    const item = await db.items.get(entry.op.itemId);
+    const pending = await db.outbox.where("workspaceId").equals(workspaceId).toArray();
+    if (!item || item.workspaceId !== workspaceId || item.deleted || item.syncState === "pending" ||
+        item.recoveryNeedsPull !== false || item.version !== choice.version || item.observedVersion !== item.version ||
+        item.version < entry.result.serverVersion || pending.some(row => row.op.itemId === item.id))
+      throw new Error("Get the latest version before reviewing this change");
+    const result = entry.result, attempted = entry.op;
+    let saved: SavedRecoveryChoice = { kind:"kept-local", version:item.version };
+    if (choice.kind === "propose") {
+      const keys = choice.fields;
+      if (!keys.length || new Set(keys).size !== keys.length ||
+          keys.some(k => !result.conflictingFields.includes(k) || !Object.hasOwn(attempted.fields,k) ||
+            !Object.hasOwn(ItemFields.shape,k) || (PERSONAL_PLANNING_FIELDS as readonly string[]).includes(k)))
+        throw new Error("Choose only disputed shared fields");
+      const fields = ItemFields.partial().strict().parse(Object.fromEntries(keys.map(k => [k, attempted.fields[k as keyof Fields]])));
+      await patchItem(db,item.id,accountId,fields);
+      const queued = (await db.outbox.where("workspaceId").equals(workspaceId).toArray()).filter(row => row.op.itemId === item.id);
+      if (queued.length !== 1 || queued[0].op.type !== "patch" || queued[0].op.opId === opId ||
+          queued[0].op.baseVersion !== choice.version) throw new Error("Could not confirm the new patch");
+      saved = {kind:"queued", version:item.version, operationId:queued[0].opId};
+    }
+    // Retain the terminal operation and server outcome. A local choice is not
+    // a server acknowledgement or removal of a conflict or history record.
+    await db.meta.add({ key, value:saved });
+    return saved;
+  });
+}

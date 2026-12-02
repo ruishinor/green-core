@@ -26,7 +26,10 @@ function table(initial, key) {
 // These dependency-light probes use synthetic non-UUID identities and incomplete
 // item rows. Runtime Zod schemas are exercised in tests/sync-response.test.ts.
 const fixtureSchema = {safeParse: data => ({success:true,data})};
-const {syncOnce} = load('apps/web/src/sync-client.ts',null,{'@gc/domain':{PushResponse:fixtureSchema,PullResponse:fixtureSchema}});
+// Stub the new DB subtype only at this dependency-light seam. The real
+// namespace, erasure and server identity checks use the integration suite.
+class ProbeAccountDB {}
+const {syncOnce} = load('apps/web/src/sync-client.ts',null,{'@gc/domain':{PushResponse:fixtureSchema,PullResponse:fixtureSchema},'./account-db.ts':{AccountGreenCoreDB:ProbeAccountDB}});
 const now = '2026-12-01T10:00:00Z';
 function mockDb() {return {items:table([{id:'i',workspaceId:'w',version:1,note:'initial',syncState:'synced'}],'id'),outbox:table([],'opId'),recovery:table([],'opId'),meta:table([],'key'),transaction:async(...args)=>args.at(-1)()};}
 const response = x => ({ok:true,json:async()=>x});
@@ -43,6 +46,18 @@ test('partial push response does not delete the queued op',async()=>{
   const db=mockDb();await db.outbox.put(pending);
   const r=await syncOnce(db,'w',{baseUrl:'http://fixture',fetch:async()=>response({results:[]})});
   assert.match(r.error,/push results/);assert.equal(db.outbox.m.size,1);
+});
+test('scoped sync refuses a changed session without discarding pending intent',async()=>{
+  const db=Object.assign(new ProbeAccountDB(),mockDb(),{accountId:'synthetic-account'});
+  await db.outbox.put(pending);
+  const r=await syncOnce(db,'w',{baseUrl:'http://fixture',headers:()=>({'X-GC-Account-ID':'other-account'}),fetch:async(url,init)=>{
+    assert.match(url,/push$/);
+    assert.equal(init.headers['x-gc-account-id'],'synthetic-account');
+    assert.equal(init.headers['X-GC-Account-ID'],undefined);
+    return {ok:false,status:409};
+  }});
+  assert.equal(r.error,'push HTTP 409');
+  assert.equal(db.outbox.m.size,1);
 });
 const {reconcileNotices,noticePhase,isActive}=load('packages/sources/src/index.ts',['reconcileNotices','noticePhase','isActive']);
 const alert={provider:'nve',providerId:'z-alert',msgType:'Alert',references:[],referenceKeys:[],retrievedAt:now,ingestion:'cap_event',status:'Actual',scope:'Public',sender:'test@example.invalid',sent:now,validFrom:'2026-12-03T00:00:00Z',validTo:'2026-12-04T00:00:00Z'};
