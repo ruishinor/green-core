@@ -91,17 +91,23 @@ export class MapCore {
           edits.push({ id: layer.id, key, before: before[key] ?? null, after: after[key] ?? null });
       }
     }
+    // Object.entries erases the paint-property key/value type. Both values originate
+    // from typed provider styles whose layer structure was checked above.
+    type PaintKey = Parameters<MlMap["setPaintProperty"]>[1];
+    type PaintValue = Parameters<MlMap["setPaintProperty"]>[2];
+    const setPaint = (id: string, key: string, value: unknown) =>
+      this.map.setPaintProperty(id, key as PaintKey, value as PaintValue);
     const applied: typeof edits = [];
     try {
       for (const edit of edits) {
         applied.push(edit);
-        this.map.setPaintProperty(edit.id, edit.key, edit.after);
+        setPaint(edit.id, edit.key, edit.after);
       }
       this.basemapTheme = theme;
       return true;
     } catch {
       for (const edit of applied.reverse()) {
-        try { this.map.setPaintProperty(edit.id, edit.key, edit.before); } catch { /* report failure */ }
+        try { setPaint(edit.id, edit.key, edit.before); } catch { /* report failure */ }
       }
       return false;
     }
