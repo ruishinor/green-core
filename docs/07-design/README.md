@@ -15,3 +15,5 @@ labels, validation messages and recovery actions. Preserve map space at narrow
 widths; verify with real captures and keyboard navigation. Reference visual
 patterns from external projects are inputs, not authority or evidence of
 accessibility compliance.
+
+Local workspace loading is independent of map initialization. If the map cannot initialize, Items, Plan and Brief remain available after a successful local read; geographic capture is unavailable until the map is ready. A failed initial local read is not an empty workspace. Disable new capture and export until the local read succeeds; offer a reload rather than clearing data. Offline cache-access failures must be disclosed as failures, not indefinite checking. This does not qualify every WebGL or storage failure mode.
