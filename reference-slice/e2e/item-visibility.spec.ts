@@ -23,6 +23,8 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   const trigger = page.getByRole("button",{name:"Kartlag og synlighet",exact:true});
   await trigger.click();
   const dialog=page.getByRole("dialog",{name:"Kartlag og synlighet"});
+  await expect(dialog.getByRole("button",{name:"Lukk",exact:true})).toBeInViewport();
+  await expect(dialog.getByRole("button",{name:"Vis mine objekter",exact:true})).toBeInViewport();
   await dialog.getByRole("checkbox",{name:"Oppgave",exact:true}).uncheck();
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
   await expect(trigger).toBeFocused();
