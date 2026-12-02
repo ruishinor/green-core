@@ -16,6 +16,7 @@ test("storage status distinguishes local estimate, persistence and backup remind
   expect(await page.evaluate(async () => navigator.storage.persisted())).toBe(true);
   await open();
   await expect(details).toBeVisible();
+  await details.getByText("Mer om lagringsplass", { exact: true }).click();
   await expect(details.getByText(/Ca\. 12 MiB brukt av en anslått kvote på 100 MiB/)).toBeVisible();
   await expect(details.getByText(/Gjelder hele nettstedet/)).toBeVisible();
   await expect(details.getByText(/Det er ikke en sikkerhetskopi/)).toBeVisible();
@@ -46,6 +47,7 @@ test("rejected storage estimate does not imply zero usage or guaranteed capacity
   await page.getByRole("button", { name: "Lagringsstatus" }).click();
   const details = page.getByRole("dialog", { name: "Lagringsstatus" });
   await expect(details).toBeVisible();
+  await details.getByText("Mer om lagringsplass", { exact: true }).click();
   await expect(details.getByText("Anslag for lagringsplass er ikke tilgjengelig.")).toBeVisible();
   await expect(details.getByText(/Nettleseren kan slette lokale data/)).toBeVisible();
   await expect(details.getByText(/anslått kvote/)).toHaveCount(0);
