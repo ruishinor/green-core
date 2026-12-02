@@ -26,9 +26,18 @@ function table(initial, key) {
 // These dependency-light probes use synthetic non-UUID identities and incomplete
 // item rows. Runtime Zod schemas are exercised in tests/sync-response.test.ts.
 const fixtureSchema = {safeParse: data => ({success:true,data})};
-const {syncOnce} = load('apps/web/src/sync-client.ts',null,{'@gc/domain':{PushResponse:fixtureSchema,PullResponse:fixtureSchema}});
+// Load the actual workspace-mode guard in the current slice. The original
+// archived negative-control slice predates this module.
+const modeFile = 'apps/web/src/workspace-mode.ts';
+const mode = fs.existsSync(path.join(root,modeFile)) ? load(modeFile,null,{}, {URL,URLSearchParams}) : undefined;
+const {syncOnce} = load('apps/web/src/sync-client.ts',null,{'@gc/domain':{PushResponse:fixtureSchema,PullResponse:fixtureSchema}, ...(mode ? {'./workspace-mode.ts':mode} : {})});
 const now = '2026-12-01T10:00:00Z';
 function mockDb() {return {items:table([{id:'i',workspaceId:'w',version:1,note:'initial',syncState:'synced'}],'id'),outbox:table([],'opId'),recovery:table([],'opId'),meta:table([],'key'),transaction:async(...args)=>args.at(-1)()};}
+if (mode) test('exercise database fails closed before any network or credential access',async()=>{
+  const db=mockDb(); db.name=mode.EXERCISE_DATABASE_NAME;
+  const report=await syncOnce(db,'w',{baseUrl:'http://fixture',headers:()=>{throw Error('credentials accessed');},fetch:async()=>{throw Error('network accessed');}});
+  assert.equal(report.error,'exercise workspace is local only');
+});
 const response = x => ({ok:true,json:async()=>x});
 const serverRow = {id:'i',workspaceId:'w',version:2,note:'server winning value',seq:2};
 const pending = {opId:'p',workspaceId:'w',attempts:0,createdAt:'1',op:{opId:'p',itemId:'i',baseVersion:1,type:'patch',fields:{note:'local losing value'}}};

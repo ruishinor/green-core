@@ -176,12 +176,12 @@ baseline, not a permanent claim.
 | WP-3.13 | Verification and accessibility audit | P2/M3 | GC-R07, GC-R31 | Partial | Manual verification assessment #77; shared field permissions, WCAG 2.2 AA target, actual assistive technology and physical-device evidence. |
 | WP-4.1 | Geographic tasks and relationships | P3/M4 | GC-R25 | Partial | Map task creation and quick status #68; stable personal task-to-object link #79 and priority/deadline/acyclic prerequisites #82 merged, with archive compatibility and unresolved-target handling. Integrated offline workflow and shared claim/assignee/review remain open. |
 | WP-4.2 | Volunteer onboarding and check-ins | M4 | GC-R26 | Open | Guest link/QR, own-item permissions, coarse optional presence, expiry and pause; privacy and pilot authorization first. |
-| WP-4.3 | Coordinator board | M4 | — | Open | Read-mostly, offline-capable overview from shared model; no implied official authority. |
-| WP-4.4 | Activity templates | M4 | GC-R27 | Open | Cleanup, search, event and shelter-check seed templates, no duplicated records; test exercise workflow. |
+| WP-4.3 | Coordinator board | M4 | — | Candidate | Local scoped task-status overview #114 candidate; shared read-mostly offline-capable board remains open; no implied official authority. |
+| WP-4.4 | Activity templates | M4 | GC-R27 | Candidate | #105/#107 candidate: selectable cleanup, search exercise, event and shelter-check task seeds; normalized title duplicate prevention and atomic creation; test integrated exercise workflow. |
 | WP-4.5 | Handover and acknowledgement | P3/M4 | GC-R28 | Partial | Personal text brief merged; structured what/so what/next, validity, map context, shared acknowledgement and exercise evidence remain. |
-| WP-4.6 | Exercise workspaces | M4 | GC-R29 | Open | Explicit exercise distinction, separate data and retention; no accidental real-world publication. |
-| WP-4.7 | Household preparedness | M4 | GC-R24 | Open | My places, checklist and preparedness friends; personal/private by default. |
-| WP-4.8 | Routes and waypoints | P3/M4 | GC-R02 | Open | Ordered waypoints on line, edit/reorder and portable handover; no routing engine by default. |
+| WP-4.6 | Exercise workspaces | M4 | GC-R29 | Candidate | #118 candidate: separate local database and journal, persistent exercise label, transfer disabled; #114 synthetic server isolation test. Retention/erasure, real-device and shared exercise acceptance open. |
+| WP-4.7 | Household preparedness | M4 | GC-R24 | Candidate | #105/#107 candidate: personal starter checklist. My places and preparedness friends remain open; private by default. |
+| WP-4.8 | Routes and waypoints | P3/M4 | GC-R02 | Candidate | #102/#104 candidate: existing line coordinates, reorder within bounded editor, personal portable handover; insertion/deletion/name and device acceptance open. No routing engine by default. |
 | WP-4.9 | Assignment notifications | M4 | — | Deferred | Opt-in only after pilot feedback, delivery/permission and platform qualification. |
 
 
