@@ -23,7 +23,7 @@ jobs:
           python3 data/graph_memory/load_data.py demo-hub
       - name: Node routing and scaffold verification
         run: |
-          node --test agents/context.test.mjs
+          node --test agents/context.test.mjs reference-slice/scripts/check-web-publication.test.mjs
           node --check agents/setup-new.mjs
           node agents/context.mjs /context-check resume-project 0,1
           node agents/context.mjs /code-review 2 0,1

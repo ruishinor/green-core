@@ -1,6 +1,6 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
-Observed 2026-12-02 (Norway local date). Verified main before this documentation candidate: `0fddb5acdfdd5e72fa560635b0b3c9f1f161fb54`; PR #23 merged. PR #22 merged; its tree equals the successful tested virtual merge. This is an observed revision, not a claim that this document records its own commit or that remote state has not changed. Reconcile live refs before resuming.
+Observed 2026-12-02 (Norway local date). Verified canonical main before this documentation candidate: `d1b814e3b964192b81d42a8b71b93f34e5fc1d11`; PRs #28 and #29 merged. Reconcile live refs before resuming. This record does not claim to describe its own commit.
 
 ## Verified landed work
 
@@ -17,25 +17,25 @@ Observed 2026-12-02 (Norway local date). Verified main before this documentation
 | [13](https://github.com/ruishinor/green-core/pull/13) | 1a0d2af0a2a67b6dacfeccb12bbc5ae798756a72 | Merged ab049c159849925007aaa51b773d2a2fead09cdf; equivalent candidate 46768792509 (47 integration, 21 browser) and final candidate 46769482998 succeeded; post-merge docs 46769799877 succeeded; application 46769800015 succeeded. |
 | [14](https://github.com/ruishinor/green-core/pull/14) | de2e6e787e4594f1ad6550a56378c367c2143902 | Merged c3942f0cb6c850168478e9df9e2ca5fe368cc328; equivalent candidate 46768810740 (47 integration, 24 browser) and final candidate 46769860562 succeeded; post-merge docs 46769928808 succeeded; application 46769928844 succeeded. |
 | [15](https://github.com/ruishinor/green-core/pull/15) | 8abc1c3f038aaedaf49d09fbab0a51d5b8cc9427 | Merged a043d35b87b5f7ca2e69535aa0062e7be356f0ec; integrated app 46769999592 passed; subsequent reconciliation changed only engineering docs/test files; fresh docs 46770894404 passed; post-merge docs 46770993725 passed; application 46770993785 succeeded. |
-| [16](https://github.com/ruishinor/green-core/pull/16) | 1b54eaf3d7410049d018e13db39e9c00acb3e2b0 | Draft experiment only; never merge workflow. Run 46768683633 failed moderate gate; new experiment 46773646129 completed successfully. |
+| [16](https://github.com/ruishinor/green-core/pull/16) | 1b54eaf3d7410049d018e13db39e9c00acb3e2b0 | Closed without merge; superseded by ordinary lock correction #26. Run 46768683633 failed moderate gate; experiment 46773646129 succeeded. |
 | [17](https://github.com/ruishinor/green-core/pull/17) | 399ee17f4e551f45759eb952ecd1fefdda1d8061 | Merged da423e3fa16b1ae7c9f41a1b39d2230481084f24; combined app 46770078871 passed; subsequent reconciliation changed only engineering docs/test files; docs 46771034817 passed; post-merge application 46771099456 and docs 46771099530 succeeded. |
 
 PRs 12–14 preserved feature patches and ancestry. For 13 and 14, verified identical trees to successful candidates before integration; exact final candidate application runs subsequently passed. Artifact 15552365325 matched SHA-256 `319787f2d07aea686c87829bd614c06fbe1393f418ddd5c21919569b055ff5a9`; actual tested virtual merge, earlier head and merged #14 share Git tree `47899b54f4852ac6125df28c7cde00189f99e0a8`. Four moderate development-tree audit entries remained. Mobile Chromium benchmark image shows a large white region obscuring the map editor; cause unqualified. This is a visual follow-up, not proof of a functional defect or physical-device acceptance. Dedicated Plan/Brief screenshots subsequently retrieved and inspected for PR #22; comprehensive visual acceptance remains open.
 
-PR #20 merged at 88adef27f650b259cd14bec2b039622d7634444b; initial six deterministic tool tests passed in 46769146292; candidate docs 46770771276 and post-merge docs 46770825005 passed. All five original non-experimental app candidates are merged. PR #21 merged at `06cda8c4a77c20671a0bc4fc1805f45f18d9df3d` (checkpoint only); post-merge docs 46771276221 passed. The remaining original open candidate is experimental #16; do not merge it. New candidates below. Recheck live refs and exact outcomes before integrating. No operational release established.
+PR #20 merged at 88adef27f650b259cd14bec2b039622d7634444b; initial six deterministic tool tests passed in 46769146292; candidate docs 46770771276 and post-merge docs 46770825005 passed. All five original non-experimental app candidates are merged. PR #21 merged at `06cda8c4a77c20671a0bc4fc1805f45f18d9df3d` (checkpoint only); post-merge docs 46771276221 passed. The original experimental candidate #16 was later closed without merge; #26 is the normal dependency correction. New candidates below. Recheck live refs and exact outcomes before integrating. No operational release established.
 
 ## Current continuation candidates
 
 - [PR #22](https://github.com/ruishinor/green-core/pull/22), head `c10259f89d1b0ff75f4fa56b98f5265af92463bd`: map inert outside Map view, focus exclusion/restoration browser assertions, Plan/editor/Brief screenshot capture. Application 46772511022 and docs 46772511066 passed. Artifact 15551194501 SHA-256 independently matched `7766e708e43c296a6c7002e7caea0556ad0da80129179dd6b56f6436ac00f654`; 24 browser tests passed. Merged `20978a0b68e70a60c309888a2db33b88b2c610b0`; tested virtual merge and canonical merge share tree `500a6fd9dba7238851ef225c1afb1c092ea6b96c`; post-merge docs 46773544496 passed. Nine perspective screenshots inspected; not physical-device acceptance.
 - [PR #23](https://github.com/ruishinor/green-core/pull/23), original head `f8ad22d7abe8abb9bfc77d2cb8ded8fc43766859`: failed geometry creation retains finished payload in memory for retry/discard; blocks new drawing, perspective and archive actions while pending. Application 46772800134 and docs 46772800358 passed on original base. Reconciled with merged #22 at `84551814aba6e17b585abed78b26e5f04e55774c`, preserving both patches; combined application validation must succeed before merge. Not durable across reload. Reconciled again at `6e3176a19a0364d13d31aa171cacd2df9cf211da`; application 46783271915, docs 46783271971 and engineering 46783271911 succeeded. Merged at `0fddb5acdfdd5e72fa560635b0b3c9f1f161fb54`; merged tree matches tested candidate head. Post-merge application validation 46784079996, docs 46784079952 and engineering 46784079953 succeeded.
-- Reconcile current refs before further integration. Integrate this docs-only candidate after #23 where practicable; no application CI waiver for #23.
+- PR #24 merged at `46c9bd88622b5290c57c3b06730f4e9a5d4dce27`; docs 46785256560 and engineering 46785256558 passed.
 - Retrieved integrated artifact 15552517189 from run 46771099456. SHA-256 independently matched `6a1dc1237fb1735f73e36a21cc3c8b977f81e19c6f4c58e0439be3d66aaad44c`; revision file confirms `da423e3f`. Six integration test files, 50 tests passed; 24 browser tests passed across three profiles. Production audit zero entries; full-tree audit four moderate entries (glob, minimatch, workbox-build, vite-plugin-pwa). Inspect latest experiment separately.
 - Inspected actual benchmark screenshots: mobile Chromium white obstruction persists when editor open; offline map not similarly obscured; WebKit editor does not show same white region. Root cause unknown. Need DOM/layout and focus/compositing evidence before a corrective CSS change. #22 adds perspective screenshots; no physical-device qualification.
 - Archive recovery documentation updated on this candidate to distinguish the implemented interface from excluded browser-local drafts and unqualified shared/device recovery. Remaining product gates: identity/revocation and replica causality, offline/source rights and visibility, mobile visual and physical-device acceptance, integrated release qualification. Existing app is a reference slice, not an authorised pilot.
 
 ## Dependency experiment
 
-[Failed run 46761537849](https://github.com/ruishinor/green-core/actions/runs/46761537849), job 143051125800: 15 browser tests passed, production audit zero findings, full-tree audit failed moderate gate. Downloaded artifact 15547988643 matched SHA-256 `70449d0f162198cb3698df8f1f567e3f517e2ea93e5d95801dcb693fc1e5db26`. Manifest requested glob 14.0.3/minimatch 11.0.8; lock retained glob 11.1.0/minimatch 10.2.6. Four moderate entries remained. Revised experimental workflow targets lock refresh and asserts intended versions before expensive testing; no normal manifest/lock change yet. Run 46768683633 completed: intended glob 14.0.3 and minimatch 11.0.8 actually resolved, 15 browser tests passed, production audit zero, full audit failed with three moderate entries from new glob advisory GHSA-qxr8-q827-836c. Artifact 15553667281 SHA-256 matched `ab38b63127f66c0aed36e447a89327268dece16b3bce8fb5e34361d789fc2692`. New isolated head `1b54eaf3d7410049d018e13db39e9c00acb3e2b0` qualifies glob 14.0.6 against integrated #22 base; run 46773646129 succeeded. No normal manifest/lock change until successful qualification and normal-branch validation.
+[Failed run 46761537849](https://github.com/ruishinor/green-core/actions/runs/46761537849), job 143051125800: 15 browser tests passed, production audit zero findings, full-tree audit failed moderate gate. Downloaded artifact 15547988643 matched SHA-256 `70449d0f162198cb3698df8f1f567e3f517e2ea93e5d95801dcb693fc1e5db26`. Manifest requested glob 14.0.3/minimatch 11.0.8; lock retained glob 11.1.0/minimatch 10.2.6. Four moderate entries remained. Revised experimental workflow targets lock refresh and asserts intended versions before expensive testing; at that experimental stage no normal manifest/lock change had been made. Run 46768683633 completed: intended glob 14.0.3 and minimatch 11.0.8 actually resolved, 15 browser tests passed, production audit zero, full audit failed with three moderate entries from new glob advisory GHSA-qxr8-q827-836c. Artifact 15553667281 SHA-256 matched `ab38b63127f66c0aed36e447a89327268dece16b3bce8fb5e34361d789fc2692`. New isolated head `1b54eaf3d7410049d018e13db39e9c00acb3e2b0` qualifies glob 14.0.6 against integrated #22 base; run 46773646129 succeeded. The normal manifest and lock subsequently passed validation in PR #26.
 
 ## Governance and acceptance
 
@@ -79,4 +79,96 @@ The experimental manifest and lock Git blobs were reconstructed exactly
 and proposed in [PR #26](https://github.com/ruishinor/green-core/pull/26).
 The artifact reports 50 integration tests, 24 emulated browser tests,
 and zero findings in production and full-tree audits for that experiment.
-The combined candidate `3322627e5ee471ef7f4a846dc0f5f61fc87c88c6` passed application validation 46784147615 (50 integration and 27 browser tests, zero full-tree audit findings), documentation 46784147535 and engineering 46784147605. PR #26 merged at `7cfac4c35d5e84794a550463d3612f5160c33cdb`; the merged tree matches the tested head. The experimental workflow is superseded, not merged. Reconcile current post-merge checks and provider state.
+The combined candidate `3322627e5ee471ef7f4a846dc0f5f61fc87c88c6` passed application validation 46784147615 (50 integration and 27 browser tests, zero full-tree audit findings), documentation 46784147535 and engineering 46784147605. PR #26 merged at `7cfac4c35d5e84794a550463d3612f5160c33cdb`; the merged tree matches the tested head. The experimental workflow is superseded, not merged. Post-merge application validation 46785058490 passed; see the continuation evidence below.
+
+## Latest continuation evidence
+
+- The [post-merge application run 46785058490](https://github.com/ruishinor/green-core/actions/runs/46785058490)
+  at `7cfac4c35d5e84794a550463d3612f5160c33cdb` passed.
+  Downloaded artifact 15558687093 independently matched SHA-256
+  `8b8b5bc7c037e2d1b225befc9ca0d72403c55f37d4c3c2bbfb172d17bfe53baf`.
+  Seven component probes, 50 integration tests and 27 browser tests passed.
+  Both dependency audit reports contained zero findings. The later main
+  revision changed only engineering guidance and documentation; the
+  application tree is unchanged. The ordinary audit severity threshold
+  remains high; inspect actual reports rather than infer zero findings
+  from a passing job. GC-Q13 is qualified at this revision, not forever.
+- PR #16 is closed without merge; #26 superseded it. No experimental
+  workflow is in main. The earlier engineering run 46783639059 failed
+  document spelling validation, not the Python or Node checks. Current
+  canonical engineering run 46785256558 passed all steps.
+- Vercel alias `green-core-web.vercel.app` still points to READY
+  production-target deployment `dpl_VSKZ5VrBd65vknYWmknUV5Kcdenp`,
+  source `7d6c9db5849c6736a5b4322e4a5ad5c777b5c6df`.
+  This is provider metadata, not a runtime smoke test. No promotion or
+  protection change was performed. Do not create a share link or expose
+  private data merely to establish a smoke test.
+
+### Integrated and active candidates at observation
+
+- [PR #27](https://github.com/ruishinor/green-core/pull/27)
+  at `d0946ce37baaa65d73e330757239eddd49a96ae7` separates local data
+  loading from map startup; gates capture and export on successful reads,
+  preserves list and plan use without a map, and handles cache and
+  persistence denial. Application 46785667568, docs 46785667699 and
+  engineering 46785667734 passed. Independently checked artifact
+  15560091619, SHA-256
+  `392ebd8b98764bdc716cc75ec5f9cf90237d49bf1e71640420dc640b6b96d986`:
+  50 integration and 33 browser tests, including six new failure
+  scenarios; both audits zero. Merged `26600bbf5e965dd4f24aed01512dd12e8cb2e727`;
+  tested virtual merge and canonical merge share tree
+  `31f9d98f5eec990abfcdf01ec676853661d97669`. Post-merge docs 46786683183
+  and engineering 46786683051 passed; application 46786682926 passed.
+- [PR #28](https://github.com/ruishinor/green-core/pull/28)
+  original `a93c89f2d946ca4ac6a1e573ff086e70f72b5bc8` validates
+  operation results and full pull pages before applying them.
+  Application 46785886825, docs 46785886809 and engineering 46785886798
+  passed. Artifact 15559421661 digest independently matched
+  `f8e76e1ee6317c2b62ad9e9ad10082c9cb8c1c1ee334d36327d8cee3c27b8936`:
+  52 integration and 27 browser tests; both audits zero.
+- [PR #29](https://github.com/ruishinor/green-core/pull/29)
+  original `2c626244368b725068624aa8a7161aa518867a6d` adds focused and
+  blurred editor screenshots, viewport, layout and hit-test evidence.
+  Application 46786167332, docs 46786167254 and engineering 46786167255
+  passed. Artifact 15559352541 digest independently matched
+  `b2c69926cfc00ccc1242277162ec14543b60859ca39765dc862bad078f719f9a`.
+  Mobile Chromium obstruction persists after blur; all three sampled
+  upper map points hit the canvas, with unchanged viewport dimensions.
+  No cause established. A non-interactive overlay or canvas rendering
+  remains possible. No style correction attempted.
+- Combined #28 with #29 and merged #27 at
+  `a1915510b8804fdc66e208514aea91d979dec062`, preserving both original
+  candidate commits and main ancestry. Added canvas capture, paint
+  candidate inspection and editor-hidden comparison. Self-review
+  corrected hidden editor restoration and bounded the optional canvas
+  capture at `870846ab51944cfd2058cede2486ca330c7f4a45`. Combined application 46787168702 and
+  engineering 46787168776 and docs 46787168768 passed.
+  Both PRs merged at `d1b814e3b964192b81d42a8b71b93f34e5fc1d11`;
+  GitHub confirms #29 merged without a separate merge. The candidate,
+  virtual merge and canonical merge share tree
+  `bbd72de10a88d7aa11ab090062aa419c5b3c6943`. Post-merge docs
+  46788648419 and engineering 46788648366 passed; application
+  46788648333 was running at observation. Combined artifact metadata
+  lists 15558489723; its contents have not yet been inspected in this
+  continuation.
+
+PR #31 at `ba2d6a69e15691d96b5bcae2b270adef911788e3` passed application
+46787380699, docs 46787380678 and engineering 46787380690 on its
+original base. It adds a public build inventory, map digest gate,
+source parser boundary tests and release policy. PR #30 at
+`acb81fa3b7c574ad0f45cda2504a8111716f8dfe` passed docs 46787295711
+and engineering 46787295974. Both candidates have disjoint changes
+from each other and merged #28. Preserve their ancestry and require
+fresh combined validation. Vercel status reported deployment rate
+limiting; no provider build or promotion requested by this session.
+Existing release and quota restrictions remain in effect.
+
+Further work: inspect editor diagnostics; address other local mutation
+failure paths (task creation acknowledgement, style, delete and undo);
+qualify same-account replicas without losing ordered offline edits,
+rejected-operation recovery, membership and revocation, offline update
+and source integrity, and device acceptance. Existing actor-based
+conflict detection does not distinguish devices using the same account.
+Do not change that rule without qualifying ordered local edits and
+concurrent replica behaviour together. Independent agent and host
+qualification remain open; no operational release authorized.

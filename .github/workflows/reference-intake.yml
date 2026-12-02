@@ -78,6 +78,11 @@ jobs:
         run: |
           set -o pipefail
           npm run build 2>&1 | tee validation-output/build.log
+      - name: Verify public build inventory and map identity
+        run: |
+          set -o pipefail
+          node --test scripts/check-web-publication.test.mjs
+          node scripts/check-web-publication.mjs | tee validation-output/publication.json
       - name: Emulated browser tests
         run: |
           set -o pipefail
