@@ -20,8 +20,16 @@ const MODE: Record<DrawKind, string> = { area: "polygon", line: "linestring", po
 let protocolRegistered = false;
 export function basemapStyle(pmtilesUrl: string): StyleSpecification {
   if (!protocolRegistered) { addProtocol("pmtiles", new Protocol().tile); protocolRegistered = true; }
-  // Label (symbol) layers need glyph PBFs; they are omitted until glyphs are self-hosted (WP-03.4).
-  const base = layers("protomaps", namedFlavor("light"), { lang: "nb" }).filter((l) => l.type !== "symbol");
+  // MapLibre 6.20 renders text with local fonts when no glyph URL is set.
+  // Keep only road/place text labels from the existing tile extract; no sprites,
+  // remote fonts or additional network sources. Preserve provider zoom/filter rules.
+  const base = layers("protomaps", namedFlavor("light"), { lang: "nb" }).flatMap((l) => {
+    if (l.type !== "symbol") return [l];
+    if (!["roads", "places"].includes(l["source-layer"] ?? "") || !l.layout?.["text-field"]) return [];
+    const layout = Object.fromEntries(Object.entries(l.layout).filter(([k]) => !k.startsWith("icon-")));
+    const paint = Object.fromEntries(Object.entries(l.paint ?? {}).filter(([k]) => !k.startsWith("icon-")));
+    return [{ ...l, layout: { ...layout, "text-font": ["sans-serif"] }, paint } as typeof l];
+  });
   return {
     version: 8,
     sources: { protomaps: { type: "vector", url: `pmtiles://${pmtilesUrl}`, attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bidragsytere</a> · <a href="https://protomaps.com">Protomaps</a>' } },

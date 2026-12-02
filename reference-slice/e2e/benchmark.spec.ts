@@ -184,6 +184,16 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   const tiles = await page.evaluate(() => { const m = (window as any).__gc.core.map; const src = "protomaps";
     return ["roads", "buildings", "water", "landuse", "earth"].reduce((n, l) => n + m.querySourceFeatures(src, { sourceLayer: l }).length, 0); });
   expect(tiles).toBeGreaterThan(100); // basemap features decoded from the cached .pmtiles while offline
+  // Real placed text from both tile layers, not merely layer definitions.
+  await expect.poll(() => page.evaluate(() => {
+    const m = (window as any).__gc.core.map;
+    const labels = m.getStyle().layers.filter((l: any) => l.type === "symbol" && l.source === "protomaps" && l.layout?.["text-field"]);
+    return ["roads", "places"].every(sourceLayer => {
+      const ids = labels.filter((l: any) => l["source-layer"] === sourceLayer).map((l: any) => l.id);
+      return ids.length > 0 && m.queryRenderedFeatures({ layers: ids }).some((f: any) =>
+        typeof f.properties?.name === "string" && f.properties.name.trim().length > 0);
+    }) && !m.getStyle().glyphs && !m.getStyle().sprite;
+  }), { timeout: 20_000 }).toBe(true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
   await page.screenshot({ path: `e2e-artifacts/offline-${info.project.name}.png` });
   await context.setOffline(false);
