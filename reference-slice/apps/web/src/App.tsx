@@ -80,6 +80,7 @@ export function App() {
   const [hiddenKinds, setHiddenKinds] = useState<ItemFields["kind"][]>([]);
   const [visibilityOpen, setVisibilityOpen] = useState(false);
   const visibilityDialog = useRef<HTMLDialogElement>(null);
+  const visibilityTrigger = useRef<HTMLButtonElement>(null);
   const [shelterSnapshot, setShelterSnapshot] = useState<ShelterReferenceSnapshot | null>(qualifiedShelterReference);
   const [sheltersVisible, setSheltersVisible] = useState(false);
   const [outsideCoverage, setOutsideCoverage] = useState(false);
@@ -129,6 +130,9 @@ export function App() {
 
   const [importOpen, setImportOpen] = useState<"geojson" | "xml" | null>(null);
   const [exportXmlOpen, setExportXmlOpen] = useState(false);
+  const [transferChoice, setTransferChoice] = useState<"import" | "export" | null>(null);
+  const transferDialog = useRef<HTMLDialogElement>(null);
+  const moreTrigger = useRef<HTMLButtonElement>(null);
   const [graphicalEdit, setGraphicalEdit] = useState<{ item: LocalItem; previousView: typeof view } | null>(null);
   const editMapButton = useRef<HTMLButtonElement>(null);
   const restoreGeometryFocus = useRef(false);
@@ -183,6 +187,9 @@ export function App() {
   useEffect(() => {
     if (visibilityOpen && visibilityDialog.current && !visibilityDialog.current.open) visibilityDialog.current.showModal();
   }, [visibilityOpen]);
+  useEffect(() => {
+    if (transferChoice && transferDialog.current && !transferDialog.current.open) transferDialog.current.showModal();
+  }, [transferChoice]);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -481,7 +488,7 @@ export function App() {
   </>;
   const briefRow = (i: LocalItem) => <li key={i.id} className="brief-item">
     <Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
-    <p className="brief-provenance">{t.kindName(i.kind)} · {catalogLabel(t.verifications,i.verification)} · {catalogLabel(t.sources,i.sourceType)}</p>
+    <p className="brief-provenance">{t.kindName(i.kind)} · <strong>{catalogLabel(t.verifications,i.verification)}</strong> · {catalogLabel(t.sources,i.sourceType)}</p>
     {i.kind === "task" && <p className="brief-task-status">{t.workStatuses[i.workStatus]}</p>}
     {i.kind === "task" && i.relatedItemId && <p>{t.relatedObject}: {linkLabel(i)}</p>}
     {i.kind==="task"&&<>{scheduleSummary(i)}{(i.prerequisiteTaskIds??[]).map(id=><p key={id}>{t.prerequisite}: {dependencyLabel(i,id)}</p>)}</>}
@@ -584,7 +591,7 @@ export function App() {
         <Button className="ghost appearance-toggle" isDisabled={!!graphicalEdit} aria-label={appearance.dark ? t.switchLight : t.switchDark} onPress={() => appearance.choose(appearance.dark ? "light" : "dark")}><ThemeIcon dark={appearance.dark}/></Button>
         <SettingsPanel disabled={!!graphicalEdit} appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
         <MenuTrigger>
-          <Button className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit || regionChecking}>{t.more}</Button>
+          <Button ref={moreTrigger} className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit || regionChecking}>{t.more}</Button>
           <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => {
             if (k === "workspaceMode") {
               if (!selected && !drawing && !pendingDrawing && !taskBusy && !preparednessBusy && !savingDrawing && !deleting && !dependencyBusy && !statusBusy.length)
@@ -596,17 +603,17 @@ export function App() {
               if(k==="exerciseData" && workspaceState==="ready" && !selected && !drawing && !savingDrawing && !taskBusy && !preparednessBusy && !dependencyBusy && !statusBusy.length && !deleting) setExerciseDataOpen(true);
               return;
             }
-            if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "import") setImportOpen("geojson"); if (k === "import-xml") setImportOpen("xml"); if (k === "export-xml") setExportXmlOpen(true); if (k === "sources") setSourcesOpen(true);
+            if (k === "export" && workspaceState === "ready") setTransferChoice("export");
+            if (k === "import" && workspaceState === "ready" && !selected && !drawing && !pendingDrawing && !taskBusy) setTransferChoice("import");
+            if (k === "archive") setArchiveOpen(true); if (k === "sources") setSourcesOpen(true);
           }}>
             <MenuSection><Header>{t.workspaceMenuHeading}</Header>
               <MenuItem id="workspaceMode" isDisabled={!!selected || !!drawing || !!pendingDrawing || taskBusy || preparednessBusy || savingDrawing || deleting || dependencyBusy || !!statusBusy.length}>{EXERCISE ? t.openPersonalWorkspace : t.openExerciseWorkspace}</MenuItem>
               {EXERCISE && <MenuItem id="exerciseData" isDisabled={workspaceState!=="ready"||!!selected||!!drawing||savingDrawing||taskBusy||preparednessBusy||dependencyBusy||!!statusBusy.length||deleting}>{t.exerciseDataTitle}</MenuItem>}
             </MenuSection>
             <MenuSection><Header>{t.transferMenuHeading}</Header>
-              <MenuItem id="import" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
-              <MenuItem id="import-xml" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importXml}</MenuItem>
-              <MenuItem id="export" isDisabled={EXERCISE || workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
-              <MenuItem id="export-xml" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.exportXml}</MenuItem>
+              <MenuItem id="import" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importItems}</MenuItem>
+              <MenuItem id="export" isDisabled={EXERCISE || workspaceState !== "ready"}>{t.exportItems}</MenuItem>
               <MenuItem id="archive" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
               <MenuItem id="deleted" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || deleting || taskBusy}>{t.deletedItemsTitle}</MenuItem>
             </MenuSection>
@@ -647,7 +654,7 @@ export function App() {
               </>}</Dialog></Popover>
             </DialogTrigger>
             <LocationSearch online={online && !regionChecking} onSelect={showLocation}/></>}
-            <Button className="map-visibility-trigger" aria-label={t.visibleMapItems} isDisabled={regionChecking} onPress={()=>setVisibilityOpen(true)}>{t.mapVisibilityShort}</Button>
+            <Button ref={visibilityTrigger} className="map-visibility-trigger" aria-label={t.visibleMapItems} isDisabled={regionChecking} onPress={()=>setVisibilityOpen(true)}>{t.mapVisibilityShort}</Button>
           </div>
           {!EXERCISE && mapMode === "local" && outsideCoverage && <p className="map-coverage-warning">{t.localOutside}</p>}
           {!EXERCISE && onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
@@ -698,7 +705,7 @@ export function App() {
               {visibleItems.length === 0 ? <p role="status">{t.noMatches}</p> : null}
               <ul>{visibleItems.map((i) => (
                 <li key={i.id} className="map-link-row"><Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}>
-                  <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span><span className="row-kind">{catalogLabel(t.sources,i.sourceType)} · {catalogLabel(t.verifications,i.verification)}</span></span>
+                  <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span><span className="row-kind">{catalogLabel(t.sources,i.sourceType)} · <strong>{catalogLabel(t.verifications,i.verification)}</strong></span></span>
                   <small>{i.kind === "task" ? t.workStatuses[i.workStatus] : i.note.slice(0, 60)}</small></Button>{i.geometry&&mapState==="ready"&&<Button className="map-row-action" aria-label={t.showOnMap} onPress={()=>showItemOnMap(i)}>{t.map}</Button>}</li>))}</ul></>)}
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
@@ -814,7 +821,7 @@ export function App() {
               <Button onPress={() => { setPreview(false); setSelectedId(null); }}>{t.close}</Button>
             </div>
             <div className="sheet-body">
-              <div className="row-kind">{t.kindName(selected.kind)} · {catalogLabel(t.sources,selected.sourceType)} · {catalogLabel(t.verifications,selected.verification)}</div>
+              <div className="row-kind">{t.kindName(selected.kind)} · {catalogLabel(t.sources,selected.sourceType)} · <strong>{catalogLabel(t.verifications,selected.verification)}</strong></div>
               {selected.kind === "task" && selected.relatedItemId && <p>{t.relatedObject}: {linkLabel(selected)}</p>}
               {selected.note && <p className="card-note">{selected.note.slice(0, 240)}{selected.note.length > 240 ? "…" : ""}</p>}
               <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE}/>
@@ -948,7 +955,30 @@ export function App() {
       <footer className="map-attribution" aria-label={t.mapAttribution}>
         {t.mapAttribution}: {mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a></> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
       </footer>
-      {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility" aria-labelledby="map-visibility-title" onClose={() => setVisibilityOpen(false)}>
+      {!EXERCISE && transferChoice && <dialog ref={transferDialog} className="save-dialog transfer-choice" aria-labelledby="transfer-choice-title"
+        onClose={() => { setTransferChoice(null); moreTrigger.current?.focus(); }}>
+        <h2 id="transfer-choice-title">{transferChoice === "import" ? t.importItems : t.exportItems}</h2>
+        <p>{transferChoice === "import" ? t.importDisclosure : t.geojsonExportDisclosure}</p>
+        <div className="transfer-options">
+          <Button isDisabled={workspaceState !== "ready" || (transferChoice === "import" && (!!selected || !!drawing || !!pendingDrawing || taskBusy))}
+            onPress={() => {
+              const choice=transferChoice;
+              transferDialog.current?.close();
+              if (choice === "import") setImportOpen("geojson");
+              else void download();
+            }}>GeoJSON</Button>
+          <p className="view-intro">{transferChoice === "import" ? t.importXmlDisclosure : t.exportXmlDisclosure}</p>
+          <Button isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}
+            onPress={() => {
+              const choice=transferChoice;
+              transferDialog.current?.close();
+              if (choice === "import") setImportOpen("xml");
+              else setExportXmlOpen(true);
+            }}>KML / GPX</Button>
+        </div>
+        <Button onPress={() => transferDialog.current?.close()}>{t.cancel}</Button>
+      </dialog>}
+      {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility" aria-labelledby="map-visibility-title" onClose={() => { setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
         <h2 id="map-visibility-title">{t.visibleMapItems}</h2>
         <p>{t.visibilityDisclosure}</p>
         <fieldset className="map-item-visibility" aria-label={t.visibleMapItems}>
