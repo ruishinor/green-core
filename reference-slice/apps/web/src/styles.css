@@ -188,3 +188,5 @@ a { color: var(--link); }
 .location-results .row { padding:6px 8px; }
 .map-search-button { min-width:44px; min-height:44px; }
 .map-switch-button { min-height:44px; }
+
+.map-switch ~ .preview-legend { top:auto; bottom:60px; }

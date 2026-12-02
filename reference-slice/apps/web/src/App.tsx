@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider } from "react-aria-components";
 import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
-import type { MapMode } from "./map-sources.ts";
+import { LOCAL_REGION, type MapMode } from "./map-sources.ts";
 import { LocationSearch } from "./LocationSearch.tsx";
 import type { SearchResult } from "./location-search.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
@@ -45,7 +45,7 @@ import { PointCoordinatesDialog } from "./PointCoordinatesDialog.tsx";
 import type { CoordinatePair } from "./point-coordinates.ts";
 
 import { journalDrawing, recoverDrawings, clearDrawing, type PendingDrawing } from "./drawing-journal.ts";
-import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
+import { basemapCached, ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
 
 const MODE = workspaceMode(location.search);
 const EXERCISE = MODE === "exercise";
@@ -79,6 +79,8 @@ export function App() {
   const visibilityDialog = useRef<HTMLDialogElement>(null);
   const [outsideCoverage, setOutsideCoverage] = useState(false);
   const [mapMode, setMapMode] = useState<MapMode>("local");
+  const [regionChecking,setRegionChecking]=useState(false);
+  const regionCheckLock=useRef(false);
   const [onlineMapFailed, setOnlineMapFailed] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const sourcesDialog = useRef<HTMLDialogElement>(null);
@@ -222,7 +224,7 @@ export function App() {
     let active = true;
     let c: MapCore | undefined;
     try {
-      c = new MapCore(mapEl.current!, { pmtilesUrl: BASEMAP_URL, center: [11.0496, 59.9556], zoom: 14 });
+      c = new MapCore(mapEl.current!, { pmtilesUrl: BASEMAP_URL, center: LOCAL_REGION.center, zoom: LOCAL_REGION.zoom });
       core.current = c;
       void c.ready.then(() => { if (active) setMapState("ready"); }, () => { if (active) setMapState("failed"); });
     } catch { setMapState("failed"); }
@@ -314,6 +316,21 @@ export function App() {
       setMapMode("local");
     }
   }, [online, mapMode]);
+  const focusOfflineRegion = async () => {
+    const map=core.current;
+    if(!map || regionCheckLock.current || mapState!=="ready")return false;
+    regionCheckLock.current=true;setRegionChecking(true);
+    try{
+      // Recheck the whole pinned file; a prior ready status can become stale.
+      const cached=await basemapCached(BASEMAP_URL);
+      if(!cached){setBasemap("failed");return false;}
+      if(core.current!==map)return false;
+      map.setBasemap("local");setMapMode("local");setOnlineMapFailed(false);setBasemap("ready");
+      map.map.jumpTo({center:LOCAL_REGION.center,zoom:LOCAL_REGION.zoom});
+      return true;
+    }catch{setBasemap("failed");return false;}
+    finally{regionCheckLock.current=false;setRegionChecking(false);}
+  };
   const showLocation = (result: SearchResult) => {
     if (!online || EXERCISE || !core.current || mapState !== "ready") return;
     // Focus the deliberately selected result before enabling a provider; do not
@@ -493,7 +510,7 @@ export function App() {
         <Button className="ghost appearance-toggle" isDisabled={!!graphicalEdit} aria-label={appearance.dark ? t.switchLight : t.switchDark} onPress={() => appearance.choose(appearance.dark ? "light" : "dark")}><ThemeIcon dark={appearance.dark}/></Button>
         <SettingsPanel disabled={!!graphicalEdit} appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
         <MenuTrigger>
-          <Button className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit}>{t.more}</Button>
+          <Button className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit || regionChecking}>{t.more}</Button>
           <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => {
             if (k === "workspaceMode") {
               if (!selected && !drawing && !pendingDrawing && !taskBusy && !preparednessBusy && !savingDrawing && !deleting && !dependencyBusy && !statusBusy.length)
@@ -527,11 +544,11 @@ export function App() {
       </header>
       {EXERCISE && <p className="exercise-banner">{t.exerciseDisclosure}</p>}
       <nav className="perspectives" aria-label={t.perspectives}>
-        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || !!graphicalEdit || taskBusy || preparednessBusy} onPress={() => { setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
+        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || !!graphicalEdit || regionChecking || taskBusy || preparednessBusy} onPress={() => { setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
       </nav>
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
-        <div ref={mapEl} className="map" aria-label={t.map} role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready"} />
+        <div ref={mapEl} className="map" aria-label={t.map} role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready" || regionChecking} />
         {!EXERCISE && view === "map" && mapState === "ready" && workspaceState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && !selected && !overlapIds.length && <div className="map-switch">
           <div className="map-switch-actions">
             <DialogTrigger>
@@ -541,13 +558,16 @@ export function App() {
               </Button>
               <Popover placement="bottom start"><Dialog className="details map-choices" aria-label={t.mapLayers}>{({close}) => <>
                 <p>{t.mapNetworkDisclosure}</p>
-                <Button aria-pressed={mapMode === "topo"} isDisabled={!online} onPress={() => {chooseMap("topo"); close();}}>{t.onlineTopo}</Button>
-                <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online} onPress={() => {chooseMap("topograatone"); close();}}>{t.onlineGray}</Button>
-                <Button aria-pressed={mapMode === "local"} onPress={() => {chooseMap("local"); close();}}>{t.localMap}</Button>
+                <Button aria-pressed={mapMode === "topo"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topo"); close();}}>{t.onlineTopo}</Button>
+                <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topograatone"); close();}}>{t.onlineGray}</Button>
+                <Button aria-pressed={mapMode === "local"} isDisabled={regionChecking} onPress={() => {chooseMap("local"); close();}}>{t.localMap}</Button>
+                <p role="status">{regionChecking?t.basemap.checking:t.basemap[basemap]}</p>
+                <Button isDisabled={regionChecking || basemap==="checking" || basemap==="downloading"} onPress={()=>{void focusOfflineRegion().then(ok=>{if(ok)close();});}}>{t.focusOfflineRegion}</Button>
+                <p>{t.onlyOfflineRegion}</p>
                 <p>{t.localMapDetails}</p>
               </>}</Dialog></Popover>
             </DialogTrigger>
-            <LocationSearch online={online} onSelect={showLocation}/>
+            <LocationSearch online={online && !regionChecking} onSelect={showLocation}/>
           </div>
           {mapMode === "local" && outsideCoverage && <p className="map-coverage-warning">{t.localOutside}</p>}
           {onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
@@ -682,7 +702,7 @@ export function App() {
           const saved = await replacePersonalGeometry(db, item.id, item.geometry!, next);
           setItems(xs => xs.map(x => x.id === saved.id ? saved : x));
         }} />}
-        {workspaceState === "ready" && mapState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && view === "map" && (
+        {workspaceState === "ready" && mapState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && !regionChecking && view === "map" && (
           <MenuTrigger>
             <Button className="fab" aria-label={t.add}>＋ {t.add}</Button>
             <Popover placement="top end"><Menu onAction={(k) => start(k as DrawKind)} aria-label={t.add}>
@@ -690,7 +710,7 @@ export function App() {
               <MenuItem id="note"><KindIcon kind="note"/>{t.noteOnMap}</MenuItem><MenuItem id="resource"><KindIcon kind="resource"/>{t.resourceOnMap}</MenuItem>
             </Menu></Popover>
           </MenuTrigger>)}
-        {items.some(item => overlapIds.includes(item.id) && !hiddenKinds.includes(item.kind)) && !selected && !drawing && !pendingDrawing && !graphicalEdit && view === "map" && (
+        {items.some(item => overlapIds.includes(item.id) && !hiddenKinds.includes(item.kind)) && !selected && !drawing && !pendingDrawing && !graphicalEdit && !regionChecking && view === "map" && (
           <section className="sheet map-card" role="region" aria-label={t.chooseMapItem}>
             <div className="sheet-head">
               <strong className="row-title">{t.chooseMapItem}</strong>

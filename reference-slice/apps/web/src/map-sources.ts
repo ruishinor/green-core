@@ -3,7 +3,14 @@
 export type MapMode = "local" | "topo" | "topograatone";
 export const KARTVERKET_SOURCE = "gc-kartverket";
 export const KARTVERKET_LAYER = "gc-kartverket-basemap";
-export const LOCAL_BOUNDS = [10.98, 59.93, 11.12, 59.99] as const;
+// Only this measured, pinned reference region is currently distributed.
+export const LOCAL_REGION = {
+  id:"lillestrom",
+  bounds:[10.98,59.93,11.12,59.99] as const,
+  center:[11.0496,59.9556] as [number,number],
+  zoom:14,
+} as const;
+export const LOCAL_BOUNDS = LOCAL_REGION.bounds;
 export function outsideLocalCoverage(lon: number, lat: number) {
   const [west, south, east, north] = LOCAL_BOUNDS;
   return lon < west || lon > east || lat < south || lat > north;
