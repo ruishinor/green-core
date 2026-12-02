@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { parseMetAlerts, parseCap, capPolygonToRing, reconcileNotices, relation, parseDsbShelters, isActive, noticePhase } from "@gc/sources";
+import { parseMetAlerts, parseCap, capPolygonToRing, reconcileNotices, relation, parseDsbShelters, parseDsbShelterPage, isActive, noticePhase } from "@gc/sources";
 const fx = (f: string) => readFileSync(new URL(`./fixtures/${f}`, import.meta.url), "utf8");
 const T = "2026-12-01T18:00:00+01:00";
 
@@ -80,5 +80,34 @@ describe("DSB public shelters WFS (GML 3.2, EPSG:32633)", () => {
       expect(x.lat).toBeGreaterThan(57); expect(x.lat).toBeLessThan(72);
       expect(x.places).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("DSB WFS page and source boundaries", () => {
+  const page = (point: string, places = "", id = "exercise-1", returned = "1") =>
+    `<FeatureCollection numberMatched="unknown" numberReturned="${returned}" next="https://example.invalid/next">
+      <member><layer_340><romnr>${id}</romnr><plasser>${places}</plasser>
+      <msGeometry>${point}</msGeometry><adresse>Fictional test</adresse></layer_340></member></FeatureCollection>`;
+  const point = '<Point srsName="urn:ogc:def:crs:EPSG::32633"><pos>500000 6600000</pos></Point>';
+  it("preserves page metadata and unknown capacity without claiming complete coverage", () => {
+    const original = parseDsbShelterPage(fx("dsb_shelters_sample.xml"));
+    expect(original.numberReturned).toBe(3);
+    expect(original.numberMatched).toBeNull();
+    expect(original.hasContinuation).toBe(true);
+    const result = parseDsbShelterPage(page(point));
+    expect(result.items[0]).toMatchObject({ id: "exercise-1", places: null });
+    expect(parseDsbShelterPage(page(point, "0")).items[0].places).toBe(0);
+  });
+  it("rejects unsupported CRS, invalid geometry, counts and missing identities", () => {
+    for (const invalid of [
+      page(point.replace("32633", "4258")),
+      page(point.replace(' srsName="urn:ogc:def:crs:EPSG::32633"', "")),
+      page(point.replace("500000 6600000", "")),
+      page(point.replace("500000 6600000", "500000 6600000 5")),
+      page(point, "-1"), page(point, "unknown"), page(point, "", ""),
+      page(point, "", "exercise-1", "2"),
+      "<ExceptionReport/>",
+      "<!DOCTYPE FeatureCollection><FeatureCollection numberReturned=\"0\"/>",
+    ]) expect(() => parseDsbShelterPage(invalid)).toThrow();
   });
 });

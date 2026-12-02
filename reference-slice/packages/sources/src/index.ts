@@ -2,7 +2,7 @@
 // Every adapter converts a provider payload into ExternalNotice records that keep
 // provider semantics explicit (the area is PROVIDER-DEFINED, not an observed effect).
 import { z } from "zod";
-import { XMLParser } from "fast-xml-parser";
+import { XMLParser, XMLValidator } from "fast-xml-parser";
 import booleanIntersects from "@turf/boolean-intersects";
 import proj4 from "proj4";
 import { Geometry } from "@gc/domain";
@@ -188,15 +188,72 @@ export function relation(notice: ExternalNotice, mine: Geometry): "overlaps_warn
 // ---------- DSB public shelters (WFS GML, EPSG:32633 per GetCapabilities) ----------
 proj4.defs("EPSG:32633", "+proj=utm +zone=33 +datum=WGS84 +units=m +no_defs +type=crs");
 export interface Shelter { id: string; places: number | null; address: string; lon: number; lat: number }
-export function parseDsbShelters(gml: string): Shelter[] {
-  const doc = new XMLParser({ ignoreAttributes: false, removeNSPrefix: true, isArray: (n) => n === "member" || n === "featureMember" }).parse(gml);
+export interface ShelterPage {
+  items: Shelter[];
+  numberMatched: number | null;
+  numberReturned: number;
+  hasContinuation: boolean;
+}
+
+// This is the existing DSB MapServer layer_340 contract, not every WFS schema.
+// A different service/CRS requires its own qualified adapter and identity mapping.
+export function parseDsbShelterPage(gml: string): ShelterPage {
+  if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(gml) || XMLValidator.validate(gml) !== true) {
+    throw new Error("invalid shelter XML");
+  }
+  const doc = new XMLParser({
+    ignoreAttributes: false, removeNSPrefix: true, parseTagValue: false,
+    processEntities: false, isArray: (n) => n === "member" || n === "featureMember",
+  }).parse(gml);
   const fc = doc.FeatureCollection;
-  const members: any[] = fc?.member ?? fc?.featureMember ?? [];
-  return members.map((m) => {
-    const f = Object.values(m)[0] as any;
-    const pos = String(f?.msGeometry?.Point?.pos ?? f?.msGeometry?.Point?.coordinates ?? "").trim().split(/[\s,]+/).map(Number);
-    if (pos.length < 2 || pos.some((x) => !Number.isFinite(x))) throw new Error("shelter without point geometry");
+  if (!fc || typeof fc !== "object" || !("@_numberReturned" in fc)) {
+    throw new Error("not a shelter feature page");
+  }
+  const count = (value: unknown): number => {
+    if (typeof value !== "string" || !/^\d+$/.test(value)) throw new Error("invalid shelter count");
+    const n = Number(value);
+    if (!Number.isSafeInteger(n)) throw new Error("invalid shelter count");
+    return n;
+  };
+  const numberReturned = count(fc["@_numberReturned"]);
+  const matched = fc["@_numberMatched"];
+  const numberMatched = matched == null || matched === "unknown" ? null : count(matched);
+  const members: any[] = fc.member ?? fc.featureMember ?? [];
+  if (members.length !== numberReturned || (numberMatched !== null && numberMatched < numberReturned)) {
+    throw new Error("inconsistent shelter page counts");
+  }
+  const seen = new Set<string>();
+  const items = members.map((m) => {
+    const f = m.layer_340;
+    const point = f?.msGeometry?.Point;
+    const srs = point?.["@_srsName"];
+    if (srs !== "urn:ogc:def:crs:EPSG::32633" && srs !== "EPSG:32633") {
+      throw new Error("unsupported or missing shelter CRS");
+    }
+    const value = point?.pos ?? point?.coordinates;
+    if (typeof value !== "string" || !value.trim()) throw new Error("shelter without point geometry");
+    const parts = value.trim().split(/[\s,]+/);
+    const pos = parts.map(Number);
+    if (parts.length !== 2 || pos.some((x) => !Number.isFinite(x))) throw new Error("invalid shelter point");
     const [lon, lat] = proj4("EPSG:32633", "EPSG:4326", [pos[0], pos[1]]);
-    return { id: String(f.romnr ?? f["@_gml:id"] ?? f["@_id"]), places: f.plasser != null ? Number(f.plasser) : null, address: String(f.adresse ?? ""), lon, lat };
+    if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90) {
+      throw new Error("invalid projected shelter point");
+    }
+    const rawId = f.romnr ?? f["@_gml:id"] ?? f["@_id"];
+    if (typeof rawId !== "string" || !rawId.trim() || seen.has(rawId.trim())) {
+      throw new Error("missing or duplicate shelter identity");
+    }
+    const id = rawId.trim();
+    seen.add(id);
+    const rawPlaces = f.plasser;
+    const places = rawPlaces == null || rawPlaces === "" ? null : count(rawPlaces);
+    return { id, places, address: String(f.adresse ?? ""), lon, lat };
   });
+  // These are query-page facts, not a national coverage or availability claim.
+  // Never follow an arbitrary next URL from XML.
+  return { items, numberMatched, numberReturned, hasContinuation: Boolean(fc["@_next"]) };
+}
+
+export function parseDsbShelters(gml: string): Shelter[] {
+  return parseDsbShelterPage(gml).items;
 }

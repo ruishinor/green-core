@@ -64,3 +64,25 @@ The host discovery and release controls are documented and routed
 through the existing engineering system. No separate skill or graph
 node is justified for each source. Use the qualification register for
 runtime map trust, live smoke, device acceptance and host enforcement.
+
+## Specific source-contract follow-up
+
+Samvev's [shelter acquisition](https://github.com/ruishinor/samvev/blob/0a7671f4f445310801bcb8e73e85dfeab8a488d8/pipeline/sources/shelters.py)
+requests the Geonorge WFS in EPSG:4258, with latitude before longitude.
+Its sample contains feature rows despite a zero returned-count attribute;
+the independent hits response provides the expected count.
+Its [snapshot tests](https://github.com/ruishinor/samvev/blob/0a7671f4f445310801bcb8e73e85dfeab8a488d8/tests/test_shelter_snapshot_reconciliation.py)
+distinguish identity updates from substantive data changes.
+
+Green Core uses a different DSB MapServer response, EPSG:32633, with
+unknown total count, a returned page count and a continuation link.
+Previously its parser assumed the projection and returned an empty array
+for unrelated XML. The original Green Core correction validates the
+declared coordinate reference, point, identity, capacity and page counts;
+keeps unknown capacity and total count distinct from zero; and exposes
+continuation without following untrusted URLs. Existing valid fixture
+and array-returning API remain supported. Synthetic negative cases
+exercise malformed data. This does not establish full acquisition,
+provider availability, current shelter capacity or source equivalence.
+Do not apply the current returned-count rule to the other WFS without
+qualifying that service's different contract. No new data is acquired.
