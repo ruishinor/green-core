@@ -35,6 +35,7 @@ describe("sync response integrity", () => {
         { items: [first, { ...second, workspaceId: crypto.randomUUID() }], cursor: 2, more: false },
         { items: [first, { ...second, version: 0 }], cursor: 2, more: false },
         { items: [first, { ...second, seq: 1 }], cursor: 1, more: false },
+        { items: [first, { ...first, seq: 2, version: 2, title: "duplicate row" }], cursor: 2, more: false },
         { items: [first], cursor: 9, more: false },
         { items: [first], cursor: 1, more: "false" },
         { items: [], cursor: 0, more: true },
@@ -51,6 +52,25 @@ describe("sync response integrity", () => {
       expect(await syncOnce(db, ws, { baseUrl, fetch: f })).toMatchObject({ pulled: 2 });
       expect(await db.items.count()).toBe(2);
       expect((await db.meta.get("cursor:" + ws))?.value).toBe(2);
+    } finally { await db.delete(); }
+  });
+  it("rejects a corrupt durable cursor before marking queued attempts or resolving credentials", async () => {
+    const db = new GreenCoreDB("invalid-cursor-" + crypto.randomUUID()), ws = crypto.randomUUID();
+    try {
+      const item = await createItem(db, ws, "fixture", "task", null);
+      const before = await db.outbox.toArray();
+      const fetch = vi.fn(async () => { throw new Error("unexpected network"); });
+      const headers = vi.fn(() => ({ authorization: "synthetic" }));
+      for (const value of [null, undefined, "7", -1, 1.5, Number.MAX_SAFE_INTEGER + 1, NaN]) {
+        await db.meta.put({ key: `cursor:${ws}`, value });
+        const report = await syncOnce(db, ws, { baseUrl, fetch: fetch as typeof globalThis.fetch, headers });
+        expect(report).toMatchObject({ error: "invalid stored cursor", pushed: 0, pulled: 0 });
+        expect(await db.outbox.toArray()).toEqual(before);
+        expect(await db.items.get(item.id)).toEqual(item);
+        expect(await db.meta.get(`cursor:${ws}`)).toEqual({ key: `cursor:${ws}`, value });
+      }
+      expect(fetch).not.toHaveBeenCalled();
+      expect(headers).not.toHaveBeenCalled();
     } finally { await db.delete(); }
   });
 });

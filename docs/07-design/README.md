@@ -66,3 +66,14 @@ unrelated geometry. A contextual map card, geographic task association,
 settings/FAQ, complete language selection and validated light/dark theme
 are further additive requirements in the recording audit, not replaced
 by this slice.
+
+Line drawing progress uses the pinned Terra Draw 1.40.0 line geometry snapshot
+(minus its one provisional trailing coordinate; insertion is disabled), not
+the polygon-only committedCoordinateCount property. See the upstream
+[versioned line implementation](https://github.com/JamesLMilner/terra-draw/blob/terra-draw%401.40.0/packages/terra-draw/src/modes/linestring/linestring.mode.ts).
+The original [first-tap regression](https://github.com/ruishinor/green-core/actions/runs/46853639547)
+failed at two line vertices across all three browser profiles. The previous
+fallback remained at one, disabling Finish; repeated taps were not a valid
+workaround. Independently test point capture, and line count, undo, Finish
+and the exact stored coordinates. The owner's physical-device symptom still
+requires device verification; no claim about every missed tap or latency.

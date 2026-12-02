@@ -90,7 +90,12 @@ export class MapCore {
     this.draw.on("change", () => {
       if (!this.drawing) return;
       const f = this.draw.getSnapshot().find((x) => x.properties.currentlyDrawing);
-      const n = Number(f?.properties.committedCoordinateCount ?? (f ? 1 : 0));
+      // Terra Draw 1.40.0 publishes committedCoordinateCount for polygons,
+      // not lines. Our line mode has no inserted coordinates: its snapshot
+      // contains one trailing provisional coordinate, including after undo.
+      const n = !f ? 0 : f.geometry.type === "LineString"
+        ? Math.max(0, f.geometry.coordinates.length - 1)
+        : Number(f.properties.committedCoordinateCount ?? 1);
       this.handlers.drawingProgress?.(n);
     });
     this.draw.on("finish", (id, ctx) => {
