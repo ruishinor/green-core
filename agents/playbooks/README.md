@@ -1,6 +1,6 @@
 # Engineering playbooks
 
-Original Green Core adaptations of the [Pstack playbook categories](https://github.com/cursor/plugins/tree/main/pstack/skills/poteto-mode/playbooks). Use the smallest relevant playbook. Roles are review perspectives, not evidence of separate agents. The implementer owns scope and changes, the verifier executes checks, and the reviewer challenges evidence. A single agent must disclose when independence is absent. All roles obey [standing instructions](../../AGENTS.md).
+Original Green Core adaptations of the [Pstack playbook categories](https://github.com/cursor/plugins/tree/main/pstack/skills/poteto-mode/playbooks). The five active entry points are in the [skill index](../README.md#five-active-entry-points). Use this optional specialist catalogue only when a distinct procedure is helpful; do not run every listed workflow. Roles are review perspectives, not evidence of separate agents. The implementer owns scope and changes, the verifier executes checks, and the reviewer challenges evidence. A single agent must disclose when independence is absent. All roles obey [standing instructions](../../AGENTS.md).
 
 - [authoring-a-skill](authoring-a-skill.md)
 - [autonomous-run](autonomous-run.md)

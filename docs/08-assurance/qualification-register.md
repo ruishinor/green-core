@@ -4,8 +4,8 @@ Baseline observed 2 December 2026: PR #25 merged at
 [7d6c9db](https://github.com/ruishinor/green-core/commit/7d6c9db5849c6736a5b4322e4a5ad5c777b5c6df);
 [engineering CI](https://github.com/ruishinor/green-core/actions/runs/46781838008)
 and [docs CI](https://github.com/ruishinor/green-core/actions/runs/46781837993)
-passed. The register records unresolved requirements, not a declaration
-that every future experiment is necessary. Reconcile live state first.
+passed. The register records unresolved requirements and optional research, not a declaration
+that every future experiment is necessary. GC-Q01–Q06 and GC-Q08–Q09 are optional until a real task justifies the corresponding tool, host or source. Do not treat deferred research as a release gate. Reconcile live state first.
 Use the [qualification evidence record](../../agents/templates/qualification-evidence.md)
 for actual exercises. Close only with evidence and scope.
 
@@ -20,7 +20,7 @@ for actual exercises. Close only with evidence and scope.
 | GC-Q07 | Shared design rules exist; visual and accessibility coverage incomplete | Representative Map, Items, Plan and Brief tasks at desktop, 320 CSS px, native zoom, keyboard, touch and real devices | Measure actual task completion, not only screenshots |
 | GC-Q08 | Named `insta-glitch` design source not qualified | Resolve exact upstream identity, revision, rights and relevant component patterns | Do not import an unidentified source |
 | GC-Q09 | Python minimum compatibility not yet demonstrated | Run existing graph and context tests on Python 3.10 and current supported runner; verify Node requirements | Use a pinned, qualified setup action or local runtime |
-| GC-Q10 | Engineering checks run; required branch status not established | Inspect effective ruleset; qualify updated required status and verify rejection of a failing synthetic PR | Separate administrative change, no bypass |
+| GC-Q10 | A stable application gate is proposed in the application workflow; required ruleset status must be confirmed | Inspect effective ruleset; qualify updated required status and verify rejection of a failing synthetic PR | Add the application status only after the workflow is established; preserve all existing rules |
 | GC-Q11 | Prototype recovery and collaboration acceptance incomplete | Two client isolation, revocation, interrupted writes, empty-profile restore, duplicate retry and recovery across tabs | Synthetic fixtures; do not confuse personal archive with shared recovery |
 | GC-Q12 | Offline, source and device acceptance incomplete | Test first online use, warm and cold offline, interrupted A-to-B update with missing asset, stale source and complete B | Preserve valid generation or explicit safe recovery |
 | GC-Q13 | Four moderate development-tree audit entries historically observed | Exact lock byte-matched; [PR #26](https://github.com/ruishinor/green-core/pull/26) merged after [normal validation](https://github.com/ruishinor/green-core/actions/runs/46784147615): 50 integration and 27 browser tests, zero audit findings at the tested revision | [Post-merge validation](https://github.com/ruishinor/green-core/actions/runs/46785058490) also passed; independently checked artifact 15558687093 reports zero findings in both audits. Qualified for this revision; recheck on dependency change. Experiment PR #16 closed without merge. |

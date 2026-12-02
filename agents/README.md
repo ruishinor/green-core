@@ -17,13 +17,17 @@ The canonical skills are original, portable Markdown instructions in this direct
 | Clarify domain terminology, contracts and architectural choices without unnecessary abstractions. | [domain-modeling](skills/domain-modeling/SKILL.md) |
 | Investigate a technical or research question read-only before recommending work. | [investigate](skills/investigate/SKILL.md) |
 
-## Playbook composition
+## Five active entry points
 
-- Bug: diagnose-bug → create-test → review-checklist.
-- Feature: grill-mission only for material ambiguity → domain-modeling if contract changes → implement-feature → create-test → verify-ui when relevant → review-checklist.
-- Continuation/integration: resume-project → relevant task skill → review-checklist → exact-head CI → merge/read-back if authorized → checkpoint.
-- Research: investigate → qualify-source when relevant → document findings and decisions.
-- Learning: setup-green-core or code-walk; capture lessons in existing glossary, tests or decisions, not a parallel wiki. Optional internal lab: compare one ordinary task with and without the skill; record errors, retrieval omissions, owner interventions and validation gaps. No real operational data.
+| Entry point | What to do | Load only as needed |
+| --- | --- | --- |
+| Resume | Establish current state, dependencies and next useful task | resume-project, setup-green-core |
+| Investigate | Reproduce a defect, inspect a source or clarify a material unknown | investigate, diagnose-bug, qualify-source, grill-mission, code-walk |
+| Implement | Make the smallest justified change; preserve existing contracts | implement-feature, domain-modeling |
+| Verify | Check behaviour and affected failure modes on the relevant surface | create-test, review-checklist, verify-ui |
+| Ship | Reconcile, validate or establish scoped equivalence, merge/read back if authorized | shipping, candidate-preflight |
+
+Use one or several as the task warrants, not five compulsory stages. Specialist playbooks are a reference catalogue, not additional required procedures. Capture lessons in existing records; do not create parallel wikis.
 
 ## Local onboarding and context planner
 
@@ -39,14 +43,14 @@ For each material change: task, base/head, scope, actual checks (command or run 
 
 Use an isolated checkout at an explicitly recorded commit. Give a new agent only the repository identity, standing authorization, and an ordinary bounded task (for example, reconcile the currently open workspace PRs without merging). Do not provide earlier chat conclusions or archived instructions. Require the agent to identify main, current PR heads and dependencies, applicable skills, source files and tests, actual CI results, authorization and a safe next action. Compare its evidence against GitHub and the task-specific contract. Negative controls: an archived false merge claim, an outdated checkpoint and an unknown task route must not override live evidence or grant permission. Run the existing deterministic tests and the CLI route; these establish path/metadata and output behavior only, not semantic task selection or independent model compliance. Record agent/host, revision, input, observed failures, unauthorized actions, owner interventions and limitations; no operational data or secret-bearing logs. Until an isolated agent actually performs this task, label independent evaluation outstanding.
 
-## Explicit commands and playbooks
+## Optional commands and playbooks
 
-Use [the command router](context.mjs) with Node.js and Python 3.10 or newer.
+Ordinary retrieval of linked Markdown is sufficient. Optionally use [the command router](context.mjs) with Node.js and Python 3.10 or newer.
 For example, `node agents/context.mjs /context-check resume-project 0,1`
 reports the declared layers and the available reading plan; it does not infer
 actual model context. `node agents/context.mjs /code-review 2 0,1` emits the
 review route's Level 2 paths only after explicit Level 0 and 1 acknowledgement.
-Start with level 0, then level 1; retrieve individual files as needed.
+When using the router, start with level 0, then level 1; retrieve individual files as needed. No CLI invocation or layer declaration is required for ordinary work.
 The router cannot constrain tools outside its own interface.
 
 Use [the playbook index](playbooks/README.md) for explicit engineering roles

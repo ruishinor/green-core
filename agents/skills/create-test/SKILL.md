@@ -11,7 +11,7 @@ Read [standing rules](../../../AGENTS.md), [knowledge authority](../../../docs/0
 
 ## Procedure
 
-Identify observable seam and independent expected result. Prefer existing harness and synthetic inputs. Demonstrate a relevant failure before correction when practical. Cover invalid/denied/edge cases that matter, not arbitrary coverage targets. Avoid assertions that duplicate implementation or mock away the failure. Run targeted tests then necessary integration checks. Report actual commands, revision and results; distinguish fixtures from production.
+Identify observable seam and independent expected result. Prefer existing harness and synthetic inputs. Demonstrate a relevant failure before correction when practical. Explicitly skip test-first when reproduction or a test would be disproportionately expensive or unclear; state why and use the best available targeted verification. Cover invalid/denied/edge cases that matter, not arbitrary coverage targets. Avoid assertions that duplicate implementation or mock away the failure. Run targeted tests then necessary integration checks. Report actual commands, revision and results; distinguish fixtures from production.
 
 Identify all affected consumers and test oracles before the first push. Keep functional, accessible-name, data integrity, permission and recovery assertions; do not turn them into mere element existence checks. Exact approved prose is not by itself a behaviour oracle. Await observable readiness rather than fixed delays. For generated assets verify identity, manifests and cache compatibility where relevant.
 
