@@ -1,3 +1,4 @@
+import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
 test("personal route reorders waypoints and survives reload", async ({ page, isMobile }) => {
   await page.goto("/");
@@ -11,6 +12,7 @@ test("personal route reorders waypoints and survives reload", async ({ page, isM
     else await page.mouse.click(box.x+box.width*x,box.y+box.height*y);
   }
   await page.getByRole("button", { name: "Ferdig", exact: true }).click();
+  await selectPlacedMarking(page, "line", isMobile);
   const editor = page.getByRole("region", { name: "Valgt objekt" });
   await expect(editor).toBeVisible();
   const rows = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).filter((i:any) => !i.deleted));

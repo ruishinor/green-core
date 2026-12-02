@@ -1,3 +1,4 @@
+import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
 test("link a private map point to a household task without creating another location",async({page,isMobile})=>{
  await page.goto("/");await page.waitForFunction(()=> (window as any).__gc?.ready===true);
@@ -7,6 +8,7 @@ test("link a private map point to a household task without creating another loca
  const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
  const x=box.x+box.width*.45,y=box.y+box.height*.4;
  if(isMobile)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
+  await selectPlacedMarking(page, "point", isMobile);
  const editor=page.getByRole("region",{name:"Valgt objekt"});
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Avtalt møtested");
  const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());

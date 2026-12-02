@@ -1,3 +1,4 @@
+import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
 
 test("geographic task is found, viewed and updated without full editing", async ({ page, isMobile }) => {
@@ -10,6 +11,7 @@ test("geographic task is found, viewed and updated without full editing", async 
   const canvas = page.locator(".maplibregl-canvas"), box = (await canvas.boundingBox())!;
   const x = box.x + box.width * 0.45, y = box.y + box.height * 0.45;
   if (isMobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
+  await selectPlacedMarking(page, "task", isMobile);
   const editor = page.getByRole("region", { name: "Valgt objekt" });
   await expect(editor).toBeVisible();
   await editor.getByRole("textbox", { name: "Tittel" }).fill("Kontroller møteplass");
@@ -57,7 +59,10 @@ test("manual source directory does not claim retrieved warnings", async ({ page 
   await page.getByRole("button", { name: "Mer", exact: true }).click();
   await page.getByRole("menuitem", { name: "Offisielle kilder" }).click();
   const dialog = page.getByRole("dialog", { name: "Offisielle kilder" });
-  await expect(dialog.getByText("Åpne lenkene for å se de nyeste varslene. Green Core viser dem ikke direkte her.")).toBeVisible();
+  await expect(dialog.getByRole("tooltip")).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Om Offisielle kilder",exact:true}).click();
+  await expect(dialog.getByRole("tooltip")).toContainText("Åpne lenkene");
+  await page.keyboard.press("Escape");
   await expect(dialog.getByRole("link", { name: /Meteorologisk/ })).toHaveAttribute("href", "https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler");
   await expect(dialog.getByRole("link", { name: /Varsom/ })).toHaveAttribute("href", "https://www.varsom.no/flom-og-jordskred/varsling/");
   await dialog.getByRole("button", { name: "Lukk", exact: true }).click();

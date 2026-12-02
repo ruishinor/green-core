@@ -1,3 +1,4 @@
+import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
 test("filters and visibility preserve local records", async ({page, isMobile}) => {
   await page.goto("/");
@@ -9,6 +10,7 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
   const x=box.x+box.width*0.45, y=box.y+box.height*0.45;
   if(isMobile) await page.touchscreen.tap(x,y); else await page.mouse.click(x,y);
+  await selectPlacedMarking(page, "task", isMobile);
   const editor=page.getByRole("region",{name:"Valgt objekt"});
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Sjekk møteplass");
   const rows=()=>page.evaluate(async()=> (await (window as any).__gc.db.items.toArray()).filter((i:any)=>!i.deleted));
@@ -24,11 +26,11 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   await trigger.click();
   const dialog=page.getByRole("dialog",{name:"Kartlag og synlighet"});
   await expect(dialog.getByRole("button",{name:"Lukk",exact:true})).toBeInViewport();
-  await expect(dialog.getByRole("button",{name:"Vis mine objekter",exact:true})).toBeInViewport();
+  await expect(dialog.getByRole("button",{name:"Vis alle markeringer",exact:true})).toBeInViewport();
   await dialog.getByRole("checkbox",{name:"Oppgave",exact:true}).uncheck();
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
   await expect(trigger).toBeFocused();
-  await expect(page.getByText("Noen objekttyper er skjult",{exact:false})).toBeVisible();
+  await expect(page.getByText("Markeringer er skjult",{exact:false})).toBeVisible();
   await expect.poll(rendered).toBe(0);
   expect(await rows()).toHaveLength(1);
   await nav.getByRole("button",{name:"Liste",exact:true}).click();
@@ -44,7 +46,7 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   await editor.getByRole("button",{name:"Vis på kart"}).click();
   await expect(page.getByRole("region",{name:"Objektinformasjon"})).toBeVisible();
   await expect.poll(rendered).toBeGreaterThan(0);
-  await expect(page.getByText("Noen objekttyper er skjult",{exact:false})).toHaveCount(0);
+  await expect(page.getByText("Markeringer er skjult",{exact:false})).toHaveCount(0);
   expect((await rows())[0]).toMatchObject({kind:"task",workStatus:"open",geometry:{type:"Point"}});
 });
 
@@ -64,7 +66,7 @@ test("reference visibility is independent, unavailable without a snapshot and do
   await open();await expect(shelter).toBeEnabled();await expect(shelter).not.toBeChecked();
   await dialog.getByRole("checkbox",{name:"Punkt",exact:true}).uncheck();
   await shelter.check();
-  await dialog.getByRole("button",{name:"Vis mine objekter",exact:true}).click();
+  await dialog.getByRole("button",{name:"Vis alle markeringer",exact:true}).click();
   await expect(shelter).toBeChecked();
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
   await expect.poll(visible).toBe("visible");await expect.poll(rendered).toBeGreaterThan(0);

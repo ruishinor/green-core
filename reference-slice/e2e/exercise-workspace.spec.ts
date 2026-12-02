@@ -1,3 +1,4 @@
+import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
 test("exercise workspace is explicit, isolated and cannot transfer data",async({page})=>{
   const ready=(exercise=false)=>page.waitForFunction(name=>(window as any).__gcWorkspace?.db?.name===name,exercise?"green-core-exercise-v1":"green-core");
@@ -66,6 +67,7 @@ test("offline exercise route, stable tasks and overview remain isolated from per
   else await page.mouse.click(box.x+box.width*x,box.y+box.height*y);
  }
  await page.getByRole("button",{name:"Ferdig",exact:true}).click();
+  await selectPlacedMarking(page, "line", isMobile);
  const editor=page.getByRole("region",{name:"Valgt objekt"});
  await expect(editor).toBeVisible();
  const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());

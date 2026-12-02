@@ -1,3 +1,4 @@
+import { selectPlacedMarking } from "./select-placed-marking";
 import { test,expect } from "@playwright/test";
 test("a personal task links to an existing point without duplicating it",async({page,isMobile})=>{
  await page.goto("/");
@@ -9,6 +10,7 @@ test("a personal task links to an existing point without duplicating it",async({
  const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
  const x=box.x+box.width*.45,y=box.y+box.height*.45;
  if(isMobile)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
+  await selectPlacedMarking(page, "point", isMobile);
  const editor=page.getByRole("region",{name:"Valgt objekt"});
  await expect(editor).toBeVisible();
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Møteplass");

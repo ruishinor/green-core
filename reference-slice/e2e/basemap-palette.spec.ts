@@ -1,3 +1,4 @@
+import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
 test("local map palette changes in place, preserving authored colour and drawing",async({page,isMobile})=>{
  await page.emulateMedia({colorScheme:"light"});
@@ -15,6 +16,7 @@ test("local map palette changes in place, preserving authored colour and drawing
  const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
  const tap=async(x:number,y:number)=>{if(isMobile)await page.touchscreen.tap(box.x+box.width*x,box.y+box.height*y);else await page.mouse.click(box.x+box.width*x,box.y+box.height*y);};
  await tap(.45,.45);
+  await selectPlacedMarking(page, "point", isMobile);
  const editor=page.getByRole("region",{name:"Valgt objekt"});
  await expect(editor).toBeVisible();
  await editor.getByRole("button",{name:"Lukk",exact:true}).click();

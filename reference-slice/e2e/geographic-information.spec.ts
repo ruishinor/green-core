@@ -1,3 +1,4 @@
+import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
 test("geographic notes and resources use one model, recover completed drawings and render distinct labels",async({page,isMobile})=>{
  await page.goto("/");await page.waitForFunction(()=>(window as any).__gc?.ready===true);
@@ -21,6 +22,7 @@ test("geographic notes and resources use one model, recover completed drawings a
  await tap(.38,.40);await expect(page.getByRole("region",{name:"Objektinformasjon"}).getByText("Kontrollert merknad",{exact:true})).toBeVisible();
  await page.getByRole("region",{name:"Objektinformasjon"}).getByRole("button",{name:"Lukk",exact:true}).click();
  await start("Ressurs på kartet");await tap(.62,.40);
+  await selectPlacedMarking(page, "resource", isMobile);
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Førstehjelpsutstyr");
  await expect.poll(async()=> (await rows()).find((i:any)=>i.kind==="resource")?.title).toBe("Førstehjelpsutstyr");
  await editor.getByRole("button",{name:"Lukk",exact:true}).click();

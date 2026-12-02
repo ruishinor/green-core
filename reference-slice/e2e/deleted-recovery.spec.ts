@@ -1,3 +1,4 @@
+import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
 
 test("personal deleted item can be recovered after reload, including a failed restore", async ({ page, isMobile }) => {
@@ -9,6 +10,7 @@ test("personal deleted item can be recovered after reload, including a failed re
   const box = (await page.locator(".maplibregl-canvas").boundingBox())!;
   const x = box.x + box.width * 0.45, y = box.y + box.height * 0.5;
   if (isMobile) await page.touchscreen.tap(x,y); else await page.mouse.click(x,y);
+  await selectPlacedMarking(page, "point", isMobile);
   const editor = page.getByRole("region",{name:"Valgt objekt"});
   await expect(editor).toBeVisible();
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Gjenopprett meg");

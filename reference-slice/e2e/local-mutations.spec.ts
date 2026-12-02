@@ -1,3 +1,4 @@
+import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
 
 test("task, delete and undo acknowledge committed writes and allow retry after rejection", async ({ page }) => {
@@ -78,6 +79,7 @@ test("style preference failure does not misreport a saved item style", async ({ 
   const x = canvas.x + canvas.width * .45, y = canvas.y + canvas.height * .4;
   if (isMobile) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
+  await selectPlacedMarking(page, "point", isMobile);
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   await expect(sheet).toBeVisible();
   await page.evaluate(() => {
