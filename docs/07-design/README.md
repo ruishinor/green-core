@@ -120,3 +120,14 @@ A task can reference one existing geographic non-task record in the same local p
 ## Personal task planning (P3 candidate)
 
 Optional priority, deadline and up to twenty prerequisite tasks extend the existing personal item model. Deadline is independent of validity and uses the explicit UTC save/journal path. Prerequisites are stable IDs checked in the same transaction, with an acyclic graph including tombstones. Missing/deleted/cancelled/not-done targets remain unresolved; no automatic work status or safety decision. Plan and Brief expose priority, deadline and unmet prerequisites. Shared API rejects explicit planning fields until a separately qualified collaboration contract. GeoJSON interchange strips identity references and reports them unresolved. No scheduling engine or automated assignments.
+
+
+## Personal deleted-item recovery (WP-1.5)
+
+The More menu opens a personal deleted-items dialog, including after reload.
+The snapshot reads local tombstones and their pending delete operations in a
+single read transaction. Only a delete with zero delivery attempts is offered
+for restore; the existing atomic undo transaction rechecks eligibility before
+changing anything. Identity and prior committed fields are retained; failed
+writes remain retryable. Shared tombstones and synced undelete remain outside
+this UI; this is not a retention or browser-eviction guarantee.
