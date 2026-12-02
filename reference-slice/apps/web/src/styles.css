@@ -258,3 +258,12 @@ a { color: var(--link); }
 .transfer-choice .transfer-options button { margin: 0; text-align: left; }
 .transfer-choice .transfer-options p { margin: 4px 0 0; }
 .brief-provenance strong, .row-kind strong { color: var(--fg); font-weight: 600; }
+
+.status-chip .status-offline { font-weight: 600; }
+.status-chip .map-state-text { font-weight: 500; }
+.sheet-head .danger { border-color: transparent; }
+.sheet-head .danger:hover { background: var(--hover); }
+.sheet-head .sheet-kind { font-weight: 600; }
+.map-card .sheet-head strong { font-size: 1rem; }
+.sheet-body .group-label, .sheet-body label { font-weight: 500; }
+.sheet-body details > summary { font-weight: 600; }
