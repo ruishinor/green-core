@@ -19,6 +19,7 @@ export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:M
   function change(next:Pair[],index:number){
     try{parse(next);}
     catch{setError("invalid");return;}
+    if (next.length === points.length && next.every((p,i) => p[0] === points[i][0] && p[1] === points[i][1])) { setError(null); setInsert(false); return; }
     setHistory(xs=>[...xs.slice(-49),points]);setPoints(next);setActive(index);setError(null);setInsert(false);
   }
   useEffect(()=>{
@@ -42,7 +43,7 @@ export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:M
   }
   const minimum=type==="Polygon"?3:type==="LineString"?2:1;
   return <section className="drawbar geometry-edit" role="region" aria-label={t.editGeometry} onKeyDown={e => { if (e.key === "Escape" && !lock.current) { e.preventDefault(); onClose(); } }}>
-    <p>{t.geometryInstructions}</p>
+    <p>{type === "Point" ? t.geometryPointInstructions : t.geometryInstructions}</p>
     <p role="status">{t.vertexCount(points.length)} · {t.vertex} {active + 1}</p>
     <label>{t.vertex} <select ref={focus} aria-label={t.vertex} value={active} disabled={busy} onChange={e=>{setActive(Number(e.target.value));setInsert(false);}}>
       {points.map((_,i)=><option key={i} value={i}>{i+1}</option>)}

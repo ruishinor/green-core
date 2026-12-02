@@ -202,3 +202,5 @@ The graphical editor adapts the staged overlay from #136 at 82013a20f0bffcb864ff
 ## Overlapping map items (UX-08/13)
 
 The #123 bounded authored-layer hit query deduplicates stable item IDs within 12 CSS pixels. One hit opens the existing card; multiple hits open an explicit chooser. Geometry correction intercepts these taps and never selects committed items during a draft. Ordinary selection performs no write. Future visibility/annotation layers must preserve these boundaries. Native touch and screen reader acceptance remain outstanding.
+
+The graphical candidate also exercises line insertion/removal/undo with a rejected write and explicit retry, exact offline reload, polygon vertex removal and ring closure, and keyboard Escape with focus return. These tests are authored, not executed. Eligibility is limited to shapes whose validated coordinate round trip is unchanged; invalid or lossy imported shapes do not enter graphical mode.

@@ -1,5 +1,6 @@
 // Norwegian bokmål is the default UI language. Keep every user-facing string here.
 export const nb = {
+  geometryPointInstructions: "Trykk på kartet der punktet skal flyttes. Lagre for å bruke endringen.",
   chooseMapItem: "Velg kartobjekt", editOnMap: "Rediger på kartet", editGeometry: "Rediger geometri", vertex: "Punkt", moveVertex: "Flytt valgt punkt", insertVertex: "Sett inn etter valgt punkt", removeVertex: "Fjern valgt punkt", undoGeometry: "Angre siste endring", geometryInstructions: "Velg et punkt på kartet eller i listen. Trykk et annet sted for å flytte det. Velg Sett inn for å legge til et punkt. Lagre for å bruke endringene.", geometryInvalid: "Endringen gir ugyldig geometri. Velg en annen posisjon.", geometrySaveFailed: "Endringen ble ikke lagret. Utkastet er beholdt. Ved endring i en annen fane: avbryt og last inn siden på nytt.", geometrySave: "Lagre geometri", geometryCancel: "Avbryt geometriendring", vertexCount: (n: number) => `${n} ${n === 1 ? "punkt" : "punkter"}`,
   coordinateCreate:"Legg til med koordinater", coordinateEdit:"Rediger koordinater", coordinatePairs:"Koordinater (lengdegrad breddegrad)",
   coordinateHelp:"WGS84 i desimalgrader, lengdegrad først, så mellomrom og breddegrad. Ett punkt per linje, f.eks. 11.05 59.95. For område: minst tre hjørner, ikke gjenta første. Maks 200 punkter.",
@@ -151,6 +152,7 @@ export const nb = {
 // Structural parity: no untranslated fallback for an application-owned key.
 type Catalog<T> = T extends (...args: infer A) => infer R ? (...args: A) => Catalog<R> : T extends string ? string : T extends object ? { [K in keyof T]: Catalog<T[K]> } : T;
 export const en: Catalog<typeof nb> = {
+  geometryPointInstructions: "Tap the map where the point should move. Save to apply the change.",
   chooseMapItem: "Choose map item", editOnMap: "Edit on map", editGeometry: "Edit geometry", vertex: "Vertex", moveVertex: "Move selected vertex", insertVertex: "Insert after selected vertex", removeVertex: "Remove selected vertex", undoGeometry: "Undo last change", geometryInstructions: "Choose a vertex on the map or in the list. Tap another position to move it. Choose Insert to add a vertex. Save to apply the changes.", geometryInvalid: "This change would make the geometry invalid. Choose another position.", geometrySaveFailed: "Could not save. Your draft is kept. If another tab changed the item, cancel and reload.", geometrySave: "Save geometry", geometryCancel: "Cancel geometry edit", vertexCount: (n: number) => `${n} ${n === 1 ? "vertex" : "vertices"}`,
   coordinateCreate: "Add using coordinates", coordinateEdit: "Edit coordinates", coordinatePairs: "Coordinates (longitude latitude)",
   coordinateHelp: "WGS84 decimal degrees, longitude first, then a space and latitude. One point per line, e.g. 11.05 59.95. For an area: at least three corners; do not repeat the first. Maximum 200 points.",

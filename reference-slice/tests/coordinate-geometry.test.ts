@@ -3,7 +3,7 @@ import {test,expect} from "vitest";
 import {GreenCoreDB} from "../apps/web/src/local-db.ts";
 import {createItem,patchItem,deleteItem} from "../apps/web/src/repo.ts";
 import {PERSONAL_WORKSPACE_ID as ws} from "@gc/domain";
-import {coordinateText,parseCoordinates,replacePersonalGeometry} from "../apps/web/src/coordinate-geometry.ts";
+import {coordinateText,graphicalGeometrySupported,parseCoordinates,replacePersonalGeometry} from "../apps/web/src/coordinate-geometry.ts";
 test("explicit coordinates retain longitude order, precision and polygon closure",()=>{
  expect(parseCoordinates("Point","11,05 59,95")).toEqual({type:"Point",coordinates:[11.05,59.95]});
  expect(parseCoordinates("LineString","11 60\n12 61")).toEqual({type:"LineString",coordinates:[[11,60],[12,61]]});
@@ -52,4 +52,14 @@ test("line and simple area correction preserves identities, no-op edits and fore
   expect(ops.find(o=>o.op.itemId===b.id)?.op).toMatchObject({type:"create",fields:{geometry:reshaped}});
   expect(await db.items.get(foreign.id)).toEqual(foreign);
  }finally{await db.delete();}
+});
+
+test("graphical editor accepts only an unchanged valid bounded representation",()=>{
+ expect(graphicalGeometrySupported(parseCoordinates("Point","11 60"))).toBe(true);
+ expect(graphicalGeometrySupported(parseCoordinates("LineString","11 60\n12 61"))).toBe(true);
+ expect(graphicalGeometrySupported(parseCoordinates("Polygon","11 60\n12 60\n12 61"))).toBe(true);
+ expect(graphicalGeometrySupported({type:"Point",coordinates:[11,60,42]})).toBe(false);
+ expect(graphicalGeometrySupported({type:"Polygon",coordinates:[[[11,60],[12,61],[11,61],[12,60],[11,60]]]})).toBe(false);
+ expect(graphicalGeometrySupported({type:"LineString",coordinates:Array.from({length:201},(_,i)=>[11+i/1000,60])})).toBe(false);
+ expect(graphicalGeometrySupported({type:"Polygon",coordinates:[[[11,60],[12,60],[12,61],[11,60]],[[11.5,60.1],[11.6,60.1],[11.6,60.2],[11.5,60.1]]]})).toBe(false);
 });
