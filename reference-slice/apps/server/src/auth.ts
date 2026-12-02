@@ -12,7 +12,7 @@ export const auth = betterAuth({
   database: authPool,
   secret: config.authSecret,
   baseURL: config.baseUrl,
-  trustedOrigins: [config.baseUrl, "http://localhost:5173", "http://localhost:4173"],
+  trustedOrigins: config.trustedOrigins,
   emailAndPassword: { enabled: true, minPasswordLength: 12, autoSignIn: true },
   session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
   databaseHooks: {

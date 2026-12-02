@@ -63,3 +63,7 @@ server deployment, operational sharing, live external source, real member
 data or new access authorization. The release is a bounded web reference
 slice, not operational acceptance. No further provider write authorized
 by the one-attempt instruction.
+
+## Closed-community pilot governance and reference boundaries
+
+See the [privacy and participation draft](closed-community-pilot.md), [reference membership audit](reference-membership-audit.md) and [shared snapshot reference](reference-shared-snapshot.md). These are not permission to operate a shared service.
