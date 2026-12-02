@@ -36,6 +36,17 @@ describe("shared conflict review presentation",()=>{
     expect(s).toContain("Sist nedlastede verdi er ukjent");
     expect(s).not.toContain("last downloaded note");
   });
+  it("only presents choices for a known eligible patch when the controller provides an action",()=>{
+    const onChoice=async()=>({kind:"kept-local" as const,version:2});
+    const render=(r:RecoveryReview)=>renderToStaticMarkup(createElement(RecoveryReviewPanel,{workspaceId:ws,reviews:[r],language:"en",onChoice}));
+    const s=render(review);
+    expect(s).toContain("Keep the last downloaded value");
+    expect(s).toContain("Save the selected change as a new proposal");
+    expect(s).not.toContain("possibly applied title");
+    expect(render({...review,pendingChanges:true})).not.toContain("<button");
+    expect(render({...review,choiceUnavailable:true})).not.toContain("<button");
+    expect(render({...review,choice:{kind:"queued",version:2,operationId:opId}})).toContain("Check sync status");
+  });
   it("labels rejected deletion and tombstone without introducing a replay action",()=>{
     const entry:RecoveryReview["entry"]={...review.entry,op:{type:"delete",opId,itemId:id,baseVersion:1,clientTime:time},
       result:{status:"rejected",opId,reason:"internal detail not intended for display"}};

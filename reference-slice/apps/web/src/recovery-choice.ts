@@ -5,6 +5,15 @@ import { patchItem } from "./repo.ts";
 export type RecoveryChoice = { kind: "keep"; version: number } |
   { kind: "propose"; version: number; fields: string[] };
 export type SavedRecoveryChoice = { kind: "kept-local" | "queued"; version: number; operationId?: string };
+export function parseSavedRecoveryChoice(value: unknown): SavedRecoveryChoice | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const row = value as Record<string, unknown>;
+  if (typeof row.version !== "number" || !Number.isSafeInteger(row.version) || row.version <= 0) return undefined;
+  if (row.kind === "kept-local") return {kind:"kept-local",version:row.version};
+  if (row.kind === "queued" && typeof row.operationId === "string" && /^[0-9a-f-]{36}$/i.test(row.operationId))
+    return {kind:"queued",version:row.version,operationId:row.operationId};
+  return undefined;
+}
 export const recoveryChoiceKey = (workspaceId: string, opId: string) => "recovery-choice:" + workspaceId + ":" + opId;
 
 /** The caller must have obtained the current account ID and write permission
