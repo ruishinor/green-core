@@ -9,6 +9,7 @@ import { t } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
+import { KindIcon } from "./KindIcon.tsx";
 import { journalDrawing, recoverDrawings, clearDrawing, type PendingDrawing } from "./drawing-journal.ts";
 import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
 
@@ -169,9 +170,7 @@ export function App() {
     }
   };
   // Style controls send only the property they change; the repository merges (see repo.ts).
-  const update = (patch: ItemPatch) => {
-    if (!selected) return;
-    const id = selected.id;
+  const updateSetting = (id: string, patch: ItemPatch) => {
     const work = updateById(id, patch);
     const acknowledged = work.then(() => true, () => false);
     // A rejected setting must not disappear before the user asks to save.
@@ -184,6 +183,7 @@ export function App() {
     });
     return work;
   };
+  const update = (patch: ItemPatch) => selected ? updateSetting(selected.id, patch) : undefined;
   const saveSelected = async () => {
     if (!selected || saveLock.current || !saveDialog.current || !titleSave.current || !noteSave.current) return;
     const id = selected.id;
@@ -211,9 +211,15 @@ export function App() {
     } catch { setToast({ text: t.actionFailed }); }
     finally { taskCreation.current = false; setTaskBusy(false); }
   };
-  const setTaskStatus = async (status: ItemFields["workStatus"]) => {
-    try { await update({ workStatus: status }); }
+  const statusWrites = useRef(new Set<string>());
+  const [statusBusy, setStatusBusy] = useState<string[]>([]);
+  const setTaskStatus = async (status: ItemFields["workStatus"], id = selected?.id) => {
+    if (!id || statusWrites.current.has(id)) return;
+    statusWrites.current.add(id);
+    setStatusBusy([...statusWrites.current]);
+    try { await updateSetting(id, { workStatus: status }); }
     catch { setToast({ text: t.actionFailed }); }
+    finally { statusWrites.current.delete(id); setStatusBusy([...statusWrites.current]); }
   };
   const tasks = items.filter(i => i.kind === "task");
   const setStyle = async (style: Partial<Style>) => {
@@ -311,22 +317,27 @@ export function App() {
             </div> : (
               <ul>{items.map((i) => (
                 <li key={i.id}><Button className="row" onPress={() => setSelectedId(i.id)}>
-                  <span className="dot" style={{ background: i.style.fill }} aria-hidden /> <span className="row-title">{i.title || t.untitled(i.kind)}</span>
+                  <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span></span>
                   <small>{i.note.slice(0, 60)}</small></Button></li>))}</ul>)}
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
           <Button isDisabled={taskBusy} onPress={addTask}>{t.addTask}</Button>
           {tasks.length === 0 ? <p>{t.noTasks}</p> : <ul>{tasks.map(i =>
-            <li key={i.id}><Button className="row" onPress={() => setSelectedId(i.id)}>
-              <span className="row-title">{i.title || t.untitled(i.kind)}</span><small>{t.workStatuses[i.workStatus]}</small>
-            </Button></li>)}</ul>}
+            <li key={i.id} className="task-row"><Button className="row" onPress={() => setSelectedId(i.id)}>
+              <KindIcon kind="task"/><span className="row-title">{i.title || t.untitled(i.kind)}</span>
+            </Button>
+            <select className="quick-status" aria-label={t.statusFor(i.title || t.untitled(i.kind))}
+              value={i.workStatus} disabled={statusBusy.includes(i.id)}
+              onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"], i.id)}>
+              {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
+            </select></li>)}</ul>}
         </section>}
         {workspaceState === "ready" && view === "brief" && <section className="list perspective-panel" aria-label={t.brief}>
           <h2>{t.brief}</h2><p>{t.briefDisclosure}</p>
           <p>{t.briefCounts(items.length, tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress").length)}</p>
           <ul>{items.map(i => <li key={i.id} className="brief-item">
-            <Button className="row" onPress={() => setSelectedId(i.id)}><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
+            <Button className="row" onPress={() => setSelectedId(i.id)}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
             <p>{t.kindName(i.kind)} · {t.verifications[i.verification]} · {t.sources[i.sourceType]}</p>
             {i.kind === "task" && <p>{t.workStatuses[i.workStatus]}</p>}
             {i.note && <details><summary>{t.note}</summary><p className="brief-note">{i.note}</p></details>}
@@ -359,7 +370,7 @@ export function App() {
           <MenuTrigger>
             <Button className="fab" aria-label={t.add}>＋ {t.add}</Button>
             <Popover placement="top end"><Menu onAction={(k) => start(k as DrawKind)} aria-label={t.add}>
-              <MenuItem id="area">{t.area}</MenuItem><MenuItem id="line">{t.line}</MenuItem><MenuItem id="point">{t.point}</MenuItem>
+              <MenuItem id="area"><KindIcon kind="area"/>{t.area}</MenuItem><MenuItem id="line"><KindIcon kind="line"/>{t.line}</MenuItem><MenuItem id="point"><KindIcon kind="point"/>{t.point}</MenuItem>
             </Menu></Popover>
           </MenuTrigger>)}
         {selected && !drawing && (
@@ -373,7 +384,7 @@ export function App() {
             <div className="sheet-body">
             <DraftField saveRef={titleSave} key={`title-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
               onCommit={((id) => (v: string) => updateById(id, { title: v }))(selected.id)} />
-            {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
+            {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} disabled={statusBusy.includes(selected.id)} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
               {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
             </select></label>}
             {selected.geometry && <RadioGroup className="swatches" aria-label={t.colour} value={selected.style.fill} orientation="horizontal"

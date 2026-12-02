@@ -73,3 +73,11 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .save-dialog h2 { font-size: 20px; margin: 0 0 8px; }
 .save-dialog button { display: block; margin-left: auto; min-width: 80px; }
 .empty-list { padding: 8px; }
+
+/* Shape and explicit names are independent of item colour. */
+.kind-icon { flex: 0 0 20px; vertical-align: middle; }
+.react-aria-MenuItem .kind-icon { margin-right: 8px; }
+.row-kind { display: block; color: var(--muted); font-size: 13px; }
+.task-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: stretch; }
+.quick-status { min-height: 44px; max-width: 116px; min-width: 0; font: inherit; font-size: 14px; color: var(--fg); background: var(--bg); border: 1px solid #6e7781; border-radius: 10px; padding: 4px; }
+.quick-status:focus-visible { outline: 3px solid #0969da; outline-offset: 2px; }

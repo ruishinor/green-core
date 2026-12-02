@@ -24,7 +24,7 @@ export const nb = {
   planDisclosure: "Oppgaver på denne enheten. Ikke delt med andre.",
   briefDisclosure: "Oversikt over det du har lagt inn. Bare på denne enheten.",
   briefCounts: (n: number, tasks: number) => `${n} ${n === 1 ? "objekt" : "objekter"} · ${tasks} ${tasks === 1 ? "åpen eller pågående oppgave" : "åpne eller pågående oppgaver"}`,
-  workStatus: "Oppgavestatus", actionFailed: "Endringen kunne ikke lagres. Prøv igjen.",
+  workStatus: "Oppgavestatus", statusFor: (title: string) => `Oppgavestatus: ${title}`, actionFailed: "Endringen kunne ikke lagres. Prøv igjen.",
   stylePreferenceFailed: "Fargen eller gjennomsiktigheten er lagret på objektet, men ikke som standardvalg.",
   workStatuses: { none: "Ingen status", open: "Åpen", in_progress: "Pågår", done: "Ferdig", cancelled: "Avbrutt" },
   verifications: { unverified: "Ikke bekreftet", confirmed: "Bekreftet", disputed: "Omstridt", retracted: "Trukket tilbake" },

@@ -55,3 +55,14 @@ perspective. Preserve non-map work when map initialization fails.
 
 See [mobile recording audit](mobile-recording-audit-2026-12-02.md) for observed
 interaction issues and remaining acceptance work.
+
+Object kind is recognizable through a simple original shape glyph and a
+name, not the user's chosen colour. Initial glyphs cover the current six
+kinds; this is not a semantic incident-symbol library or map marker taxonomy.
+Plan offers a separate per-task status control without opening the editor;
+use the same committed update path, prevent duplicate in-flight changes,
+and retain the old value and report a rejected write. No task status on
+unrelated geometry. A contextual map card, geographic task association,
+settings/FAQ, complete language selection and validated light/dark theme
+are further additive requirements in the recording audit, not replaced
+by this slice.
