@@ -65,3 +65,36 @@ test("a damaged draft does not hide valid recovery or a newer revision of it", a
   await expect(sheet.getByText("Tidligere utkast: Notat", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(({ broken, valid }) => [localStorage.getItem(broken), localStorage.getItem(valid)], keys)).toEqual(["{", null]);
 });
+
+test("an open editor discovers changed and removed drafts from another tab without applying them", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => (window as any).__gc?.ready === true);
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("button", { name: "Legg til oppgave" }).click();
+  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const note = sheet.getByRole("textbox", { name: "Notat" });
+  await expect(note).toHaveValue("");
+  const key = await page.evaluate(async () => {
+    const [item] = await (window as any).__gc.db.items.toArray();
+    return "gc-draft-v1:" + item.workspaceId + ":" + item.id + ":note:other-tab";
+  });
+  const second = await page.context().newPage();
+  try {
+    await second.goto(page.url());
+    const write = (value: string, revision: string) => second.evaluate(({ key, value, revision }) => {
+      localStorage.setItem(key, JSON.stringify({ value, revision }));
+    }, { key, value, revision });
+    await write("Utkast fra en annen fane", "one");
+    const summary = sheet.getByText("Tidligere utkast: Notat", { exact: true });
+    await summary.click();
+    await expect(sheet.getByText("Utkast fra en annen fane", { exact: true })).toBeVisible();
+    await write("Endret i den andre fanen", "two");
+    await expect(sheet.getByText("Endret i den andre fanen", { exact: true })).toBeVisible();
+    await expect(sheet.getByText("Utkast fra en annen fane", { exact: true })).toHaveCount(0);
+    await expect(note).toHaveValue("");
+    await second.evaluate(key => localStorage.removeItem(key), key);
+    await expect(summary).toHaveCount(0);
+    await expect(note).toHaveValue("");
+    expect(await page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.note)).toBe("");
+  } finally { await second.close(); }
+});
