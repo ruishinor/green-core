@@ -38,6 +38,7 @@ export function App() {
   const sourcesDialog = useRef<HTMLDialogElement>(null);
   const [drawing, setDrawing] = useState<DrawKind | null>(null);
   const [points, setPoints] = useState(0);
+  const [drawingRejected, setDrawingRejected] = useState(false);
   const [pendingDrawings, setPendingDrawings] = useState<PendingDrawing[]>([]);
   const pendingDrawing = pendingDrawings[0];
   const [drawingJournalFailed, setDrawingJournalFailed] = useState(false);
@@ -180,7 +181,9 @@ export function App() {
     c.on("select", (id) => { setPreview(!!id); setSelectedId(id); });
     c.on("outsideCoverage", setOutsideCoverage);
     c.on("drawingProgress", setPoints);
+    c.on("drawingRejected", () => setDrawingRejected(true));
     c.on("drawn", (kind, geometry) => {
+      setDrawingRejected(false);
       let pending: PendingDrawing = { id: crypto.randomUUID(), kind, geometry, style: lastStyle };
       try { pending = journalDrawing(localStorage, pending); }
       catch { setDrawingJournalFailed(true); }
@@ -190,7 +193,7 @@ export function App() {
     });
   }, [lastStyle, saveDrawing]);
 
-  const start = (kind: DrawKind) => { setView("map"); setPreview(false); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
+  const start = (kind: DrawKind) => { setDrawingRejected(false); setView("map"); setPreview(false); setSelectedId(null); setDrawing(kind); core.current?.startDrawing(kind, lastStyle); };
   // `id` is explicit so a field flushing on unmount writes to the item it was editing.
   const updateById = async (id: string, patch: ItemPatch) => {
     const next = await patchItem(db, id, ACTOR, patch);
@@ -438,10 +441,11 @@ export function App() {
         {drawing && (
           <div className="drawbar" role="region" aria-label="Tegning">
             <p>{drawing === "area" ? t.drawHintArea : drawing === "line" ? t.drawHintLine : drawing === "task" ? t.drawHintTask : t.drawHintPoint} <b>{t.points(points)}</b></p>
+            {drawingRejected && <p role="alert">{t.invalidDrawing}</p>}
             <div className="row-buttons">
-              {drawing !== "point" && drawing !== "task" && <Button onPress={() => core.current?.undoPoint()} isDisabled={points === 0}>{t.undoPoint}</Button>}
+              {drawing !== "point" && drawing !== "task" && <Button onPress={() => { setDrawingRejected(false); core.current?.undoPoint(); }} isDisabled={points === 0}>{t.undoPoint}</Button>}
               {drawing !== "point" && drawing !== "task" && <Button className="primary" onPress={() => core.current?.finishDrawing()} isDisabled={points < (drawing === "area" ? 3 : 2)}>{t.finish}</Button>}
-              <Button onPress={() => { core.current?.cancelDrawing(); setDrawing(null); }}>{t.cancel}</Button>
+              <Button onPress={() => { core.current?.cancelDrawing(); setDrawingRejected(false); setDrawing(null); }}>{t.cancel}</Button>
             </div>
           </div>)}
         {pendingDrawing && (
