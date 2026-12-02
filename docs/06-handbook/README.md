@@ -9,3 +9,5 @@ The original Perplexity volumes 00–13 are preserved in research-archive/perple
 ## Existing working references
 
 Start with the [reference slice](../../reference-slice/README.md) for implementation and test entry points, the [personal archive contract](../09-operations/local-workspace-archive.md) for local recovery, and [release policy](../09-operations/release-policy.md) for release boundaries. The [delivery register](../10-roadmap/product-milestones.md) maps original work packages to current priorities and acceptance. Use the [checkpoint](../10-roadmap/checkpoint.md) and actual GitHub checks to establish tested revisions; a historical recipe or a proposed acceptance exercise is not evidence of a pass.
+
+- [Disposable local validation](disposable-validation.md): reproduce the reference slice on an isolated database and browser profile; Linux/PowerShell commands, destructive-test boundary and evidence requirements (WP-0.3).
