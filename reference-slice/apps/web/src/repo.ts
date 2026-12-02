@@ -185,6 +185,19 @@ export async function undeleteItem(db: GreenCoreDB, id: string): Promise<boolean
   return (await restoreDeletedItem(db, id)) !== null;
 }
 
+/** Read a consistent snapshot of personal tombstones and whether their delete
+ * can still be undone. Shared-workspace records must never enter this view. */
+export async function personalDeletedItems(db: GreenCoreDB): Promise<{ item: LocalItem; recoverable: boolean }[]> {
+  return db.transaction("r", db.items, db.outbox, async () => {
+    const pending = await db.outbox.where("workspaceId").equals(PERSONAL_WORKSPACE_ID).toArray();
+    const deletions = new Map(pending.filter(o => o.op.type === "delete").map(o => [o.op.itemId, o]));
+    const items = await db.items.where("workspaceId").equals(PERSONAL_WORKSPACE_ID).filter(i => i.deleted).toArray();
+    return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(item => ({
+      item, recoverable: deletions.get(item.id)?.attempts === 0,
+    }));
+  });
+}
+
 export function liveItems(db: GreenCoreDB, workspaceId: string) {
   return db.items.where("workspaceId").equals(workspaceId).filter((i) => !i.deleted).toArray();
 }
