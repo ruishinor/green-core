@@ -299,3 +299,42 @@ priority and acceptance plan: [product milestones](product-milestones.md).
 - Kartverket WMTS documentation and display-use terms reviewed in
   GC-SRC-005; live service sample retrieval blocked by environment.
   No copied tiles or new dataset; no production release authorization.
+
+## Reconciled roadmap and personal planning/import milestone — 2 December 2026
+
+- #83 merged at `8bd7d99f3116b732f6a78b68fe704e0f753fb710`.
+  [46879369067](https://github.com/ruishinor/green-core/actions/runs/46879369067)
+  passed required docs and scoped jobs; reference intake skipped.
+  Post-merge 46879492848 passed. All original WP and requirement IDs remain.
+- #79/#82 merged at `48d5674a991ca0aead09fc7ddc2f78e69085ce4e`.
+  [46879696618](https://github.com/ruishinor/green-core/actions/runs/46879696618)
+  passed all five jobs, 87 integration and 90 browser tests, full audit zero.
+  Actual checkout `9ece5f2bfe0dcacda260aad7fb3ab0efbd7ba19c` and landed
+  main share tree `13bf70367e6e688918e3e32ab97f93cbdcf1f081`.
+  Post-merge 46881541854 passed. Local task links, priorities, deadlines and
+  validated prerequisites use the existing committed personal workspace.
+- #80/#81 merged at `8738b45e91ffba87b5b3e41cab9125573ea81ce2`.
+  [46881819128](https://github.com/ruishinor/green-core/actions/runs/46881819128)
+  passed all five jobs, 91 integration and 96 browser tests, full dependency
+  audit zero. Actual checkout `e1cb4ede8eb5749317a1c2e2cca467b2ce556221`
+  and landed main share tree `54b3c7351a9495524a826b20225ac56519e826f7`.
+  Artifact digest reported by CI: SHA-256
+  `85a4f8a82c4fb5d0f2f0105914bc2b8a31d8b0cb612eeffb7b5699554163e1cb`.
+  Logs and Git trees inspected; artifact not independently downloaded.
+  Post-merge [46884106630](https://github.com/ruishinor/green-core/actions/runs/46884106630)
+  was in progress at observation. GeoJSON atomic import and settings/FAQ/UI
+  appearance landed; full bilingual parity and map palette remain open.
+- Parallel candidates overlap: #102/#104 ordered waypoints, #105/#107
+  activity templates and household checklist, #95/#109 local map palette,
+  #72/#76/#87/#96/#100 information/visibility, #85/#86/#90/#93/#99/#101/#103
+  interaction/recovery. Compare exact paths and semantics before integration;
+  avoid duplicate feature implementations. #89 native migration exercise
+  [46882813609](https://github.com/ruishinor/green-core/actions/runs/46882813609)
+  passed on an earlier base; require current-base validation. #108 live
+  production readback candidate 46884483397 failed at observation; inspect
+  failure before retry and do not claim a live smoke pass. P4 #94/#97/#113,
+  storage #112, location #110, M2 #98/#106/#111 and M4 #114 are candidates,
+  not landed evidence. Newer refs may supersede this dated snapshot.
+- Current release policy and consumed quota exception unchanged. No new
+  preview or production request, live server, source activation, independent
+  review, actual phone or owner acceptance. M1–M4 exit gates remain open.
