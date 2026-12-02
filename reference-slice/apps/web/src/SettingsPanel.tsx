@@ -13,7 +13,7 @@ export function SettingsPanel({appearance,language,languageFailed,changeLanguage
    {({close})=><>
     <h2>{t.settings}</h2>
     <label>{t.language}<select aria-label={t.language} value={language} onChange={e=>changeLanguage(e.target.value as Language)}><option value="nb" lang="nb">Norsk bokmål</option><option value="en" lang="en">English</option></select></label>
-    {languageFailed&&<p role="alert">{t.languageFailed}</p>
+    {languageFailed&&<p role="alert">{t.languageFailed}</p>}
     <label>{t.appearance}<select aria-label={t.appearance} value={appearance.preference} onChange={e=>appearance.choose(e.target.value as ThemePreference)}>
      {(["system","light","dark"] as const).map(value=><option key={value} value={value}>{t.themes[value]}</option>)}
     </select></label>
