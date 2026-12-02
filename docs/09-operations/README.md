@@ -13,5 +13,5 @@ Repository-level settings and paid feature availability must be checked in GitHu
 On 2 December 2026 the connected Vercel project `green-core-web` reported
 production-target deployment `dpl_VSKZ5VrBd65vknYWmknUV5Kcdenp` READY,
 source revision `7d6c9db5849c6736a5b4322e4a5ad5c777b5c6df`. This is
-provider metadata, not independent alias or smoke evidence. Preserve
+provider metadata; alias lookup confirmed the same deployment. No runtime smoke was established. Preserve
 existing deployment controls; do not promote an unqualified candidate.

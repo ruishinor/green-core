@@ -71,3 +71,12 @@ lessons are adapted in the [transfer record](../08-assurance/lessons-learned.md)
 See the [qualification register](../08-assurance/qualification-register.md)
 for open acceptance and the [operations record](../09-operations/README.md)
 for observed provider state. Do not infer operational readiness.
+
+The isolated dependency qualification artifact 15554675054 was downloaded
+and independently matched SHA-256
+`c6852ba9177309a5dc5fe0d69e39e7d10076abedbeac51df1da0cbfb48de1b7b`.
+The experimental manifest and lock Git blobs were reconstructed exactly
+and proposed in [PR #26](https://github.com/ruishinor/green-core/pull/26).
+The artifact reports 50 integration tests, 24 emulated browser tests,
+and zero findings in production and full-tree audits for that experiment.
+The normal candidate must still pass its own gates before merge.
