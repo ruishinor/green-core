@@ -89,7 +89,11 @@ The shell and service worker returned HTTP 200. The 4,623,647-byte basemap
 matched the pinned SHA-256, and the 127-byte Range response matched its
 leading bytes. An isolated emulated WebKit browser saved a synthetic local
 task, loaded it after an offline restart and observed zero unexpected HTTP
-requests. This evidence applies to that deployed revision.
+requests. [Hosted readback](https://github.com/ruishinor/green-core/actions/runs/46907125404)
+also passed public HTTP, exact map and Range checks and persisted the synthetic
+task offline in desktop Chromium and emulated mobile WebKit. Both profiles
+reported zero unexpected requests. This evidence applies to that deployed
+revision.
 
 ## Closed-community pilot governance and reference boundaries
 
