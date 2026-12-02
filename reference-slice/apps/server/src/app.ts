@@ -4,7 +4,7 @@ import { z } from "zod";
 import { auth } from "./auth.ts";
 import { asUser, pool } from "./db.ts";
 import { applyOp, pull } from "./sync.ts";
-import { PushRequest, Role, canManageMembers } from "@gc/domain";
+import { PushRequest, Role, canManageMembers, ItemFields } from "@gc/domain";
 import { config } from "./config.ts";
 
 type Vars = { user: { id: string; email: string } };
@@ -142,6 +142,19 @@ app.delete("/api/workspaces/:ws/members/:member", async (c) => {
   });
 });
 
+// Recent committed membership changes only; current owners only.
+app.get("/api/workspaces/:ws/membership-audit", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  return asUser(c.get("user").id, async db => {
+    const role = await roleOf(db, ws);
+    if (!role) return c.json({ error: "not found" }, 404);
+    if (role !== "owner") return c.json({ error: "forbidden" }, 403);
+    const r = await db.query(`select event_id::text, subject_id, actor_id, action, old_role, new_role, recorded_at
+      from membership_audit where workspace_id=$1 order by event_id desc limit 101`, [ws]);
+    return c.json({ events: r.rows.slice(0, 100), more: r.rows.length > 100 });
+  });
+});
+
 app.post("/api/workspaces/:ws/push", async (c) => {
   const ws = uuid.parse(c.req.param("ws"));
   const parsed = PushRequest.safeParse(await readJson(c));
@@ -172,6 +185,41 @@ app.post("/api/workspaces/:ws/push", async (c) => {
   return c.json({ results });
 });
 
+// Explicit, bounded snapshot exchange; not a complete shared backup or rights export.
+app.post("/api/workspaces/:ws/export", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  z.object({ confirm: z.literal(true) }).strict().parse(await readJson(c));
+  const maxRows = 200, maxBytes = 1024 * 1024;
+  return asUser(c.get("user").id, async db => {
+    if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
+    const role = await roleOf(db, ws);
+    if (!role) return c.json({ error: "not found" }, 404);
+    if (role !== "owner") return c.json({ error: "forbidden" }, 403);
+    const workspace = (await db.query("select id, name, kind from workspaces where id=$1", [ws])).rows[0];
+    if (!workspace) return c.json({ error: "not found" }, 404);
+    if (workspace.kind === "personal") return c.json({ error: "shared or exercise workspace required" }, 400);
+    const size = await db.query(`select count(*)::int as count, coalesce(sum(octet_length(fields::text)),0)::text as bytes
+      from (select fields from items where workspace_id=$1 and not deleted limit $2) as bounded`, [ws, maxRows + 1]);
+    if (size.rows[0].count > maxRows || Number(size.rows[0].bytes) > maxBytes)
+      return c.json({ error: "snapshot exceeds reference export limit" }, 413);
+    const rows = await db.query(`select id, version, fields, created_at, updated_at
+      from items where workspace_id=$1 and not deleted order by id limit $2`, [ws, maxRows + 1]);
+    if (rows.rows.length > maxRows) return c.json({ error: "snapshot exceeds reference export limit" }, 413);
+    const snapshot = {
+      format: "green-core-shared-snapshot", version: 1, scope: "live-items-only",
+      workspace, exportedAt: new Date().toISOString(),
+      items: rows.rows.map(row => ({
+        id: row.id, version: row.version, fields: ItemFields.parse(row.fields),
+        createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(),
+      })),
+    };
+    const json = JSON.stringify(snapshot);
+    if (Buffer.byteLength(json, "utf8") > maxBytes) return c.json({ error: "snapshot exceeds reference export limit" }, 413);
+    return c.body(json, 200, { "Content-Type": "application/json; charset=utf-8" });
+  });
+});
+
 app.get("/api/workspaces/:ws/pull", async (c) => {
   const ws = uuid.parse(c.req.param("ws"));
   const since = z.coerce.number().int().min(0).parse(c.req.query("since") ?? "0");
@@ -189,6 +237,26 @@ app.get("/api/workspaces/:ws/conflicts", async (c) => {
     if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
     const r = await db.query("select id, item_id, actor, fields, proposed, server_values, server_version, created_at from conflicts where workspace_id=$1 and resolved_at is null order by created_at", [ws]);
     return c.json(r.rows);
+  });
+});
+
+// Account self-access is a limited reference snapshot, not a complete rights export.
+// Never accept an account ID from the caller or expose auth/session table contents.
+app.get("/api/account/access", async (c) => {
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) return c.json({ error: "unauthenticated" }, 401);
+  const expectedAccount = c.req.header("x-gc-account-id");
+  if (expectedAccount !== undefined && expectedAccount !== session.user.id)
+    return c.json({ error: "account changed" }, 409);
+  const memberships = await asUser(session.user.id, async db => {
+    const r = await db.query("select workspace_id, role from memberships where user_id=$1 order by workspace_id", [session.user.id]);
+    return r.rows;
+  });
+  return c.json({
+    version: 1,
+    scope: "account-and-current-memberships",
+    account: { id: session.user.id, email: session.user.email, name: session.user.name, emailVerified: session.user.emailVerified },
+    memberships,
   });
 });
 
