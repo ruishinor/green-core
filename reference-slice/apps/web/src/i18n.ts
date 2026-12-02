@@ -53,6 +53,7 @@ export const nb = {
   draftJournalFailed: "Utkast kunne ikke sikres lokalt. Ikke lukk siden før teksten er lagret.",
   draftRecovery: (label: string) => `Tidligere utkast: ${label}`,
   draftRecoveryDisclosure: "Dette utkastet kan være eldre enn teksten du har lagret. Sjekk før du bruker det.",
+  draftRecoveryUnreadable: "Noen tidligere utkast kunne ikke leses. De er ikke slettet.",
   draftRecoveryApply: "Bruk og lagre utkast",
   draftRecoveryDiscard: "Forkast dette utkastet",
   draftSaveFailed: (label: string) => `${label}: Kunne ikke lagre. Behold feltet åpent og prøv igjen.`,

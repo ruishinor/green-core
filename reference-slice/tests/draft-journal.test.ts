@@ -20,3 +20,21 @@ describe("local draft journal", () => {
     expect(readDrafts(s, "item:note")[0]?.value).toBe("note");
   });
 });
+
+it("recovers valid entries beside unreadable records without deleting evidence", () => {
+  const s = store();
+  const broken = "gc-draft-v1:item:note:broken";
+  const malformed = "gc-draft-v1:item:note:wrong-shape";
+  s.setItem(broken, "{");
+  s.setItem(malformed, '{"value":5,"revision":"x"}');
+  const old = writeDraft(s, "item:note", "other", "older");
+  writeDraft(s, "item:note", "other", "newer");
+  writeDraft(s, "item:title", "a", "unrelated");
+  removeMatchingDraft(s, old);
+  let unreadable = 0;
+  expect(readDrafts(s, "item:note", () => unreadable++).map(x => x.value)).toEqual(["newer"]);
+  expect(unreadable).toBe(2);
+  expect(s.getItem(broken)).toBe("{");
+  expect(s.getItem(malformed)).toBe('{"value":5,"revision":"x"}');
+  expect(() => readDrafts(s, "item:note")).toThrow();
+});

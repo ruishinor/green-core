@@ -198,3 +198,36 @@ required coverage. Direct workflow dispatch remains available. The
 application scope and gate shell branches were exercised against a
 synthetic Git history and success, skip, failure and cancellation states.
 Hosted workflow execution is a separate check. No ruleset change.
+
+## Reconciled continuation — 2 December 2026
+
+- PR #32 merged at `09547d029a516784ad06c8d0ddef678195f53fd1`.
+  PR #33 closed without merge; its local mutation work was integrated by
+  [PR #34](https://github.com/ruishinor/green-core/pull/34) at
+  `00d1a4af5e05a3dc336d7cc203c69a6f5502197c`.
+  Post-merge [46794215964](https://github.com/ruishinor/green-core/actions/runs/46794215964)
+  passed. Artifact 15563052158 was digest-verified in the preceding
+  continuation (54 integration, 33 browser tests, both audits zero).
+  The prior white obstruction is absent in the sampled mobile browser
+  screenshots; device acceptance remains open.
+- [PR #35](https://github.com/ruishinor/green-core/pull/35) and
+  [PR #36](https://github.com/ruishinor/green-core/pull/36) merged at
+  `a28c20087d1c17e9a185087eea016f1d8e7f6d77`.
+  [46796360935](https://github.com/ruishinor/green-core/actions/runs/46796360935)
+  passed all five jobs; artifact 15564870314 was digest-verified in the
+  preceding continuation (57 integration, 36 browser tests, both audits
+  zero). Tested virtual merge and landed tree match exactly.
+- [PR #37](https://github.com/ruishinor/green-core/pull/37) merged at
+  `716c27a25fad3a4fbf2dd65c479b90fd19f84251`.
+  [46797397594](https://github.com/ruishinor/green-core/actions/runs/46797397594)
+  passed all five jobs. Tested virtual merge and landed tree match.
+  The synthetic server test checks sequential role downgrade and removal
+  with an existing authenticated session. No in-flight revocation or local
+  cache erasure qualification. The non-required Vercel rate-limit status
+  is separate from the successful required GitHub checks. Post-merge
+  [46798225279](https://github.com/ruishinor/green-core/actions/runs/46798225279)
+  was running at observation.
+- Remaining: same-account replica causality (do not replace ordered-edit
+  semantics without a compatible protocol), interrupted offline generation
+  changes, source rights, physical-device acceptance and release review.
+  No deployment requested; quota hold remains in force.
