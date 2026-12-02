@@ -13,3 +13,17 @@ Remaining: qualified endpoints and contact/terms, controlled single-flight sched
 ## Reference session and offline readback
 
 The [injected-transport session](../../reference-slice/packages/sources/src/source-session.ts) adds one in-flight request per configured source scope, abort/timeout, conditional ETag retrieval, verified 304 handling and immutable in-memory last-known data. It preserves original payload retrieval time separately from the last successful validation time. Failure or incomplete replacement preserves the previous snapshot. Offline readback cannot label it current. A timed-out transport that ignores abort blocks another request until it settles; late results cannot commit. An instance is not a global rate limiter. This deliberately has no actual endpoint, timer scheduler, persistent store or user-interface integration. [Synthetic tests](../../reference-slice/tests/source-session.test.ts) exercise the timeout, late completion, validators, stale/offline and replacement boundaries. Provider-specific response-size limits, cache headers and lawful retention, global concurrency/cadence, transport qualification, persisted cache restoration and integrated UI remain outstanding.
+
+## Explicit scheduler and contract monitoring
+
+The [reference scheduler](../../reference-slice/packages/sources/src/source-scheduler.ts)
+is explicitly started and stopped by its host. It retains an in-process due
+time across pauses, schedules after completion, prevents overlap, honors long
+retry floors without timer overflow, and halts on invalid delay or unexpected
+poll rejection. Its status retains the latest outcome and last contract-drift
+signal using the injected monotonic clock (not a wall-clock publication time).
+Scheduled checks use the same session and decoder rather than a second
+provider request. No automatic activation, global/multi-process rate limiter,
+restart-persistent retry floor, operator notification or qualified live
+transport is provided. The synthetic timer exercise is
+[here](../../reference-slice/tests/source-scheduler.test.ts).
