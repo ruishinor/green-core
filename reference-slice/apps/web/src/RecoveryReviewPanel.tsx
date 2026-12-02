@@ -32,7 +32,7 @@ type Language = keyof typeof copy;
 
 function display(value: unknown, notSet: string): string {
   if (value === null || value === undefined || value === "") return notSet;
-  return typeof value === "string" ? value : JSON.stringify(value);
+  return typeof value === "string" ? value : (JSON.stringify(value) ?? notSet);
 }
 
 /** A read-only presentation seam. The authenticated workspace controller must
