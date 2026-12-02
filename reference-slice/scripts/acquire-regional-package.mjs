@@ -1,6 +1,6 @@
 // Explicit bounded acquisition for source qualification; never publish into the app.
 import { mkdir, realpath, stat, writeFile } from "node:fs/promises";
-import { resolve, join, relative, isAbsolute } from "node:path";
+import { resolve, join, relative, isAbsolute, dirname, basename, sep } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { measureOfflinePackage } from "./measure-offline-package.mjs";
@@ -26,10 +26,10 @@ export async function acquire(cli,destination,region) {
   if (!Object.hasOwn(regions,region)) throw new Error("Unsupported region");
   const repository = await realpath(fileURLToPath(new URL("../../",import.meta.url)));
   const target = resolve(destination);
-  const parent = await realpath(resolve(target,".."));
-  const outputDir = resolve(parent, target.split(/[\\/]/).pop());
+  const parent = await realpath(dirname(target));
+  const outputDir = resolve(parent, basename(target));
   const rel = relative(repository,outputDir);
-  if (rel === "" || (!rel.startsWith("..") && !isAbsolute(rel))) throw new Error("Staging directory must be outside the repository");
+  if (rel === "" || (!isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + sep))) throw new Error("Staging directory must be outside the repository");
   await mkdir(outputDir); // exclusive; never overwrite previous output
   const output = join(outputDir,region+".pmtiles");
   run(cli,extractionArgs(region,output));
