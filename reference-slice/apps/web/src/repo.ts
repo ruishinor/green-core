@@ -44,16 +44,34 @@ async function queueTime(db: GreenCoreDB, workspaceId: string, now: string): Pro
 }
 
 export async function createItem(db: GreenCoreDB, workspaceId: string, actor: string, kind: ItemFields["kind"], geometry: Geometry | null, style?: Style): Promise<LocalItem> {
+  return writeNewItem(db, workspaceId, actor, kind, geometry, style);
+}
+
+// A completed personal drawing has an immutable identity before its first save.
+// Retrying after a lost acknowledgement never creates a second item.
+export function commitPersonalDrawing(db: GreenCoreDB, id: string, kind: "area" | "line" | "point", geometry: Geometry, style: Style): Promise<LocalItem> {
+  return writeNewItem(db, PERSONAL_WORKSPACE_ID, "local-user", kind, geometry, style, id);
+}
+
+async function writeNewItem(db: GreenCoreDB, workspaceId: string, actor: string, kind: ItemFields["kind"], geometry: Geometry | null, style?: Style, stableId?: string): Promise<LocalItem> {
   const fields = ItemFieldsSchema.parse(newItemFields(kind, geometry, style));
   const now = iso();
-  const item: LocalItem = { ...fields, id: uuid(), workspaceId, version: 0, deleted: false, createdBy: actor, createdAt: now, updatedBy: actor, updatedAt: now, syncState: "pending" };
-  await db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+  const item: LocalItem = { ...fields, id: stableId ?? uuid(), workspaceId, version: 0, deleted: false, createdBy: actor, createdAt: now, updatedBy: actor, updatedAt: now, syncState: "pending" };
+  return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+    if (stableId) {
+      const prior = await db.items.get(stableId);
+      if (prior) {
+        if (prior.workspaceId !== workspaceId || prior.createdBy !== actor || prior.kind !== kind)
+          throw new Error("Drawing identity collision");
+        return prior; // Preserve subsequent edits and tombstones.
+      }
+    }
     const identity = await replica(db, workspaceId);
     const op: Op = { type: "create", opId: uuid(), itemId: item.id, fields, clientTime: now, ...identity };
     await db.items.add(item);
     await db.outbox.add({ opId: op.opId, workspaceId, op, createdAt: await queueTime(db, workspaceId, now), attempts: 0 });
+    return item;
   });
-  return item;
 }
 
 // `style` may be PARTIAL: it is merged against the stored row inside the transaction.

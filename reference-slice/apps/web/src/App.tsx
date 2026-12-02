@@ -1,21 +1,22 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger } from "react-aria-components";
-import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry } from "@gc/domain";
+import { DEFAULT_STYLE, type Style, type ItemFields } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
-import { createItem, patchItem, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
+import { createItem, commitPersonalDrawing, patchItem, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
 import { t } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField } from "./DraftField.tsx";
+import { journalDrawing, recoverDrawings, clearDrawing, type PendingDrawing } from "./drawing-journal.ts";
 import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
 
 const db = new GreenCoreDB();
 const ACTOR = "local-user"; // replaced by the signed-in user id once accounts exist (WP-08)
 const PERSONAL_WS = PERSONAL_WORKSPACE_ID;
 const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
-type PendingDrawing = { kind: DrawKind; geometry: Geometry; style: Style };
+
 
 export function App() {
   const mapEl = useRef<HTMLDivElement>(null);
@@ -24,7 +25,9 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawing, setDrawing] = useState<DrawKind | null>(null);
   const [points, setPoints] = useState(0);
-  const [pendingDrawing, setPendingDrawing] = useState<PendingDrawing | null>(null);
+  const [pendingDrawings, setPendingDrawings] = useState<PendingDrawing[]>([]);
+  const pendingDrawing = pendingDrawings[0];
+  const [drawingJournalFailed, setDrawingJournalFailed] = useState(false);
   const [savingDrawing, setSavingDrawing] = useState(false);
   const drawingSaveInFlight = useRef(false);
   const [lastStyle, setLastStyle] = useState<Style>(DEFAULT_STYLE);
@@ -62,7 +65,18 @@ export function App() {
         if (!active) return;
         if (style) setLastStyle(style);
         setItems(stored);
-        setWorkspaceState("ready");
+        try {
+          const drafts = recoverDrawings(localStorage, () => setDrawingJournalFailed(true));
+          const pending: PendingDrawing[] = [];
+          for (const draft of drafts) {
+            const prior = await db.items.get(draft.id);
+            if (prior && prior.workspaceId === PERSONAL_WS && prior.createdBy === ACTOR && prior.kind === draft.kind)
+              clearDrawing(localStorage, draft);
+            else pending.push(draft);
+          }
+          if (active) setPendingDrawings(pending);
+        } catch { if (active) setDrawingJournalFailed(true); }
+        if (active) setWorkspaceState("ready");
       } catch { if (active) setWorkspaceState("failed"); }
     })();
     void requestPersistence().then(s => { if (active) setPersist(s); });
@@ -98,12 +112,13 @@ export function App() {
     drawingSaveInFlight.current = true;
     setSavingDrawing(true);
     try {
-      const item = await createItem(db, PERSONAL_WS, ACTOR, pending.kind, pending.geometry, pending.style);
+      const item = await commitPersonalDrawing(db, pending.id, pending.kind, pending.geometry, pending.style);
       // The returned item is committed; a separate read failure must not cause
       // retrying the create and producing a duplicate.
-      setItems(xs => [...xs.filter(x => x.id !== item.id), item]);
-      setSelectedId(item.id);
-      setPendingDrawing(null);
+      setItems(xs => item.deleted ? xs.filter(x => x.id !== item.id) : [...xs.filter(x => x.id !== item.id), item]);
+      setSelectedId(item.deleted ? null : item.id);
+      try { clearDrawing(localStorage, pending); } catch { setDrawingJournalFailed(true); }
+      setPendingDrawings(xs => xs.filter(x => x.id !== pending.id));
     } catch {
       // The transaction rejected. The completed geometry remains in memory.
     } finally {
@@ -117,8 +132,10 @@ export function App() {
     c.on("select", (id) => setSelectedId(id));
     c.on("drawingProgress", setPoints);
     c.on("drawn", (kind, geometry) => {
-      const pending = { kind, geometry, style: lastStyle };
-      setPendingDrawing(pending);
+      let pending: PendingDrawing = { id: crypto.randomUUID(), kind, geometry, style: lastStyle };
+      try { pending = journalDrawing(localStorage, pending); }
+      catch { setDrawingJournalFailed(true); }
+      setPendingDrawings(xs => [...xs, pending]);
       setDrawing(null);
       void saveDrawing(pending);
     });
@@ -209,6 +226,7 @@ export function App() {
             {(persist === "best-effort" || persist === "unsupported") && <p>{t.storageBestEffort}</p>}
             <p>{t.basemap[basemap]}</p>
             {updateWaiting && <p>{t.updateWaiting}</p>}
+            {drawingJournalFailed && <p role="status">{t.drawingJournalFailed}</p>}
             {basemap === "failed" && online && <Button onPress={() => ensureOfflineBasemap(BASEMAP_URL, setBasemap)}>{t.retry}</Button>}
           </Dialog></Popover>
         </DialogTrigger>
@@ -276,9 +294,15 @@ export function App() {
         {pendingDrawing && (
           <div className="drawbar" role="region" aria-label={t.unsavedDrawing}>
             {savingDrawing ? <p role="status">{t.savingDrawing}</p> : <p role="alert">{t.drawingSaveFailed}</p>}
+            <p>{t.kindName(pendingDrawing.kind)}{pendingDrawings.length > 1 ? ` · ${pendingDrawings.length}` : ""}</p>
+            {drawingJournalFailed && <p role="status">{t.drawingJournalFailed}</p>}
             <div className="row-buttons">
               <Button className="primary" isDisabled={savingDrawing} onPress={() => void saveDrawing(pendingDrawing)}>{t.retry}</Button>
-              <Button isDisabled={savingDrawing} onPress={() => { if (!drawingSaveInFlight.current) setPendingDrawing(null); }}>{t.discardDrawing}</Button>
+              <Button isDisabled={savingDrawing} onPress={() => {
+                if (drawingSaveInFlight.current) return;
+                try { clearDrawing(localStorage, pendingDrawing); setPendingDrawings(xs => xs.filter(x => x.id !== pendingDrawing.id)); }
+                catch { setDrawingJournalFailed(true); }
+              }}>{t.discardDrawing}</Button>
             </div>
           </div>)}
         {workspaceState === "ready" && mapState === "ready" && !drawing && !pendingDrawing && view === "map" && (

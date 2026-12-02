@@ -4,8 +4,8 @@ import Dexie from "dexie";
 import { DOMParser } from "@xmldom/xmldom";
 import { serve } from "@hono/node-server";
 import { GreenCoreDB } from "../apps/web/src/local-db.ts";
-import { createItem, patchItem, deleteItem, undeleteItem, liveItems } from "../apps/web/src/repo.ts";
-import { PushRequest, Geometry } from "@gc/domain";
+import { createItem, commitPersonalDrawing, patchItem, deleteItem, undeleteItem, liveItems } from "../apps/web/src/repo.ts";
+import { PushRequest, Geometry, DEFAULT_STYLE } from "@gc/domain";
 import { syncOnce, listSyncRecovery } from "../apps/web/src/sync-client.ts";
 import { toGeoJSON, fromGeoJSON, toKML, fromKML, toGPX, fromGPX } from "../apps/web/src/io.ts";
 import type { Item } from "@gc/domain";
@@ -260,5 +260,25 @@ describe("F-W13: undo after delete must not poison the outbox", () => {
     await patchItem(db, it0.id, "u1", {});
     const ops = (await db.outbox.toArray()).map((o) => o.op);
     expect(PushRequest.safeParse({ ops }).success).toBe(true);
+  });
+});
+
+describe("completed drawing identity", () => {
+  it("concurrent or repeated recovery creates one item and preserves subsequent edits and tombstones", async () => {
+    const db = new GreenCoreDB("drawing-recovery-" + crypto.randomUUID());
+    const id = crypto.randomUUID(), geometry = { type: "Point" as const, coordinates: [11, 60] };
+    try {
+      const write = () => commitPersonalDrawing(db, id, "point", geometry, DEFAULT_STYLE);
+      const [a, b] = await Promise.all([write(), write()]);
+      expect(a.id).toBe(id); expect(b.id).toBe(id);
+      expect(await db.items.count()).toBe(1);
+      expect(await db.outbox.count()).toBe(1);
+      await patchItem(db, id, "local-user", { title: "Preserve later edit" });
+      expect((await write()).title).toBe("Preserve later edit");
+      await deleteItem(db, id, "local-user");
+      expect((await write()).deleted).toBe(true);
+      expect(await db.items.count()).toBe(1);
+      expect(await db.outbox.count()).toBe(2);
+    } finally { await db.delete(); }
   });
 });
