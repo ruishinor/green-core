@@ -24,7 +24,7 @@ These are initial working definitions; refine through accepted decisions and tes
 
 - **Committed record:** an item or change acknowledged by the local database transaction. A visible editable draft is not by itself a committed record.
 - **Draft journal:** browser-local recovery of uncommitted text or a completed drawing; not an independent backup or a guarantee against eviction.
-- **Personal archive:** versioned committed workspace snapshot, including stable identities and eligible local operation history; restored only into an empty destination. See the [archive contract](../09-operations/local-workspace-archive.md).
+- **Personal archive:** versioned committed workspace snapshot, including stable identities and exact eligible pending operations; restored only into an empty destination. See the [archive contract](../09-operations/local-workspace-archive.md).
 - **Geographic interchange:** GeoJSON export/import of supported geographic content; fresh import identities do not restore task relationships or constitute full workspace recovery.
 - **Portable brief:** human-readable summary of committed records; does not restore a workspace or certify the accuracy of its information.
 - **Task prerequisite:** an explicit relationship to another task; missing, deleted or unfinished prerequisites are unresolved rather than implicitly satisfied.
