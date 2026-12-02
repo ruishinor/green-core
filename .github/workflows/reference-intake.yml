@@ -1,8 +1,15 @@
 name: Reference intake validation
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
+    inputs:
+      performance:
+        description: Include the existing indicative rendering benchmarks
+        type: boolean
+        default: false
+      editor_diagnostics:
+        description: Capture additional mobile editor diagnostics
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       performance:
@@ -35,7 +42,7 @@ jobs:
           set -euo pipefail
           if [[ "$EVENT" == workflow_dispatch ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             echo "affected=true" >> "$GITHUB_OUTPUT"
-          elif git diff --quiet "$BASE" HEAD -- reference-slice .github/workflows/reference-intake.yml; then
+          elif git diff --quiet "$BASE" HEAD -- reference-slice .github/workflows/reference-intake.yml .github/workflows/docs.yml; then
             echo "affected=false" >> "$GITHUB_OUTPUT"
             echo "Application inputs unchanged relative to $BASE; no new application run."
           else
