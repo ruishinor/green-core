@@ -62,10 +62,15 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   await expect.poll(async () => (await stored(page))[0]?.note).toBe("Vann over veien ved låven kl. 14.");
 
   // 4. Style: blue, weak opacity
-  await sheet.getByRole("radio", { name: "Blå" }).click({ force: true });
-  await sheet.getByRole("radio", { name: "Svak" }).click({ force: true });
+  // Click the actual visible radio label, not the visually hidden native input.
+  // A forced input click can miss after the note changes focus or sheet scroll.
+  // Require ordinary hit-testing and a committed fill before changing opacity.
+  const blue = sheet.locator(".react-aria-Radio").filter({ has: page.getByRole("radio", { name: "Blå", exact: true }) });
+  const weak = sheet.locator(".react-aria-Radio").filter({ has: page.getByRole("radio", { name: "Svak", exact: true }) });
+  await blue.click();
   // Distinguish "style not persisted" from "style not rendered" (EXP-01, WebKit intermittent failure)
   await expect.poll(async () => (await stored(page))[0]?.style.fill, { message: "stored fill" }).toBe("#1971c2");
+  await weak.click();
   await expect.poll(async () => (await stored(page))[0]?.style.fillOpacity, { message: "stored opacity" }).toBe(0.15);
   // 5. Note + title
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Oversvømt jorde");
