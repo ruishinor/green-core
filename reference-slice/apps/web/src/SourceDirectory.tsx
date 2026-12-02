@@ -23,20 +23,20 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
   const [summary, setSummary] = useState("");
   const [message, setMessage] = useState<"saved" | "failed" | null>(null);
   const primary: DirectoryEntry[] = [
-    { id: "met", href: "https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler", label: t.metSource },
-    { id: "nve", href: "https://www.varsom.no/flom-og-jordskred/varsling/", label: t.nveSource },
-    { id: "road", href: "https://www.vegvesen.no/trafikk", label: t.roadSource },
-    { id: "transit", href: "https://entur.no/", label: t.transitSource },
+    { id: "met", author: "Meteorologisk institutt", href: "https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler", label: t.metSource },
+    { id: "nve", author: "Norges vassdrags- og energidirektorat", href: "https://www.varsom.no/flom-og-jordskred/varsling/", label: t.nveSource },
+    { id: "road", author: "Statens vegvesen", href: "https://www.vegvesen.no/trafikk", label: t.roadSource },
+    { id: "transit", author: "Entur", href: "https://entur.no/", label: t.transitSource },
   ];
   const services: DirectoryEntry[] = [
-    { id: "power", href: "https://www.nve.no/reguleringsmyndigheten/kunde/stroemnettet/dette-har-du-rett-paa-ved-et-stroembrudd/", label: t.powerSource },
-    { id: "telenor", href: "https://www.telenor.no/driftsmeldinger/", label: t.telenorSource },
-    { id: "telia", href: "https://www.telia.no/hjelp/", label: t.teliaSource },
-    { id: "ice", href: "https://www.ice.no/driftsmeldinger/", label: t.iceSource },
+    { id: "power", author: "Norges vassdrags- og energidirektorat", href: "https://www.nve.no/reguleringsmyndigheten/kunde/stroemnettet/dette-har-du-rett-paa-ved-et-stroembrudd/", label: t.powerSource },
+    { id: "telenor", author: "Telenor", href: "https://www.telenor.no/driftsmeldinger/", label: t.telenorSource },
+    { id: "telia", author: "Telia", href: "https://www.telia.no/hjelp/", label: t.teliaSource },
+    { id: "ice", author: "ice", href: "https://www.ice.no/driftsmeldinger/", label: t.iceSource },
   ];
   const local: DirectoryEntry[] = municipality ? [
-    { id: selected + "-site", href: municipality.website, label: municipality.name },
-    { id: selected + "-water", href: municipality.water, label: t.waterSource },
+    { id: selected + "-site", author: municipality.name + " kommune", href: municipality.website, label: municipality.name },
+    { id: selected + "-water", author: municipality.name + " kommune", href: municipality.water, label: t.waterSource },
   ] : [];
   const options = [...primary, ...services, ...local.map(entry => ({ ...entry, label: entry.id.endsWith("-water") ? municipality!.name + " – " + entry.label : entry.label }))];
   const source = options.find(entry => entry.id === sourceId);

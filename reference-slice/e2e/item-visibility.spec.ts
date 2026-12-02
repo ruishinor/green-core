@@ -75,3 +75,46 @@ test("reference visibility is independent, unavailable without a snapshot and do
   await expect.poll(visible).toBe("none");await expect.poll(rendered).toBe(0);
   expect(await rows()).toEqual(before);
 });
+
+
+test("hide a selected marking without deleting it or hiding its type", async ({page,isMobile}) => {
+  await page.goto("/");
+  await page.waitForFunction(() => (window as any).__gc?.ready === true);
+  await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
+  const rows=()=>page.evaluate(async()=>{const db=(window as any).__gcWorkspace.db;return {items:await db.items.toArray(),outbox:await db.outbox.toArray()};});
+  const card=page.getByRole("region",{name:"Objektinformasjon"});
+  const add=async(fx:number)=>{
+    await page.getByRole("button",{name:"Legg til",exact:true}).click();
+    await page.getByRole("menuitem",{name:"Punkt",exact:true}).click();
+    const b=(await page.locator(".maplibregl-canvas").boundingBox())!;
+    if(isMobile)await page.touchscreen.tap(b.x+b.width*fx,b.y+b.height*.44);
+    else await page.mouse.click(b.x+b.width*fx,b.y+b.height*.44);
+  };
+  await add(.35);
+  await selectPlacedMarking(page,"point",isMobile);
+  const editor=page.getByRole("region",{name:"Valgt objekt"});
+  await editor.getByRole("textbox",{name:"Tittel"}).fill("Første punkt");
+  await expect.poll(async()=> (await rows()).items[0]?.title).toBe("Første punkt");
+  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+  await add(.65);
+  await selectPlacedMarking(page,"point",isMobile,false);
+  const before=await rows();
+  expect(before.items).toHaveLength(2);
+  const ids=()=>page.evaluate(()=>Array.from(new Set((window as any).__gc.core.map.querySourceFeatures("gc-items").map((f:any)=>f.properties.id))));
+  await expect.poll(async()=> (await ids()).length).toBe(2);
+  await card.getByRole("button",{name:"Skjul",exact:true}).click();
+  await expect(card).toHaveCount(0);
+  await expect.poll(async()=> (await ids()).length).toBe(1);
+  expect(await rows()).toEqual(before);
+  await page.getByRole("button",{name:"Kartlag og synlighet",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Kartlag og synlighet"});
+  await expect(dialog.getByRole("tooltip")).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Om Kartlag og synlighet",exact:true}).click();
+  await expect(dialog.getByRole("tooltip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByRole("tooltip")).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Vis alle markeringer",exact:true}).click();
+  await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
+  await expect.poll(async()=> (await ids()).length).toBe(2);
+  expect(await rows()).toEqual(before);
+});

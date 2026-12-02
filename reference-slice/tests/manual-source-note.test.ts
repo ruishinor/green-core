@@ -9,6 +9,9 @@ describe("manual source notes", () => {
       note: "Exercise source\nhttps://example.invalid/report\nPublication/retrieval unknown\n\nSummary",
     });
   });
+  it("formats an actual undated organization source without inventing a year", () => {
+    expect(manualSourceNote({...source,author:"Example organization"},"Title","Summary","n.d.").note).toBe("Example organization. (n.d.). Exercise source.\nhttps://example.invalid/report\n\nSummary");
+  });
   it("rejects blank content and non-HTTPS or query-bearing source references", () => {
     expect(() => manualSourceNote(source, " ", "Summary", "Unknown")).toThrow();
     expect(() => manualSourceNote(source, "Title", " ", "Unknown")).toThrow();
