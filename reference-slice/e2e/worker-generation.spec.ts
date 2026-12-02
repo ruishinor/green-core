@@ -13,6 +13,8 @@ test("failed shell update preserves A; complete B waits for A clients to close",
   test.setTimeout(150_000);
   const dist = new URL("../apps/web/dist/", import.meta.url);
   const root = new URL("../", import.meta.url);
+  const mapManifest = JSON.parse(readFileSync(new URL("test-assets/basemap/manifest.json", root), "utf8")) as { filename: string; sha256: string; size: number };
+  const mapPath = "/basemap/" + mapManifest.filename;
   const originalHtml = readFileSync(new URL("index.html", dist), "utf8");
   const swA = readFileSync(new URL("sw.js", dist), "utf8");
   const output = mkdtempSync(join(tmpdir(), "gc-worker-b-"));
@@ -38,6 +40,7 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     throw error;
   }
   let generation: "A" | "B" = "A", missing = true, missingRequests = 0;
+  let denyMapNetwork = false, denyAllNetwork = false, deniedMapRequests = 0;
   const media: Record<string, string> = {
     ".js": "application/javascript", ".mjs": "application/javascript", ".css": "text/css",
     ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json",
@@ -48,6 +51,13 @@ test("failed shell update preserves A; complete B waits for A clients to close",
       res.writeHead(status, { "content-type": type, "cache-control": "no-store" });
       res.end(body);
     };
+    // The loopback server itself refuses a replacement map once A is verified.
+    // Do not depend on browser offline emulation to exclude a repair download.
+    if (denyMapNetwork && path === mapPath) {
+      deniedMapRequests++;
+      return send(503, "text/plain", "synthetic map network unavailable");
+    }
+    if (denyAllNetwork) return send(503, "text/plain", "synthetic origin unavailable");
     if (path === "/" || path === "/index.html") return send(200, "text/html", generation === "A" ? originalHtml : htmlB);
     if (path === "/sw.js") return send(200, "application/javascript", generation === "A" ? swA : swB);
     if (generation === "B" && path === missingPath && missing) {
@@ -85,7 +95,19 @@ test("failed shell update preserves A; complete B waits for A clients to close",
       return { generation: document.documentElement.getAttribute("data-gc-test-generation"), basemap: document.querySelector("[data-basemap]")?.getAttribute("data-basemap"), active: reg?.active?.state, waiting: reg?.waiting?.state, installing: reg?.installing?.state, controller: navigator.serviceWorker.controller?.state, keys, maps };
     });
     await test.info().attach(phase, { body: JSON.stringify(snapshot, null, 2), contentType: "application/json" });
-    console.log("worker-generation", phase, JSON.stringify(snapshot));
+    console.log("worker-generation", phase, JSON.stringify({ ...snapshot, deniedMapRequests }));
+    return snapshot;
+  };
+  const expectRetainedMap = async (target: typeof page, phase: string) => {
+    // Capture failure state as well as successful cache verification.
+    try {
+      await expect(target.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready", { timeout: 30_000 });
+    } finally {
+      const snapshot = await attachWorkerState(target, phase);
+      expect(snapshot.maps.find(map => map.name === "gc-basemaps-v2-" + mapManifest.sha256)?.entries).toContainEqual({
+        path: mapPath, status: 200, size: mapManifest.size, hash: mapManifest.sha256,
+      });
+    }
   };
   try {
     await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
@@ -94,7 +116,8 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     await expect(page.locator("html")).toHaveAttribute("data-gc-test-generation", "A");
     await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready", { timeout: 30_000 });
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    await attachWorkerState(page, "A-initial");
+    await expectRetainedMap(page, "A-initial");
+    denyMapNetwork = true;
     await page.getByRole("button", { name: "Plan", exact: true }).click();
     await page.getByRole("button", { name: "Legg til oppgave" }).click();
     const sheet = page.getByRole("region", { name: "Valgt objekt" });
@@ -134,7 +157,7 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     await page.getByRole("button", { name: "Plan", exact: true }).click();
     await expect(page.getByRole("region", { name: "Plan" }).getByText("Bevart ved oppdatering")).toBeVisible();
 
-    await attachWorkerState(page, "A-after-failed-install");
+    await expectRetainedMap(page, "A-after-failed-install");
     await context.setOffline(false);
     missing = false;
     expect(await update()).toMatchObject({ result: "installed", sameController: true });
@@ -159,16 +182,13 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     }).toPass({ timeout: 30_000, intervals: [100, 250, 500, 1000] });
     if (!next) throw new Error("generation B did not obtain a controlled client");
     const activePage: typeof page = next;
-    // Record browser cache and worker state without fetching or repairing the map.
-    await attachWorkerState(activePage, "B-before-offline");
+    // B must already have the verified retained map without an online repair.
+    await expectRetainedMap(activePage, "B-before-offline");
+    denyAllNetwork = true;
     await context.setOffline(true);
     await activePage.reload();
     await expect(activePage.locator("html")).toHaveAttribute("data-gc-test-generation", "B");
-    try {
-      await expect(activePage.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready");
-    } finally {
-      await attachWorkerState(activePage, "B-offline");
-    }
+    await expectRetainedMap(activePage, "B-offline");
     await activePage.getByRole("button", { name: "Plan", exact: true }).click();
     await expect(activePage.getByRole("region", { name: "Plan" }).getByText("Bevart ved oppdatering")).toBeVisible();
     await activePage.close();
