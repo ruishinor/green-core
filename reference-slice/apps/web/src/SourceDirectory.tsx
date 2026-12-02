@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ItemFields } from "@gc/domain";
 import { t } from "./i18n.ts";
+import {HelpHint} from "./HelpHint.tsx";
 import { manualSourceNote, type ManualSource } from "./manual-source-note.ts";
 
 // Reviewed destinations only. Selection is transient; no workspace transmission.
@@ -48,8 +49,7 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
     } catch { setMessage("failed"); }
   };
   return <>
-    <p>{t.sourcesNotFetched}</p>
-    <p>{t.sourceLinkDisclosure}</p>
+    <HelpHint label={t.officialSources} text={t.sourcesNotFetched+" "+t.sourceLinkDisclosure}/>
     {primary.map(entry => <SourceLink key={entry.id} href={entry.href}>{entry.label}</SourceLink>)}
     <details>
       <summary>{t.serviceSources}</summary>
@@ -57,7 +57,7 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
     </details>
     <details>
       <summary>{t.municipalitySources}</summary>
-      <p>{t.municipalityDirectoryDisclosure}</p>
+      <HelpHint label={t.municipalitySources} text={t.municipalityDirectoryDisclosure}/>
       <label htmlFor="source-municipality">{t.chooseMunicipality}</label>
       <select id="source-municipality" value={selected} disabled={busy} onChange={e => {
         const next = e.target.value;
@@ -70,7 +70,7 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
     </details>
     <details className="source-record">
       <summary>{t.sourceRecord}</summary>
-      <p>{t.sourceRecordDisclosure}</p>
+      <HelpHint label={t.sourceRecord} text={t.sourceRecordDisclosure}/>
       <form onSubmit={e => { e.preventDefault(); void save(); }}>
         <label htmlFor="record-source">{t.sourceRecordChoose}</label>
         <select id="record-source" value={source?.id ?? ""} disabled={busy} required onChange={e => { setSourceId(e.target.value); setMessage(null); }}>

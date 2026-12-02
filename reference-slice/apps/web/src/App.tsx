@@ -38,6 +38,7 @@ import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
 import { KindIcon } from "./KindIcon.tsx";
+import { HelpHint } from "./HelpHint.tsx";
 import { LocationReadback } from "./LocationReadback.tsx";
 import { qualifiedShelterReference, parseShelterReference, type ShelterReferenceSnapshot } from "./shelter-reference.ts";
 import { StorageStatus } from "./StorageStatus.tsx";
@@ -79,6 +80,7 @@ export function App() {
   const [statusFilter, setStatusFilter] = useState<"all" | ItemFields["workStatus"]>("all");
   const [planStatusFilter, setPlanStatusFilter] = useState<"all" | ItemFields["workStatus"]>("all");
   const [hiddenKinds, setHiddenKinds] = useState<ItemFields["kind"][]>([]);
+  const [hiddenIds,setHiddenIds]=useState<string[]>([]);
   const [visibilityOpen, setVisibilityOpen] = useState(false);
   const visibilityDialog = useRef<HTMLDialogElement>(null);
   const visibilityTrigger = useRef<HTMLButtonElement>(null);
@@ -280,7 +282,7 @@ export function App() {
       button?.setAttribute("title", label);
     }
   }, [language, mapState]);
-  useEffect(() => { if (mapState === "ready") core.current?.setItems(items.filter(i => !hiddenKinds.includes(i.kind))); }, [items, mapState, hiddenKinds]);
+  useEffect(() => { if (mapState === "ready") core.current?.setItems(items.filter(i => !hiddenKinds.includes(i.kind)&&!hiddenIds.includes(i.id))); }, [items, mapState, hiddenKinds,hiddenIds]);
   useEffect(() => {
     if (mapState === "ready") core.current?.setShelterReference(sheltersVisible ? shelterSnapshot : null);
   }, [mapState, shelterSnapshot, sheltersVisible]);
@@ -386,6 +388,7 @@ export function App() {
   const showItemOnMap=(item:Pick<LocalItem,"id"|"kind"|"geometry">)=>{
     if(!item.geometry||!core.current||mapState!=="ready"||drawing||pendingDrawing||graphicalEdit||regionChecking||deleting)return;
     setHiddenKinds(xs=>xs.filter(kind=>kind!==item.kind));
+    setHiddenIds(xs=>xs.filter(id=>id!==item.id));
     setOverlapIds([]);setSelectedId(item.id);setPreview(true);setView("map");
     setMapFocus({geometry:item.geometry});
   };
@@ -499,9 +502,11 @@ export function App() {
   const outstandingTasks = tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress");
   const otherBriefItems = items.filter(i => i.kind !== "task" || (i.workStatus !== "open" && i.workStatus !== "in_progress"));
   const validityEnded = (i: LocalItem) => i.validUntil !== null && Date.parse(i.validUntil) <= overviewNow;
-  const needsReview = (i: LocalItem) => i.verification !== "confirmed" || validityEnded(i);
+  const needsReview = (i: LocalItem) => validityEnded(i);
   const reviewItems = otherBriefItems.filter(needsReview);
   const remainingBriefItems = otherBriefItems.filter(i => !needsReview(i));
+  const finishedBriefTasks=remainingBriefItems.filter(i=>i.kind==="task");
+  const nonTaskBriefItems=remainingBriefItems.filter(i=>i.kind!=="task");
   const visibleTasks = tasks.filter(i => planStatusFilter === "all" || i.workStatus === planStatusFilter);
   const dependencyLabel=(task:LocalItem,id:string)=>{
     const target=prerequisiteTarget(task,id,items);
@@ -521,17 +526,18 @@ export function App() {
   </>;
   const briefRow = (i: LocalItem) => <li key={i.id} className="brief-item">
     <Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
-    <p className="brief-provenance">{t.kindName(i.kind)} · <strong>{catalogLabel(t.verifications,i.verification)}</strong> · {catalogLabel(t.sources,i.sourceType)}</p>
+    <p className="brief-provenance">{t.kindName(i.kind)}{(i.verification==="disputed"||i.verification==="retracted")&&<> · <strong>{catalogLabel(t.verifications,i.verification)}</strong></>}</p>
     {i.kind === "task" && <p className="brief-task-status">{t.workStatuses[i.workStatus]}</p>}
     {i.kind === "task" && i.relatedItemId && <p>{t.relatedObject}: {linkLabel(i)}</p>}
     {i.kind==="task"&&<>{scheduleSummary(i)}{(i.prerequisiteTaskIds??[]).map(id=><p key={id}>{t.prerequisite}: {dependencyLabel(i,id)}</p>)}</>}
     {i.observedAt && <p className="brief-time">{t.observedAt}: {localTime(i.observedAt)}</p>}
     {i.validUntil && <p className="brief-time">{t.validUntil}: {localTime(i.validUntil)}{validityEnded(i) && <strong className="brief-expired"> · {t.handoverExpired}</strong>}</p>}
-    {(!i.observedAt || !i.validUntil || i.note) && <details className="brief-details"><summary>{i.note ? t.noteAndDetails : t.handoverDetails}</summary>
+    <details className="brief-details"><summary>{i.note ? t.noteAndDetails : t.handoverDetails}</summary>
+      <p>{t.sourceType}: {catalogLabel(t.sources,i.sourceType)}</p><p>{t.verification}: {catalogLabel(t.verifications,i.verification)}</p>
       {!i.observedAt && <p>{t.observedAt}: {t.notRecorded}</p>}
       {!i.validUntil && <p>{t.validUntil}: {t.notRecorded}</p>}
       {i.note && <p className="brief-note">{i.note}</p>}
-    </details>}
+    </details>
     {mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="context-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}
   </li>;
   const setStyle = async (style: Partial<Style>) => {
@@ -550,6 +556,7 @@ export function App() {
       for (const [key, entry] of pendingSettings.current) if (entry.itemId === id) pendingSettings.current.delete(key);
       setItems(xs => xs.filter(x => x.id !== id));
       setSelectedId(current => current === id ? null : current);
+      setHiddenIds(xs=>xs.filter(hidden=>hidden!==id));
       let undoInFlight = false;
       const undo = async () => {
         if (undoInFlight) return;
@@ -606,7 +613,7 @@ export function App() {
             <span role="status" aria-live="polite" data-basemap={basemap}>
               {t.savedLocalShort}{!online && <span className="status-offline"> · {t.offlineShort}</span>}{updateWaiting && <span> · {t.updateWaitingShort}</span>}{basemap === "failed" && <span> · {t.basemapMissingShort}</span>}
               {view === "map" && mapMode === "local" && outsideCoverage && <span> · {t.outsideCoverage}</span>}
-              {view === "map" && hiddenKinds.length > 0 && <span className="map-state-text"> · {t.hiddenMapItems}</span>}
+              {view === "map" && (hiddenKinds.length > 0 || hiddenIds.length > 0) && <span className="map-state-text"> · {t.hiddenMapItems}</span>}
               {view === "map" && sheltersVisible && shelterSnapshot && <span className="map-state-text"> · {t.sheltersLegend}</span>}
             </span>
           </Button>
@@ -680,18 +687,18 @@ export function App() {
                 {mapMode === "local" ? (activeRegion.id==="lillestrom"?t.localMap:t.regionalPilotName) : mapMode === "topo" ? t.onlineTopo : t.onlineGray}
               </Button>
               <Popover placement="bottom start"><Dialog className="details map-choices" aria-label={t.mapLayers}>{({close}) => <>
-                <p>{t.mapNetworkDisclosure}</p>
+                <HelpHint label={t.onlineTopo} text={t.mapNetworkDisclosure}/>
                 <Button aria-pressed={mapMode === "topo"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topo"); close();}}>{t.onlineTopo}</Button>
                 <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topograatone"); close();}}>{t.onlineGray}</Button>
                 <Button aria-pressed={mapMode === "local"} isDisabled={regionChecking} onPress={() => {chooseMap("local"); close();}}>{t.localMap}</Button>
                 <p role="status">{regionChecking?t.basemap.checking:t.basemap[basemap]}</p>
                 <Button isDisabled={regionChecking || basemap==="checking" || basemap==="downloading"} onPress={()=>{void focusOfflineRegion().then(ok=>{if(ok)close();});}}>{t.focusOfflineRegion}</Button>
-                {EXTRA_OFFLINE_REGIONS.length===0?<p>{t.onlyOfflineRegion}</p>:<>
+                {EXTRA_OFFLINE_REGIONS.length===0?<HelpHint label={t.localMap} text={t.onlyOfflineRegion}/>:<>
                   {EXTRA_OFFLINE_REGIONS.map(region=><Button key={region.id} isDisabled={regionChecking} onPress={()=>{void focusExtraRegion(region).then(ok=>{if(ok)close();});}}>{t.regionalPilotAction}</Button>)}
-                  <p>{t.regionalPilotDisclosure}</p>
+                  <HelpHint label={t.regionalPilotName} text={t.regionalPilotDisclosure}/>
                   {regionalState!==null&&<p role="status" data-regional-state={regionalState}>{t.basemap[regionalState]}</p>}
                 </>}
-                <p>{activeRegion.id==="lillestrom"?t.localMapDetails:t.regionalPilotDetails}</p>
+                <HelpHint label={t.mapLayers} text={activeRegion.id==="lillestrom"?t.localMapDetails:t.regionalPilotDetails}/>
               </>}</Dialog></Popover>
             </DialogTrigger>
             <LocationSearch online={online && !regionChecking} onSelect={showLocation}/></>}
@@ -750,11 +757,11 @@ export function App() {
               {visibleItems.length === 0 ? <p role="status">{t.noMatches}</p> : null}
               <ul>{visibleItems.map((i) => (
                 <li key={i.id} className="map-link-row"><Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}>
-                  <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span><span className="row-kind">{catalogLabel(t.sources,i.sourceType)} · <strong>{catalogLabel(t.verifications,i.verification)}</strong></span></span>
+                  <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span>{(i.verification==="disputed"||i.verification==="retracted")&&<span className="row-kind">{catalogLabel(t.verifications,i.verification)}</span>}</span>
                   <small>{i.kind === "task" ? t.workStatuses[i.workStatus] : i.note.slice(0, 60)}</small></Button>{i.geometry&&mapState==="ready"&&<Button className="map-row-action" aria-label={t.showOnMap} onPress={()=>showItemOnMap(i)}>{t.map}</Button>}</li>))}</ul></>)}
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel plan-panel" aria-label={t.plan}>
-          <h2>{t.plan}</h2><p className="view-intro">{t.planDisclosure}</p>
+          <h2>{t.plan}</h2>
           <Button className="primary" isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
           {tasks.length > 0 && <div className="item-filters"><label>{t.filterStatus}<select aria-label={t.filterStatus} value={planStatusFilter} onChange={e => setPlanStatusFilter(e.target.value as typeof planStatusFilter)}>
             <option value="all">{t.allKinds}</option>
@@ -787,18 +794,19 @@ export function App() {
           </div>
         </section>}
         {workspaceState === "ready" && view === "brief" && <section className="list perspective-panel overview-panel" aria-label={t.brief}>
-          <h2>{t.brief}</h2><p className="view-intro">{t.briefDisclosure}</p>
+          <h2>{t.brief}</h2>
           <p className="overview-counts">{t.briefCounts(items.length, outstandingTasks.length)}</p>
           {outstandingTasks.length > 0 && <section className="overview-section">
-            <h3>{t.handoverNext}</h3><p className="view-intro">{t.handoverNextNotice}</p>
+            <h3>{t.overviewOutstanding}</h3>
             <ul>{outstandingTasks.map(briefRow)}</ul>
           </section>}
           {reviewItems.length > 0 && <section className="overview-section">
-            <h3>{t.handoverReview}</h3><p className="view-intro">{t.handoverReviewNotice}</p>
+            <h3>{t.overviewPastDate}</h3>
             <ul>{reviewItems.map(briefRow)}</ul>
           </section>}
-          {remainingBriefItems.length > 0 && <section className="overview-section">
-            <h3>{t.handoverDetails}</h3><ul>{remainingBriefItems.map(briefRow)}</ul>
+          {finishedBriefTasks.length > 0 && <section className="overview-section"><h3>{t.overviewFinished}</h3><ul>{finishedBriefTasks.map(briefRow)}</ul></section>}
+          {nonTaskBriefItems.length > 0 && <section className="overview-section">
+            <h3>{t.overviewOther}</h3><ul>{nonTaskBriefItems.map(briefRow)}</ul>
           </section>}
           {items.length === 0 && <p>{t.empty}</p>}
           <section className="overview-export">
@@ -807,7 +815,7 @@ export function App() {
             {!EXERCISE && <><div className="brief-export-actions"><Button onPress={() => void downloadBrief()} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefExport}</Button>
             <Button onPress={()=>void downloadBrief("html")} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefHtmlExport}</Button>
             <Button onPress={()=>void downloadBrief("html",true)} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefMapDownload}</Button></div>
-            <p className="view-intro">{t.briefMapDisclosure}</p>{briefBusy && <p role="status">{t.briefMapWorking}</p>}</>}
+            <HelpHint label={t.briefMapDownload} text={t.briefMapDisclosure}/>{briefBusy && <p role="status">{t.briefMapWorking}</p>}</>}
           </section>
         </section>}
         {drawing && (
@@ -849,14 +857,14 @@ export function App() {
           </MenuTrigger>)}
         <div className={`work-stack ${selected||overlapIds.length?"has-work":""} ${preview?"compact-work":""} ${view==="map"?"map-work":"other-work"}`}>
         {(view==="map"||selected||overlapIds.length>0)&&feedbackNotice}
-        {items.some(item => overlapIds.includes(item.id) && !hiddenKinds.includes(item.kind)) && !selected && !drawing && !pendingDrawing && !graphicalEdit && !regionChecking && view === "map" && (
+        {items.some(item => overlapIds.includes(item.id) && !hiddenKinds.includes(item.kind)&&!hiddenIds.includes(item.id)) && !selected && !drawing && !pendingDrawing && !graphicalEdit && !regionChecking && view === "map" && (
           <section className="sheet map-card" role="region" aria-label={t.chooseMapItem}>
             <div className="sheet-head">
               <strong className="row-title">{t.chooseMapItem}</strong>
               <Button onPress={() => setOverlapIds([])}>{t.close}</Button>
             </div>
             <div className="sheet-body">
-              {items.filter(item => overlapIds.includes(item.id) && !hiddenKinds.includes(item.kind)).map(item =>
+              {items.filter(item => overlapIds.includes(item.id) && !hiddenKinds.includes(item.kind)&&!hiddenIds.includes(item.id)).map(item =>
                 <Button key={item.id} className="row" onPress={() => {
                   setOverlapIds([]); setSelectedId(item.id); setPreview(true);
                 }}><KindIcon kind={item.kind}/><span className="row-title">{item.title || t.untitled(item.kind)}<span className="row-kind">{t.kindName(item.kind)}</span></span></Button>)}
@@ -867,11 +875,16 @@ export function App() {
           <section className="sheet map-card" role="region" aria-label={t.itemInfo}>
             <div className="sheet-head">
               <KindIcon kind={selected.kind}/><strong className="row-title">{selected.title || t.untitled(selected.kind)}</strong>
-              <Button className="primary" onPress={() => setPreview(false)}>{t.edit}</Button>
+              
               <Button onPress={() => { setPreview(false); setSelectedId(null); }}>{t.close}</Button>
             </div>
             <div className="sheet-body">
-              <div className="row-kind">{t.kindName(selected.kind)} · {catalogLabel(t.sources,selected.sourceType)} · <strong>{catalogLabel(t.verifications,selected.verification)}</strong></div>
+              <div className="selection-actions">
+                <Button className="primary" isDisabled={deleting} onPress={() => setPreview(false)}>{t.edit}</Button>
+                <Button isDisabled={deleting} onPress={() => {setHiddenIds(xs=>[...new Set([...xs,selected.id])]);setSelectedId(null);setPreview(false);setOverlapIds([]);}}>{t.hideMarking}</Button>
+                <Button className="danger" isDisabled={deleting} onPress={remove}>{t.delete}</Button>
+              </div>
+              {(selected.verification==="disputed"||selected.verification==="retracted")&&<div className="row-kind">{catalogLabel(t.verifications,selected.verification)}</div>
               {selected.kind === "task" && selected.relatedItemId && <p>{t.relatedObject}: {linkLabel(selected)}</p>}
               {selected.note && <p className="card-note">{selected.note.slice(0, 240)}{selected.note.length > 240 ? "…" : ""}</p>}
               <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE}/>
@@ -879,8 +892,8 @@ export function App() {
                 onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"], selected.id)}>
                 {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
               </select></label>}
-              <div className="row-kind">{t.observedAt}: {localTime(selected.observedAt)}</div>
-              <div className="row-kind">{t.validUntil}: {localTime(selected.validUntil)}</div>
+              
+              {selected.validUntil&&validityEnded(selected)&&<div className="row-kind">{t.validUntil}: {localTime(selected.validUntil)} · {t.overviewPastDate}</div>}
             </div>
           </section>)}
         {selected && !drawing && !graphicalEdit && !preview && (
@@ -919,7 +932,7 @@ export function App() {
               <DraftField key={`due-${selected.id}`} saveRef={dueSave} journalScope={`${JOURNAL_WS}:${selected.id}:dueAt`}
                 label={t.deadlineUtc} value={utcMinuteField(selected.dueAt??null)} inputType="datetime-local" manualSave
                 onCommit={((id)=>(value:string)=>updateById(id,{dueAt:parseUtcMinute(value)}))(selected.id)} />
-              <p>{t.deadlineDisclosure}</p>
+              <HelpHint label={t.deadline} text={t.deadlineDisclosure}/>
               <label>{t.addPrerequisite}<select aria-label={t.addPrerequisite} value="" disabled={dependencyBusy||(selected.prerequisiteTaskIds??[]).length>=20}
                 onChange={e=>{if(e.target.value)void changePrerequisites(selected.id,[...(selected.prerequisiteTaskIds??[]),e.target.value]);}}>
                 <option value="">{t.chooseTask}</option>
@@ -927,7 +940,7 @@ export function App() {
               </select></label>
               {(selected.prerequisiteTaskIds??[]).map(id=><div className="row-buttons" key={id}><span>{dependencyLabel(selected,id)}</span>
                 <Button isDisabled={dependencyBusy} onPress={()=>void changePrerequisites(selected.id,(selected.prerequisiteTaskIds??[]).filter(x=>x!==id))}>{t.removePrerequisite}</Button></div>)}
-              <p>{t.prerequisiteDisclosure}</p>
+              <HelpHint label={t.addPrerequisite} text={t.prerequisiteDisclosure}/>
             </details>}
             {selected.kind === "task" && <div className="task-link">
               <label>{t.relatedObject}<select aria-label={t.relatedObject} value={selected.relatedItemId ?? ""}
@@ -966,8 +979,6 @@ export function App() {
               </RadioGroup>)}
             <details className="item-provenance">
               <summary>{t.provenance}</summary>
-              <p>{t.manualAssessment}</p>
-              <p>{t.author}: {t.authorUnidentified}</p>
               <label>{t.sourceType}<select aria-label={t.sourceType} value={selected.sourceType} onChange={e => {
                 const value = e.target.value as ItemFields["sourceType"];
                 if (value !== "external_feed") void updateSetting(selected.id, { sourceType: value }).catch(() => setToast({ key: "actionFailed" }));
@@ -983,14 +994,14 @@ export function App() {
               </select></label>
               <p>{t.createdAt}: <time dateTime={selected.createdAt}>{new Date(selected.createdAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></p>
               <p>{t.updatedAt}: <time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></p>
-              <p>{t.timeEditingDisclosure}</p>
+              <HelpHint label={t.provenance} text={t.timeEditingDisclosure}/>
               <DraftField key={`observed-${selected.id}`} saveRef={observedSave} journalScope={`${JOURNAL_WS}:${selected.id}:observedAt`}
                 label={t.observedAtUtc} value={utcMinuteField(selected.observedAt)} inputType="datetime-local" manualSave
                 onCommit={((id) => (value: string) => updateById(id, { observedAt: parseUtcMinute(value) }))(selected.id)} />
               <DraftField key={`validity-${selected.id}`} saveRef={validitySave} journalScope={`${JOURNAL_WS}:${selected.id}:validUntil`}
                 label={t.validUntilUtc} value={utcMinuteField(selected.validUntil)} inputType="datetime-local" manualSave
                 onCommit={((id) => (value: string) => updateById(id, { validUntil: parseUtcMinute(value) }))(selected.id)} />
-              <p>{t.validityDisclosure}</p>
+              <HelpHint label={t.validUntil} text={t.validityDisclosure}/>
             </details>
             </div>
             <dialog ref={saveDialog} className="save-dialog" aria-labelledby="save-dialog-title"
@@ -1031,7 +1042,7 @@ export function App() {
       {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility" aria-labelledby="map-visibility-title" onClose={() => { setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
         <h2 id="map-visibility-title">{t.mapVisibilityTitle}</h2>
         <div className="map-visibility-body">
-        <p>{t.visibilityDisclosure}</p>
+        <HelpHint label={t.mapVisibilityTitle} text={t.visibilityDisclosure}/>
         <fieldset className="map-item-visibility authored-visibility" aria-label={t.visibleMapItems}>
           <legend>{t.authoredObjectsHeading}</legend>
           {(["area", "line", "point", "task", "note", "resource"] as const).map(kind => <label key={kind}><input type="checkbox" checked={!hiddenKinds.includes(kind)} onChange={e => { const visible = e.target.checked; setHiddenKinds(xs => visible ? xs.filter(k => k !== kind) : [...new Set([...xs, kind])]); }}/><KindIcon kind={kind}/>{t.kindName(kind)}</label>)}
@@ -1042,11 +1053,11 @@ export function App() {
           {!EXERCISE && <label><input type="checkbox" checked={showExercise} onChange={e=>setShowExercise(e.target.checked)}/>{t.exerciseGeometryLayer}</label>}
           <label><input type="checkbox" disabled={!shelterSnapshot} checked={sheltersVisible && !!shelterSnapshot} onChange={e => setSheltersVisible(e.target.checked)}/>{t.publicShelters}</label>
           {shelterSnapshot ? <p>{shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : t.shelterSnapshot(shelterSnapshot.sourceDate, shelterSnapshot.rows.length)}</p> : <p>{t.shelterUnavailable}</p>}
-          <p>{t.shelterMeaning}</p>
+          <HelpHint label={t.publicShelters} text={t.shelterMeaning}/>
           <a href="https://www.dsb.no/sikkerhverdag/egenberedskap/verdt-a-vite-om-tilfluktsrom/" target="_blank" rel="noopener noreferrer">{t.shelterOfficial}</a>
         </fieldset>
         </div>
-        <div className="row-buttons visibility-actions"><Button onPress={() => setHiddenKinds([])}>{t.showAllMapItems}</Button><Button className="primary" onPress={() => visibilityDialog.current?.close()}>{t.close}</Button></div>
+        <div className="row-buttons visibility-actions"><Button onPress={() => {setHiddenKinds([]);setHiddenIds([]);}}>{t.showAllMapItems}</Button><Button className="primary" onPress={() => visibilityDialog.current?.close()}>{t.close}</Button></div>
       </dialog>}
       {!EXERCISE && sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
         onCancel={e => { if (sourceRecordLock.current) e.preventDefault(); }}

@@ -3,6 +3,7 @@ import {liveQuery} from "dexie";
 import {PreparednessDB,readPreparedness,savePreparedness,removePreparedness,type PreparednessRecord} from "./preparedness.ts";
 import type {WorkspaceMode} from "./workspace-mode.ts";
 import {t} from "./i18n.ts";
+import {HelpHint} from "./HelpHint.tsx";
 
 export function PreparednessPanel({mode,onBusy,canFocus,onFocus}:{mode:WorkspaceMode;onBusy?:(busy:boolean)=>void;canFocus:boolean;onFocus:(place:Extract<PreparednessRecord,{kind:"place"}>)=>void}){
  const [db]=useState(()=>new PreparednessDB(mode));
@@ -32,7 +33,7 @@ export function PreparednessPanel({mode,onBusy,canFocus,onFocus}:{mode:Workspace
  }
  return <details className="preparedness-panel"><summary>{t.preparedness}</summary>
   <p>{mode==="exercise"?t.preparednessExercise:t.preparednessPrivate}</p>
-  <p>{t.preparednessBackupDisclosure}</p>
+  <HelpHint label={t.preparedness} text={t.preparednessBackupDisclosure}/>
   <fieldset disabled={!ready||busy}><legend>{editing?t.preparednessEdit:t.preparednessAdd}</legend>
    <label>{t.preparednessType}<select disabled={!!editing} value={kind} onChange={e=>{reset();setKind(e.target.value as "place"|"contact");}}><option value="place">{t.preparednessPlace}</option><option value="contact">{t.preparednessContact}</option></select></label>
    <label>{t.preparednessLabel}<input maxLength={100} value={label} onChange={e=>setLabel(e.target.value)}/></label>
