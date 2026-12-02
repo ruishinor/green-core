@@ -5,7 +5,8 @@
 // with "Cache.addAll() encountered a network error"; because install waited on it, the whole
 // service worker became `redundant` and the app shell was not available offline either.
 // A region download is a user-visible, retryable job; the app shell install must stay small.
-import { BASEMAP_CACHE, LEGACY_BASEMAP_CACHE, matchesBasemap } from "./basemap-identity.ts";
+import { BASEMAP_CACHE, LEGACY_BASEMAP_CACHE, FIXTURE_IDENTITY, matchesBasemap } from "./basemap-identity.ts";
+import { verifiedPackBytes } from "./offline-pack.ts";
 export { BASEMAP_CACHE };
 
 export type BasemapState = "checking" | "downloading" | "ready" | "failed" | "unsupported";
@@ -38,13 +39,10 @@ export async function ensureOfflineBasemap(url: string, onState: (s: BasemapStat
     }
     onState("downloading");
     // No Range header: we want the full 200 body. `cache: "no-store"` bypasses the HTTP cache.
-    const res = await fetch(url, { cache: "no-store" });
-    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
-    const expected = Number(res.headers.get("content-length") ?? "0");
-    const body = await res.blob();
-    if (expected && body.size !== expected) throw new Error(`truncated: ${body.size}/${expected}`);
-    const candidate = new Response(body, { status: 200, headers: { "content-type": "application/octet-stream", "content-length": String(body.size) } });
-    if (!(await matchesBasemap(candidate.clone()))) throw new Error("basemap identity mismatch");
+    const res = await fetch(url, { cache: "no-store", redirect: "error" });
+    const bytes = await verifiedPackBytes(res,FIXTURE_IDENTITY);
+    if (!bytes) throw new Error("basemap identity mismatch");
+    const candidate = new Response(bytes, { status: 200, headers: { "content-type": "application/octet-stream", "content-length": String(bytes.byteLength) } });
     await cache.put(url, candidate);
     onState("ready"); return "ready";
   } catch (e) {
