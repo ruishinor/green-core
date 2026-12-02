@@ -10,11 +10,22 @@ const camera = (page: Page) => page.evaluate(()=>{
 });
 async function openShape(page:Page,type:"Point"|"Polygon",coords:string) {
   await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();
-  await page.getByRole("button",{name:"Legg til linje eller område med koordinater"}).click();
-  const dialog=page.getByRole("dialog",{name:"Legg til linje eller område med koordinater"});
-  await dialog.getByRole("combobox").selectOption(type);
-  await dialog.getByRole("textbox",{name:"Koordinater (lengdegrad breddegrad)"}).fill(coords);
-  await dialog.getByRole("button",{name:"Lagre koordinater"}).click();
+  if (type === "Point") {
+    const [longitude, latitude] = coords.split(" ");
+    const name = "Legg til punkt med koordinater";
+    await page.getByRole("button", { name }).click();
+    const dialog = page.getByRole("dialog", { name });
+    await dialog.getByLabel("Breddegrad (WGS84)").fill(latitude);
+    await dialog.getByLabel("Lengdegrad (WGS84)").fill(longitude);
+    await dialog.getByRole("button", { name: "Lagre", exact: true }).click();
+  } else {
+    const name = "Legg til linje eller område med koordinater";
+    await page.getByRole("button", { name }).click();
+    const dialog = page.getByRole("dialog", { name });
+    await dialog.getByRole("combobox", { name: "Type" }).selectOption({ value: type });
+    await dialog.getByRole("textbox", { name: "Koordinater (lengdegrad breddegrad)" }).fill(coords);
+    await dialog.getByRole("button", { name: "Lagre koordinater" }).click();
+  }
   const sheet=page.getByRole("region",{name:"Valgt objekt"});
   await expect(sheet).toBeVisible();
   const original=await committed(page);
