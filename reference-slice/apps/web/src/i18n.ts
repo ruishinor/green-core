@@ -1,6 +1,17 @@
 // Norwegian bokmål is the default UI language. Keep every user-facing string here.
 export const nb = {
   appName: "Green Core",
+  templates: "Aktivitetsmaler", templateChoice: "Velg mal", templateSelection: "Oppgaver som skal legges til",
+  templateDisclosure: "Velg forslagene som passer. De blir vanlige oppgaver i din private plan, ikke tildelinger. Oppgaver med nøyaktig samme tittel hoppes over. Endrede titler kan bli lagt til på nytt.",
+  addTemplateTasks: "Legg til valgte oppgaver", templateResult: (added:number,skipped:number)=>`${added} lagt til, ${skipped} fantes allerede.`,
+  templateFailed: "Kunne ikke legge til oppgavene. Prøv igjen.",
+  activityTemplates: {
+    cleanup: {title:"Ryddedugnad",tasks:["Avklar område og tillatelse","Avtal møtested og tidspunkt","Avklar utstyr og avfallshåndtering","Avtal avslutning og opptelling"]},
+    search: {title:"Øvelse – søk (planlegging)",tasks:["Avklar øvelsesledelse og rammer","Avtal øvelsesområde og oppmøte","Avtal kommunikasjon og stoppkriterier","Gjennomfør felles evaluering"]},
+    event: {title:"Arrangement",tasks:["Avklar ansvar og kontaktpunkter","Avklar adkomst og møteplass","Kontroller utstyr og behov","Avtal avslutning og evaluering"]},
+    shelter: {title:"Kontroll av oppholdssted",tasks:["Avklar tillatelse og ansvar","Kontroller adkomst og tilgjengelighet","Registrer observerte behov","Avtal videre oppfølging"]},
+    household: {title:"Egenberedskap hjemme",tasks:["Gå gjennom vann og mat","Gå gjennom varme og lys","Avtal kontakt og møtested med husstanden","Kontroller informasjon og utstyr","Avtal når planen skal gjennomgås igjen"]},
+  },
   workspacePersonal: "Mitt område",
   add: "Legg til",
   area: "Område", line: "Linje", point: "Punkt",
