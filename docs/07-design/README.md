@@ -38,3 +38,9 @@ The original mobile Chromium artifact shows a correct canvas export but
 an obstructed composited screenshot. This layout change removes one
 plausible paint interaction; it is not proof of root cause or correction.
 Inspect the existing benchmark screenshot on the affected browser.
+
+Local mutation acknowledgement follows the committed item transaction, not a
+subsequent read. A failed task creation or deletion leaves the existing view
+available for retry. A failed undo retains its action; a successful undo
+uses the restored row returned by the transaction. Failure to remember a
+style preference is distinct from failure to save the object's style.

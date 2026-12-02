@@ -78,17 +78,23 @@ export async function deleteItem(db: GreenCoreDB, id: string, actor: string): Pr
  * the op is removed and the item restored, so nothing reaches the server.
  * Once sent, the protocol has no undelete op yet (WP-1.5), so this returns false.
  */
-export async function undeleteItem(db: GreenCoreDB, id: string): Promise<boolean> {
+export async function restoreDeletedItem(db: GreenCoreDB, id: string): Promise<LocalItem | null> {
   return db.transaction("rw", db.items, db.outbox, async () => {
     const cur = await db.items.get(id);
-    if (!cur || !cur.deleted) return false;
+    if (!cur || !cur.deleted) return null;
     const del = (await db.outbox.where("workspaceId").equals(cur.workspaceId).toArray()).find((o) => o.op.type === "delete" && o.op.itemId === id);
-    if (!del || del.attempts !== 0) return false;
+    if (!del || del.attempts !== 0) return null;
     await db.outbox.delete(del.opId);
     const others = (await db.outbox.where("workspaceId").equals(cur.workspaceId).toArray()).some((o) => o.op.itemId === id);
-    await db.items.put({ ...cur, deleted: false, syncState: others || cur.version === 0 ? "pending" : "synced" });
-    return true;
+    const restored: LocalItem = { ...cur, deleted: false, syncState: others || cur.version === 0 ? "pending" : "synced" };
+    await db.items.put(restored);
+    return restored;
   });
+}
+
+// Keep the boolean contract for existing callers and tests.
+export async function undeleteItem(db: GreenCoreDB, id: string): Promise<boolean> {
+  return (await restoreDeletedItem(db, id)) !== null;
 }
 
 export function liveItems(db: GreenCoreDB, workspaceId: string) {
