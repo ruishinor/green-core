@@ -63,3 +63,21 @@ server deployment, operational sharing, live external source, real member
 data or new access authorization. The release is a bounded web reference
 slice, not operational acceptance. No further provider write authorized
 by the one-attempt instruction.
+
+
+### Public production readback
+
+The explicit [production readback workflow](../../.github/workflows/production-readback.yml)
+does not deploy, sign in, access a shared server or use real data. It reads
+the fixed public alias, records selected response headers, checks the
+fixture byte count/digest and HTTP Range, and exercises a synthetic personal
+task and offline restart in disposable desktop Chromium and mobile WebKit
+contexts using the public UI (no test hooks). The first PR may trigger this
+exercise; routine PRs do not. Subsequent approved runs use manual dispatch.
+
+Compare the fixture manifest against the intended deployed source and
+record the provider alias/source before and after the run. A successful
+run qualifies only these public surfaces at the observed deployment.
+Missing security headers, unexpected requests and browser failures require
+disposition; physical devices, real shared accounts and server restore
+remain separate gates. No credential or real operational data is needed.
