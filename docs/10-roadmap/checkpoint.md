@@ -460,3 +460,35 @@ and lines and areas share the shape form. Cross-tab draft discovery and
 exercise-scoped recovery coexist. Named waypoints, versioned archives, private
 preparedness and isolated exercise planning remain in scope. Shared assignments,
 actual participant data and operational use remain gated.
+
+### Offline and community-pilot milestones
+
+The offline integrity and regional measurement candidate #137 landed at
+`02ad5646443432769acc409cc1131eaaef5e6243`, including #124 and #140.
+The tested virtual merge `389e667c2a8a05b9f9d92a5acc15bf60f42a8383`
+and landed revision share tree `4b95487640adaf931387217f2236715f9d8988f2`.
+[Candidate application CI](https://github.com/ruishinor/green-core/actions/runs/46901589860)
+and [post-merge application CI](https://github.com/ruishinor/green-core/actions/runs/46904702556)
+passed. The [public regional acquisition run](https://github.com/ruishinor/green-core/actions/runs/46901589762)
+succeeded and published the measurement metadata and notice. Regional files
+remain outside the application publication inventory.
+
+The community-pilot reference candidate #106 landed at
+`d63a4087e30c3619ab5b0466ea132fa0c46330d8`, following exact-head
+[application validation](https://github.com/ruishinor/green-core/actions/runs/46905838612)
+and a passing [disposable restore rehearsal](https://github.com/ruishinor/green-core/actions/runs/46905838678).
+Account scope, recovery review, retention review and the bilingual draft notice
+are reference and review features. Operator approval, shared participant
+enrolment and qualification on actual devices remain open.
+
+The remaining combined personal candidate includes #127 and #126 ancestry.
+It keeps the manual source directory available in the personal workspace, with
+explicit local note creation in both languages and generic scheduler and cache
+contracts exercised using fixtures. Live source polling remains unwired.
+[Restored geometry CI](https://github.com/ruishinor/green-core/actions/runs/46900366757)
+and [restored P4 CI](https://github.com/ruishinor/green-core/actions/runs/46904883858)
+exposed overlapping test selectors, repeated map taps recognized as zoom,
+duplicate accessible field names and an empty-list button that moved when the
+map became ready. The tests continue to check geometry identity and writes,
+the actual zoom control, offline recovery, and the disabled transfer controls
+in exercise mode. Record final hosted and release outcomes on the PR.
