@@ -1,6 +1,6 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
-Observed 2026-12-02 (Norway local date). Verified canonical main before this candidate: `46c9bd88622b5290c57c3b06730f4e9a5d4dce27`. Application-bearing revision `7cfac4c35d5e84794a550463d3612f5160c33cdb`; the intervening diff contains engineering guidance and documentation only. Reconcile live refs before resuming. This record does not claim to describe its own commit.
+Observed 2026-12-02 (Norway local date). Verified canonical main before this documentation candidate: `26600bbf5e965dd4f24aed01512dd12e8cb2e727`; PR #27 merged. Reconcile live refs before resuming. This record does not claim to describe its own commit.
 
 ## Verified landed work
 
@@ -104,35 +104,52 @@ The combined candidate `3322627e5ee471ef7f4a846dc0f5f61fc87c88c6` passed applica
   protection change was performed. Do not create a share link or expose
   private data merely to establish a smoke test.
 
-### Active candidates at observation
+### Integrated and active candidates at observation
 
 - [PR #27](https://github.com/ruishinor/green-core/pull/27)
   at `d0946ce37baaa65d73e330757239eddd49a96ae7` separates local data
   loading from map startup; gates capture and export on successful reads,
   preserves list and plan use without a map, and handles cache and
-  persistence denial. Docs 46785667699 and engineering 46785667734 passed;
-  application 46785667568 was running at browser validation.
+  persistence denial. Application 46785667568, docs 46785667699 and
+  engineering 46785667734 passed. Independently checked artifact
+  15560091619, SHA-256
+  `392ebd8b98764bdc716cc75ec5f9cf90237d49bf1e71640420dc640b6b96d986`:
+  50 integration and 33 browser tests, including six new failure
+  scenarios; both audits zero. Merged `26600bbf5e965dd4f24aed01512dd12e8cb2e727`;
+  tested virtual merge and canonical merge share tree
+  `31f9d98f5eec990abfcdf01ec676853661d97669`. Post-merge docs 46786683183
+  and engineering 46786683051 passed; application 46786682926 running.
 - [PR #28](https://github.com/ruishinor/green-core/pull/28)
-  at `a93c89f2d946ca4ac6a1e573ff086e70f72b5bc8` validates operation
-  results and full pull pages before applying them. Real schema tests
-  cover invalid acknowledgements, items, workspace and cursor boundaries.
-  Docs 46785886809 and engineering 46785886798 passed; application
-  46785886825 was running at browser validation.
+  original `a93c89f2d946ca4ac6a1e573ff086e70f72b5bc8` validates
+  operation results and full pull pages before applying them.
+  Application 46785886825, docs 46785886809 and engineering 46785886798
+  passed. Artifact 15559421661 digest independently matched
+  `f8e76e1ee6317c2b62ad9e9ad10082c9cb8c1c1ee334d36327d8cee3c27b8936`:
+  52 integration and 27 browser tests; both audits zero.
 - [PR #29](https://github.com/ruishinor/green-core/pull/29)
-  at `2c626244368b725068624aa8a7161aa518867a6d` extends the existing
-  synthetic benchmark with focused and blurred editor screenshots and
-  layout and hit-test evidence. Docs 46786167254 and engineering
-  46786167255 passed; application 46786167332 was running.
-  The obstruction persists in the latest mobile Chromium artifact;
-  the cause is unknown. No speculative style correction was made.
+  original `2c626244368b725068624aa8a7161aa518867a6d` adds focused and
+  blurred editor screenshots, viewport, layout and hit-test evidence.
+  Application 46786167332, docs 46786167254 and engineering 46786167255
+  passed. Artifact 15559352541 digest independently matched
+  `b2c69926cfc00ccc1242277162ec14543b60859ca39765dc862bad078f719f9a`.
+  Mobile Chromium obstruction persists after blur; all three sampled
+  upper map points hit the canvas, with unchanged viewport dimensions.
+  No cause established. A non-interactive overlay or canvas rendering
+  remains possible. No style correction attempted.
+- Combined #28 with #29 and merged #27 at
+  `a1915510b8804fdc66e208514aea91d979dec062`, preserving both original
+  candidate commits and main ancestry. Added canvas capture, paint
+  candidate inspection and editor-hidden comparison. Self-review
+  corrected hidden editor restoration and bounded the optional canvas
+  capture at `870846ab51944cfd2058cede2486ca330c7f4a45`. Combined application 46787168702 and
+  engineering 46787168776 were running; docs 46787168768 passed.
+  Do not merge #29 separately; verify its original head is an ancestor
+  of the eventual integrated candidate and read back its disposition.
+  The combined candidate is not yet qualified or merged.
 
-All three candidates start from the same observed main. They modify
-distinct paths; inspect actual diffs and reconcile intervening commits
-before integration. They are not yet merged. Use the applicable
-application checks and verify final results before merging. Preserve
-original commits and avoid redundant complete suites where a tested
-combined tree establishes equivalence. Integrate this documentation
-candidate after application candidates where practicable.
+This documentation candidate is intentionally held behind application
+integration to avoid invalidating the current base and repeating the
+full suite. Reconcile actual refs and results before integrating.
 
 Further work: inspect editor diagnostics; address other local mutation
 failure paths (task creation acknowledgement, style, delete and undo);
