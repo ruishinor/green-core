@@ -57,7 +57,7 @@ test("manual source directory does not claim retrieved warnings", async ({ page 
   await page.getByRole("button", { name: "Mer", exact: true }).click();
   await page.getByRole("menuitem", { name: "Offisielle kilder" }).click();
   const dialog = page.getByRole("dialog", { name: "Offisielle kilder" });
-  await expect(dialog.getByText("Varsler er ikke hentet inn her. Åpne kildene for oppdatert informasjon.")).toBeVisible();
+  await expect(dialog.getByText("Åpne lenkene for å se de nyeste varslene. Green Core viser dem ikke direkte her.")).toBeVisible();
   await expect(dialog.getByRole("link", { name: /Meteorologisk/ })).toHaveAttribute("href", "https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler");
   await expect(dialog.getByRole("link", { name: /Varsom/ })).toHaveAttribute("href", "https://www.varsom.no/flom-og-jordskred/varsling/");
   await dialog.getByRole("button", { name: "Lukk", exact: true }).click();
