@@ -1,0 +1,41 @@
+import "fake-indexeddb/auto";
+import {test,expect} from "vitest";
+import {GreenCoreDB} from "../apps/web/src/local-db.ts";
+import {PreparednessDB} from "../apps/web/src/preparedness.ts";
+import {EXERCISE_DATABASE_NAME} from "../apps/web/src/workspace-mode.ts";
+import {saveExerciseTemplate,deleteExerciseTemplate,applyExerciseTemplate,saveExerciseAssignment,deleteExerciseAssignment} from "../apps/web/src/exercise-planning.ts";
+import {eraseExerciseData} from "../apps/web/src/exercise-data.ts";
+import {deleteItem} from "../apps/web/src/repo.ts";
+test("custom exercise templates and assignments are bounded and local",async()=>{
+ const prep=new PreparednessDB("exercise"),personal=new PreparednessDB("personal"),db=new GreenCoreDB(EXERCISE_DATABASE_NAME),ordinary=new GreenCoreDB("ordinary-"+crypto.randomUUID());
+ const store={length:0,key:()=>null,getItem:()=>null,setItem:()=>{},removeItem:()=>{}};
+ try{
+  const input={label:"Fictional exercise",category:"community" as const,tasks:["Meet","Review"]};
+  await expect(saveExerciseTemplate(personal,input)).rejects.toThrow();
+  await expect(saveExerciseTemplate(prep,{...input,tasks:["Meet"," meet "]})).rejects.toThrow();
+  const first=await saveExerciseTemplate(prep,input);
+  const updated=await saveExerciseTemplate(prep,{...input,label:"Changed"},first);
+  await expect(saveExerciseTemplate(prep,input,first)).rejects.toThrow();
+  await expect(applyExerciseTemplate(prep,ordinary,updated)).rejects.toThrow();
+  await expect(applyExerciseTemplate(prep,db,first)).rejects.toThrow();
+  const result=await applyExerciseTemplate(prep,db,updated);
+  expect(result.added).toHaveLength(2);expect(await db.outbox.count()).toBe(2);
+  expect((await applyExerciseTemplate(prep,db,updated)).skipped).toBe(2);
+  const task=result.added[0]!;
+  const assigned=await saveExerciseAssignment(prep,db,task.id,"teamA");
+  await expect(saveExerciseAssignment(prep,db,task.id,"teamB")).rejects.toThrow();
+  const changed=await saveExerciseAssignment(prep,db,task.id,"support",assigned);
+  expect((await db.items.get(task.id))?.title).toBe("Meet");
+  await expect(deleteExerciseAssignment(prep,assigned)).rejects.toThrow();
+  await deleteExerciseTemplate(prep,updated);
+  expect(await db.items.count()).toBe(2);
+  await deleteItem(db,task.id,"local-user");
+  await expect(saveExerciseAssignment(prep,db,task.id,"teamB",changed)).rejects.toThrow();
+  await deleteExerciseAssignment(prep,changed);
+  await saveExerciseTemplate(prep,input);
+  await saveExerciseAssignment(prep,db,result.added[1]!.id,"teamB");
+  await eraseExerciseData(db,store);
+  expect(await prep.templates.count()).toBe(0);expect(await prep.assignments.count()).toBe(0);
+  expect(await db.items.count()).toBe(0);expect(await ordinary.items.count()).toBe(0);
+ }finally{await prep.delete();await personal.delete();await db.delete();await ordinary.delete();}
+});

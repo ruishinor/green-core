@@ -10,6 +10,8 @@ import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t } from "./i18n.ts";
 import { PreparednessPanel } from "./PreparednessPanel.tsx";
+import { ExercisePlanningPanel } from "./ExercisePlanningPanel.tsx";
+import { applyExerciseTemplate } from "./exercise-planning.ts";
 import { usePreparednessOverlay } from "./use-preparedness-overlay.ts";
 import { RouteWaypoints } from "./RouteWaypoints.tsx";
 import { movePersonalWaypoint, routeText, type Line } from "./route-waypoints.ts";
@@ -465,6 +467,10 @@ export function App() {
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
           <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
           <PreparednessPanel mode={MODE}/>
+          {EXERCISE&&<ExercisePlanningPanel db={db} items={items} disabled={taskBusy||!!selected} onBusy={busy=>{taskCreation.current=busy;setTaskBusy(busy);}} onApply={async(prep,row)=>{
+            const result=await applyExerciseTemplate(prep,db,row,lastStyle);
+            setItems(xs=>[...xs,...result.added.filter(item=>!xs.some(x=>x.id===item.id))]);return result;
+          }}/> }
           <Button isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
           <ActivityTemplates disabled={taskBusy||!!selected} onApply={addTemplate}/>
           {!EXERCISE && <HouseholdPlaces items={items} disabled={taskBusy||!!selected} canFocus={mapState==="ready"}

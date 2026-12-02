@@ -1,6 +1,7 @@
 import Dexie,{type EntityTable} from "dexie";
 import { z } from "zod";
 import type { WorkspaceMode } from "./workspace-mode.ts";
+import type {ExerciseTemplate,ExerciseAssignment} from "./exercise-planning-types.ts";
 
 const label=z.string().trim().min(1).max(100);
 const base=z.object({id:z.uuid(),label,updatedAt:z.iso.datetime()});
@@ -15,7 +16,9 @@ export const preparednessDbName=(mode:WorkspaceMode)=>"green-core-preparedness-"
 export class PreparednessDB extends Dexie {
  records!:EntityTable<PreparednessRecord,"id">;
  preferences!:EntityTable<{key:string;value:unknown},"key">;
- constructor(mode:WorkspaceMode){super(preparednessDbName(mode));this.version(1).stores({records:"id, kind"});this.version(2).stores({preferences:"key"});}
+ templates!:EntityTable<ExerciseTemplate,"id">;
+ assignments!:EntityTable<ExerciseAssignment,"taskId">;
+ constructor(mode:WorkspaceMode){super(preparednessDbName(mode));this.version(1).stores({records:"id, kind"});this.version(2).stores({preferences:"key"});this.version(3).stores({templates:"id",assignments:"taskId"});}
 }
 export async function savePreparedness(db:PreparednessDB,input:PreparednessInput,expected?:PreparednessRecord){
  const row=PreparednessRecord.parse({...input,id:expected?.id??crypto.randomUUID(),updatedAt:new Date().toISOString()});

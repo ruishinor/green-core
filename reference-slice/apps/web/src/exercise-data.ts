@@ -24,6 +24,6 @@ export async function eraseExerciseData(db: GreenCoreDB, storage: Parameters<typ
   // The dedicated preparedness store is not part of the ordinary exercise archive.
   // If its clearing fails, the caller reports incomplete erasure, never success.
   const prep=new PreparednessDB("exercise");
-  try {await prep.transaction("rw",prep.records,prep.preferences,async()=>{await prep.records.clear();await prep.preferences.clear();if(await prep.records.count()||await prep.preferences.count())throw Error("Exercise preparedness data remains");});}
+  try {await prep.transaction("rw",[prep.records,prep.preferences,prep.templates,prep.assignments],async()=>{await prep.records.clear();await prep.preferences.clear();await prep.templates.clear();await prep.assignments.clear();if(await prep.records.count()||await prep.preferences.count()||await prep.templates.count()||await prep.assignments.count())throw Error("Exercise preparedness data remains");});}
   finally{prep.close();}
 }
