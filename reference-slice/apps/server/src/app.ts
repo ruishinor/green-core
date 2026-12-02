@@ -220,6 +220,40 @@ app.post("/api/workspaces/:ws/export", async (c) => {
   });
 });
 
+// Report retention-review inventory without reading or deleting record contents.
+// Counts and oldest dates are for this workspace only, not a full data inventory.
+app.get("/api/workspaces/:ws/retention-review", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  return asUser(c.get("user").id, async db => {
+    if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
+    const role = await roleOf(db, ws);
+    if (!role) return c.json({ error: "not found" }, 404);
+    if (role !== "owner") return c.json({ error: "forbidden" }, 403);
+    const workspace = (await db.query("select kind from workspaces where id=$1", [ws])).rows[0];
+    if (!workspace) return c.json({ error: "not found" }, 404);
+    if (workspace.kind === "personal") return c.json({ error: "shared or exercise workspace required" }, 400);
+    const { rows } = await db.query(`
+      select 'liveItems' as category, count(*)::int as count, min(created_at) as oldest from items where workspace_id=$1 and not deleted
+      union all select 'deletedItems', count(*)::int, min(updated_at) from items where workspace_id=$1 and deleted
+      union all select 'operations', count(*)::int, min(received_at) from ops where workspace_id=$1
+      union all select 'openConflicts', count(*)::int, min(created_at) from conflicts where workspace_id=$1 and resolved_at is null
+      union all select 'resolvedConflicts', count(*)::int, min(resolved_at) from conflicts where workspace_id=$1 and resolved_at is not null
+      union all select 'pendingInvitations', count(*)::int, min(created_at) from invitations where workspace_id=$1 and accepted_at is null and expires_at > now()
+      union all select 'expiredInvitations', count(*)::int, min(expires_at) from invitations where workspace_id=$1 and accepted_at is null and expires_at <= now()
+      union all select 'acceptedInvitations', count(*)::int, min(accepted_at) from invitations where workspace_id=$1 and accepted_at is not null
+      union all select 'memberships', count(*)::int, min(added_at) from memberships where workspace_id=$1
+      union all select 'membershipAudit', count(*)::int, min(recorded_at) from membership_audit where workspace_id=$1
+    `, [ws]);
+    return c.json({
+      version: 1, scope: "workspace-server-records", policy: "not-configured",
+      checkedAt: new Date().toISOString(),
+      categories: rows.map(row => ({ category: row.category, count: row.count, oldest: row.oldest?.toISOString() ?? null })),
+      automaticDeletion: false,
+    });
+  });
+});
+
 app.get("/api/workspaces/:ws/pull", async (c) => {
   const ws = uuid.parse(c.req.param("ws"));
   const since = z.coerce.number().int().min(0).parse(c.req.query("since") ?? "0");
