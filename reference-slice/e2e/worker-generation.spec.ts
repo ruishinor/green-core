@@ -26,14 +26,14 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     htmlB = readFileSync(join(output, "index.html"), "utf8");
     swB = readFileSync(join(output, "sw.js"), "utf8");
     const entry = (html: string) => {
-      const script = html.match(/<script\\b[^>]*\\bsrc=["']([^"']+\\.js)["']/i)?.[1];
+      const script = html.match(/<script[^>]+src=["']([^"']+[.]js)["']/i)?.[1];
       if (!script) throw new Error("Missing built application script");
       return new URL(script, "http://localhost").pathname;
     };
     missingPath = entry(htmlB);
     expect(missingPath).not.toBe(entry(originalHtml));
     expect(swB).not.toBe(swA);
-    expect(swB).toContain(missingPath.replace(/^\\//, ""));
+    expect(swB).toContain(missingPath.slice(1));
   } catch (error) {
     rmSync(output, { recursive: true, force: true });
     throw error;
