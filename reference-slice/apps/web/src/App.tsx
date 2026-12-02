@@ -6,6 +6,7 @@ import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
 import { createItem, importPersonalItems, commitPersonalDrawing, patchItem, movePersonalPoint, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
 import { toBriefText, toBriefHtml } from "./brief-export.ts";
+import { renderBriefMap } from "./brief-map.ts";
 import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t, catalogLabel, getLanguage, setLanguage, type Language } from "./i18n.ts";
@@ -426,19 +427,24 @@ export function App() {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "green-core.geojson"; a.click();
   };
 
-  const downloadBrief = async (format: "text" | "html" = "text") => {
-    if (EXERCISE) return;
+  const [briefBusy, setBriefBusy] = useState(false);
+  const briefExportLock = useRef(false);
+  const downloadBrief = async (format: "text" | "html" = "text", includeMap = false) => {
+    if (EXERCISE || briefExportLock.current) return;
+    briefExportLock.current = true; setBriefBusy(true);
     // Read committed rows rather than a possibly stale rendered list.
     try {
       const committed = await liveItems(db, PERSONAL_WS);
       const stamp=new Date().toISOString();
-      const body=format==="html"?toBriefHtml(committed,stamp):toBriefText(committed,stamp);
+      const snapshot = format === "html" && includeMap ? await renderBriefMap(committed, db.name) : undefined;
+      const body=format==="html"?toBriefHtml(committed,stamp,snapshot):toBriefText(committed,stamp);
       const url=URL.createObjectURL(new Blob([body],{type:format==="html"?"text/html;charset=utf-8":"text/plain;charset=utf-8"}));
       const link = document.createElement("a");
       link.href = url; link.download = format==="html"?t.briefHtmlFilename:t.briefFilename;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch { setToast({ key: "briefExportFailed" }); }
+    finally { briefExportLock.current = false; setBriefBusy(false); }
   };
 
   return (
@@ -593,8 +599,10 @@ export function App() {
         {workspaceState === "ready" && view === "brief" && <section className="list perspective-panel" aria-label={t.brief}>
           <h2>{t.brief}</h2><p>{t.briefDisclosure}</p>
           <p>{EXERCISE ? t.exerciseNoTransfer : t.briefExportDisclosure}</p>
-          {!EXERCISE && <Button onPress={() => void downloadBrief()} isDisabled={!!selected || taskBusy}>{t.briefExport}</Button>}
-          {!EXERCISE && <Button onPress={()=>void downloadBrief("html")} isDisabled={!!selected || taskBusy}>{t.briefHtmlExport}</Button>}
+          {!EXERCISE && <><Button onPress={() => void downloadBrief()} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefExport}</Button>
+          <Button onPress={()=>void downloadBrief("html")} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefHtmlExport}</Button>
+          <Button onPress={()=>void downloadBrief("html",true)} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefMapDownload}</Button>
+          <p>{t.briefMapDisclosure}</p>{briefBusy && <p role="status">{t.briefMapWorking}</p>}</>}
           <p>{t.briefCounts(items.length, tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress").length)}</p>
           <ul>{items.map(i => <li key={i.id} className="brief-item">
             <Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
