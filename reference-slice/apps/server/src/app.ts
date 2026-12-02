@@ -4,7 +4,7 @@ import { z } from "zod";
 import { auth } from "./auth.ts";
 import { asUser, pool } from "./db.ts";
 import { applyOp, pull } from "./sync.ts";
-import { PushRequest, Role, canManageMembers } from "@gc/domain";
+import { PushRequest, Role, canManageMembers, ItemFields } from "@gc/domain";
 import { config } from "./config.ts";
 
 type Vars = { user: { id: string; email: string } };
@@ -170,6 +170,41 @@ app.post("/api/workspaces/:ws/push", async (c) => {
     return new Response(null, { status: 599 });
   }
   return c.json({ results });
+});
+
+// Explicit, bounded snapshot exchange; not a complete shared backup or rights export.
+app.post("/api/workspaces/:ws/export", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  z.object({ confirm: z.literal(true) }).strict().parse(await readJson(c));
+  const maxRows = 200, maxBytes = 1024 * 1024;
+  return asUser(c.get("user").id, async db => {
+    if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
+    const role = await roleOf(db, ws);
+    if (!role) return c.json({ error: "not found" }, 404);
+    if (role !== "owner") return c.json({ error: "forbidden" }, 403);
+    const workspace = (await db.query("select id, name, kind from workspaces where id=$1", [ws])).rows[0];
+    if (!workspace) return c.json({ error: "not found" }, 404);
+    if (workspace.kind === "personal") return c.json({ error: "shared or exercise workspace required" }, 400);
+    const size = await db.query(`select count(*)::int as count, coalesce(sum(octet_length(fields::text)),0)::text as bytes
+      from (select fields from items where workspace_id=$1 and not deleted limit $2) as bounded`, [ws, maxRows + 1]);
+    if (size.rows[0].count > maxRows || Number(size.rows[0].bytes) > maxBytes)
+      return c.json({ error: "snapshot exceeds reference export limit" }, 413);
+    const rows = await db.query(`select id, version, fields, created_at, updated_at
+      from items where workspace_id=$1 and not deleted order by id limit $2`, [ws, maxRows + 1]);
+    if (rows.rows.length > maxRows) return c.json({ error: "snapshot exceeds reference export limit" }, 413);
+    const snapshot = {
+      format: "green-core-shared-snapshot", version: 1, scope: "live-items-only",
+      workspace, exportedAt: new Date().toISOString(),
+      items: rows.rows.map(row => ({
+        id: row.id, version: row.version, fields: ItemFields.parse(row.fields),
+        createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(),
+      })),
+    };
+    const json = JSON.stringify(snapshot);
+    if (Buffer.byteLength(json, "utf8") > maxBytes) return c.json({ error: "snapshot exceeds reference export limit" }, 413);
+    return c.body(json, 200, { "Content-Type": "application/json; charset=utf-8" });
+  });
 });
 
 app.get("/api/workspaces/:ws/pull", async (c) => {

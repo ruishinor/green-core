@@ -484,3 +484,58 @@ describe("personal-only planning boundary",()=>{
   expect(await (await anna.pull(ws)).json()).toEqual(before);
  });
 });
+
+
+describe("explicit shared snapshot export", () => {
+  it("returns only live items from the selected workspace to its current owner", async () => {
+    const ws = (await (await anna.req("/api/workspaces", { method: "POST", json: { name: "Export exercise", kind: "exercise" } })).json()).id;
+    const member = new Client("snapshot-export-member@example.test");
+    expect((await anna.req(`/api/workspaces/${ws}/invitations`, { method: "POST", json: { email: member.email, role: "member" } })).status).toBe(201);
+    expect((await member.signUp()).ok).toBe(true);
+    const kept = randomUUID(), deleted = randomUUID();
+    const fields = { ...newItemFields("note", null), title: "Synthetic export item" };
+    const ops: Op[] = [kept, deleted].map(itemId => ({ type: "create", itemId, opId: randomUUID(), fields, clientTime: now() }));
+    expect((await (await anna.push(ws, ops)).json()).results.map((x: any) => x.status)).toEqual(["applied", "applied"]);
+    expect((await (await anna.push(ws, [{ type: "delete", itemId: deleted, opId: randomUUID(), baseVersion: 1, clientTime: now() }])).json()).results[0].status).toBe("applied");
+    const path = `/api/workspaces/${ws}/export`;
+    const confirmed = { method: "POST", json: { confirm: true } };
+    expect((await anna.req(path, { method: "POST", json: { confirm: false } })).status).toBe(400);
+    expect((await member.req(path, confirmed)).status).toBe(403);
+    expect((await cato.req(path, confirmed)).status).toBe(404);
+    expect((await new Client("snapshot-anonymous@example.test").req(path, confirmed)).status).toBe(401);
+    const response = await anna.req(path, confirmed);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const snapshot = await response.json();
+    expect(snapshot).toEqual({
+      format: "green-core-shared-snapshot", version: 1, scope: "live-items-only",
+      workspace: { id: ws, name: "Export exercise", kind: "exercise" },
+      exportedAt: expect.any(String),
+      items: [{ id: kept, version: 1, fields, createdAt: expect.any(String), updatedAt: expect.any(String) }],
+    });
+    const personal = (await (await anna.req("/api/workspaces", { method: "POST", json: { name: "Private exercise", kind: "personal" } })).json()).id;
+    expect((await anna.req(`/api/workspaces/${personal}/export`, confirmed)).status).toBe(400);
+  });
+
+  it("refuses an oversized snapshot rather than silently truncating", async () => {
+    const ws = (await (await anna.req("/api/workspaces", { method: "POST", json: { name: "Large export exercise", kind: "exercise" } })).json()).id;
+    const owner = (await (await anna.req(`/api/workspaces/${ws}/members`)).json())[0].user_id;
+    const admin = new pg.Client({ connectionString: process.env.GC_OWNER_DATABASE_URL });
+    await admin.connect();
+    const path = `/api/workspaces/${ws}/export`;
+    try {
+      const fields = newItemFields("note", null);
+      await admin.query(`insert into items (workspace_id,id,version,fields,field_versions,last_seq,created_by,updated_by)
+        select $1,gen_random_uuid(),1,$2::jsonb,'{}',n,$3,$3 from generate_series(1,201) n`, [ws, JSON.stringify(fields), owner]);
+      const response = await anna.req(path, { method: "POST", json: { confirm: true } });
+      expect(response.status).toBe(413);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toEqual({ error: "snapshot exceeds reference export limit" });
+      await admin.query("delete from items where workspace_id=$1", [ws]);
+      await admin.query(`insert into items (workspace_id,id,version,fields,field_versions,last_seq,created_by,updated_by)
+        select $1,gen_random_uuid(),1,$2::jsonb,'{}',n,$3,$3 from generate_series(1,60) n`,
+        [ws, JSON.stringify({ ...fields, note: "x".repeat(20000) }), owner]);
+      expect((await anna.req(path, { method: "POST", json: { confirm: true } })).status).toBe(413);
+    } finally { await admin.end(); }
+  });
+});
