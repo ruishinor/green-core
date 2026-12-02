@@ -49,6 +49,22 @@ test("stored point readback, explicit copy, fallback and unchanged local rows", 
   await sheet.getByRole("button", { name: "Kopier koordinater" }).click();
   await expect(sheet.getByRole("status")).toContainText("Kunne ikke kopiere");
   await expect(input).toHaveValue("59.9876543, 11.1234567");
+  let requests = 0;
+  await page.route("https://ws.geonorge.no/adresser/v1/punktsok?*", async route => {
+    requests++;
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get("lat")).toBe("59.9876543");
+    expect(url.searchParams.get("lon")).toBe("11.1234567");
+    expect(url.searchParams.get("radius")).toBe("100");
+    await route.fulfill({status:200,headers:{"Access-Control-Allow-Origin":"*"},json:{adresser:[{adressetekst:"Fiktiv adresse 1",kommunenavn:"Testkommune",meterDistanseTilPunkt:12}]}});
+  });
+  expect(requests).toBe(0);
+  await expect(sheet.getByText(/sendes det lagrede punktets koordinater/)).toBeVisible();
+  await sheet.getByRole("button", {name:"Finn adresser i nærheten"}).click();
+  await expect(sheet.getByText("Fiktiv adresse 1 · Testkommune · 12 m")).toBeVisible();
+  expect(requests).toBe(1);
+  await sheet.getByRole("region", {name:"Adresser i nærheten"}).getByRole("button", {name:"Lukk",exact:true}).click();
+  await expect(sheet.getByText("Fiktiv adresse 1 · Testkommune · 12 m")).toHaveCount(0);
   await sheet.getByRole("button", { name: "Lukk", exact: true }).click();
   await list.getByRole("button", { name: /Testlinje/ }).click();
   await expect(sheet.getByText("Posisjon", { exact: true })).toHaveCount(0);

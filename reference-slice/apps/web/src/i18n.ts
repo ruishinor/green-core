@@ -1,5 +1,7 @@
 // Norwegian bokmål is the default UI language. Keep every user-facing string here.
 export const nb = {
+  geometryPointInstructions: "Trykk på kartet der punktet skal flyttes. Lagre for å bruke endringen.",
+  chooseMapItem: "Velg kartobjekt", editOnMap: "Rediger på kartet", editGeometry: "Rediger geometri", vertex: "Punkt", moveVertex: "Flytt valgt punkt", insertVertex: "Sett inn etter valgt punkt", removeVertex: "Fjern valgt punkt", undoGeometry: "Angre siste endring", geometryInstructions: "Velg et punkt på kartet eller i listen. Trykk et annet sted for å flytte det. Velg Sett inn for å legge til et punkt. Lagre for å bruke endringene.", geometryInvalid: "Endringen gir ugyldig geometri. Velg en annen posisjon.", geometrySaveFailed: "Endringen ble ikke lagret. Utkastet er beholdt. Ved endring i en annen fane: avbryt og last inn siden på nytt.", geometrySave: "Lagre geometri", geometryCancel: "Avbryt geometriendring", vertexCount: (n: number) => `${n} ${n === 1 ? "punkt" : "punkter"}`,
   coordinateCreate:"Legg til med koordinater", coordinateEdit:"Rediger koordinater", coordinatePairs:"Koordinater (lengdegrad breddegrad)",
   coordinateHelp:"WGS84 i desimalgrader, lengdegrad først, så mellomrom og breddegrad. Ett punkt per linje, f.eks. 11.05 59.95. For område: minst tre hjørner, ikke gjenta første. Maks 200 punkter.",
   coordinateInvalid:"Kontroller koordinatene, antall punkter og at området ikke krysser seg selv.",
@@ -16,6 +18,14 @@ export const nb = {
   locationCopyFailed: "Kunne ikke kopiere. Marker og kopier koordinatene selv.",
   locationUtm: "UTM (øst, nord)", locationUtmCopy: "Kopier UTM-koordinater",
   locationUtmDisclosure: "WGS84, automatisk UTM-sone, avrundet til meter. Dette er ikke en måling med meters nøyaktighet eller EUREF89.",
+  nearbyAddressTitle: "Adresser i nærheten",
+  nearbyAddressPrivacy: "Når du søker, sendes det lagrede punktets koordinater og IP-adressen din til Kartverket.",
+  nearbyAddressLookup: "Finn adresser i nærheten", nearbyAddressLoading: "Henter adresser …",
+  nearbyAddressOffline: "Du må være på nett for å søke etter adresser.",
+  nearbyAddressFailed: "Kunne ikke hente adresser. Prøv igjen.",
+  nearbyAddressResult: (radius: number) => `Opptil fem adresser innenfor ${radius} meter:`,
+  nearbyAddressEmpty: (radius: number) => `Ingen adresser funnet innenfor ${radius} meter.`,
+  nearbyAddressMeaning: "Avstanden er oppgitt av Kartverket. Treffene er ikke en bekreftelse på at punktet har denne adressen, eller at du kan komme dit.",
   appName: "Green Core",
   workspacePersonal: "Mitt område",
   add: "Legg til",
@@ -152,6 +162,8 @@ export const nb = {
 // Structural parity: no untranslated fallback for an application-owned key.
 type Catalog<T> = T extends (...args: infer A) => infer R ? (...args: A) => Catalog<R> : T extends string ? string : T extends object ? { [K in keyof T]: Catalog<T[K]> } : T;
 export const en: Catalog<typeof nb> = {
+  geometryPointInstructions: "Tap the map where the point should move. Save to apply the change.",
+  chooseMapItem: "Choose map item", editOnMap: "Edit on map", editGeometry: "Edit geometry", vertex: "Vertex", moveVertex: "Move selected vertex", insertVertex: "Insert after selected vertex", removeVertex: "Remove selected vertex", undoGeometry: "Undo last change", geometryInstructions: "Choose a vertex on the map or in the list. Tap another position to move it. Choose Insert to add a vertex. Save to apply the changes.", geometryInvalid: "This change would make the geometry invalid. Choose another position.", geometrySaveFailed: "Could not save. Your draft is kept. If another tab changed the item, cancel and reload.", geometrySave: "Save geometry", geometryCancel: "Cancel geometry edit", vertexCount: (n: number) => `${n} ${n === 1 ? "vertex" : "vertices"}`,
   coordinateCreate: "Add using coordinates", coordinateEdit: "Edit coordinates", coordinatePairs: "Coordinates (longitude latitude)",
   coordinateHelp: "WGS84 decimal degrees, longitude first, then a space and latitude. One point per line, e.g. 11.05 59.95. For an area: at least three corners; do not repeat the first. Maximum 200 points.",
   coordinateInvalid: "Check the coordinates, number of points and that the area does not cross itself.",
@@ -168,6 +180,14 @@ export const en: Catalog<typeof nb> = {
   locationCopyFailed: "Could not copy. Select and copy the coordinates yourself.",
   locationUtm: "UTM (easting, northing)", locationUtmCopy: "Copy UTM coordinates",
   locationUtmDisclosure: "WGS84, automatic UTM zone, rounded to metres. This is not a metre-accurate measurement or EUREF89.",
+  nearbyAddressTitle: "Nearby addresses",
+  nearbyAddressPrivacy: "Searching sends the stored point's coordinates and your IP address to Kartverket.",
+  nearbyAddressLookup: "Find nearby addresses", nearbyAddressLoading: "Looking up addresses …",
+  nearbyAddressOffline: "You need an internet connection to find addresses.",
+  nearbyAddressFailed: "Could not retrieve addresses. Try again.",
+  nearbyAddressResult: (radius: number) => `Up to five addresses within ${radius} metres:`,
+  nearbyAddressEmpty: (radius: number) => `No addresses found within ${radius} metres.`,
+  nearbyAddressMeaning: "Distance is reported by Kartverket. Results do not confirm the address of this point or that you can access it.",
   appName: "Green Core",
   workspacePersonal: "My workspace",
   add: "Add",

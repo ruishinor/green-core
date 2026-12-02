@@ -4,13 +4,15 @@ import type { Geometry } from "@gc/domain";
 import { pointReadback } from "./location-readback.ts";
 import { pointUtmReadback, utmCopyValue, type UtmReadback } from "./utm-readback.ts";
 import { t } from "./i18n.ts";
+import { NearbyAddressReadback } from "./NearbyAddressReadback.tsx";
 
 export function LocationReadback({ geometry }: { geometry: Geometry | null }) {
   const value = pointReadback(geometry);
-  return value === null ? null : <PointReadback key={value} value={value} utm={pointUtmReadback(geometry)}/>;
+  return value === null || geometry?.type !== "Point" ? null : <PointReadback key={value} value={value} utm={pointUtmReadback(geometry)} lon={geometry.coordinates[0]} lat={geometry.coordinates[1]}/>;
 }
 
-function PointReadback({ value, utm }: { value: string; utm: UtmReadback | null }) {
+function PointReadback({ value, utm, lon, lat }: { value: string; utm: UtmReadback | null; lon: number; lat: number }) {
+  const [open, setOpen] = useState(false);
   const [result, setResult] = useState<"idle" | "copied" | "failed">("idle");
   const [busy, setBusy] = useState(false);
   async function copy(text: string) {
@@ -26,7 +28,7 @@ function PointReadback({ value, utm }: { value: string; utm: UtmReadback | null 
       setBusy(false);
     }
   }
-  return <details className="location-readback">
+  return <details className="location-readback" onToggle={e => setOpen(e.currentTarget.open)}>
     <summary>{t.locationReadback}</summary>
     <p>{t.locationDisclosure}</p>
     <label>{t.locationCoordinates}<input readOnly value={value}/></label>
@@ -37,5 +39,6 @@ function PointReadback({ value, utm }: { value: string; utm: UtmReadback | null 
       <Button isDisabled={busy} onPress={() => void copy(utmCopyValue(utm))}>{t.locationUtmCopy}</Button>
     </>}
     {result !== "idle" && <p role="status">{result === "copied" ? t.locationCopied : t.locationCopyFailed}</p>}
+    {open && <NearbyAddressReadback lon={lon} lat={lat}/>}
   </details>;
 }

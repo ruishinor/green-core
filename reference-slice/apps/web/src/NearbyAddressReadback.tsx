@@ -1,0 +1,49 @@
+import { useEffect, useRef, useState } from "react";
+import { Button } from "react-aria-components";
+import { ADDRESS_RADIUS_METRES, lookupNearbyAddresses, type NearbyAddress } from "./nearby-address.ts";
+import { t } from "./i18n.ts";
+
+export function NearbyAddressReadback({ lon, lat }: { lon: number; lat: number }) {
+  const request = useRef<AbortController | null>(null);
+  const [state, setState] = useState<"idle" | "loading" | "failed" | "offline" | "done">("idle");
+  const [rows, setRows] = useState<NearbyAddress[]>([]);
+  useEffect(() => () => { request.current?.abort(); request.current = null; }, []);
+  function cancel() {
+    const active = request.current;
+    request.current = null;
+    active?.abort();
+    setRows([]);
+    setState("idle");
+  }
+  async function lookup() {
+    if (request.current) return;
+    setRows([]);
+    if (!navigator.onLine) { setState("offline"); return; }
+    const active = new AbortController();
+    request.current = active;
+    setState("loading");
+    const timer = window.setTimeout(() => active.abort(), 8000);
+    try {
+      const found = await lookupNearbyAddresses(lon, lat, active.signal);
+      if (request.current === active) { setRows(found); setState("done"); }
+    } catch {
+      if (request.current === active) setState("failed");
+    } finally {
+      window.clearTimeout(timer);
+      if (request.current === active) request.current = null;
+    }
+  }
+  return <section aria-label={t.nearbyAddressTitle}>
+    <p>{t.nearbyAddressPrivacy}</p>
+    <Button isDisabled={state === "loading"} onPress={() => void lookup()}>{t.nearbyAddressLookup}</Button>
+    {state === "loading" && <><p role="status">{t.nearbyAddressLoading}</p><Button onPress={cancel}>{t.cancel}</Button></>}
+    {state === "offline" && <p role="status">{t.nearbyAddressOffline}</p>}
+    {state === "failed" && <p role="alert">{t.nearbyAddressFailed}</p>}
+    {state === "done" && <div>
+      <p role="status">{rows.length ? t.nearbyAddressResult(ADDRESS_RADIUS_METRES) : t.nearbyAddressEmpty(ADDRESS_RADIUS_METRES)}</p>
+      {rows.length > 0 && <ul>{rows.map((row, i) => <li key={i}>{row.address} · {row.municipality} · {Math.round(row.distance)} m</li>)}</ul>}
+      <p>{t.nearbyAddressMeaning} <a href="https://www.kartverket.no/" target="_blank" rel="noreferrer">© Kartverket</a></p>
+      <Button onPress={cancel}>{t.close}</Button>
+    </div>}
+  </section>;
+}

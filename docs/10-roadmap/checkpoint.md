@@ -344,3 +344,9 @@ Subsequent GitHub readback confirmed the actual runner checkouts:
   handbook, roadmap and Q12 updates. The overlapping #117 candidate is
   reconciled to retain only additional evidence and archive-format corrections.
   No release, physical-device acceptance, new source or provider write.
+
+## P0 graphical correction and hosted execution investigation — 2 December 2026
+
+Canonical base inspected `363d67b180a98913c58bcb15ea653bc5fe219341`; #127 prior head `e5f84b9793e6eed6cfb079a122f5ccc2b6e37654`. #136 at `82013a20f0bffcb864fff6a1cf55554e599a7aaa` implements staged graphical editing on a broader parallel stack. The #127 continuation selectively adapts its graphical component and overlay to the single coordinate editor and preserves #123 overlap-selection ancestry. It does not claim the broader #136 stack or later #119 point/shape alternative merged. Preserve their branches and reconcile other parallel work before final integration. New scope: explicit map-handle selection, labelled vertex selection, bounded insert/remove/undo, stage-only geometry, atomic stale/live/personal guarded save, cancellation and focus return, and line/area tests including write failure and offline reload. Self-review and source comparison only; native drag, assistive technology and actual mobile device exercise outstanding.
+
+Hosted runner failure boundary is confirmed by raw GitHub job metadata, not a red test. See [incident and recovery procedure](../09-operations/README.md#hosted-validation-execution-incident--2-december-2026). Required ruleset 28481248 remains active, strict up-to-date `docs` status and no bypass. No deploy or cost changes. Do not close P0 or merge until current candidate and required checks actually pass.
