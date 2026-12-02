@@ -108,6 +108,30 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
   await fits(".perspective-panel");
   await fits(".app");
   await page.screenshot({ path: `e2e-artifacts/brief-320-${info.project.name}.png` });
+  await page.getByRole("button", { name: "Innstillinger", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Innstillinger" });
+  await settings.getByLabel("Utseende").selectOption("dark");
+  await settings.getByRole("button", { name: "Lukk", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.screenshot({ path: `e2e-artifacts/brief-320-dark-${info.project.name}.png` });
+  await keyboard(page.getByRole("button", { name: "Mer", exact: true }));
+  const menu = page.getByRole("menu", { name: "Mer", exact: true });
+  await expect(menu.getByRole("menuitem")).toHaveCount(6);
+  await expect(menu.getByRole("menuitem", { name: "Eksporter objekter", exact: true })).toBeVisible();
+  await fits(".react-aria-Menu");
+  await page.screenshot({ path: `e2e-artifacts/more-320-dark-${info.project.name}.png` });
+  await menu.getByRole("menuitem", { name: "Eksporter objekter", exact: true }).click();
+  const transfer = page.getByRole("dialog", { name: "Eksporter objekter", exact: true });
+  await expect(transfer.getByRole("button",{name:"GeoJSON",exact:true})).toBeVisible();
+  await expect(transfer.getByRole("button",{name:"KML / GPX",exact:true})).toBeVisible();
+  await fits(".transfer-choice");
+  await transfer.getByRole("button",{name:"Avbryt",exact:true}).click();
+  await expect(transfer).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Mer",exact:true})).toBeFocused();
+  await page.setViewportSize({ width: 640, height: 320 });
+  await fits(".perspective-panel");
+  await fits(".app");
+  await page.screenshot({ path: `e2e-artifacts/brief-landscape-${info.project.name}.png` });
 });
 
 test("explicit save confirms committed fields, refuses false success and permits retry", async ({ page }) => {
