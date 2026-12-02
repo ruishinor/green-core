@@ -104,13 +104,16 @@ export async function exportPersonalArchive(db: GreenCoreDB): Promise<string> {
     if (await db.recovery.count()) throw new Error("Shared recovery records are not supported by personal archive");
     if (await db.items.count() > MAX_ITEMS || await db.outbox.count() > 2 * MAX_ITEMS)
       throw new Error("Personal archive exceeds record limit");
+    const items = await db.items.toArray();
+    if (items.some(item => item.workspaceId !== PERSONAL_WORKSPACE_ID))
+      throw new Error("Only never-synced personal items can be exported");
     const meta = await db.meta.toArray();
     if (meta.some(m => m.key !== "lastStyle"))
       throw new Error("Unsupported local metadata; cannot guarantee recovery");
     return {
       format: PERSONAL_ARCHIVE_FORMAT,
       archivedAt: new Date().toISOString(),
-      items: await db.items.toArray(),
+      items,
       outbox: await db.outbox.toArray(),
       lastStyle: meta.length ? meta[0].value : null,
     };
