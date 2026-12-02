@@ -359,6 +359,51 @@ describe("workspace access changes", () => {
     expect((await (await anna.req(path)).json())).toEqual([{ user_id: owner, role: "owner" }]);
   });
 
+  it("records committed membership transitions and restricts recent audit to current owners", async () => {
+    const ws = (await (await anna.req("/api/workspaces", { method: "POST", json: { name: "Audit exercise", kind: "exercise" } })).json()).id;
+    const member = new Client("membership-audit@example.test");
+    expect((await anna.req(`/api/workspaces/${ws}/invitations`, { method: "POST", json: { email: member.email, role: "member" } })).status).toBe(201);
+    expect((await member.signUp()).ok).toBe(true);
+    const roster = await (await anna.req(`/api/workspaces/${ws}/members`)).json();
+    const owner = roster.find((x: any) => x.role === "owner").user_id;
+    const target = roster.find((x: any) => x.role === "member").user_id;
+    const audit = `/api/workspaces/${ws}/membership-audit`;
+    const endpoint = `/api/workspaces/${ws}/members/${encodeURIComponent(target)}`;
+    expect((await member.req(audit)).status).toBe(403);
+    expect((await cato.req(audit)).status).toBe(404);
+    expect((await new Client("audit-anonymous@example.test").req(audit)).status).toBe(401);
+    expect((await member.req(endpoint, { method: "PATCH", json: { role: "viewer" } })).status).toBe(403);
+    expect((await anna.req(endpoint, { method: "PATCH", json: { role: "viewer" } })).status).toBe(200);
+    expect((await anna.req(endpoint, { method: "PATCH", json: { role: "viewer" } })).status).toBe(200);
+    expect((await anna.req(endpoint, { method: "DELETE" })).status).toBe(204);
+    expect((await member.req(audit)).status).toBe(404);
+    const response = await anna.req(audit);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const result = await response.json();
+    expect(result.more).toBe(false);
+    expect(result.events).toHaveLength(4);
+    expect(result.events.map((e: any) => [e.subject_id, e.actor_id, e.action, e.old_role, e.new_role])).toEqual([
+      [target, owner, "removed", "viewer", null],
+      [target, owner, "role_changed", "member", "viewer"],
+      [target, null, "added", null, "member"],
+      [owner, owner, "added", null, "owner"],
+    ]);
+    const direct = new pg.Client({ connectionString: process.env.GC_APP_DATABASE_URL });
+    await direct.connect();
+    try {
+      await direct.query("begin");
+      await direct.query("select set_config('app.user_id',$1,true)", [target]);
+      expect((await direct.query("select * from membership_audit where workspace_id=$1", [ws])).rowCount).toBe(0);
+      await direct.query("rollback");
+      await direct.query("begin");
+      await direct.query("select set_config('app.user_id',$1,true)", [owner]);
+      expect((await direct.query("select * from membership_audit where workspace_id=$1", [ws])).rowCount).toBe(4);
+      await expect(direct.query("delete from membership_audit where workspace_id=$1", [ws])).rejects.toThrow(/permission denied/);
+      await direct.query("rollback");
+    } finally { await direct.end(); }
+  });
+
   it("rechecks authority after waiting behind an existing workspace writer", async () => {
     const created = await anna.req("/api/workspaces", { method: "POST", json: { name: "Queued access exercise", kind: "exercise" } });
     expect(created.status).toBe(201);

@@ -142,6 +142,19 @@ app.delete("/api/workspaces/:ws/members/:member", async (c) => {
   });
 });
 
+// Recent committed membership changes only; current owners only.
+app.get("/api/workspaces/:ws/membership-audit", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  return asUser(c.get("user").id, async db => {
+    const role = await roleOf(db, ws);
+    if (!role) return c.json({ error: "not found" }, 404);
+    if (role !== "owner") return c.json({ error: "forbidden" }, 403);
+    const r = await db.query(`select event_id::text, subject_id, actor_id, action, old_role, new_role, recorded_at
+      from membership_audit where workspace_id=$1 order by event_id desc limit 101`, [ws]);
+    return c.json({ events: r.rows.slice(0, 100), more: r.rows.length > 100 });
+  });
+});
+
 app.post("/api/workspaces/:ws/push", async (c) => {
   const ws = uuid.parse(c.req.param("ws"));
   const parsed = PushRequest.safeParse(await readJson(c));
