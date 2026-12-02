@@ -22,8 +22,8 @@ for actual exercises. Close only with evidence and scope.
 | GC-Q09 | Python minimum compatibility not yet demonstrated | Run existing graph and context tests on Python 3.10 and current supported runner; verify Node requirements | Use a pinned, qualified setup action or local runtime |
 | GC-Q10 | Qualified for the current required-gate arrangement | [46800855763](https://github.com/ruishinor/green-core/actions/runs/46800855763) failed application integration, its application aggregate and required docs job; [46801391644](https://github.com/ruishinor/green-core/actions/runs/46801391644) passed after correction | Active ruleset 28481248 requires strict up-to-date docs; negative and positive hosted evidence observed. No attempted bypass; requalify on gate changes. |
 | GC-Q11 | Reference slice: ordered replica writes, terminal recovery ledger, owner membership and revocation, draft recovery, local-only network isolation, private HTTP no-store, invitation renewal and case identity, malformed JSON and signed-out session replay | Shared recovery UI, account proof/lifecycle, account-scoped local storage and real-device exercises remain | [46848363143](https://github.com/ruishinor/green-core/actions/runs/46848363143) passed at integrated #58; legacy invitation collisions fail migration rather than choosing a role. No real account or mixed-client qualification |
-| GC-Q12 | Bounded fixture rights/credit, source parser boundaries, cache repair, independently built A/B worker lifecycle exercised across Chromium and emulated WebKit; mobile Chromium probe releases old clients | Verify uninterrupted retained map cache without network repair in fresh persistent browser profiles; private/ephemeral storage remains best-effort, physical-device lifecycle and source coverage/rights | [46846817324](https://github.com/ruishinor/green-core/actions/runs/46846817324) failed B offline WebKit readiness; [46848363143](https://github.com/ruishinor/green-core/actions/runs/46848363143) passed all 48 browser tests but B-before-offline WebKit cache was empty; no full continuity claim |
-| GC-Q13 | Four moderate development-tree audit entries historically observed | Exact lock byte-matched; [PR #26](https://github.com/ruishinor/green-core/pull/26) merged after [normal validation](https://github.com/ruishinor/green-core/actions/runs/46784147615): 50 integration and 27 browser tests, zero audit findings at the tested revision | [Post-merge validation](https://github.com/ruishinor/green-core/actions/runs/46785058490) also passed; independently checked artifact 15558687093 reports zero findings in both audits. Qualified for this revision; recheck on dependency change. Experiment PR #16 closed without merge. |
+| GC-Q12 | Bounded fixture rights/credit, source parser boundaries, cache repair, independently built A/B worker lifecycle exercised across Chromium and emulated WebKit; mobile Chromium probe releases old clients | Bounded network-denied worker transition now exercised by #62; qualify retention on actual devices and varied persistent/ephemeral profiles, regional source coverage/rights and device lifecycle | [46846817324](https://github.com/ruishinor/green-core/actions/runs/46846817324) failed B offline WebKit readiness; [46848363143](https://github.com/ruishinor/green-core/actions/runs/46848363143) passed all 48 browser tests but B-before-offline WebKit cache was empty. Later [#62](https://github.com/ruishinor/green-core/pull/62) explicitly denied network map repair; [46852102104](https://github.com/ruishinor/green-core/actions/runs/46852102104) passed 77 integration and 48 browser tests, and [46857127518](https://github.com/ruishinor/green-core/actions/runs/46857127518) passed post-merge. This qualifies the bounded emulated scenario, not universal retention |
+| GC-Q13 | Four moderate development-tree audit entries historically observed | Exact lock byte-matched; [PR #26](https://github.com/ruishinor/green-core/pull/26) merged after [normal validation](https://github.com/ruishinor/green-core/actions/runs/46784147615): 50 integration and 27 browser tests, zero audit findings at the tested revision | [Post-merge validation](https://github.com/ruishinor/green-core/actions/runs/46785058490) also passed; independently checked artifact 15558687093 reports zero findings in both audits. Later [46881819128](https://github.com/ruishinor/green-core/actions/runs/46881819128) logs confirm zero full-tree findings for tested virtual merge e1cb4ede, exact tree 54b3c735 shared with landed 8738b45; recheck on dependency change and release. Experiment PR #16 closed without merge. |
 | GC-Q14 | Production-target web deployment exists; operational readiness not established | Confirm provider source SHA, alias, application smoke, data rights, physical device, shared access and rollback | Preview/reference slice is not an operational release |
 
 ## Execution priorities
@@ -34,3 +34,42 @@ dependency candidate. Evaluate optional agent-host and persistent graph
 expansion only when a bounded exercise shows value over simpler tools.
 Unresolved operational acceptance does not prevent safe documentation or
 development work, but cannot be relabelled as release readiness.
+
+## P2/P3 integrated offline and physical-device acceptance
+
+The candidate `reference-slice/e2e/p2-p3-offline.spec.ts` exercises actual
+cached-shell startup with Playwright network offline, GeoJSON preview and
+explicit import, task links, prerequisite/priority/deadline, acknowledged
+save, persisted language and appearance, a second offline restart and a
+downloaded localized brief. The existing drawing benchmark and worker
+lifecycle tests remain separate regressions. Candidate test presence is
+not a pass. Record actual run ID, tested commit/tree and outcome.
+
+For GC-Q07, GC-Q12 and GC-Q14, perform the equivalent end-to-end exercise
+on a physical Android/Chrome device and physical iPhone/Safari (browser
+and installed web app where supported). Use synthetic local data, an
+authorized build with a recorded source SHA, and no live accounts or
+operational locations. Record device/OS/browser version, viewport,
+installation mode, cache readiness, storage persistence response and
+network state. Include:
+
+1. Online initial load; verify map attribution and bounded coverage.
+2. Draw, select, edit, explicitly save; verify keyboard does not obstruct
+   essential actions and that focus returns after dismissing dialogs.
+3. Import a valid and an invalid feature; confirm preview, cancel without
+   writes, then import. Create a linked task, deadline and prerequisite.
+4. Change language and theme while an object is selected; preserve drafts,
+   drawing state, map position and item colours. Verify large text/native
+   zoom, focus order, TalkBack/VoiceOver, touch targets and contrast.
+5. Disable connectivity at device level, close and restart the app;
+   verify cache readiness, retained map features and all local records.
+   Edit and save offline; download a brief and backup and verify content.
+6. Reconnect; verify local data unchanged, no unintended sharing, and
+   normal operation after another restart. Record failures, screenshots
+   with synthetic data only, and explicit pass/fail per assertion.
+
+No physical device is exercised by the hosted browser matrix. Native OS
+picker strings are device-controlled. The theme candidate changes app
+chrome, not the basemap; dark cartography remains a separate qualification.
+Do not close these gaps without physical observations, nor label the
+reference slice a production-qualified system.

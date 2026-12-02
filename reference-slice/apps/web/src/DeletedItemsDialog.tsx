@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GreenCoreDB, LocalItem } from "./local-db.ts";
 import { personalDeletedItems, restoreDeletedItem } from "./repo.ts";
-import { t } from "./i18n.ts";
+import { t, getLanguage } from "./i18n.ts";
 
 type DeletedRows = Awaited<ReturnType<typeof personalDeletedItems>>;
 
@@ -60,7 +60,7 @@ export function DeletedItemsDialog({ db, onClose, onRestored }: {
       const label = item.title || t.untitled(item.kind);
       return <li key={item.id}>
         <strong>{label}</strong> · {t.kindName(item.kind)}
-        <p><time dateTime={item.updatedAt}>{new Date(item.updatedAt).toLocaleString("nb-NO")}</time></p>
+        <p><time dateTime={item.updatedAt}>{new Date(item.updatedAt).toLocaleString(getLanguage() === "en" ? "en-GB" : "nb-NO")}</time></p>
         {recoverable ? <button disabled={busy} aria-label={t.restoreDeleted + ": " + label}
           onClick={() => void restore(item)}>{t.restoreDeleted}</button> : <p>{t.restoreDeletedUnavailable}</p>}
       </li>;
