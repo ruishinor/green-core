@@ -9,6 +9,7 @@ import { toBriefText } from "./brief-export.ts";
 import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t } from "./i18n.ts";
+import { SourceDirectory } from "./SourceDirectory.tsx";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
@@ -592,9 +593,7 @@ export function App() {
       {sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
         onClose={() => setSourcesOpen(false)}>
         <h2 id="official-source-title">{t.officialSources}</h2>
-        <p>{t.sourcesNotFetched}</p>
-        <a href="https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler" target="_blank" rel="noopener noreferrer">{t.metSource}</a>
-        <a href="https://www.varsom.no/flom-og-jordskred/varsling/" target="_blank" rel="noopener noreferrer">{t.nveSource}</a>
+        <SourceDirectory />
         <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
       </dialog>}
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
