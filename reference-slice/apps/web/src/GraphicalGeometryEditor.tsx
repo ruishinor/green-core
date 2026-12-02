@@ -10,11 +10,13 @@ export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:M
   const [active,setActive]=useState(0),[insert,setInsert]=useState(false);
   const [history,setHistory]=useState<Pair[][]>([]);
   const [error,setError]=useState<"invalid"|"save"|null>(null);
-  const [busy,setBusy]=useState(false);
+  const [busy,setBusy]=useState(false),[dragging,setDragging]=useState(false);
+  const panel=useRef<HTMLElement>(null);
+  const draggingRef=useRef(false);
   const lock=useRef(false);
   const initial=useRef(geometry);
   const focus=useRef<HTMLSelectElement>(null);
-  useEffect(()=>{core.focusGeometry(initial.current);focus.current?.focus({preventScroll:true});return()=>core.clearGeometryEdit();},[core]);
+  useEffect(()=>{if(panel.current)core.focusGeometryForEdit(initial.current,panel.current);focus.current?.focus({preventScroll:true});return()=>core.clearGeometryEdit();},[core]);
   const parse=(next:Pair[])=>parseCoordinates(type,next.map(p=>p.join(" ")).join("\n"));
   function change(next:Pair[],index:number){
     try{parse(next);}
@@ -24,16 +26,21 @@ export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:M
   }
   useEffect(()=>{
     core.showGeometryEdit(points,type==="Polygon",active,(point,vertex)=>{
-      if(lock.current)return;
+      if(lock.current||draggingRef.current)return;
       if (!insert && vertex !== null && vertex >= 0 && vertex < points.length) { setActive(vertex); setError(null); return; }
       const next=points.slice();
       const index=insert?active+1:active;
       if(insert)next.splice(index,0,point);else next[index]=point;
       change(next,index);
+    },{
+      enabled: !insert && !busy,
+      select: index => { if(!lock.current){setActive(index);setInsert(false);setError(null);} },
+      move: (index,point) => { if(!lock.current){const next=points.slice();next[index]=point;change(next,index);} },
+      dragging: value => {draggingRef.current=value;setDragging(value);}
     });
   });
   async function save(){
-    if(lock.current)return;
+    if(lock.current||draggingRef.current)return;
     let next:Geometry;
     try{next=parse(points);}catch{setError("invalid");return;}
     lock.current=true;setBusy(true);setError(null);
@@ -42,24 +49,25 @@ export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:M
     finally{lock.current=false;setBusy(false);}
   }
   const minimum=type==="Polygon"?3:type==="LineString"?2:1;
-  return <section className="drawbar geometry-edit" role="region" aria-label={t.editGeometry} onKeyDown={e => { if (e.key === "Escape" && !lock.current) { e.preventDefault(); onClose(); } }}>
+  const locked=busy||dragging;
+  return <section ref={panel} className="drawbar geometry-edit" role="region" aria-label={t.editGeometry} onKeyDown={e => { if (e.key === "Escape" && !lock.current) { e.preventDefault(); onClose(); } }}>
     <p>{type === "Point" ? t.geometryPointInstructions : t.geometryInstructions}</p>
-    <p role="status">{t.vertexCount(points.length)} · {t.vertex} {active + 1}</p>
-    <label>{t.vertex} <select ref={focus} aria-label={t.vertex} value={active} disabled={busy} onChange={e=>{setActive(Number(e.target.value));setInsert(false);}}>
+    <p role="status">{dragging ? t.geometryDragging : `${t.vertexCount(points.length)} · ${t.vertex} ${active + 1}`}</p>
+    <label>{t.vertex} <select ref={focus} aria-label={t.vertex} value={active} disabled={locked} onChange={e=>{setActive(Number(e.target.value));setInsert(false);}}>
       {points.map((_,i)=><option key={i} value={i}>{i+1}</option>)}
     </select></label>
     <div className="row-buttons">
       {type!=="Point"&&<>
-      <button aria-pressed={!insert} disabled={busy} onClick={()=>setInsert(false)}>{t.moveVertex}</button>
-      <button aria-pressed={insert} disabled={busy||points.length>=200} onClick={()=>setInsert(true)}>{t.insertVertex}</button>
-      <button disabled={busy||points.length<=minimum} onClick={()=>change(points.filter((_,i)=>i!==active),Math.min(active,points.length-2))}>{t.removeVertex}</button>
+      <button aria-pressed={!insert} disabled={locked} onClick={()=>setInsert(false)}>{t.moveVertex}</button>
+      <button aria-pressed={insert} disabled={locked||points.length>=200} onClick={()=>setInsert(true)}>{t.insertVertex}</button>
+      <button disabled={locked||points.length<=minimum} onClick={()=>change(points.filter((_,i)=>i!==active),Math.min(active,points.length-2))}>{t.removeVertex}</button>
       </>}
-      <button disabled={busy||!history.length} onClick={()=>{const previous=history[history.length-1];setHistory(history.slice(0,-1));setPoints(previous);setActive(Math.min(active,previous.length-1));setInsert(false);setError(null);}}>{t.undoGeometry}</button>
+      <button disabled={locked||!history.length} onClick={()=>{const previous=history[history.length-1];setHistory(history.slice(0,-1));setPoints(previous);setActive(Math.min(active,previous.length-1));setInsert(false);setError(null);}}>{t.undoGeometry}</button>
     </div>
     {error&&<p role="alert">{error==="invalid"?t.geometryInvalid:t.geometrySaveFailed}</p>}
     <div className="row-buttons">
-      <button className="primary" disabled={busy} onClick={()=>void save()}>{busy?t.saving:t.geometrySave}</button>
-      <button disabled={busy} onClick={onClose}>{t.geometryCancel}</button>
+      <button className="primary" disabled={locked} onClick={()=>void save()}>{busy?t.saving:t.geometrySave}</button>
+      <button disabled={locked} onClick={onClose}>{t.geometryCancel}</button>
     </div>
   </section>;
 }

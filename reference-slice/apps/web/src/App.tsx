@@ -392,8 +392,8 @@ export function App() {
           </Dialog></Popover>
         </DialogTrigger>
         <span className="spacer" />
-        <Button className="ghost appearance-toggle" aria-label={appearance.dark ? t.switchLight : t.switchDark} onPress={() => appearance.choose(appearance.dark ? "light" : "dark")}><ThemeIcon dark={appearance.dark}/></Button>
-        <SettingsPanel appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
+        <Button className="ghost appearance-toggle" isDisabled={!!graphicalEdit} aria-label={appearance.dark ? t.switchLight : t.switchDark} onPress={() => appearance.choose(appearance.dark ? "light" : "dark")}><ThemeIcon dark={appearance.dark}/></Button>
+        <div inert={!!graphicalEdit}><SettingsPanel appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/></div>
         <MenuTrigger>
           <Button className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit}>{t.more}</Button>
           <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "deleted") setDeletedItemsOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true); }}>

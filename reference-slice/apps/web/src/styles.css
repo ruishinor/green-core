@@ -126,3 +126,11 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .geometry-edit select { min-height: 44px; min-width: 80px; font: inherit; color: var(--fg); background: var(--bg); }
 .geometry-edit button { min-height: 44px; }
 .geometry-edit button:focus-visible, .geometry-edit select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* A 44px pointer target around each visible vertex; the labelled selector
+   remains the keyboard alternative. Only handles claim touch gestures. */
+.gc-vertex-handle { width: 44px; height: 44px; display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.gc-vertex-handle span { display:block; width: 14px; height: 14px; border: 2px solid #17345a; border-radius: 50%; background: #fff; pointer-events: none; }
+.gc-vertex-handle[data-active="true"] span, .gc-vertex-handle[data-dragging="true"] span { width: 22px; height: 22px; background: #1b6cdb; border-color: #17345a; }
+.gc-vertex-handle[data-dragging="true"] { cursor: grabbing; z-index: 2; }
+.gc-vertex-handle[data-enabled="false"] { pointer-events: none; }
