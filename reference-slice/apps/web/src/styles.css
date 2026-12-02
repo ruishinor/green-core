@@ -91,7 +91,31 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .map-card .sheet-head strong { font-size: 14px; }
 .source-directory a { display: flex; min-height: 44px; align-items: center; color: #174d87; }
 
+/* Appearance is UI-only: never filter the map canvas or authored geometry. */
+:root { color-scheme: light; background: var(--bg); --link:#174d87; --focus:#0969da; --hover:#eef2f5; }
+:root[data-theme="dark"] { color-scheme: dark; --bg:#171e25; --fg:#e6edf3; --muted:#b0bdc8; --line:#667585; --accent:#23734b; --danger:#ffaba2; --link:#9ecbff; --focus:#82bfff; --hover:#344352; }
+.perspectives, .archive-dialog, .save-dialog, .react-aria-Input, .react-aria-TextArea, .sheet select { background:var(--bg);color:var(--fg); }
+.react-aria-MenuItem[data-focused] { background:var(--hover); }
+.map-attribution a,.source-directory a { color:var(--link); }
+.react-aria-Button[data-focus-visible],.react-aria-Radio[data-focus-visible],.quick-status:focus-visible,.brief-item summary:focus-visible {outline-color:var(--focus);}
+.appearance-toggle,.settings-trigger {display:inline-flex;align-items:center;justify-content:center;padding:0;width:44px;flex:0 0 44px;}
+.settings-panel {width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 88px);overflow:auto;}
+.settings-panel h2,.settings-panel h3 {font-size:16px;margin:0 0 8px;}
+.settings-panel label {display:grid;gap:4px;}
+.settings-panel select {min-height:44px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;}
+.settings-panel summary {min-height:44px;padding:10px 0;cursor:pointer;}
+.settings-panel p {font-size:14px;overflow-wrap:anywhere;}
+@media (max-width:480px) {
+ .topbar {display:grid;grid-template-columns:minmax(0,1fr) 44px 44px auto;}
+ .topbar .spacer {display:none;}
+ .topbar .ws-name {grid-row:1;grid-column:1;max-width:none;}
+ .topbar .appearance-toggle {grid-row:1;grid-column:2;}
+ .topbar .settings-trigger {grid-row:1;grid-column:3;}
+ .topbar .more-menu {grid-row:1;grid-column:4;}
+ .topbar .status-chip {grid-row:2;grid-column:1/-1;justify-self:start;min-width:0;max-width:100%;}
+}
+
 /* UX-12: use the existing native map controls with ordinary touch targets.
    The desktop editor leaves a separate lane for these controls. */
 .map .maplibregl-ctrl-group button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
-.map .maplibregl-ctrl-group button:focus-visible { outline: 3px solid #0969da; outline-offset: -3px; }
+.map .maplibregl-ctrl-group button:focus-visible { outline: 3px solid var(--focus, #0969da); outline-offset: -3px; }
