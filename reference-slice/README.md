@@ -52,3 +52,27 @@ Owner-only member roster, role change and removal routes share the workspace wri
 Private reference API responses request HTTP no-store, and the sync client requests uncached push and pull responses. This is not account-specific IndexedDB isolation, cache erasure after revocation, verified account identity or authorization for shared use. The local shell and basemap service worker caching remain separate.
 
 The synthetic workspace API rejects malformed JSON as an uncached client error before mutation. Session sign-out and replay of the previous session cookie are tested separately from workspace membership revocation. This is not proof of verified account identity, cross-device logout, credential rotation, or local cache erasure.
+
+
+### Account-scoped local cache foundation
+
+The shared-cache factory in `apps/web/src/account-db.ts` creates an
+independent IndexedDB namespace for an opaque authenticated user ID;
+the existing personal database is unchanged. Explicit erasure deletes the
+selected account's items, outbox, metadata and recovery records. The
+synthetic test exercises separate accounts in the same workspace and
+preservation of another account and the personal database.
+
+Scoped sync sends the account ID with every push and pull; the workspace API
+checks it against the authenticated session before reading or mutating data.
+The integration exercise switches to a different legitimate member of the same
+workspace, checks push/pull refusal, and retries with the original session.
+Legacy unscoped reference clients remain supported for synthetic testing.
+
+This is a storage and request-binding foundation, not an authenticated shared-
+workspace UI or an origin security boundary. Obtain the initial ID from the
+current authenticated server session; stop sync and close handles in all tabs
+before erasure. Binding is not email ownership verification.
+No automatic migration of unscoped shared records, logout deletion,
+server-side erasure, export/backups deletion or physical browser
+qualification is implied. WP-2.7 and GC-Q11 remain open.

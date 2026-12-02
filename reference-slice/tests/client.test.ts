@@ -4,6 +4,7 @@ import Dexie from "dexie";
 import { DOMParser } from "@xmldom/xmldom";
 import { serve } from "@hono/node-server";
 import { GreenCoreDB } from "../apps/web/src/local-db.ts";
+import { createAccountDatabase, eraseAccountDatabase } from "../apps/web/src/account-db.ts";
 import { createItem, commitPersonalDrawing, patchItem, deleteItem, undeleteItem, liveItems } from "../apps/web/src/repo.ts";
 import { PushRequest, Geometry, DEFAULT_STYLE } from "@gc/domain";
 import { syncOnce, listSyncRecovery } from "../apps/web/src/sync-client.ts";
@@ -120,6 +121,44 @@ describe("offline client -> server sync (fake-indexeddb + real server)", () => {
     W = (await (await f("anna")(`${BASE}/api/workspaces`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Klient-test", kind: "shared" }) })).json()).id;
   });
   afterAll(() => server?.close());
+
+  it("does not send an account's pending intent under another account's valid session", async () => {
+    const owner = await (await f("anna")(`${BASE}/api/auth/get-session`)).json();
+    expect(typeof owner.user.id).toBe("string");
+    const made = await f("anna")(`${BASE}/api/workspaces`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Account boundary exercise", kind: "exercise" }) });
+    expect(made.status).toBe(201);
+    const ws = (await made.json()).id as string;
+    const email = "account-switch-" + crypto.randomUUID() + "@example.test";
+    const invite = await f("anna")(`${BASE}/api/workspaces/${ws}/invitations`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, role: "member" }) });
+    expect(invite.status).toBe(201);
+    const other = f("account-switch");
+    const signup = await other(`${BASE}/api/auth/sign-up/email`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password: "correct horse battery", name: "Synthetic switch" }) });
+    expect(signup.ok).toBe(true);
+    const otherSession = await (await other(`${BASE}/api/auth/get-session`)).json();
+    expect(otherSession.user.id).not.toBe(owner.user.id);
+    expect((await other(`${BASE}/api/workspaces/${ws}/pull?since=0`)).status).toBe(200);
+    const db = createAccountDatabase(owner.user.id);
+    try {
+      const item = await createItem(db, ws, owner.user.id, "note", null);
+      const stale = await syncOnce(db, ws, { baseUrl: BASE, fetch: other,
+        headers: () => ({ "X-GC-Account-ID": otherSession.user.id }) });
+      expect(stale.error).toBe("push HTTP 409");
+      expect(await db.outbox.count()).toBe(1);
+      expect((await (await other(`${BASE}/api/workspaces/${ws}/pull?since=0`)).json()).items).toEqual([]);
+      expect((await syncOnce(db, ws, { baseUrl: BASE, fetch: f("anna") })).error).toBeUndefined();
+      expect(await db.outbox.count()).toBe(0);
+      const same = await (await f("anna")(`${BASE}/api/workspaces/${ws}/pull?since=0`)).json();
+      expect(same.items.map((row: Item) => row.id)).toEqual([item.id]);
+      expect((await syncOnce(db, ws, { baseUrl: BASE, fetch: other })).error).toBe("pull HTTP 409");
+      expect((await liveItems(db, ws)).map(row => row.id)).toEqual([item.id]);
+    } finally {
+      db.close();
+      await eraseAccountDatabase(owner.user.id);
+    }
+  });
 
   it("edits made offline are queued, survive an interrupted push, and arrive exactly once", async () => {
     const phone = new GreenCoreDB("phone"), laptop = new GreenCoreDB("laptop");

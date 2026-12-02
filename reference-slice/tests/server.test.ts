@@ -65,6 +65,46 @@ describe("invite-only access", () => {
     expect(list.length).toBe(1);
     expect(list.map((w: any) => [w.id, w.role])).toEqual([[W, "member"]]);
   });
+  it("returns only the authenticated account and its current memberships, without session secrets", async () => {
+    const path = "/api/account/access";
+    const anonymous = await new Client("account-access-anonymous@example.test").req(path);
+    expect(anonymous.status).toBe(401);
+    expect(anonymous.headers.get("cache-control")).toBe("no-store");
+    const a = await bjorn.req(path);
+    expect(a.status).toBe(200);
+    expect(a.headers.get("cache-control")).toBe("no-store");
+    const own = await a.json();
+    expect(own).toEqual({
+      version: 1, scope: "account-and-current-memberships",
+      account: { id: expect.any(String), email: bjorn.email, name: expect.any(String), emailVerified: false },
+      memberships: [{ workspace_id: W, role: "member" }],
+    });
+    const other = await (await cato.req(path)).json();
+    expect(other.account.email).toBe(cato.email);
+    expect(other.memberships).toEqual([{ workspace_id: W2, role: "member" }]);
+    expect(other.account.id).not.toBe(own.account.id);
+    // An arbitrary requested identity never selects another user's account.
+    expect(await (await bjorn.req(path + "?userId=" + encodeURIComponent(other.account.id))).json()).toEqual(own);
+    const mismatched = await bjorn.req(path, { headers: { "x-gc-account-id": other.account.id } });
+    expect(mismatched.status).toBe(409);
+    expect(mismatched.headers.get("cache-control")).toBe("no-store");
+    expect(await mismatched.json()).toEqual({ error: "account changed" });
+  });
+  it("reflects membership removal and denies replay after sign-out", async () => {
+    const path = "/api/account/access";
+    const ws = (await (await anna.req("/api/workspaces", { method: "POST", json: { name: "Account rights exercise", kind: "exercise" } })).json()).id;
+    const member = new Client("account-access-member@example.test");
+    expect((await anna.req(`/api/workspaces/${ws}/invitations`, { method: "POST", json: { email: member.email, role: "member" } })).status).toBe(201);
+    expect((await member.signUp()).ok).toBe(true);
+    const access = await (await member.req(path)).json();
+    expect(access.memberships).toEqual([{ workspace_id: ws, role: "member" }]);
+    expect((await anna.req(`/api/workspaces/${ws}/members/${encodeURIComponent(access.account.id)}`, { method: "DELETE" })).status).toBe(204);
+    expect((await (await member.req(path)).json()).memberships).toEqual([]);
+    const stale = new Client(member.email);
+    stale.cookie = member.cookie;
+    expect((await member.req("/api/auth/sign-out", { method: "POST", json: {} })).ok).toBe(true);
+    expect((await stale.req(path)).status).toBe(401);
+  });
   it("uses one invitation identity across email casing and applies the last explicit role", async () => {
     const created = await anna.req("/api/workspaces", { method: "POST", json: { name: "Invitation identity exercise", kind: "exercise" } });
     expect(created.status).toBe(201);
@@ -112,6 +152,32 @@ describe("invite-only access", () => {
   });
   it("rejects unauthenticated requests", async () => {
     expect((await new Client("x@example.test").pull(W)).status).toBe(401);
+  });
+  it("rejects authenticated workspace writes from missing or untrusted origins", async () => {
+    const before = await (await anna.req("/api/workspaces")).json();
+    const workspace = await (await anna.pull(W)).json();
+    const body = JSON.stringify({ name: "Origin boundary exercise", kind: "exercise" });
+    for (const origin of [undefined, "null", "https://untrusted.example.test", BASE + ".untrusted.example.test"]) {
+      const headers = new Headers({ cookie: anna.cookie, "content-type": "application/json" });
+      if (origin !== undefined) headers.set("origin", origin);
+      const res = await fetch(BASE + "/api/workspaces", { method: "POST", headers, body });
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "untrusted origin" });
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      const push = await fetch(BASE + `/api/workspaces/${W}/push`, {
+        method: "POST", headers, body: JSON.stringify({ ops: [
+          { type: "create", opId: randomUUID(), itemId: randomUUID(), fields: newItemFields("note", null), clientTime: now() },
+        ] }),
+      });
+      expect(push.status).toBe(403);
+      expect(push.headers.get("cache-control")).toBe("no-store");
+    }
+    expect(await (await anna.req("/api/workspaces")).json()).toEqual(before);
+    expect(await (await anna.pull(W)).json()).toEqual(workspace);
+    const read = await fetch(BASE + "/api/workspaces", { headers: { cookie: anna.cookie } });
+    expect(read.status).toBe(200);
+    const valid = await anna.req("/api/workspaces", { method: "POST", json: { name: "Trusted origin exercise", kind: "exercise" } });
+    expect(valid.status).toBe(201);
   });
   it("rejects malformed JSON without writes and keeps the private response uncached", async () => {
     const before = await (await anna.req("/api/workspaces")).json();
@@ -359,6 +425,51 @@ describe("workspace access changes", () => {
     expect((await (await anna.req(path)).json())).toEqual([{ user_id: owner, role: "owner" }]);
   });
 
+  it("records committed membership transitions and restricts recent audit to current owners", async () => {
+    const ws = (await (await anna.req("/api/workspaces", { method: "POST", json: { name: "Audit exercise", kind: "exercise" } })).json()).id;
+    const member = new Client("membership-audit@example.test");
+    expect((await anna.req(`/api/workspaces/${ws}/invitations`, { method: "POST", json: { email: member.email, role: "member" } })).status).toBe(201);
+    expect((await member.signUp()).ok).toBe(true);
+    const roster = await (await anna.req(`/api/workspaces/${ws}/members`)).json();
+    const owner = roster.find((x: any) => x.role === "owner").user_id;
+    const target = roster.find((x: any) => x.role === "member").user_id;
+    const audit = `/api/workspaces/${ws}/membership-audit`;
+    const endpoint = `/api/workspaces/${ws}/members/${encodeURIComponent(target)}`;
+    expect((await member.req(audit)).status).toBe(403);
+    expect((await cato.req(audit)).status).toBe(404);
+    expect((await new Client("audit-anonymous@example.test").req(audit)).status).toBe(401);
+    expect((await member.req(endpoint, { method: "PATCH", json: { role: "viewer" } })).status).toBe(403);
+    expect((await anna.req(endpoint, { method: "PATCH", json: { role: "viewer" } })).status).toBe(200);
+    expect((await anna.req(endpoint, { method: "PATCH", json: { role: "viewer" } })).status).toBe(200);
+    expect((await anna.req(endpoint, { method: "DELETE" })).status).toBe(204);
+    expect((await member.req(audit)).status).toBe(404);
+    const response = await anna.req(audit);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const result = await response.json();
+    expect(result.more).toBe(false);
+    expect(result.events).toHaveLength(4);
+    expect(result.events.map((e: any) => [e.subject_id, e.actor_id, e.action, e.old_role, e.new_role])).toEqual([
+      [target, owner, "removed", "viewer", null],
+      [target, owner, "role_changed", "member", "viewer"],
+      [target, null, "added", null, "member"],
+      [owner, owner, "added", null, "owner"],
+    ]);
+    const direct = new pg.Client({ connectionString: process.env.GC_APP_DATABASE_URL });
+    await direct.connect();
+    try {
+      await direct.query("begin");
+      await direct.query("select set_config('app.user_id',$1,true)", [target]);
+      expect((await direct.query("select * from membership_audit where workspace_id=$1", [ws])).rowCount).toBe(0);
+      await direct.query("rollback");
+      await direct.query("begin");
+      await direct.query("select set_config('app.user_id',$1,true)", [owner]);
+      expect((await direct.query("select * from membership_audit where workspace_id=$1", [ws])).rowCount).toBe(4);
+      await expect(direct.query("delete from membership_audit where workspace_id=$1", [ws])).rejects.toThrow(/permission denied/);
+      await direct.query("rollback");
+    } finally { await direct.end(); }
+  });
+
   it("rechecks authority after waiting behind an existing workspace writer", async () => {
     const created = await anna.req("/api/workspaces", { method: "POST", json: { name: "Queued access exercise", kind: "exercise" } });
     expect(created.status).toBe(201);
@@ -485,6 +596,105 @@ describe("personal-only planning boundary",()=>{
   expect((await (await anna.push(ws,edits)).json()).results.map((r:any)=>r.status)).toEqual(["rejected","rejected","rejected","rejected"]);
   expect(await (await anna.pull(ws)).json()).toEqual(before);
  });
+});
+
+
+describe("explicit shared snapshot export", () => {
+  it("returns only live items from the selected workspace to its current owner", async () => {
+    const ws = (await (await anna.req("/api/workspaces", { method: "POST", json: { name: "Export exercise", kind: "exercise" } })).json()).id;
+    const member = new Client("snapshot-export-member@example.test");
+    expect((await anna.req(`/api/workspaces/${ws}/invitations`, { method: "POST", json: { email: member.email, role: "member" } })).status).toBe(201);
+    expect((await member.signUp()).ok).toBe(true);
+    const kept = randomUUID(), deleted = randomUUID();
+    const fields = { ...newItemFields("note", null), title: "Synthetic export item" };
+    const ops: Op[] = [kept, deleted].map(itemId => ({ type: "create", itemId, opId: randomUUID(), fields, clientTime: now() }));
+    expect((await (await anna.push(ws, ops)).json()).results.map((x: any) => x.status)).toEqual(["applied", "applied"]);
+    expect((await (await anna.push(ws, [{ type: "delete", itemId: deleted, opId: randomUUID(), baseVersion: 1, clientTime: now() }])).json()).results[0].status).toBe("applied");
+    const path = `/api/workspaces/${ws}/export`;
+    const confirmed = { method: "POST", json: { confirm: true } };
+    expect((await anna.req(path, { method: "POST", json: { confirm: false } })).status).toBe(400);
+    expect((await member.req(path, confirmed)).status).toBe(403);
+    expect((await cato.req(path, confirmed)).status).toBe(404);
+    expect((await new Client("snapshot-anonymous@example.test").req(path, confirmed)).status).toBe(401);
+    const response = await anna.req(path, confirmed);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const snapshot = await response.json();
+    expect(snapshot).toEqual({
+      format: "green-core-shared-snapshot", version: 1, scope: "live-items-only",
+      workspace: { id: ws, name: "Export exercise", kind: "exercise" },
+      exportedAt: expect.any(String),
+      items: [{ id: kept, version: 1, fields, createdAt: expect.any(String), updatedAt: expect.any(String) }],
+    });
+    const personal = (await (await anna.req("/api/workspaces", { method: "POST", json: { name: "Private exercise", kind: "personal" } })).json()).id;
+    expect((await anna.req(`/api/workspaces/${personal}/export`, confirmed)).status).toBe(400);
+  });
+
+  it("refuses an oversized snapshot rather than silently truncating", async () => {
+    const ws = (await (await anna.req("/api/workspaces", { method: "POST", json: { name: "Large export exercise", kind: "exercise" } })).json()).id;
+    const owner = (await (await anna.req(`/api/workspaces/${ws}/members`)).json())[0].user_id;
+    const admin = new pg.Client({ connectionString: process.env.GC_OWNER_DATABASE_URL });
+    await admin.connect();
+    const path = `/api/workspaces/${ws}/export`;
+    try {
+      const fields = newItemFields("note", null);
+      await admin.query(`insert into items (workspace_id,id,version,fields,field_versions,last_seq,created_by,updated_by)
+        select $1,gen_random_uuid(),1,$2::jsonb,'{}',n,$3,$3 from generate_series(1,201) n`, [ws, JSON.stringify(fields), owner]);
+      const response = await anna.req(path, { method: "POST", json: { confirm: true } });
+      expect(response.status).toBe(413);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toEqual({ error: "snapshot exceeds reference export limit" });
+      await admin.query("delete from items where workspace_id=$1", [ws]);
+      await admin.query(`insert into items (workspace_id,id,version,fields,field_versions,last_seq,created_by,updated_by)
+        select $1,gen_random_uuid(),1,$2::jsonb,'{}',n,$3,$3 from generate_series(1,60) n`,
+        [ws, JSON.stringify({ ...fields, note: "x".repeat(20000) }), owner]);
+      expect((await anna.req(path, { method: "POST", json: { confirm: true } })).status).toBe(413);
+    } finally { await admin.end(); }
+  });
+});
+
+
+describe("shared retention review", () => {
+  it("reports only selected workspace counts and dates without deleting records", async () => {
+    const ws = (await (await anna.req("/api/workspaces", { method: "POST", json: { name: "Retention review exercise", kind: "exercise" } })).json()).id;
+    const member = new Client("retention-review-member@example.test");
+    expect((await anna.req(`/api/workspaces/${ws}/invitations`, { method: "POST", json: { email: member.email, role: "member" } })).status).toBe(201);
+    expect((await member.signUp()).ok).toBe(true);
+    const expiredEmail = "expired-retention-review@example.test";
+    expect((await anna.req(`/api/workspaces/${ws}/invitations`, { method: "POST", json: { email: expiredEmail, role: "viewer" } })).status).toBe(201);
+    const admin = new pg.Client({ connectionString: process.env.GC_OWNER_DATABASE_URL });
+    await admin.connect();
+    try {
+      await admin.query("update invitations set expires_at=now()-interval '1 day' where workspace_id=$1 and email=$2", [ws, expiredEmail]);
+    } finally { await admin.end(); }
+    const kept = randomUUID(), deleted = randomUUID();
+    const fields = { ...newItemFields("note", null), title: "Private synthetic content excluded" };
+    const ops: Op[] = [kept, deleted].map(itemId => ({ type:"create", itemId, opId:randomUUID(), fields, clientTime:now() }));
+    expect((await (await anna.push(ws, ops)).json()).results.map((x:any)=>x.status)).toEqual(["applied","applied"]);
+    expect((await (await anna.push(ws, [{ type:"delete", itemId:deleted, opId:randomUUID(), baseVersion:1, clientTime:now() }])).json()).results[0].status).toBe("applied");
+    const path = `/api/workspaces/${ws}/retention-review`;
+    const before = await (await anna.pull(ws)).json();
+    expect((await member.req(path)).status).toBe(403);
+    expect((await cato.req(path)).status).toBe(404);
+    expect((await new Client("retention-review-anonymous@example.test").req(path)).status).toBe(401);
+    const res = await anna.req(path);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const review = await res.json();
+    expect(review).toMatchObject({version:1, scope:"workspace-server-records", policy:"not-configured", automaticDeletion:false, checkedAt:expect.any(String)});
+    expect(Object.fromEntries(review.categories.map((x:any)=>[x.category,x.count]))).toEqual({
+      liveItems:1, deletedItems:1, operations:3, openConflicts:0, resolvedConflicts:0, pendingInvitations:0,
+      expiredInvitations:1, acceptedInvitations:1, memberships:2, membershipAudit:2,
+    });
+    for (const row of review.categories) expect(row.oldest).toEqual(row.count ? expect.any(String) : null);
+    expect(JSON.stringify(review)).not.toContain(fields.title);
+    expect(JSON.stringify(review)).not.toContain(member.email);
+    expect(JSON.stringify(review)).not.toContain(expiredEmail);
+    expect(await (await anna.pull(ws)).json()).toEqual(before);
+    expect((await (await anna.req(path)).json()).categories).toEqual(review.categories);
+    const personal = (await (await anna.req("/api/workspaces", { method:"POST", json:{name:"Private review",kind:"personal"} })).json()).id;
+    expect((await anna.req(`/api/workspaces/${personal}/retention-review`)).status).toBe(400);
+  });
 });
 
 // Existing exercise kind is a separate workspace, not a copied live record set.

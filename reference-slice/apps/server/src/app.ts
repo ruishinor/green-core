@@ -4,7 +4,7 @@ import { z } from "zod";
 import { auth } from "./auth.ts";
 import { asUser, pool } from "./db.ts";
 import { applyOp, pull } from "./sync.ts";
-import { PushRequest, Role, canManageMembers } from "@gc/domain";
+import { PushRequest, Role, canManageMembers, ItemFields } from "@gc/domain";
 import { config } from "./config.ts";
 
 type Vars = { user: { id: string; email: string } };
@@ -23,16 +23,37 @@ app.get("/healthz", async (c) => {
 });
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 
+// Cookie-authenticated workspace writes require an explicit trusted browser origin.
+// The authentication handler's own origin policy does not cover these routes.
+// This is a request boundary, not a substitute for session and role checks.
+app.use("/api/*", async (c, next) => {
+  const path = c.req.path;
+  const workspace = path === "/api/workspaces" || path.startsWith("/api/workspaces/");
+  if (workspace && !["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
+    const origin = c.req.header("origin");
+    if (!origin || !config.trustedOrigins.includes(origin)) {
+      return c.json({ error: "untrusted origin" }, 403);
+    }
+  }
+  await next();
+});
+
 // Everything below requires a session.
 app.use("/api/workspaces/*", async (c, next) => {
   const s = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!s) return c.json({ error: "unauthenticated" }, 401);
+  const expectedAccount = c.req.header("x-gc-account-id");
+  if (expectedAccount !== undefined && expectedAccount !== s.user.id)
+    return c.json({ error: "account changed" }, 409);
   c.set("user", { id: s.user.id, email: s.user.email });
   await next();
 });
 app.use("/api/workspaces", async (c, next) => {
   const s = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!s) return c.json({ error: "unauthenticated" }, 401);
+  const expectedAccount = c.req.header("x-gc-account-id");
+  if (expectedAccount !== undefined && expectedAccount !== s.user.id)
+    return c.json({ error: "account changed" }, 409);
   c.set("user", { id: s.user.id, email: s.user.email });
   await next();
 });
@@ -142,6 +163,19 @@ app.delete("/api/workspaces/:ws/members/:member", async (c) => {
   });
 });
 
+// Recent committed membership changes only; current owners only.
+app.get("/api/workspaces/:ws/membership-audit", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  return asUser(c.get("user").id, async db => {
+    const role = await roleOf(db, ws);
+    if (!role) return c.json({ error: "not found" }, 404);
+    if (role !== "owner") return c.json({ error: "forbidden" }, 403);
+    const r = await db.query(`select event_id::text, subject_id, actor_id, action, old_role, new_role, recorded_at
+      from membership_audit where workspace_id=$1 order by event_id desc limit 101`, [ws]);
+    return c.json({ events: r.rows.slice(0, 100), more: r.rows.length > 100 });
+  });
+});
+
 app.post("/api/workspaces/:ws/push", async (c) => {
   const ws = uuid.parse(c.req.param("ws"));
   const parsed = PushRequest.safeParse(await readJson(c));
@@ -172,6 +206,75 @@ app.post("/api/workspaces/:ws/push", async (c) => {
   return c.json({ results });
 });
 
+// Explicit, bounded snapshot exchange; not a complete shared backup or rights export.
+app.post("/api/workspaces/:ws/export", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  z.object({ confirm: z.literal(true) }).strict().parse(await readJson(c));
+  const maxRows = 200, maxBytes = 1024 * 1024;
+  return asUser(c.get("user").id, async db => {
+    if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
+    const role = await roleOf(db, ws);
+    if (!role) return c.json({ error: "not found" }, 404);
+    if (role !== "owner") return c.json({ error: "forbidden" }, 403);
+    const workspace = (await db.query("select id, name, kind from workspaces where id=$1", [ws])).rows[0];
+    if (!workspace) return c.json({ error: "not found" }, 404);
+    if (workspace.kind === "personal") return c.json({ error: "shared or exercise workspace required" }, 400);
+    const size = await db.query(`select count(*)::int as count, coalesce(sum(octet_length(fields::text)),0)::text as bytes
+      from (select fields from items where workspace_id=$1 and not deleted limit $2) as bounded`, [ws, maxRows + 1]);
+    if (size.rows[0].count > maxRows || Number(size.rows[0].bytes) > maxBytes)
+      return c.json({ error: "snapshot exceeds reference export limit" }, 413);
+    const rows = await db.query(`select id, version, fields, created_at, updated_at
+      from items where workspace_id=$1 and not deleted order by id limit $2`, [ws, maxRows + 1]);
+    if (rows.rows.length > maxRows) return c.json({ error: "snapshot exceeds reference export limit" }, 413);
+    const snapshot = {
+      format: "green-core-shared-snapshot", version: 1, scope: "live-items-only",
+      workspace, exportedAt: new Date().toISOString(),
+      items: rows.rows.map(row => ({
+        id: row.id, version: row.version, fields: ItemFields.parse(row.fields),
+        createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(),
+      })),
+    };
+    const json = JSON.stringify(snapshot);
+    if (Buffer.byteLength(json, "utf8") > maxBytes) return c.json({ error: "snapshot exceeds reference export limit" }, 413);
+    return c.body(json, 200, { "Content-Type": "application/json; charset=utf-8" });
+  });
+});
+
+// Report retention-review inventory without reading or deleting record contents.
+// Counts and oldest dates are for this workspace only, not a full data inventory.
+app.get("/api/workspaces/:ws/retention-review", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  return asUser(c.get("user").id, async db => {
+    if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
+    const role = await roleOf(db, ws);
+    if (!role) return c.json({ error: "not found" }, 404);
+    if (role !== "owner") return c.json({ error: "forbidden" }, 403);
+    const workspace = (await db.query("select kind from workspaces where id=$1", [ws])).rows[0];
+    if (!workspace) return c.json({ error: "not found" }, 404);
+    if (workspace.kind === "personal") return c.json({ error: "shared or exercise workspace required" }, 400);
+    const { rows } = await db.query(`
+      select 'liveItems' as category, count(*)::int as count, min(created_at) as oldest from items where workspace_id=$1 and not deleted
+      union all select 'deletedItems', count(*)::int, min(updated_at) from items where workspace_id=$1 and deleted
+      union all select 'operations', count(*)::int, min(received_at) from ops where workspace_id=$1
+      union all select 'openConflicts', count(*)::int, min(created_at) from conflicts where workspace_id=$1 and resolved_at is null
+      union all select 'resolvedConflicts', count(*)::int, min(resolved_at) from conflicts where workspace_id=$1 and resolved_at is not null
+      union all select 'pendingInvitations', count(*)::int, min(created_at) from invitations where workspace_id=$1 and accepted_at is null and expires_at > now()
+      union all select 'expiredInvitations', count(*)::int, min(expires_at) from invitations where workspace_id=$1 and accepted_at is null and expires_at <= now()
+      union all select 'acceptedInvitations', count(*)::int, min(accepted_at) from invitations where workspace_id=$1 and accepted_at is not null
+      union all select 'memberships', count(*)::int, min(added_at) from memberships where workspace_id=$1
+      union all select 'membershipAudit', count(*)::int, min(recorded_at) from membership_audit where workspace_id=$1
+    `, [ws]);
+    return c.json({
+      version: 1, scope: "workspace-server-records", policy: "not-configured",
+      checkedAt: new Date().toISOString(),
+      categories: rows.map(row => ({ category: row.category, count: row.count, oldest: row.oldest?.toISOString() ?? null })),
+      automaticDeletion: false,
+    });
+  });
+});
+
 app.get("/api/workspaces/:ws/pull", async (c) => {
   const ws = uuid.parse(c.req.param("ws"));
   const since = z.coerce.number().int().min(0).parse(c.req.query("since") ?? "0");
@@ -189,6 +292,26 @@ app.get("/api/workspaces/:ws/conflicts", async (c) => {
     if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
     const r = await db.query("select id, item_id, actor, fields, proposed, server_values, server_version, created_at from conflicts where workspace_id=$1 and resolved_at is null order by created_at", [ws]);
     return c.json(r.rows);
+  });
+});
+
+// Account self-access is a limited reference snapshot, not a complete rights export.
+// Never accept an account ID from the caller or expose auth/session table contents.
+app.get("/api/account/access", async (c) => {
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) return c.json({ error: "unauthenticated" }, 401);
+  const expectedAccount = c.req.header("x-gc-account-id");
+  if (expectedAccount !== undefined && expectedAccount !== session.user.id)
+    return c.json({ error: "account changed" }, 409);
+  const memberships = await asUser(session.user.id, async db => {
+    const r = await db.query("select workspace_id, role from memberships where user_id=$1 order by workspace_id", [session.user.id]);
+    return r.rows;
+  });
+  return c.json({
+    version: 1,
+    scope: "account-and-current-memberships",
+    account: { id: session.user.id, email: session.user.email, name: session.user.name, emailVerified: session.user.emailVerified },
+    memberships,
   });
 });
 

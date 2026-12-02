@@ -2,8 +2,17 @@ import { isExerciseDatabase } from "./workspace-mode.ts";
 // Client half of the op-log protocol. Safe to call repeatedly; safe to interrupt at any point.
 import { PushResponse, PullResponse, PERSONAL_WORKSPACE_ID } from "@gc/domain";
 import type { GreenCoreDB, SyncRecoveryEntry } from "./local-db.ts";
+import { AccountGreenCoreDB } from "./account-db.ts";
 
 export interface SyncDeps { baseUrl: string; fetch: typeof fetch; headers?: () => Record<string, string> }
+// Scope the request to the identity that owns the cache, not whichever
+// account happens to have the browser cookie when the request is sent.
+function requestHeaders(db: GreenCoreDB, deps: SyncDeps): Record<string, string> {
+  const supplied = deps.headers?.() ?? {};
+  if (!(db instanceof AccountGreenCoreDB)) return supplied;
+  const headers = Object.fromEntries(Object.entries(supplied).filter(([key]) => key.toLowerCase() !== "x-gc-account-id"));
+  return { ...headers, "x-gc-account-id": db.accountId };
+}
 export interface SyncReport { pushed: number; duplicates: number; conflicts: number; rejected: number; pulled: number; error?: string }
 
 // Prevent overlapping runs for the same local database and workspace in one JS realm.
@@ -61,7 +70,7 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
     });
     if (batch.length) {
       const res = await deps.fetch(`${deps.baseUrl}/api/workspaces/${workspaceId}/push`, {
-        method: "POST", cache: "no-store", headers: { "content-type": "application/json", ...deps.headers?.() },
+        method: "POST", cache: "no-store", headers: { "content-type": "application/json", ...requestHeaders(db, deps) },
         body: JSON.stringify({ ops: batch.map((b) => b.op) }) });
       if (!res.ok) throw new Error(`push HTTP ${res.status}`);
       const parsed = PushResponse.safeParse(await res.json());
@@ -93,7 +102,7 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
             await db.recovery.add({ opId: r.opId, workspaceId, op: entry.op,
               result: r, recordedAt: new Date().toISOString() });
             r.status === "conflict" ? counts.conflicts++ : counts.rejected++;
-            if (local) await db.items.update(local.id, { syncState: "conflict" });
+            if (local) await db.items.update(local.id, { syncState: "conflict", recoveryNeedsPull: true });
           }
           await db.outbox.delete(r.opId);
         }
@@ -113,7 +122,7 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
     // 2. Pull everything after our cursor. Server state wins for items with no pending local ops.
     let since = await readPullCursor(db, key), more = true;
     while (more) {
-      const res = await deps.fetch(`${deps.baseUrl}/api/workspaces/${workspaceId}/pull?since=${since}`, { cache: "no-store", headers: deps.headers?.() });
+      const res = await deps.fetch(`${deps.baseUrl}/api/workspaces/${workspaceId}/pull?since=${since}`, { cache: "no-store", headers: requestHeaders(db, deps) });
       if (!res.ok) throw new Error(`pull HTTP ${res.status}`);
       // Validate the entire response before touching IndexedDB, even if a local
       // pending operation would block processing of an earlier row.
@@ -155,7 +164,9 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
           const local = await db.items.get(item.id);
           if (local && local.workspaceId !== workspaceId) throw new Error("local item identity collision");
           if (!local || item.version >= local.version) {
-            await db.items.put({ ...item, ...(workspaceId === PERSONAL_WORKSPACE_ID ? {} : { observedVersion: item.version }), syncState: local?.syncState === "conflict" ? "conflict" : "synced" });
+            await db.items.put({ ...item, ...(workspaceId === PERSONAL_WORKSPACE_ID ? {} : { observedVersion: item.version }),
+              ...(local?.syncState === "conflict" || local?.recoveryNeedsPull !== undefined ? { recoveryNeedsPull: false } : {}),
+              syncState: local?.syncState === "conflict" ? "conflict" : "synced" });
             pulled++;
           }
           appliedCursor = seq;
