@@ -9,7 +9,11 @@ test("coordinate-only creation and correction without map input, cancellation an
     items: await (window as any).__gcWorkspace.db.items.toArray(),
     outbox: await (window as any).__gcWorkspace.db.outbox.toArray(),
   }));
-  const create = () => list.getByRole("button", { name: "Legg til punkt med koordinater" }).click();
+  const create = async () => {
+    const summary=list.locator("details.coordinate-create:not([open]) > summary");
+    if(await summary.count()) await summary.click();
+    await list.getByRole("button", { name: "Legg til punkt med koordinater" }).click();
+  };
   const form = page.getByRole("dialog", { name: "Legg til punkt med koordinater" });
   const fill = async (dialog: typeof form, lat: string, lon: string) => {
     await dialog.getByRole("textbox", { name: "Breddegrad (WGS84)" }).fill(lat);
