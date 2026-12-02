@@ -31,3 +31,10 @@ Brief is a quick overview, not a transcript of every note. Keep title,
 kind, status and source visible; open individual notes on demand. Keep
 primary actions reachable and avoid needless scrolling, without hiding
 necessary recovery instructions or forbidding normal list scrolling.
+
+Keep editor actions outside the scrolling form body. This retains reachable
+close and delete controls without a sticky child in the scroll container.
+The original mobile Chromium artifact shows a correct canvas export but
+an obstructed composited screenshot. This layout change removes one
+plausible paint interaction; it is not proof of root cause or correction.
+Inspect the existing benchmark screenshot on the affected browser.

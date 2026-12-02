@@ -250,6 +250,7 @@ export function App() {
               <span className="sheet-kind">{t.kindName(selected.kind)}</span>
               <Button className="danger" onPress={remove}>{t.delete}</Button>
             </div>
+            <div className="sheet-body">
             <DraftField key={`title-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
               onCommit={((id) => (v: string) => updateById(id, { title: v }))(selected.id)} />
             {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
@@ -268,6 +269,7 @@ export function App() {
               </RadioGroup>)}
             <DraftField key={`note-${selected.id}`} journalScope={`${PERSONAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
               onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
+            </div>
           </section>)}
         {toast && (
           <div className="toast" role="status">{toast.text}{toast.undo && <Button onPress={toast.undo}>{t.undo}</Button>}

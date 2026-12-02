@@ -18,8 +18,9 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .react-aria-MenuItem[data-focused] { background: #eef2f5; }
 .drawbar, .sheet, .toast { position: absolute; left: 8px; right: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 2px 12px rgba(0,0,0,.18); padding: 12px; }
 .drawbar { top: 8px; } .drawbar p { margin: 0 0 8px; }
-.sheet { bottom: 8px; max-height: 50%; overflow: auto; display: grid; gap: 10px; z-index: 3; padding-top: 0; }
-.sheet-head { position: sticky; top: 0; z-index: 1; background: var(--bg); display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.sheet { bottom: 8px; max-height: 50%; overflow: hidden; display: flex; flex-direction: column; z-index: 3; padding: 0; }
+.sheet-head { flex: 0 0 auto; background: var(--bg); display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.sheet-body { min-height: 0; overflow: auto; display: grid; gap: 10px; padding: 10px 12px 12px; }
 .sheet-kind { flex: 1; text-align: center; color: var(--muted); font-size: 14px; }
 .group-label { flex-basis: 100%; }
 @media (min-width: 900px) { .sheet { left: auto; right: 56px; width: 380px; top: 8px; bottom: auto; max-height: calc(100% - 16px); } .drawbar { right: auto; width: 460px; } }
