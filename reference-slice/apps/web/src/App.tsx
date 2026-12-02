@@ -7,6 +7,7 @@ import { createItem, commitPersonalDrawing, patchItem, deleteItem, restoreDelete
 import { toGeoJSON } from "./io.ts";
 import { t } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
+import { ImportDialog } from "./ImportDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { KindIcon } from "./KindIcon.tsx";
@@ -46,6 +47,7 @@ export function App() {
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
   const saveDialog = useRef<HTMLDialogElement>(null);
@@ -301,8 +303,9 @@ export function App() {
         <span className="spacer" />
         <MenuTrigger>
           <Button className="ghost" aria-label={t.more}>{t.more}</Button>
-          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "sources") setSourcesOpen(true); }}>
+          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true); }}>
             <MenuItem id="export" isDisabled={workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
+            <MenuItem id="import" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
             <MenuItem id="sources">{t.officialSources}</MenuItem>
             <MenuItem id="archive" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
           </Menu></Popover>
@@ -472,6 +475,7 @@ export function App() {
         <a href="https://www.varsom.no/flom-og-jordskred/varsling/" target="_blank" rel="noopener noreferrer">{t.nveSource}</a>
         <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
       </dialog>}
+      {importOpen && <ImportDialog db={db} onClose={() => setImportOpen(false)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div>
   );
