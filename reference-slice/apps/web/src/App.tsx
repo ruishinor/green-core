@@ -725,9 +725,23 @@ export function App() {
                   <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span><span className="row-kind">{catalogLabel(t.sources,i.sourceType)} · <strong>{catalogLabel(t.verifications,i.verification)}</strong></span></span>
                   <small>{i.kind === "task" ? t.workStatuses[i.workStatus] : i.note.slice(0, 60)}</small></Button>{i.geometry&&mapState==="ready"&&<Button className="map-row-action" aria-label={t.showOnMap} onPress={()=>showItemOnMap(i)}>{t.map}</Button>}</li>))}</ul></>)}
           </section>)}
-        {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
+        {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel plan-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2><p className="view-intro">{t.planDisclosure}</p>
           <Button className="primary" isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
+          {tasks.length > 0 && <div className="item-filters"><label>{t.filterStatus}<select aria-label={t.filterStatus} value={planStatusFilter} onChange={e => setPlanStatusFilter(e.target.value as typeof planStatusFilter)}>
+            <option value="all">{t.allKinds}</option>
+            {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
+          </select></label></div>}
+          {tasks.length === 0 ? <p>{t.noTasks}</p> : visibleTasks.length === 0 ? <p role="status">{t.noMatches}</p> : <ul>{visibleTasks.map(i =>
+            <li key={i.id} className="task-row"><Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}>
+              <KindIcon kind="task"/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}{scheduleSummary(i)}</span>
+            </Button>
+            <select className="quick-status" aria-label={t.statusFor(i.title || t.untitled(i.kind))}
+              value={i.workStatus} disabled={statusBusy.includes(i.id)}
+              onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"], i.id)}>
+              {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
+            </select>{mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="task-map-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}</li>)}</ul>}
+          <div className="plan-tools">
           <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
           <PreparednessPanel key={`preparedness-${exerciseDataEpoch}`} mode={MODE} onBusy={setPreparednessBusy}
             canFocus={mapState==="ready"&&!selected&&!taskBusy&&!preparednessBusy&&!regionChecking&&!deleting&&!drawing&&!pendingDrawing&&!graphicalEdit} onFocus={showPreparednessOnMap}/>
@@ -742,20 +756,7 @@ export function App() {
               setItems(xs=>xs.map(x=>x.id===next.id?next:x));
             })}
             onFocus={showItemOnMap}/> }
-
-          {tasks.length > 0 && <div className="item-filters"><label>{t.filterStatus}<select aria-label={t.filterStatus} value={planStatusFilter} onChange={e => setPlanStatusFilter(e.target.value as typeof planStatusFilter)}>
-            <option value="all">{t.allKinds}</option>
-            {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
-          </select></label></div>}
-          {tasks.length === 0 ? <p>{t.noTasks}</p> : visibleTasks.length === 0 ? <p role="status">{t.noMatches}</p> : <ul>{visibleTasks.map(i =>
-            <li key={i.id} className="task-row"><Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}>
-              <KindIcon kind="task"/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}{scheduleSummary(i)}</span>
-            </Button>
-            <select className="quick-status" aria-label={t.statusFor(i.title || t.untitled(i.kind))}
-              value={i.workStatus} disabled={statusBusy.includes(i.id)}
-              onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"], i.id)}>
-              {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
-            </select>{mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="task-map-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}</li>)}</ul>}
+          </div>
         </section>}
         {workspaceState === "ready" && view === "brief" && <section className="list perspective-panel overview-panel" aria-label={t.brief}>
           <h2>{t.brief}</h2><p className="view-intro">{t.briefDisclosure}</p>
@@ -1001,8 +1002,9 @@ export function App() {
       </dialog>}
       {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility" aria-labelledby="map-visibility-title" onClose={() => { setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
         <h2 id="map-visibility-title">{t.mapVisibilityTitle}</h2>
+        <div className="map-visibility-body">
         <p>{t.visibilityDisclosure}</p>
-        <fieldset className="map-item-visibility" aria-label={t.visibleMapItems}>
+        <fieldset className="map-item-visibility authored-visibility" aria-label={t.visibleMapItems}>
           <legend>{t.authoredObjectsHeading}</legend>
           {(["area", "line", "point", "task", "note", "resource"] as const).map(kind => <label key={kind}><input type="checkbox" checked={!hiddenKinds.includes(kind)} onChange={e => { const visible = e.target.checked; setHiddenKinds(xs => visible ? xs.filter(k => k !== kind) : [...new Set([...xs, kind])]); }}/><KindIcon kind={kind}/>{t.kindName(kind)}</label>)}
         </fieldset>
@@ -1015,7 +1017,8 @@ export function App() {
           <p>{t.shelterMeaning}</p>
           <a href="https://www.dsb.no/sikkerhverdag/egenberedskap/verdt-a-vite-om-tilfluktsrom/" target="_blank" rel="noopener noreferrer">{t.shelterOfficial}</a>
         </fieldset>
-        <div className="row-buttons"><Button onPress={() => setHiddenKinds([])}>{t.showAllMapItems}</Button><Button className="primary" onPress={() => visibilityDialog.current?.close()}>{t.close}</Button></div>
+        </div>
+        <div className="row-buttons visibility-actions"><Button onPress={() => setHiddenKinds([])}>{t.showAllMapItems}</Button><Button className="primary" onPress={() => visibilityDialog.current?.close()}>{t.close}</Button></div>
       </dialog>}
       {!EXERCISE && sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
         onCancel={e => { if (sourceRecordLock.current) e.preventDefault(); }}
