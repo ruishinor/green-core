@@ -154,3 +154,7 @@ The existing Protomaps light/dark flavours are applied only as paint changes to 
 ## Control boundary and focus contrast (P2 candidate)
 
 Control borders are separate from decorative dividers. The light/dark control-border tokens are #6e7781/#8898a8 against #ffffff/#171e25 (calculated 4.55:1 and 5.69:1); native keyboard focus uses the theme-specific focus token. Native selects, text fields and dialog actions share these tokens. The regression measures computed text, boundary and keyboard focus contrast on an actual editor field in both themes; the retained alternative palette tests qualify the same paint planner and active drawing. This does not establish full WCAG conformance, contrast of arbitrary user-authored colours, or physical device acceptance.
+
+### Interchange integrity follow-up
+
+Declared Green Core GeoJSON items with unsupported known-field values are reported as skipped, not silently reinterpreted as foreign features. The strict item schema and the imported/unverified reset remain unchanged. This is fail-closed compatibility, not unknown-enum round-trip support. KML/GPX export explicitly discloses that only longitude and latitude survive, not elevation or extra coordinates. XML 1.0-invalid characters cause a visible export failure with GeoJSON as an alternative; do not silently discard text. Escaping preserves carriage returns as references. Both actual XML downloads and existing two-dimensional round trips remain regression oracles.

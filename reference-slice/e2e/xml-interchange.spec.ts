@@ -20,6 +20,9 @@ test("KML/GPX local interchange previews, rejects XML declarations and discloses
  await open("Eksporter objekter (KML/GPX)");
  const exporter=page.getByRole("dialog",{name:"Eksporter objekter (KML/GPX)"});
  await expect(exporter.getByRole("status")).toHaveText("2 kan eksporteres · 0 utelates");
+ const kmlDownload=page.waitForEvent("download");await exporter.getByRole("button",{name:"Last ned fil"}).click();
+ const kmlFile=await kmlDownload;expect(kmlFile.suggestedFilename()).toBe("green-core.kml");
+ const kmlContent=await readFile((await kmlFile.path())!,"utf8");expect(kmlContent).toContain("<Polygon>");expect(kmlContent).toContain("Møtepunkt");expect(kmlContent).toContain("Område");
  await exporter.getByLabel("Filformat").selectOption("gpx");
  await expect(exporter.getByRole("status")).toHaveText("1 kan eksporteres · 1 utelates");
  const download=page.waitForEvent("download");await exporter.getByRole("button",{name:"Last ned fil"}).click();
