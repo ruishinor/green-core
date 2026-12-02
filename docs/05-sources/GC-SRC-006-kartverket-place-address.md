@@ -36,3 +36,6 @@ uses fixed public city names/address, two results, no retained bodies.
 Check CORS and actual schemas at the intended browser origin. Browser
 tests use synthetic fixtures only. Do not declare live service
 qualification until actual results and browser smoke are observed.
+
+
+[Run 46871393137](https://github.com/ruishinor/green-core/actions/runs/46871393137), sample job 143426199935: bounded fixed-public query logs report one result each, JSON, EPSG:4326 and CORS for address and place. Bodies not retained; no real user query. This qualifies the sampled HTTP contract only; actual browser, ambiguity, broader coverage and failure acceptance remain separate.

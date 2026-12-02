@@ -34,3 +34,8 @@ Require live sample and browser smoke at fixed public locations before
 release; no claim of current live coverage or availability from mocks.
 No source licence grant for other layers or address/place APIs. Separate
 source qualification required for those and downloadable offline maps.
+
+
+### Hosted sample evidence
+
+[Run 46871393137](https://github.com/ruishinor/green-core/actions/runs/46871393137), sample job 143426199935: actual log reports both layer links, webmercator matrix IDs 00–18, 256×256 PNG and CORS for z14 colour Oslo (93,496 B), Bergen (121,854 B), Tromsø (81,486 B) and grey Ålesund (57,779 B). Bodies not retained or visually inspected. This supersedes only the earlier inaccessible sample observation. No proof of nationwide geographic completeness, rural/other scale cartography, rates, browser rendering or operational acceptance. No bulk use or caching rights expansion.

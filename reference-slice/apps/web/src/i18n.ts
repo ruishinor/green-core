@@ -1,5 +1,16 @@
 // Norwegian bokmål is the default UI language. Keep every user-facing string here.
 export const nb = {
+  locationSearch: "Søk sted eller adresse", locationSearchKind: "Søk etter", placeName: "Sted", address: "Adresse",
+  locationQuery: "Stedsnavn eller adresse", search: "Søk", searching: "Søker …", searchOffline: "Søk krever nett.",
+  locationSearchDisclosure: "Søkeord og IP-adresse sendes til Kartverket. Velger du et treff, hentes kartfliser for det stedet. Ikke bruk søket til private notater.",
+  locationSearchFailed: "Kunne ikke hente treff. Prøv igjen.", locationNoResults: "Ingen treff.",
+  locationDiscarded: "Noen treff manglet gyldige koordinater.", locationFirstResults: "Opptil 10 treff. Avgrens søket ved behov.",
+  showSearchResult: (title:string,detail:string) => `Vis på Norgeskart: ${title}${detail?" · "+detail:""}`,
+  mapLayers: "Velg kartgrunnlag", localMap: "Lokalt kart", onlineTopo: "Norgeskart (nett)", onlineGray: "Gråtonekart (nett)",
+  mapNetworkDisclosure: "Norgeskart hentes fra Kartverket. Kartverket mottar IP-adressen din og kartutsnittet du ser på, ikke objekter eller notater.",
+  localMapDetails: "Lokalt kart: Lillestrøm og omegn, 30.11.2026. Ikke landsdekkende.",
+  localOutside: "Utenfor det lokale kartutsnittet.",
+  onlineMapError: "Noen kartfliser kunne ikke lastes. Bytt kartgrunnlag eller prøv igjen.",
   waypointNameHeading:"Navngitte rutepunkter",waypointChoose:"Velg rutepunkt",waypointNameLabel:"Navn på rutepunkt",waypointNameSave:"Lagre rutepunktnavn",waypointNameSaved:"Rutepunktnavnet er lagret",waypointNameFailed:"Kunne ikke lagre navnet. Kontroller at punktet fortsatt finnes og ikke er endret i en annen fane.",
   waypointNameDisclosure:"Navnet følger en unik koordinat, også når rekkefølgen endres. Fjern navnet før du flytter eller fjerner punktet. Tomt navn fjerner navnet.",
   waypointXmlLoss:"KML og GPX beholder ikke egne rutepunktnavn. Bruk GeoJSON eller sikkerhetskopi for å beholde dem.",
@@ -273,6 +284,17 @@ export const nb = {
 // Structural parity: no untranslated fallback for an application-owned key.
 type Catalog<T> = T extends (...args: infer A) => infer R ? (...args: A) => Catalog<R> : T extends string ? string : T extends object ? { [K in keyof T]: Catalog<T[K]> } : T;
 export const en: Catalog<typeof nb> = {
+  locationSearch: "Search place or address", locationSearchKind: "Search for", placeName: "Place", address: "Address",
+  locationQuery: "Place name or address", search: "Search", searching: "Searching …", searchOffline: "Search requires an internet connection.",
+  locationSearchDisclosure: "Your search phrase and IP address are sent to Kartverket. Choosing a result requests map tiles for that place. Do not use search for private notes.",
+  locationSearchFailed: "Could not retrieve results. Try again.", locationNoResults: "No results.",
+  locationDiscarded: "Some results lacked valid coordinates.", locationFirstResults: "Up to 10 results. Refine your search if needed.",
+  showSearchResult: (title:string,detail:string) => `Show on Norwegian map: ${title}${detail?" · "+detail:""}`,
+  mapLayers: "Choose basemap", localMap: "Local map", onlineTopo: "Norwegian map (online)", onlineGray: "Greyscale map (online)",
+  mapNetworkDisclosure: "The Norwegian map comes from Kartverket. Kartverket receives your IP address and viewed map extent, not items or notes.",
+  localMapDetails: "Local map: Lillestrøm and surroundings, 30 November 2026. Not nationwide.",
+  localOutside: "Outside the local map area.",
+  onlineMapError: "Some map tiles could not load. Switch basemap or try again.",
   waypointNameHeading:"Named waypoints",waypointChoose:"Choose waypoint",waypointNameLabel:"Waypoint name",waypointNameSave:"Save waypoint name",waypointNameSaved:"Waypoint name saved",waypointNameFailed:"Could not save the name. Check that the point still exists and has not changed in another tab.",
   waypointNameDisclosure:"A name belongs to a unique coordinate, even when the order changes. Remove the name before moving or deleting the point. An empty name removes it.",
   waypointXmlLoss:"KML and GPX do not retain custom waypoint names. Use GeoJSON or a backup to keep them.",
