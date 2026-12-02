@@ -1,7 +1,7 @@
-import type { Item, Geometry } from "@gc/domain";
+import { PERSONAL_WORKSPACE_ID, type Item, type Geometry } from "@gc/domain";
 import { t, getLanguage } from "./i18n.ts";
 import { buildBriefDiagram } from "./brief-diagram.ts";
-import { BRIEF_FIXTURE_CREDIT, insideBriefFixture, validBriefPng, type BriefMapSnapshot } from "./brief-map-contract.ts";
+import { BRIEF_FIXTURE_CREDIT, snapshotCoversRecords, validBriefPng, type BriefMapSnapshot } from "./brief-map-contract.ts";
 import { linkTarget } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 
@@ -99,7 +99,8 @@ export function toBriefHtml(items: Item[], exportedAt: string, snapshot?: BriefM
   const map = "svg" in diagram
     ? `<figure><figcaption>${escapeHtml(t.briefDiagramTitle)} — ${escapeHtml(t.briefDiagramNotice)}</figcaption>${diagram.svg}<p>${escapeHtml(t.boundsPosition)}${diagram.bounds.join(", ")}</p></figure>`
     : `<p>${escapeHtml(diagram.reason === "empty" ? t.briefDiagramEmpty : t.briefDiagramUnsupported)}</p>`;
-  const printableMap = snapshot === undefined ? "" : "image" in snapshot && validBriefPng(snapshot.image) && insideBriefFixture(snapshot.bounds)
+  const printableMap = snapshot === undefined ? "" : "image" in snapshot && validBriefPng(snapshot.image) && "bounds" in diagram &&
+    items.every(i=>i.deleted || i.workspaceId===PERSONAL_WORKSPACE_ID) && snapshotCoversRecords(snapshot.bounds, diagram.bounds)
     ? `<figure><figcaption>${escapeHtml(t.briefMapTitle)} — ${escapeHtml(t.briefMapNotice)}</figcaption><img class="brief-basemap" alt="${escapeHtml(t.briefMapTitle)}" src="${escapeHtml(snapshot.image)}"><p>${escapeHtml(t.boundsPosition)}${snapshot.bounds.join(", ")}</p><p class="map-credit">${escapeHtml(BRIEF_FIXTURE_CREDIT)}</p></figure>`
     : `<p>${escapeHtml(t.briefMapUnavailable)}</p>`;
   return `<!doctype html>

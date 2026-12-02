@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { newItemFields, type Item } from "@gc/domain";
 import { buildBriefDiagram } from "../apps/web/src/brief-diagram.ts";
-import { BRIEF_FIXTURE_CREDIT, insideBriefFixture, validBriefPng } from "../apps/web/src/brief-map-contract.ts";
+import { BRIEF_FIXTURE_CREDIT, insideBriefFixture, snapshotCoversRecords, validBriefPng } from "../apps/web/src/brief-map-contract.ts";
 import { toBriefHtml } from "../apps/web/src/brief-export.ts";
 import { getLanguage, setLanguage } from "../apps/web/src/i18n.ts";
 const stamp = "2026-12-02T10:00:00.000Z";
@@ -99,11 +99,16 @@ describe("optional attributed cached map",()=>{
   const before=getLanguage();
   try{
    setLanguage("en");
-   const image="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aH9sAAAAASUVORK5CYII=";
+   const image="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAyAAAAH0AQAAAADtO3TVAAAASElEQVR42u3BAQ0AAADCoPdPbQ43oAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBnA8VEAAFcbf9TAAAAAElFTkSuQmCC";
+   const point:Item={...record,geometry:{type:"Point",coordinates:[11.05,59.95]}};
+   expect(validBriefPng("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aH9sAAAAASUVORK5CYII=")).toBe(false);
+   expect(validBriefPng(image.slice(0,-1))).toBe(false);
+   expect(snapshotCoversRecords([11.03,59.94,11.07,59.97],[11.05,59.95,11.05,59.95])).toBe(true);
+   expect(snapshotCoversRecords([11.03,59.94,11.04,59.97],[11.05,59.95,11.05,59.95])).toBe(false);
    expect(validBriefPng(image)).toBe(true);
    expect(insideBriefFixture([11.03,59.94,11.07,59.97])).toBe(true);
    expect(insideBriefFixture([10,59.94,11.07,59.97])).toBe(false);
-   const html=toBriefHtml([record],stamp,{image,bounds:[11.03,59.94,11.07,59.97]});
+   const html=toBriefHtml([point],stamp,{image,bounds:[11.03,59.94,11.07,59.97]});
    expect(html).toContain('class="brief-basemap"');
    expect(html).toContain(BRIEF_FIXTURE_CREDIT);
    expect(html).toContain("30 November 2026");
@@ -114,6 +119,9 @@ describe("optional attributed cached map",()=>{
    expect(invalid).not.toContain('src="https://example.invalid/x"');
    expect(invalid).toContain("The saved map could not be included");
    expect(toBriefHtml([record],stamp)).not.toContain(BRIEF_FIXTURE_CREDIT);
+   expect(toBriefHtml([record],stamp,{image,bounds:[11.03,59.94,11.07,59.97]})).not.toContain('class="brief-basemap"');
+   expect(toBriefHtml([point],stamp,{image,bounds:[11.03,59.94,11.04,59.97]})).not.toContain('class="brief-basemap"');
+   expect(toBriefHtml([{...point,workspaceId:"00000000-0000-4000-8000-000000000003"}],stamp,{image,bounds:[11.03,59.94,11.07,59.97]})).not.toContain(BRIEF_FIXTURE_CREDIT);
   }finally{setLanguage(before);}
  });
 });

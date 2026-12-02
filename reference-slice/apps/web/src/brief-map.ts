@@ -6,7 +6,7 @@ import manifest from "../../../test-assets/basemap/manifest.json";
 import { BASEMAP_CACHE, BASEMAP_PATH, matchesBasemap } from "./basemap-identity.ts";
 import { basemapStyle } from "./map-core.ts";
 import { buildBriefDiagram } from "./brief-diagram.ts";
-import { BRIEF_FIXTURE_BOUNDS, insideBriefFixture, validBriefPng, type BriefMapSnapshot, type SnapshotBounds } from "./brief-map-contract.ts";
+import { BRIEF_FIXTURE_BOUNDS, BRIEF_MAP_WIDTH, BRIEF_MAP_HEIGHT, insideBriefFixture, snapshotCoversRecords, validBriefPng, type BriefMapSnapshot, type SnapshotBounds } from "./brief-map-contract.ts";
 import { workspaceDbName } from "./workspace-mode.ts";
 
 const scheme = "gcbrief";
@@ -65,7 +65,7 @@ export async function renderBriefMap(items: Item[], dbName: string): Promise<Bri
     const lonHalf = Math.max((e-w)/2,0.0005), latHalf = Math.max((n-s)/2,0.0005);
     host=document.createElement("div");
     host.setAttribute("aria-hidden","true"); host.inert=true;
-    Object.assign(host.style,{position:"fixed",left:"-10000px",top:"0",width:"800px",height:"500px",overflow:"hidden",pointerEvents:"none"});
+    Object.assign(host.style,{position:"fixed",left:"-10000px",top:"0",width:BRIEF_MAP_WIDTH+"px",height:BRIEF_MAP_HEIGHT+"px",overflow:"hidden",pointerEvents:"none"});
     document.body.append(host);
     const current = new MlMap({container:host,style,interactive:false,attributionControl:false,
       bounds:[[cx-lonHalf,cy-latHalf],[cx+lonHalf,cy+latHalf]],fitBoundsOptions:{padding:32,maxZoom:15,duration:0},
@@ -80,7 +80,7 @@ export async function renderBriefMap(items: Item[], dbName: string): Promise<Bri
     });
     const bounds=current.getBounds();
     const viewport: SnapshotBounds=[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()];
-    if (!insideBriefFixture(viewport) || viewport[0]>w || viewport[1]>s || viewport[2]<e || viewport[3]<n)
+    if (!snapshotCoversRecords(viewport, diagram.bounds))
       return {reason:"outside"};
     if (!current.areTilesLoaded() || !current.queryRenderedFeatures().some(feature=>feature.source==="protomaps"))
       return {reason:"render"};
