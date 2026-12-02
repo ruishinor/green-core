@@ -9,3 +9,8 @@ The implemented archive interface is limited to the current private, local-only 
 - The interface in PR #12 uses the same personal workspace ID as the App, discloses plaintext and archive scope, and requires an empty destination without overwriting records. PR #13 separately adds browser-local recovery of uncommitted text drafts; these drafts are not included in the archive. Recovery across profile/device loss requires a previously saved archive and does not restore excluded drafts. Physical-device and interruption acceptance remain outstanding. Shared-workspace restoration needs a separate versioned protocol and must never replay stale operations blindly.
 
 Tests: exact committed round trip, tombstone undo, malformed/foreign/duplicate/inconsistent records, nonempty destination, transaction rollback, unsupported metadata. The merged archive tests and fresh-browser-profile restore/overwrite-refusal browser scenario passed in [integrated validation 46771099456](https://github.com/ruishinor/green-core/actions/runs/46771099456) at application revision `da423e3fa16b1ae7c9f41a1b39d2230481084f24`. This is emulated-browser evidence, not physical-device acceptance.
+
+The local database may also contain terminal shared-sync recovery records.
+Personal archive v1 refuses export or restore when such records are present,
+rather than silently omitting them or treating the destination as empty.
+Shared recovery requires its own authorization and portable format.
