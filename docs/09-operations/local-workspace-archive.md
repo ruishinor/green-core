@@ -19,8 +19,11 @@ Unreadable text-draft journal entries remain stored; they must not prevent
 recovery of other valid drafts for the same field. The editor discloses
 partial recovery and refreshes the recovery list after applying or discarding
 a draft, including when a newer revision replaced the recovered entry during
-a save. The journal still does not provide atomic cross-tab coordination or
-cross-device restoration.
+a save. An open editor also refreshes its scoped recovery choices when another
+browser tab changes or removes a matching journal record. It never applies the
+other tab's text automatically or replaces the current editable value. The
+journal still does not provide atomic cross-tab coordination or cross-device
+restoration.
 
 The pending-operation timestamp is a local ordering key allocated in the
 same write transaction, not the item observation time. Newly queued
@@ -52,3 +55,18 @@ The same exact committed snapshot and atomic empty-destination restore contract 
 ## Personal planning fields — format v3 (merged)
 
 Archives containing optional priority, dueAt or prerequisiteTaskIds use `green-core/personal-local@3`. New reader accepts v1/v2 exactly and validates task-only fields, identity boundaries, bounded unique prerequisites, and acyclicity including tombstones before any write. Missing or deleted targets remain unresolved; only explicitly completed live prerequisites count as fulfilled. New writes validate live target identities atomically. Existing archive semantics and older fields are retained. Device preferences are excluded. #79/#82 merged at 48d5674 with exact-tree validation [46879696618](https://github.com/ruishinor/green-core/actions/runs/46879696618); #80/#81 integration [46881819128](https://github.com/ruishinor/green-core/actions/runs/46881819128) passed on the tree landed at 8738b45. Physical-device recovery and migration acceptance remain open.
+
+
+## M1 physical-device recovery and personal-use acceptance
+
+Follow the integrated benchmark in [the canonical roadmap](../10-roadmap/product-milestones.md#milestone-order-and-exit-decisions) and record actual outcomes under GC-Q07 and GC-Q12. This is a proposed execution procedure, not evidence that acceptance happened. Use disposable synthetic data and a separate test profile; never clear a real workspace to conduct this exercise.
+
+1. Record the tested deployment/source SHA, phone model, OS/browser version, available storage, browser versus installed mode, network conditions and permission decisions. Start in Norwegian; use an ordinary phone keyboard and native zoom. Record initial region bounds, package identifier, freshness and readiness rather than assuming the Lillestrøm fixture qualifies a regional pack.
+2. Create a point, line and area, annotate and save; check the saved data after closing/reopening. Correct a geometry, find it in Items, link a task, change status, and export the Brief. Use the actual installed and browser modes on Android and iPhone. Record inaccessible controls, clipped or hidden text, focus return, first-tap misses and screen-reader results; emulation does not substitute for these observations.
+3. Switch off network access only after verified region readiness. Cold-start again, inspect the same location and records, make a new change, restart and confirm the exact change. Confirm no provider request is needed for the offline task. If storage is denied or a map package is unavailable, verify the reported failure and retained non-map work; do not call the region ready.
+4. Download the committed personal backup and keep it in owner-controlled storage. Compare a synthetic item checklist (titles, notes, geometry, links, status, dates and deleted records) against the restored workspace in a genuinely empty separate profile. Check rejected nonempty restoration without modifying existing records. Record the excluded drafts, map packages, preferences and shared records; a brief or GeoJSON is not a substitute. Test local draft recovery and accidental deletion separately.
+5. Repeat ordinary personal use for seven consecutive days if adopting the archived proposed observation period. Record dates, tested revision(s), expected saved changes, cold/offline restarts, observed discrepancies and recovery results; retain backups without sending their contents to GitHub or an agent. Report data loss or failed recovery immediately. A successful laboratory test, elapsed time alone or a green badge does not establish seven days of personal use without data loss.
+
+The native-browser migration regression exercises an independently seeded legacy v1 IndexedDB schema followed by the current app upgrade, offline restart and an exported committed snapshot. The fixture uses a never-synced task with its existing workspace ID and outbox operation; it is not a test of all historical record shapes, eviction, real iOS Safari, or installation lifecycle. Record the hosted run and tested revision only after execution. Owner acceptance remains a separate decision after the observed exercises.
+
+After a successful restore, the native file selection and the pending restore state both reset, allowing the same file to be selected deliberately again. A rejected restore retains the selection for an explicit retry; choosing another file clears the prior error. The nonempty-destination rejection remains unchanged.

@@ -16,7 +16,7 @@ widths; verify with real captures and keyboard navigation. Reference visual
 patterns from external projects are inputs, not authority or evidence of
 accessibility compliance.
 
-Local workspace loading is independent of map initialization. If the map cannot initialize, Items, Plan and Brief remain available after a successful local read; geographic capture is unavailable until the map is ready. A failed initial local read is not an empty workspace. Disable new capture and export until the local read succeeds; offer a reload rather than clearing data. Offline cache-access failures must be disclosed as failures, not indefinite checking. This does not qualify every WebGL or storage failure mode.
+Local workspace loading is independent of map initialization. If the map cannot initialize, Items, Plan and Brief remain available after a successful local read; map-based geographic capture is unavailable until the map is ready. Explicit coordinate capture remains available in List after a successful local read. A failed initial local read is not an empty workspace. Disable new capture and export until the local read succeeds; offer a reload rather than clearing data. Offline cache-access failures must be disclosed as failures, not indefinite checking. This does not qualify every WebGL or storage failure mode.
 
 ## Plain language and compact views
 
@@ -180,3 +180,17 @@ A non-empty late editor patch to a deleted item is rejected before changing
 its tombstone or outbox. The existing field journal retains a rejected draft;
 restore the item before applying that draft. Empty patches remain no-ops,
 and the shared server conflict contract is unchanged.
+
+## Explicit coordinate entry and correction (WP-1.4 / WP-1.8)
+
+Personal List offers keyboard-accessible creation of a point, line or simple area from decimal WGS84 coordinates. The editor offers explicit correction of an existing supported geometry without changing identity, style, notes or task links. Longitude precedes latitude, one whitespace-separated pair per line; decimal commas and dots are accepted. The area closes automatically; reject duplicate vertices, backtracking, self-intersection, invalid ranges and zero planar area. The bounded editor does not rewrite imported holes, multipolygons, elevation, antimeridian-spanning polygons or more than 200 vertices. These remain unchanged. Correction is one committed mutation with a same-transaction stale-geometry and personal/live check; rejected corrections retain the dialog input, Cancel writes nothing. No provider request or location inference. This is a non-pointer alternative, not map-handle reshaping, native assistive-technology or physical-device acceptance. Unsubmitted coordinate text remains in the open dialog, not journalled across reload. Once submitted for creation, the completed geometry uses the existing durable drawing recovery.
+
+### Storage status and backup reminder (WP-1.11)
+
+The existing storage status details distinguish granted persistence, best-effort/unsupported and unknown protection. On opening, request the browser's origin-wide usage and quota estimate, with an unavailable state rather than invented capacity. These are approximate browser values, not device free space, workspace size or guaranteed retention. Remind users with visible committed objects to keep a separate archive; do not claim a completed download or verified backup. No additional persistent metadata, network transfer or permission prompt. Native browser estimates, scheduled reminder preferences, archive retention and real-device restore acceptance remain open.
+
+### Stored-point location readback (WP-1.12)
+
+The selected point card and editor disclose the stored WGS84 latitude and longitude, without adding precision or requesting the device position. Copy is deliberate and local with selectable fallback. No geometry, outbox or network change. UTM, address and native clipboard acceptance remain separate.
+
+Coordinate creation now hands the parsed shape to the same completed-drawing journal and atomic save path as ordinary map input. The dialog closes after this handoff; the existing pending-drawing view reports failed writes and allows retry or explicit discard. Correction compares a live personal geometry in one transaction, with an unchanged geometry making no write. The generalized point, line and simple polygon editor supersedes the separate point-only UI candidate; no graphical vertex handles or full native accessibility claim.
