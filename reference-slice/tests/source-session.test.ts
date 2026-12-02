@@ -73,7 +73,8 @@ describe("reference source session", () => {
     expect(request?.signal.aborted).toBe(true);
     expect(await session.poll()).toEqual({ outcome: "busy" });
     finish({ status: 200, body: original, etag: '"late"' });
-    await Promise.resolve();
+    // Drain promise assimilation and settlement callbacks before the next poll.
+    await new Promise<void>(resolve => setImmediate(resolve));
     expect(session.readback(false).presentation).toBe("unknown");
     const next = session.poll();
     await Promise.resolve();
