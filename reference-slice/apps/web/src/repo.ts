@@ -1,3 +1,5 @@
+import { isExerciseDatabase } from "./workspace-mode.ts";
+import { isTemplateSeedId } from "./template-identities.ts";
 // Write path: every user change = (1) update local item, (2) append an op to the outbox,
 // in ONE IndexedDB transaction. The UI never waits for the network.
 import { type ItemFields, type Op, type Geometry, type Style, newItemFields, PERSONAL_WORKSPACE_ID, ItemFields as ItemFieldsSchema } from "@gc/domain";
@@ -49,10 +51,21 @@ export async function createItem(db: GreenCoreDB, workspaceId: string, actor: st
   return writeNewItem(db, workspaceId, actor, kind, geometry, style);
 }
 
+// Only the local template registry can allocate reserved seed identities.
+export async function createPersonalTemplateTask(db: GreenCoreDB, id: string, title: string, style?: Style): Promise<LocalItem> {
+  if (!isTemplateSeedId(id)) throw new Error("Unknown template seed");
+  return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+    if (await db.items.get(id)) throw new Error("Template seed already exists");
+    const item = await writeNewItem(db, PERSONAL_WORKSPACE_ID, "local-user", "task", null, style, id);
+    return patchItem(db, item.id, "local-user", { title });
+  });
+}
+
 export const MAX_IMPORT_ITEMS = 500;
 
 /** One personal import = one transaction, with fresh identities and ordered create operations. */
 export async function importPersonalItems(db: GreenCoreDB, input: ItemFields[]): Promise<LocalItem[]> {
+  if (isExerciseDatabase(db.name)) throw new Error("Exercise import is not supported");
   if (!input.length || input.length > MAX_IMPORT_ITEMS) throw new Error("Invalid import count");
   const fields = input.map(value => {
     const {relatedItemId,prerequisiteTaskIds,priority,dueAt,...rest}=value;
@@ -111,6 +124,7 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
   return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
     const cur = await db.items.get(id);
     if (!cur) throw new Error(`unknown item ${id}`);
+    if (cur.workspaceId === PERSONAL_WORKSPACE_ID && isTemplateSeedId(id) && patch.kind && patch.kind !== "task") throw new Error("Template task cannot change kind");
     // A delayed editor flush must not mutate a tombstone or append a patch
     // after its delete. Keep empty patches as harmless no-ops (F-W13).
     if (cur.deleted && Object.keys(patch).length !== 0)
