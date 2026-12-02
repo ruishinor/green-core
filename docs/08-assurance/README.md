@@ -12,3 +12,12 @@ engineering and product acceptance. The
 without importing another product's release policy.
 
 Sync clients validate the complete push acknowledgement and pull response using shared runtime schemas before applying them. An invalid acknowledgement retains queued operations; an invalid pull page cannot advance the durable cursor or partially apply valid-looking rows. This is a protocol-boundary check, not proof of server authenticity or distributed causality. The dependency-light fixture probes do not exercise Zod; the real-schema tests cover malformed responses.
+
+Terminal rejected or conflicting push acknowledgements preserve the exact
+submitted operation and outcome in a workspace-indexed local recovery store
+in the same transaction that removes the outbox entry. Subsequent pulls
+may update the visible server state without erasing that intent. Recovery
+records do not re-enter the outbox automatically. This is a storage and
+protocol boundary, not an account-isolated recovery interface, retention
+policy, shared backup or completed conflict resolution workflow. No real
+operational data is authorized; these checks use synthetic records.

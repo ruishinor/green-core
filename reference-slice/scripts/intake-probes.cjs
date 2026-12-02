@@ -21,14 +21,14 @@ function load(file, selected, imports = {}, extra = {}) {
 }
 function table(initial, key) {
   const m = new Map(initial.map(x => [x[key], structuredClone(x)]));
-  return { m, get: async k => structuredClone(m.get(k)), put: async x => {m.set(x[key], structuredClone(x));}, bulkPut: async xs => {for(const x of xs)m.set(x[key], structuredClone(x));}, update: async(k,p)=>{if(m.has(k))m.set(k,{...m.get(k),...structuredClone(p)});}, delete: async k=>m.delete(k), where: field=>({equals:v=>({toArray:async()=>[...m.values()].filter(x=>x[field]===v).map(x=>structuredClone(x)),sortBy:async s=>[...m.values()].filter(x=>x[field]===v).sort((a,b)=>String(a[s]).localeCompare(String(b[s]))).map(x=>structuredClone(x))})}) };
+  return { m, get: async k => structuredClone(m.get(k)), put: async x => {m.set(x[key], structuredClone(x));}, add: async x => {if(m.has(x[key])) throw Error("duplicate"); m.set(x[key], structuredClone(x));}, bulkPut: async xs => {for(const x of xs)m.set(x[key], structuredClone(x));}, update: async(k,p)=>{if(m.has(k))m.set(k,{...m.get(k),...structuredClone(p)});}, delete: async k=>m.delete(k), where: field=>({equals:v=>({toArray:async()=>[...m.values()].filter(x=>x[field]===v).map(x=>structuredClone(x)),sortBy:async s=>[...m.values()].filter(x=>x[field]===v).sort((a,b)=>String(a[s]).localeCompare(String(b[s]))).map(x=>structuredClone(x))})}) };
 }
 // These dependency-light probes use synthetic non-UUID identities and incomplete
 // item rows. Runtime Zod schemas are exercised in tests/sync-response.test.ts.
 const fixtureSchema = {safeParse: data => ({success:true,data})};
 const {syncOnce} = load('apps/web/src/sync-client.ts',null,{'@gc/domain':{PushResponse:fixtureSchema,PullResponse:fixtureSchema}});
 const now = '2026-12-01T10:00:00Z';
-function mockDb() {return {items:table([{id:'i',workspaceId:'w',version:1,note:'initial',syncState:'synced'}],'id'),outbox:table([],'opId'),meta:table([],'key'),transaction:async(...args)=>args.at(-1)()};}
+function mockDb() {return {items:table([{id:'i',workspaceId:'w',version:1,note:'initial',syncState:'synced'}],'id'),outbox:table([],'opId'),recovery:table([],'opId'),meta:table([],'key'),transaction:async(...args)=>args.at(-1)()};}
 const response = x => ({ok:true,json:async()=>x});
 const serverRow = {id:'i',workspaceId:'w',version:2,note:'server winning value',seq:2};
 const pending = {opId:'p',workspaceId:'w',attempts:0,createdAt:'1',op:{opId:'p',itemId:'i',baseVersion:1,type:'patch',fields:{note:'local losing value'}}};
@@ -37,7 +37,7 @@ test('F-W12: a pending local edit cannot advance the cursor beyond skipped serve
   const first=await syncOnce(db,'w',{baseUrl:'http://fixture',fetch:async()=>{await db.items.update('i',{note:'local losing value',syncState:'pending'});await db.outbox.put(pending);return response({items:[serverRow],cursor:2,more:false});}});
   assert.equal(first.error,undefined);assert.equal((await db.meta.get('cursor:w')).value,0);
   const second=await syncOnce(db,'w',{baseUrl:'http://fixture',fetch:async url=>url.includes('/push')?response({results:[{opId:'p',status:'conflict',conflictId:'c',conflictingFields:['note'],serverVersion:2}]}):response({items:url.endsWith('since=0')?[serverRow]:[],cursor:2,more:false})});
-  assert.equal(second.error,undefined);assert.equal((await db.items.get('i')).note,'server winning value');assert.equal((await db.items.get('i')).syncState,'conflict');assert.equal(db.outbox.m.size,0);
+  assert.equal(second.error,undefined);assert.equal((await db.items.get('i')).note,'server winning value');assert.equal((await db.items.get('i')).syncState,'conflict');assert.equal(db.outbox.m.size,0);assert.equal((await db.recovery.get('p')).op.fields.note,'local losing value');
 });
 test('partial push response does not delete the queued op',async()=>{
   const db=mockDb();await db.outbox.put(pending);

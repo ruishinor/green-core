@@ -100,3 +100,21 @@ describe("local-only personal workspace archive v1", () => {
     } finally { await source.delete(); }
   });
 });
+
+it("personal archive never silently omits or overwrites shared recovery records", async () => {
+  const source = db(), target = db();
+  try {
+    const ws = crypto.randomUUID();
+    const item = await createItem(target, ws, "fixture", "point", point);
+    const [entry] = await target.outbox.toArray();
+    await target.recovery.add({ opId: entry.opId, workspaceId: ws, op: entry.op,
+      result: { opId: entry.opId, status: "rejected", reason: "fixture rejection" }, recordedAt: new Date().toISOString() });
+    await target.items.delete(item.id);
+    await target.outbox.clear();
+    await expect(exportPersonalArchive(target)).rejects.toThrow(/recovery records/);
+    await seed(source);
+    await expect(restorePersonalArchive(target, await exportPersonalArchive(source))).rejects.toThrow(/empty local database/);
+    expect(await target.recovery.count()).toBe(1);
+    expect(await target.items.count()).toBe(0);
+  } finally { await source.delete(); await target.delete(); }
+});

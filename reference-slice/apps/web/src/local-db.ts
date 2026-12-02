@@ -1,17 +1,22 @@
 // Local persistence (IndexedDB via Dexie). Every schema change is a new version with an
 // upgrade function; never edit a released version block.
 import Dexie, { type EntityTable } from "dexie";
-import type { Item, Op } from "@gc/domain";
+import type { Item, Op, OpResult } from "@gc/domain";
 
 export type SyncState = "local" | "pending" | "synced" | "conflict";
 export type LocalItem = Item & { syncState: SyncState };
 export type OutboxEntry = { opId: string; workspaceId: string; op: Op; createdAt: string; attempts: number; lastError?: string };
+// Terminal outcomes are not queued retries. Preserve exactly the submitted
+// operation and server acknowledgement until an explicit recovery decision.
+export type SyncRecoveryEntry = { opId: string; workspaceId: string; op: Op;
+  result: Extract<OpResult, { status: "conflict" | "rejected" }>; recordedAt: string };
 export type MetaEntry = { key: string; value: unknown };
 
 export class GreenCoreDB extends Dexie {
   items!: EntityTable<LocalItem, "id">;
   outbox!: EntityTable<OutboxEntry, "opId">;
   meta!: EntityTable<MetaEntry, "key">;
+  recovery!: EntityTable<SyncRecoveryEntry, "opId">;
   constructor(name = "green-core") {
     super(name);
     // v1 (released): no syncState.
@@ -25,6 +30,8 @@ export class GreenCoreDB extends Dexie {
         });
         await tx.table("outbox").toCollection().modify((o: any) => { o.workspaceId ??= o.op.workspaceId ?? "unknown"; });
       });
+    // v3 adds only the terminal-outcome store; preserve all existing rows.
+    this.version(3).stores({ recovery: "opId, workspaceId" });
   }
 }
 

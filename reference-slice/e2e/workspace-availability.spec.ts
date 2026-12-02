@@ -34,7 +34,7 @@ test("cache storage denial becomes a disclosed basemap failure", async ({ page }
   await page.addInitScript(() => {
     const original = CacheStorage.prototype.open;
     CacheStorage.prototype.open = function (name: string) {
-      if (name === "gc-basemaps-v1") return Promise.reject(new DOMException("synthetic denial", "SecurityError"));
+      if (name.startsWith("gc-basemaps-v2-")) return Promise.reject(new DOMException("synthetic denial", "SecurityError"));
       return original.call(this, name);
     };
   });
@@ -43,4 +43,31 @@ test("cache storage denial becomes a disclosed basemap failure", async ({ page }
   await page.getByRole("button", { name: "Lagringsstatus" }).click();
   await expect(page.getByText("Frakoblet kart ble ikke lastet ned", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Prøv igjen" })).toBeEnabled();
+});
+
+test("corrupt offline basemap is not reported ready and can be repaired", async ({ page, context }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready", { timeout: 30_000 });
+  await page.waitForFunction(() => !!navigator.serviceWorker?.controller);
+  await page.evaluate(async () => {
+    const names = (await caches.keys()).filter(name => name.startsWith("gc-basemaps-v2-"));
+    if (names.length !== 1) throw new Error("expected one current map cache");
+    const cache = await caches.open(names[0]);
+    const url = location.origin + "/basemap/lillestrom.pmtiles";
+    const existing = await cache.match(url);
+    if (!existing) throw new Error("expected cached map");
+    const bytes = new Uint8Array(await existing.arrayBuffer());
+    // Same byte length, different content: a length-only check must not pass.
+    bytes[bytes.length - 1] ^= 1;
+    await cache.put(url, new Response(bytes, { status: 200 }));
+  });
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "failed");
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Plan" })).toBeVisible();
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "Lagringsstatus" }).click();
+  await page.getByRole("button", { name: "Prøv igjen" }).click();
+  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready", { timeout: 30_000 });
 });

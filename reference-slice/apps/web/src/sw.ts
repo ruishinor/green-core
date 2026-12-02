@@ -7,7 +7,7 @@ import { RangeRequestsPlugin } from "workbox-range-requests";
 import { createHandlerBoundToURL } from "workbox-precaching";
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: any };
 
-const BASEMAP_CACHE = "gc-basemaps-v1";
+import { BASEMAP_CACHE, BASEMAP_PATH } from "./basemap-identity.ts";
 
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
@@ -16,7 +16,8 @@ registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html")));
 // The basemap file is NOT fetched during install (see offline-basemap.ts for the measured failure).
 // The page stores the WHOLE file (status 200) in BASEMAP_CACHE; PMTiles then asks for byte ranges
 // and the RangeRequestsPlugin answers each Range request with a 206 slice of the cached body.
-registerRoute(({ url }) => url.pathname.endsWith(".pmtiles"),
-  new CacheFirst({ cacheName: BASEMAP_CACHE, plugins: [new RangeRequestsPlugin()], matchOptions: { ignoreVary: true } }));
+// Only the page's verified full-file download may populate this cache.
+registerRoute(({ url }) => url.origin === self.location.origin && url.pathname === BASEMAP_PATH,
+  new CacheFirst({ cacheName: BASEMAP_CACHE, plugins: [new RangeRequestsPlugin(), { cacheWillUpdate: async () => null }], matchOptions: { ignoreVary: true } }));
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.skipWaiting();
