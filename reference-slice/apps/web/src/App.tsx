@@ -29,6 +29,7 @@ export function App() {
   const drawingSaveInFlight = useRef(false);
   const [lastStyle, setLastStyle] = useState<Style>(DEFAULT_STYLE);
   const [online, setOnline] = useState(navigator.onLine);
+  const [updateWaiting, setUpdateWaiting] = useState(false);
   const [persist, setPersist] = useState<string>("unknown");
   const [basemap, setBasemap] = useState<BasemapState>("checking");
   const [workspaceState, setWorkspaceState] = useState<"loading" | "ready" | "failed">("loading");
@@ -39,6 +40,17 @@ export function App() {
   const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId]);
 
   const reload = useCallback(async () => setItems(await liveItems(db, PERSONAL_WS)), []);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    let active = true;
+    const waiting = () => setUpdateWaiting(true);
+    window.addEventListener("gc-worker-waiting", waiting);
+    void navigator.serviceWorker.getRegistration().then(reg => {
+      if (active && reg?.waiting) setUpdateWaiting(true);
+    }).catch(() => { /* service workers can be unavailable */ });
+    return () => { active = false; window.removeEventListener("gc-worker-waiting", waiting); };
+  }, []);
 
   // Local information must remain available even if WebGL or the basemap cannot load.
   useEffect(() => {
@@ -189,13 +201,14 @@ export function App() {
         <DialogTrigger>
           <Button className={`status-chip ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`} aria-label={t.statusDetails}>
             <span role="status" aria-live="polite" data-basemap={basemap}>
-              {online ? t.savedLocalShort : t.offlineShort}{basemap === "failed" ? ` · ${t.basemapMissingShort}` : ""}
+              {online ? t.savedLocalShort : t.offlineShort}{basemap === "failed" ? ` · ${t.basemapMissingShort}` : ""}{updateWaiting ? ` · ${t.updateWaitingShort}` : ""}
             </span>
           </Button>
           <Popover placement="bottom start"><Dialog className="details" aria-label={t.statusDetails}>
             <p>{online ? t.savedLocal : t.offline}</p>
             {(persist === "best-effort" || persist === "unsupported") && <p>{t.storageBestEffort}</p>}
             <p>{t.basemap[basemap]}</p>
+            {updateWaiting && <p>{t.updateWaiting}</p>}
             {basemap === "failed" && online && <Button onPress={() => ensureOfflineBasemap(BASEMAP_URL, setBasemap)}>{t.retry}</Button>}
           </Dialog></Popover>
         </DialogTrigger>
