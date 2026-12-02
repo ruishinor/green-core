@@ -391,7 +391,7 @@ export function App() {
             <Button onPress={() => setView("list")}>{t.list}</Button>
           </section>}
         {workspaceState === "ready" && view === "list" && (
-          <section className="list" aria-label={t.list}>
+          <section className="list" aria-label={t.list} inert={!!pendingDrawing}>
             <div className="row-buttons">
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("note")}><KindIcon kind="note"/>{t.addNote}</Button>
               <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button>

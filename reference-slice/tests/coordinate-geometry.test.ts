@@ -31,3 +31,25 @@ test("replacement is atomic, retains other fields and rejects stale or deleted r
   expect((await db.items.get(item.id))?.geometry).toEqual(next);
  }finally{await db.delete();}
 });
+
+test("line and simple area correction preserves identities, no-op edits and foreign geometry",async()=>{
+ const db=new GreenCoreDB("geometry-vertices-"+crypto.randomUUID());
+ try{
+  const line=parseCoordinates("LineString","11 60\n12 61"), inserted=parseCoordinates("LineString","11 60\n11.5 60.5\n12 61");
+  const area=parseCoordinates("Polygon","11 60\n12 60\n12 61"), reshaped=parseCoordinates("Polygon","11 60\n12 60\n12 61\n11 61");
+  const a=await createItem(db,ws,"local-user","line",line);
+  const b=await createItem(db,ws,"local-user","area",area);
+  const foreign=await createItem(db,crypto.randomUUID(),"fixture","line",line);
+  const before=await db.outbox.toArray();
+  expect(await replacePersonalGeometry(db,a.id,line,line)).toEqual(a);
+  await expect(replacePersonalGeometry(db,foreign.id,line,inserted)).rejects.toThrow();
+  expect(await db.outbox.toArray()).toEqual(before);
+  expect(await replacePersonalGeometry(db,a.id,line,inserted)).toMatchObject({id:a.id,geometry:inserted,style:a.style});
+  expect(await replacePersonalGeometry(db,b.id,area,reshaped)).toMatchObject({id:b.id,geometry:reshaped,style:b.style});
+  expect(await replacePersonalGeometry(db,a.id,inserted,line)).toMatchObject({id:a.id,geometry:line});
+  const ops=await db.outbox.toArray();
+  expect(ops).toHaveLength(3);
+  expect(ops.find(o=>o.op.itemId===b.id)?.op).toMatchObject({type:"create",fields:{geometry:reshaped}});
+  expect(await db.items.get(foreign.id)).toEqual(foreign);
+ }finally{await db.delete();}
+});
