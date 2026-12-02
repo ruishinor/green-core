@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { newItemFields, type Item } from "@gc/domain";
+import { buildBriefDiagram } from "../apps/web/src/brief-diagram.ts";
 import { toBriefHtml } from "../apps/web/src/brief-export.ts";
 import { getLanguage, setLanguage } from "../apps/web/src/i18n.ts";
 const stamp = "2026-12-02T10:00:00.000Z";
@@ -29,5 +30,35 @@ describe("printable committed brief", () => {
       expect(html).toContain("Green Core – local brief");
       expect(html).toContain("0 items");
     } finally { setLanguage(before); }
+  });
+});
+
+describe("portable position sketch", () => {
+  it("plots committed points, lines and polygon holes with stable record numbers", () => {
+    const items: Item[] = [
+      record,
+      {...record, geometry:{type:"Point",coordinates:[11,60]}},
+      {...record, deleted:true, geometry:{type:"Point",coordinates:[-180,0]}},
+      {...record, geometry:{type:"LineString",coordinates:[[11,60],[11.1,60.1]]}},
+      {...record, geometry:{type:"Polygon",coordinates:[[[11,60],[11.1,60],[11.1,60.1],[11,60]],[[11.02,60.01],[11.03,60.01],[11.03,60.02],[11.02,60.01]]]}}
+    ];
+    const result = buildBriefDiagram(items);
+    expect(result).toHaveProperty("bounds",[11,60,11.1,60.1]);
+    if (!("svg" in result)) throw new Error("Expected geometry");
+    expect(result.svg).toContain("<circle");
+    expect(result.svg).toContain('fill-rule="evenodd"');
+    expect(result.svg).toContain('>2</text>');
+    expect(result.svg).toContain('>3</text>');
+    expect(result.svg).toContain('>4</text>');
+    expect(result.svg).not.toContain("NaN");
+    expect(result.svg).not.toContain(record.note);
+    const html = toBriefHtml(items, stamp);
+    expect(html).toContain(result.svg);
+    expect(html).toContain("WGS84");
+  });
+  it("omits empty, antimeridian and over-limit sketches rather than fabricating coverage", () => {
+    expect(buildBriefDiagram([record])).toEqual({reason:"empty"});
+    expect(buildBriefDiagram([{...record,geometry:{type:"LineString",coordinates:[[179,60],[-179,60]]}}])).toEqual({reason:"unsupported"});
+    expect(buildBriefDiagram(Array.from({length:501},()=>record))).toEqual({reason:"unsupported"});
   });
 });

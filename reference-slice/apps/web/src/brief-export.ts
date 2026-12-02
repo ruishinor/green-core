@@ -1,5 +1,6 @@
 import type { Item, Geometry } from "@gc/domain";
 import { t, getLanguage } from "./i18n.ts";
+import { buildBriefDiagram } from "./brief-diagram.ts";
 import { linkTarget } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 
@@ -63,6 +64,10 @@ export function toBriefHtml(items: Item[], exportedAt: string): string {
   const content = escapeHtml(toBriefText(items, exportedAt));
   const heading = escapeHtml(t.briefHeading);
   const hint = escapeHtml(t.briefPrintHint);
+  const diagram = buildBriefDiagram(items);
+  const map = "svg" in diagram
+    ? `<figure><figcaption>${escapeHtml(t.briefDiagramTitle)} — ${escapeHtml(t.briefDiagramNotice)}</figcaption>${diagram.svg}<p>${escapeHtml(t.boundsPosition)}${diagram.bounds.join(", ")}</p></figure>`
+    : `<p>${escapeHtml(diagram.reason === "empty" ? t.briefDiagramEmpty : t.briefDiagramUnsupported)}</p>`;
   return `<!doctype html>
 <html lang="${getLanguage()}">
 <head>
@@ -73,10 +78,12 @@ export function toBriefHtml(items: Item[], exportedAt: string): string {
 <style>
 body { font: 16px/1.5 system-ui, sans-serif; color: #171717; background: #fff; margin: 2rem auto; padding: 0 1rem; max-width: 75ch; }
 pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+figure { margin: 1rem 0; break-inside: avoid; }
+.brief-diagram { display: block; width: 100%; height: auto; }
 @page { margin: 16mm; }
 @media print { body { font-size: 11pt; margin: 0; padding: 0; max-width: none; } .print-hint { display: none; } }
 </style>
 </head>
-<body><main><p class="print-hint">${hint}</p><pre>${content}</pre></main></body>
+<body><main><p class="print-hint">${hint}</p>${map}<pre>${content}</pre></main></body>
 </html>`;
 }
