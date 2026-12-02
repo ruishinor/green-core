@@ -14,3 +14,10 @@ The local database may also contain terminal shared-sync recovery records.
 Personal archive v1 refuses export or restore when such records are present,
 rather than silently omitting them or treating the destination as empty.
 Shared recovery requires its own authorization and portable format.
+
+Unreadable text-draft journal entries remain stored; they must not prevent
+recovery of other valid drafts for the same field. The editor discloses
+partial recovery and refreshes the recovery list after applying or discarding
+a draft, including when a newer revision replaced the recovered entry during
+a save. The journal still does not provide atomic cross-tab coordination or
+cross-device restoration.

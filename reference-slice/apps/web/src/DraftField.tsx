@@ -12,6 +12,7 @@ export function DraftField(props: { journalScope?: string; label: string; value:
   const [failed, setFailed] = useState(false);
   const [recoverable, setRecoverable] = useState<JournalEntry[]>([]);
   const [journalFailed, setJournalFailed] = useState(false);
+  const [unreadableDrafts, setUnreadableDrafts] = useState(false);
   const journalId = useRef<string | null>(null);
   const journalEntry = useRef<JournalEntry | null>(null);
   const recoveredEntry = useRef<JournalEntry | null>(null);
@@ -23,11 +24,16 @@ export function DraftField(props: { journalScope?: string; label: string; value:
   const commitRef = useRef(onCommit);
   commitRef.current = onCommit;
 
-  useEffect(() => {
+  const refreshRecovery = useCallback(() => {
     if (!journalScope) return;
-    try { setRecoverable(readDrafts(localStorage, journalScope)); }
-    catch { setJournalFailed(true); }
+    try {
+      let unreadable = false;
+      const entries = readDrafts(localStorage, journalScope, () => { unreadable = true; });
+      setRecoverable(entries.filter(entry => entry.key !== journalEntry.current?.key));
+      setUnreadableDrafts(unreadable);
+    } catch { setJournalFailed(true); }
   }, [journalScope]);
+  useEffect(() => { refreshRecovery(); }, [refreshRecovery]);
 
   const journal = (v: string) => {
     if (!journalScope) return;
@@ -58,7 +64,9 @@ export function DraftField(props: { journalScope?: string; label: string; value:
         if (submittedJournal?.value === submitted) removeMatchingDraft(localStorage, submittedJournal);
         if (recovered?.value === submitted) {
           removeMatchingDraft(localStorage, recovered);
-          if (mounted.current) setRecoverable(xs => xs.filter(x => x.key !== recovered.key));
+          // Another tab may have replaced the recovered journal while saving.
+          // Re-read rather than hiding a newer entry with the same key.
+          if (mounted.current) refreshRecovery();
           if (recoveredEntry.current === recovered) recoveredEntry.current = null;
         }
       } catch { if (mounted.current) setJournalFailed(true); }
@@ -72,7 +80,7 @@ export function DraftField(props: { journalScope?: string; label: string; value:
     }
     // A newer value arrived during the previous write; persist it in order.
     if (dirty.current) await flushDraft();
-  }, []);
+  }, [refreshRecovery]);
 
   useEffect(() => {
     mounted.current = true;
@@ -95,6 +103,7 @@ export function DraftField(props: { journalScope?: string; label: string; value:
         <Label>{label}</Label>{multiline ? <TextArea rows={3} /> : <Input placeholder={placeholder} />}
       </TextField>
       {journalFailed && <p role="status">{t.draftJournalFailed}</p>}
+      {unreadableDrafts && <p role="status">{t.draftRecoveryUnreadable}</p>}
       {recoverable.map(entry => <details key={entry.key}>
         <summary>{t.draftRecovery(label)}</summary>
         <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{entry.value}</p>
@@ -102,12 +111,12 @@ export function DraftField(props: { journalScope?: string; label: string; value:
         <Button isDisabled={dirty.current || writing.current} onPress={() => {
           try {
             // Re-read before applying: another tab may have changed/acknowledged this entry.
-            if (localStorage.getItem(entry.key) !== entry.raw) { setRecoverable(readDrafts(localStorage, journalScope!)); return; }
+            if (localStorage.getItem(entry.key) !== entry.raw) { refreshRecovery(); return; }
           } catch { setJournalFailed(true); return; }
           recoveredEntry.current = entry; setDraft(entry.value); draftRef.current = entry.value; dirty.current = true; journal(entry.value); void flush();
         }}>{t.draftRecoveryApply}</Button>
         <Button onPress={() => {
-          try { removeMatchingDraft(localStorage, entry); setRecoverable(readDrafts(localStorage, journalScope!)); }
+          try { removeMatchingDraft(localStorage, entry); refreshRecovery(); }
           catch { setJournalFailed(true); }
         }}>{t.draftRecoveryDiscard}</Button>
       </details>)}
