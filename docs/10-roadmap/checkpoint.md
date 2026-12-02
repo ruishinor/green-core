@@ -299,3 +299,48 @@ priority and acceptance plan: [product milestones](product-milestones.md).
 - Kartverket WMTS documentation and display-use terms reviewed in
   GC-SRC-005; live service sample retrieval blocked by environment.
   No copied tiles or new dataset; no production release authorization.
+
+
+## Personal workflow and documentation reconciliation — 2 December 2026
+
+Evidence cut: main `8738b45e91ffba87b5b3e41cab9125573ea81ce2`. Live GitHub readback confirms the following merges. Earlier candidate and pending statements remain historical observations.
+
+- [#83](https://github.com/ruishinor/green-core/pull/83) merged at `8bd7d99f3116b732f6a78b68fe704e0f753fb710`; [46879369067](https://github.com/ruishinor/green-core/actions/runs/46879369067) passed the required docs and engineering checks with application intake correctly skipped for documentation scope.
+- [#79](https://github.com/ruishinor/green-core/pull/79) and [#82](https://github.com/ruishinor/green-core/pull/82) merged at `48d5674a991ca0aead09fc7ddc2f78e69085ce4e`. [46879696618](https://github.com/ruishinor/green-core/actions/runs/46879696618) passed all five jobs on #82 head `bb52e739afc17b37d845140e01ae9fa6c54ff4cd`; runner checkout `9ece5f2bfe0dcacda260aad7fb3ab0efbd7ba19c`, 87 integration and 90 browser passes. Personal task relationships, priority, deadlines and acyclic prerequisites landed; shared contract remains separately gated.
+- [#80](https://github.com/ruishinor/green-core/pull/80) and [#81](https://github.com/ruishinor/green-core/pull/81) merged at the evidence-cut revision. [46881819128](https://github.com/ruishinor/green-core/actions/runs/46881819128) passed all five jobs on #80 head `8189ff29bab7e0ee1e3e3b39c17bd8d7fc21384a`; runner checkout `e1cb4ede8eb5749317a1c2e2cca467b2ce556221`, 91 integration and 96 browser passes, both audit steps successful. GeoJSON preview and atomic import, settings, FAQ and UI appearance landed. Full language parity, basemap palette, remaining interchange formats and physical-device workflow are not accepted.
+- #62 post-merge [46857127518](https://github.com/ruishinor/green-core/actions/runs/46857127518) success confirmed; the qualification register now distinguishes the bounded network-denied emulated A/B exercise from unresolved real-device and regional retention.
+- Read job metadata and selected logs directly. No independent artifact download, tested-tree equality assertion, fresh application execution or post-merge run for #80 established by this documentation continuation. Pending PRs are not accepted. Continue current-head integration, actual device and owner acceptance, and shared privacy/recovery qualification under the existing roadmap. Production alias has not been independently reread here; no deployment or promotion requested.
+
+### Exact-tree verification and parallel-candidate disposition
+
+The preceding reconciliation did not independently establish tree equality.
+Subsequent GitHub readback confirmed the actual runner checkouts:
+- #82: `9ece5f2bfe0dcacda260aad7fb3ab0efbd7ba19c` and landed
+  `48d5674a991ca0aead09fc7ddc2f78e69085ce4e` share tree
+  `13bf70367e6e688918e3e32ab97f93cbdcf1f081`; post-merge
+  [46881541854](https://github.com/ruishinor/green-core/actions/runs/46881541854) passed.
+- #80: `e1cb4ede8eb5749317a1c2e2cca467b2ce556221` and landed
+  `8738b45e91ffba87b5b3e41cab9125573ea81ce2` share tree
+  `54b3c7351a9495524a826b20225ac56519e826f7`. Full dependency audit
+  reports zero findings. Artifact digest reported by CI: SHA-256
+  `85a4f8a82c4fb5d0f2f0105914bc2b8a31d8b0cb612eeffb7b5699554163e1cb`.
+  Logs and trees inspected; artifact not independently downloaded.
+  Post-merge [46884106630](https://github.com/ruishinor/green-core/actions/runs/46884106630)
+  was in progress at observation.
+- Parallel candidates overlap: #102/#104 waypoints, #105/#107 activity
+  templates and household checklist, #95/#109 map palette, #72/#76/#87/#96/#100
+  information/visibility, #85/#86/#90/#93/#99/#101/#103 interaction/recovery.
+  Compare exact paths and contracts before integration; do not count duplicate
+  implementations as multiple deliverables. #89 native migration exercise
+  [46882813609](https://github.com/ruishinor/green-core/actions/runs/46882813609)
+  passed on an earlier base; its branch subsequently advanced. #108 live
+  production readback candidate 46884483397 failed at observation. Inspect
+  the first failure before retry; no live smoke claim. P4 #94/#97/#113,
+  storage #112, location #110, M2 #98/#106/#111/#115 and M4 #114 are candidates,
+  not landed evidence. Reconcile live state rather than treating this list
+  as a competing backlog.
+- Concurrent documentation PR #116 landed at
+  `b958331378718def7bcb6ab3a3393c2ad4362b4c`. Retain its orientation,
+  handbook, roadmap and Q12 updates. The overlapping #117 candidate is
+  reconciled to retain only additional evidence and archive-format corrections.
+  No release, physical-device acceptance, new source or provider write.

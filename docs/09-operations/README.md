@@ -6,7 +6,7 @@ Review dependency updates through PRs and tests. Do not enable blind auto-merge.
 
 Repository-level settings and paid feature availability must be checked in GitHub. No claim of enforced branch rules or security scanning is made here.
 
-[Personal workspace recovery — format v1](local-workspace-archive.md) is limited to committed local data. See the qualification register for physical-device and shared recovery gaps.
+[Personal workspace recovery — formats v1–v3](local-workspace-archive.md) is limited to committed local data. See the qualification register for physical-device and shared recovery gaps.
 
 ## Observed provider state
 

@@ -2,7 +2,7 @@
 
 Documentation CI checks that key files exist and relative Markdown links resolve. It does not establish application correctness, security, accessibility or field suitability. Inspect GitHub Actions results before merging; record the revision and actual outcome.
 
-Future tests should cover geographic validity, reload/undo/export round-trip, mobile usability, offline restart, stale/unavailable sources, workspace isolation and interrupted concurrent changes. Use synthetic fixtures. No operational readiness claim is justified at this stage.
+The reference suite now exercises geographic capture, persistence and undo, personal archive/import, emulated mobile interaction, offline restart, workspace isolation and interrupted synchronization with synthetic fixtures. The [checkpoint](../10-roadmap/checkpoint.md) records actual runs; for example [46881819128](https://github.com/ruishinor/green-core/actions/runs/46881819128) passed 91 integration and 96 browser tests on the integrated personal planning/import/appearance candidate. This is not full coverage or real-device acceptance. The required docs job aggregates applicable application and engineering checks; a documentation-only change can legitimately skip application intake, as in [46879369067](https://github.com/ruishinor/green-core/actions/runs/46879369067). Do not confuse that scope decision with a new runtime test pass. Remaining acceptance includes actual device usability, qualified live-source freshness, shared recovery and operational readiness.
 
 Repository settings, collaborator permissions, branch protection, secret scanning and Dependabot activation require independent settings verification. A configuration file alone is not proof of enforcement.
 
