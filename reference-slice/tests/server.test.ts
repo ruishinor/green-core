@@ -695,7 +695,6 @@ describe("shared retention review", () => {
     const personal = (await (await anna.req("/api/workspaces", { method:"POST", json:{name:"Private review",kind:"personal"} })).json()).id;
     expect((await anna.req(`/api/workspaces/${personal}/retention-review`)).status).toBe(400);
   });
-  });
 });
 
 // Existing exercise kind is a separate workspace, not a copied live record set.
