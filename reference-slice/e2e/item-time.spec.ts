@@ -25,7 +25,7 @@ test("observation and validity times are explicit UTC drafts with committed ackn
   await editor.getByRole("button",{name:"Lukk",exact:true}).click();
   await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
   const overview=page.getByRole("region",{name:"Oversikt"});
-  await expect(overview.getByRole("heading",{name:"Hva bør kontrolleres?"})).toBeVisible();
+  await expect(overview.getByRole("heading",{name:"Dato passert"})).toBeVisible();
   await expect(overview.getByRole("button",{name:"Vannstand",exact:true})).toHaveCount(1);
   await expect(overview.getByText("Kan være utdatert",{exact:false})).toBeVisible();
   await expect(overview.locator('time[datetime="2026-12-02T12:00:00.000Z"]')).toBeVisible();

@@ -26,7 +26,9 @@ test("explicit nationwide map switch preserves local objects and returns offline
   await expect(page.getByText("Utenfor det lokale kartutsnittet.",{exact:true})).toBeVisible();
   const open = page.getByRole("button",{name:"Velg kartgrunnlag"});
   await open.click();
-  await expect(page.getByText(/Kartverket mottar IP-adressen/)).toBeVisible();
+  await page.getByRole("button",{name:"Om Norgeskart (nett)",exact:true}).click();
+  await expect(page.getByRole("tooltip")).toContainText("Kartverket mottar IP-adressen");
+  await page.keyboard.press("Escape");
   await page.getByRole("button",{name:"Norgeskart (nett)",exact:true}).click();
   await expect(page.getByRole("link",{name:"© Kartverket",exact:true})).toBeVisible();
   await expect(open).toContainText("Norgeskart (nett)");

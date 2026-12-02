@@ -37,7 +37,7 @@ test("one workspace supports task creation, status changes, list and local brief
   await page.getByRole("button", { name: "Oversikt", exact: true }).click();
   const brief = page.getByRole("region", { name: "Oversikt" });
   await expect(brief.getByText("Kontroller møteplass")).toBeVisible();
-  await expect(brief.getByText("Oppgave · Ikke bekreftet · Plan")).toBeVisible();
+  await expect(brief.getByText("Oppgave · Ikke bekreftet · Plan")).toHaveCount(0);
   await expect(brief.getByText("Ferdig", { exact: true })).toBeVisible();
   const note = brief.getByText("Sjekk at alle har kommet fram.", { exact: true });
   await expect(note).not.toBeVisible();

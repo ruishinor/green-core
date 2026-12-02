@@ -39,9 +39,10 @@ test("line counts intended first taps, supports undo and commits exactly once", 
   await expect(toolbar.getByText(/2 punkter/)).toBeVisible();
   start = Date.now();
   await finish.click();
-  await expect(editor).toBeVisible({ timeout: 5000 });
-  samples.lineFinishMs = Date.now() - start;
   await expect.poll(rows).toHaveLength(1);
+  samples.lineFinishMs = Date.now() - start;
+  await expect(editor).toHaveCount(0);
+  await expect(page.getByRole("region",{name:"Objektinformasjon"})).toHaveCount(0);
   expect((await rows())[0].geometry.type).toBe("LineString");
   expect((await rows())[0].geometry.coordinates).toHaveLength(2);
   await info.attach("line-tap-observations", { body: JSON.stringify({ profile: info.project.name, mobile: isMobile, ...samples }, null, 2), contentType: "application/json" });
@@ -57,11 +58,12 @@ test("point accepts one ordinary tap and commits exactly once", async ({ page, i
   await page.getByRole("menuitem", { name: "Punkt", exact: true }).click();
   await expect(toolbar).toBeVisible();
   const start = await tap(page, isMobile, 0.48, 0.62);
-  await expect(editor).toBeVisible({ timeout: 5000 });
   const rows = () => page.evaluate(async () => (await (window as any).__gc.db.items.toArray()).filter((i: any) => !i.deleted));
   await expect.poll(rows).toHaveLength(1);
+  await expect(editor).toHaveCount(0);
+  await expect(page.getByRole("region",{name:"Objektinformasjon"})).toHaveCount(0);
   expect((await rows())[0]).toMatchObject({ kind: "point", geometry: { type: "Point" } });
-  await info.attach("point-tap-observations", { body: JSON.stringify({ profile: info.project.name, mobile: isMobile, pointFirstTapToEditorMs: Date.now()-start }, null, 2), contentType: "application/json" });
+  await info.attach("point-tap-observations", { body: JSON.stringify({ profile: info.project.name, mobile: isMobile, pointFirstTapToCommitMs: Date.now()-start }, null, 2), contentType: "application/json" });
 });
 
 
@@ -89,7 +91,7 @@ test("crossing area gives feedback without committing and can be corrected", asy
   await tap(page, isMobile, 0.25, 0.65);
   await expect(toolbar.getByText(/3 punkter/)).toBeVisible();
   await toolbar.getByRole("button", { name: "Ferdig", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Valgt objekt" })).toBeVisible();
   await expect.poll(rows).toHaveLength(1);
+  await expect(page.getByRole("region", { name: "Valgt objekt" })).toHaveCount(0);
   expect((await rows())[0].geometry.coordinates[0]).toHaveLength(4);
 });

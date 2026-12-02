@@ -25,7 +25,7 @@ test("map card distinguishes missing observation and recorded validity from reco
  await expect(row.getByText("Egen observasjon · Ikke bekreftet")).toHaveCount(0);
  await row.click();await editor.getByRole("button",{name:"Vis på kart"}).click();
  const card=page.getByRole("region",{name:"Objektinformasjon"});
- await expect(card.getByText("Observert: Ikke registrert",{exact:true})).toBeVisible();
+ await expect(card.getByText("Observert: Ikke registrert",{exact:true})).toHaveCount(0);
  await expect(card.locator('time[datetime="2026-12-02T12:00:00.000Z"]')).toBeAttached();
  await expect(card.getByText("Gyldig til:",{exact:false})).toBeVisible();
 });

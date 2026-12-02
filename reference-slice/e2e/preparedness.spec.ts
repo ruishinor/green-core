@@ -48,9 +48,9 @@ test("private places and contacts are editable, exercise records stay separate a
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
  };
  await toggle("Beredskapssteder",true);await expect(page.getByText("Blå stiplet/ring: private beredskapssteder (kun visning)")).toBeVisible();
- await toggle("Objekter fra øvingsområdet",true);await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toBeVisible();
+ await toggle("Markeringer fra øvingen",true);await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toBeVisible();
  expect(await rows()).toHaveLength(0);
- await toggle("Objekter fra øvingsområdet",false);await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toHaveCount(0);
+ await toggle("Markeringer fra øvingen",false);await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toHaveCount(0);
  await toggle("Beredskapssteder",false);await expect(page.getByText(/Blå stiplet\/ring/)).toHaveCount(0);
  await open();
  const li=plan.locator("li").filter({hasText:"Privat møtested"});

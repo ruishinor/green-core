@@ -13,7 +13,10 @@ test("manual directory switches municipality without transmitting workspace data
   await page.getByRole("button", { name: "Mer", exact: true }).click();
   await page.getByRole("menuitem", { name: "Offisielle kilder" }).click();
   const dialog = page.getByRole("dialog", { name: "Offisielle kilder" });
-  await expect(dialog.getByText("Åpne lenkene for å se de nyeste varslene. Green Core viser dem ikke direkte her.")).toBeVisible();
+  await expect(dialog.getByRole("tooltip")).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Om Offisielle kilder",exact:true}).click();
+  await expect(dialog.getByRole("tooltip")).toContainText("Åpne lenkene");
+  await page.keyboard.press("Escape");
   await dialog.getByText("Kommunal informasjon", { exact: true }).click();
   const select = dialog.getByLabel("Velg kommune");
   await expect(select).toHaveValue("");

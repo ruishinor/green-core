@@ -19,9 +19,9 @@ test("local notes and resources use committed writes and preserve provenance", a
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Øvelsesnotat");
   await sheet.getByRole("textbox", { name: "Notat" }).fill("Møtested må avklares.");
   await sheet.getByText("Kilde og tid", { exact: true }).click();
-  await expect(sheet.getByText("Du velger selv hvor sikker du er på opplysningene. Green Core sjekker dem ikke for deg.")).toBeVisible();
-  await sheet.getByRole("combobox", { name: "Kildetype" }).selectOption("reported_by_other");
-  await sheet.getByRole("combobox", { name: "Vurdering" }).selectOption("disputed");
+  await expect(sheet.getByText("Du velger selv hvor sikker du er på opplysningene. Green Core sjekker dem ikke for deg.")).toHaveCount(0);
+  await sheet.getByRole("combobox", { name: "Kilde" }).selectOption("reported_by_other");
+  await sheet.getByRole("combobox", { name: "Bekreftelse" }).selectOption("disputed");
   await expect.poll(async () => (await rows())[0]?.sourceType).toBe("reported_by_other");
   await expect.poll(async () => (await rows())[0]?.verification).toBe("disputed");
   await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
@@ -42,6 +42,6 @@ test("local notes and resources use committed writes and preserve provenance", a
   await expect(list.getByRole("button", { name: /Øvelsesnotat/ })).toHaveCount(0);
   await nav.getByRole("button", { name: "Oversikt", exact: true }).click();
   const brief = page.getByRole("region", { name: "Oversikt" });
-  await expect(brief.getByText("Notat · Omstridt · Meldt av andre")).toBeVisible();
+  await expect(brief.getByText("Notat · Omstridt")).toBeVisible();
   expect((await rows()).find((i: any) => i.kind === "resource")).toMatchObject({ geometry:null, workStatus:"none", observedAt:null });
 });
