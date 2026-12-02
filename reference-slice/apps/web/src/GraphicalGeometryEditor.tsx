@@ -12,6 +12,7 @@ export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:M
   const [error,setError]=useState<"invalid"|"save"|null>(null);
   const [busy,setBusy]=useState(false),[dragging,setDragging]=useState(false);
   const panel=useRef<HTMLElement>(null);
+  const body=useRef<HTMLDivElement>(null);
   const draggingRef=useRef(false);
   const restoreFocus=useRef(false);
   const lock=useRef(false);
@@ -24,6 +25,7 @@ export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:M
       if(document.activeElement===document.body) focus.current?.focus({preventScroll:true});
     }
   },[dragging]);
+  useEffect(()=>{ if(error && body.current) body.current.scrollTop=0; },[error]);
   const parse=(next:Pair[])=>parseCoordinates(type,next.map(p=>p.join(" ")).join("\n"));
   function change(next:Pair[],index:number){
     try{parse(next);}
@@ -61,7 +63,8 @@ export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:M
   const minimum=type==="Polygon"?3:type==="LineString"?2:1;
   const locked=busy||dragging;
   return <section ref={panel} className="drawbar geometry-edit" role="region" aria-label={t.editGeometry} onKeyDown={e => { if (e.key === "Escape" && !lock.current) { e.preventDefault(); onClose(); } }}>
-    <div className="geometry-edit-body">
+    <div ref={body} className="geometry-edit-body">
+    {error&&<p role="alert">{error==="invalid"?t.geometryInvalid:t.geometrySaveFailed}</p>}
     <p>{type === "Point" ? t.geometryPointInstructions : t.geometryInstructions}</p>
     <p role="status">{dragging ? t.geometryDragging : `${t.vertexCount(points.length)} · ${t.vertex} ${active + 1}`}</p>
     <label>{t.vertex} <select ref={focus} aria-label={t.vertex} value={active} disabled={locked} onChange={e=>{setActive(Number(e.target.value));setInsert(false);}}>
@@ -75,7 +78,6 @@ export function GraphicalGeometryEditor({core,geometry,onClose,onCommit}:{core:M
       </>}
       <button disabled={locked||!history.length} onClick={()=>{const previous=history[history.length-1];setHistory(history.slice(0,-1));setPoints(previous);setActive(Math.min(active,previous.length-1));setInsert(false);setError(null);}}>{t.undoGeometry}</button>
     </div>
-    {error&&<p role="alert">{error==="invalid"?t.geometryInvalid:t.geometrySaveFailed}</p>}
     </div>
     <div className="row-buttons geometry-edit-actions">
       <button className="primary" disabled={locked} onClick={()=>void save()}>{busy?t.saving:t.geometrySave}</button>
