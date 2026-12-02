@@ -1,4 +1,6 @@
 import {test,expect} from "@playwright/test";
+// Provider routing only; real worker/cache lifecycle remains covered elsewhere.
+test.use({ serviceWorkers: "block" });
 test("explicit location search distinguishes names, focuses map and handles provider failure",async({page,context})=>{
   const requests:URL[]=[];let failAddress=true;
   const headers={"Access-Control-Allow-Origin":"*"};
