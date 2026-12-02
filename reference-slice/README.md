@@ -43,3 +43,8 @@ Original research log, handbook, and registers are preserved separately under `r
 
 Source in this folder: written for Green Core (no third-party code copied). Dependencies: see the original dependency-licensing register in the research archive.
 Basemap `apps/web/public/basemap/lillestrom.pmtiles`: © OpenStreetMap contributors (ODbL 1.0), produced with Protomaps; see `ATTRIBUTION.txt`.
+
+
+### Synthetic membership lifecycle
+
+Owner-only member roster, role change and removal routes share the workspace writer lock with pushes and invitations. Owners cannot be changed or removed; coordinator invitation authority is unchanged. The database role can update only the role column and RLS restricts role changes/removal to owners of the target workspace. Removal expires outstanding invitations for the existing account and does not erase local copies or historical authored records. No collaboration UI, ownership transfer, identity proof, real account use or operational release is authorized by this reference API.
