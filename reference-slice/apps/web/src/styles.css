@@ -253,3 +253,8 @@ a { color: var(--link); }
 @media (min-width: 900px) {
   .perspective-panel { padding: 24px max(24px, calc((100% - 900px) / 2)); }
 }
+
+.transfer-options { display: grid; gap: 8px; margin: 12px 0; }
+.transfer-choice .transfer-options button { margin: 0; text-align: left; }
+.transfer-choice .transfer-options p { margin: 4px 0 0; }
+.brief-provenance strong, .row-kind strong { color: var(--fg); font-weight: 600; }
