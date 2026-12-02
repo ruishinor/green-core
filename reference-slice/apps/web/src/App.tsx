@@ -14,7 +14,7 @@ import { ExercisePlanningPanel } from "./ExercisePlanningPanel.tsx";
 import { applyExerciseTemplate } from "./exercise-planning.ts";
 import { usePreparednessOverlay } from "./use-preparedness-overlay.ts";
 import { RouteWaypoints } from "./RouteWaypoints.tsx";
-import { movePersonalWaypoint, routeText, type Line } from "./route-waypoints.ts";
+import { movePersonalWaypoint, namePersonalWaypoint, routeText, type Line } from "./route-waypoints.ts";
 import { ActivityTemplates } from "./ActivityTemplates.tsx";
 import { applyActivityTemplate, type TemplateId } from "./activity-templates.ts";
 import { CoordinationOverview } from "./CoordinationOverview.tsx";
@@ -427,7 +427,7 @@ export function App() {
           </Button>
           <Popover placement="bottom start"><Dialog className="details" aria-label={t.statusDetails}>
             <p>{online ? t.savedLocal : t.offline}</p>
-            <StorageStatus persistence={persist} hasItems={items.length > 0}/>
+            <StorageStatus persistence={persist} hasItems={items.length > 0} exercise={EXERCISE}/>
             <p>{t.basemap[basemap]}</p>
             <p>{t.coverage}</p>
             {mapAppearanceFailed && <p role="status">{t.mapAppearanceFailed}</p>}
@@ -530,8 +530,8 @@ export function App() {
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
           <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
-          <PreparednessPanel key={exerciseDataEpoch} mode={MODE}/>
-          {EXERCISE&&<ExercisePlanningPanel key={exerciseDataEpoch} db={db} items={items} disabled={taskBusy||!!selected} onBusy={busy=>{taskCreation.current=busy;setTaskBusy(busy);}} onApply={async(prep,row)=>{
+          <PreparednessPanel key={`preparedness-${exerciseDataEpoch}`} mode={MODE}/>
+          {EXERCISE&&<ExercisePlanningPanel key={`planning-${exerciseDataEpoch}`} db={db} items={items} disabled={taskBusy||!!selected} onBusy={busy=>{taskCreation.current=busy;setTaskBusy(busy);}} onApply={async(prep,row)=>{
             const result=await applyExerciseTemplate(prep,db,row,lastStyle);
             setItems(xs=>[...xs,...result.added.filter(item=>!xs.some(x=>x.id===item.id))]);return result;
           }}/> }
@@ -709,6 +709,10 @@ export function App() {
               onMove={(expected:Line,from,to)=>updateSetting(selected.id,{geometry:expected},async()=>{
                 const next=await movePersonalWaypoint(db,selected.id,ACTOR,expected,from,to);
                 setItems(xs=>xs.map(x=>x.id===next.id?{...x,geometry:next.geometry,updatedAt:x.updatedAt>next.updatedAt?x.updatedAt:next.updatedAt}:x));
+              })}
+              onName={(expected,names,position,name)=>updateSetting(selected.id,{waypointNames:[...names]},async()=>{
+                const next=await namePersonalWaypoint(db,selected.id,expected,names,position,name);
+                setItems(xs=>xs.map(x=>x.id===next.id?{...x,waypointNames:next.waypointNames,updatedAt:x.updatedAt>next.updatedAt?x.updatedAt:next.updatedAt}:x));
               })}
               onDownload={EXERCISE?undefined:async()=>{
                 const current=await db.items.get(selected.id);

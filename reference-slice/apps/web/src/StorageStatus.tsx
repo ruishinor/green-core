@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { storageEstimateSummary, type StorageEstimateSummary } from "./storage-estimate.ts";
 import { t } from "./i18n.ts";
 
-export function StorageStatus({ persistence, hasItems }: { persistence: string; hasItems: boolean }) {
+export function StorageStatus({ persistence, hasItems, exercise=false }: { persistence: string; hasItems: boolean; exercise?:boolean }) {
   const [estimate, setEstimate] = useState<StorageEstimateSummary | null | "checking">("checking");
   useEffect(() => {
     let active = true;
@@ -19,6 +19,6 @@ export function StorageStatus({ persistence, hasItems }: { persistence: string; 
       persistence === "best-effort" || persistence === "unsupported" ? t.storageBestEffort : t.storageUnknown}</p>
     <p>{estimate === "checking" ? t.storageEstimateChecking : estimate === null ?
       t.storageEstimateUnavailable : t.storageEstimate(estimate.usedMiB, estimate.quotaMiB)}</p>
-    {hasItems && <p>{t.storageBackupReminder}</p>}
+    {hasItems && <p>{exercise?t.exerciseStorageReminder:t.storageBackupReminder}</p>}
   </>;
 }

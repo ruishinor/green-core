@@ -13,11 +13,15 @@ test("personal route reorders waypoints and survives reload", async ({ page, isM
   await page.getByRole("button", { name: "Ferdig", exact: true }).click();
   const editor = page.getByRole("region", { name: "Valgt objekt" });
   await expect(editor).toBeVisible();
-  const rows = () => page.evaluate(async () => (await (window as any).__gc.db.items.toArray()).filter((i:any) => !i.deleted));
+  const rows = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).filter((i:any) => !i.deleted));
   const original = (await rows())[0].geometry.coordinates;
   expect(original).toHaveLength(3);
   await editor.getByRole("textbox", {name:"Tittel"}).fill("Øvingsrute");
   await editor.getByText("Rutepunkter i rekkefølge (3)", {exact:true}).click();
+  await editor.getByRole("combobox",{name:"Velg rutepunkt",exact:true}).selectOption(JSON.stringify(original[1]));
+  await editor.getByRole("textbox",{name:"Navn på rutepunkt",exact:true}).fill("Syntetisk møtested");
+  await editor.getByRole("button",{name:"Lagre rutepunktnavn",exact:true}).click();
+  await expect(editor.getByText("Rutepunktnavnet er lagret",{exact:true})).toBeVisible();
   await editor.getByRole("button", {name:"Flytt punkt 2 opp",exact:true}).click();
   await expect(editor.getByText("Rekkefølgen er lagret",{exact:true})).toBeVisible();
   const expected = [original[1],original[0],original[2]];
@@ -33,4 +37,6 @@ test("personal route reorders waypoints and survives reload", async ({ page, isM
   await expect(editor.getByRole("button",{name:"Flytt punkt 1 opp",exact:true})).toBeDisabled();
   await expect(editor.getByRole("button",{name:"Last ned rutepunkter (tekst)",exact:true})).toBeVisible();
   expect((await rows())[0].geometry.coordinates).toEqual(expected);
+  expect((await rows())[0].waypointNames).toEqual([{position:original[1],name:"Syntetisk møtested"}]);
+  await expect(editor.getByText(/Syntetisk møtested/)).toBeVisible();
 });

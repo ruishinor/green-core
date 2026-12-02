@@ -1,5 +1,10 @@
 // Norwegian bokmål is the default UI language. Keep every user-facing string here.
 export const nb = {
+  waypointNameHeading:"Navngitte rutepunkter",waypointChoose:"Velg rutepunkt",waypointNameLabel:"Navn på rutepunkt",waypointNameSave:"Lagre rutepunktnavn",waypointNameSaved:"Rutepunktnavnet er lagret",waypointNameFailed:"Kunne ikke lagre navnet. Kontroller at punktet fortsatt finnes og ikke er endret i en annen fane.",
+  waypointNameDisclosure:"Navnet følger en unik koordinat, også når rekkefølgen endres. Fjern navnet før du flytter eller fjerner punktet. Tomt navn fjerner navnet.",
+  waypointXmlLoss:"KML og GPX beholder ikke egne rutepunktnavn. Bruk GeoJSON eller sikkerhetskopi for å beholde dem.",
+  exerciseStorageReminder:"Bruk Øvingsdata og gjenoppretting i Mer for en egen øvingskopi. Separate beredskapsopplysninger, egne maler og roller inngår ikke.",
+
   exercisePlanning:"Øvingsplan – egne maler og roller",
   exercisePlanningDisclosure:"Kun lokale øvingsdata. Opprett egne maler og prøv fordeling av oppgaver mellom fiktive lag. Ingen oppgaver deles eller sendes.",
   exercisePlanningSaved:"Lagret i øvingsområdet.",exercisePlanningFailed:"Kunne ikke fullføre. Kontroller feltene eller last inn siden på nytt.",
@@ -237,6 +242,11 @@ export const nb = {
 // Structural parity: no untranslated fallback for an application-owned key.
 type Catalog<T> = T extends (...args: infer A) => infer R ? (...args: A) => Catalog<R> : T extends string ? string : T extends object ? { [K in keyof T]: Catalog<T[K]> } : T;
 export const en: Catalog<typeof nb> = {
+  waypointNameHeading:"Named waypoints",waypointChoose:"Choose waypoint",waypointNameLabel:"Waypoint name",waypointNameSave:"Save waypoint name",waypointNameSaved:"Waypoint name saved",waypointNameFailed:"Could not save the name. Check that the point still exists and has not changed in another tab.",
+  waypointNameDisclosure:"A name belongs to a unique coordinate, even when the order changes. Remove the name before moving or deleting the point. An empty name removes it.",
+  waypointXmlLoss:"KML and GPX do not retain custom waypoint names. Use GeoJSON or a backup to keep them.",
+  exerciseStorageReminder:"Use Exercise data and recovery in More for a separate exercise copy. Separate preparedness records, custom templates and roles are excluded.",
+
   exercisePlanning:"Exercise plan – custom templates and roles",
   exercisePlanningDisclosure:"Local exercise data only. Create templates and rehearse distributing tasks among fictional teams. No tasks are shared or sent.",
   exercisePlanningSaved:"Saved in the exercise workspace.",exercisePlanningFailed:"Could not complete the action. Check the fields or reload.",
