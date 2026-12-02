@@ -484,3 +484,28 @@ describe("personal-only planning boundary",()=>{
   expect(await (await anna.pull(ws)).json()).toEqual(before);
  });
 });
+
+// Existing exercise kind is a separate workspace, not a copied live record set.
+it("isolates synthetic exercise records, membership and workspace-kind readback",async()=>{
+ const created=await anna.req("/api/workspaces",{method:"POST",json:{name:"Synthetic isolated exercise",kind:"exercise"}});
+ expect(created.status).toBe(201);
+ const ws=(await created.json()).id as string;
+ const exerciseClient=new Client("exercise-isolation@example.test");
+ expect((await anna.req(`/api/workspaces/${ws}/invitations`,{method:"POST",json:{email:exerciseClient.email,role:"member"}})).status).toBe(201);
+ expect((await exerciseClient.signUp()).ok).toBe(true);
+ const exerciseList=await (await exerciseClient.req("/api/workspaces")).json();
+ expect(exerciseList.map((w:any)=>({id:w.id,kind:w.kind,role:w.role}))).toEqual([{id:ws,kind:"exercise",role:"member"}]);
+ const id=randomUUID();
+ const op:Op={type:"create",opId:randomUUID(),itemId:id,fields:{...newItemFields("task",null),title:"Synthetic exercise only"},clientTime:now()};
+ expect((await (await exerciseClient.push(ws,[op])).json()).results[0].status).toBe("applied");
+ const response=await anna.pull(ws);
+ expect(response.headers.get("cache-control")).toBe("no-store");
+ expect((await response.json()).items.map((row:any)=>[row.id,row.workspaceId])).toEqual([[id,ws]]);
+ expect((await bjorn.pull(ws)).status).toBe(404);
+ expect((await exerciseClient.pull(W)).status).toBe(404);
+ expect((await exerciseClient.push(W,[{...op,opId:randomUUID()}])).status).toBe(404);
+ expect((await (await anna.pull(W)).json()).items.some((row:any)=>row.id===id)).toBe(false);
+ const ownerList=await (await anna.req("/api/workspaces")).json();
+ expect(ownerList.find((row:any)=>row.id===ws)?.kind).toBe("exercise");
+ expect(ownerList.find((row:any)=>row.id===W)?.kind).toBe("shared");
+});

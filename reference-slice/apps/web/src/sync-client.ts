@@ -1,3 +1,4 @@
+import { isExerciseDatabase } from "./workspace-mode.ts";
 // Client half of the op-log protocol. Safe to call repeatedly; safe to interrupt at any point.
 import { PushResponse, PullResponse, PERSONAL_WORKSPACE_ID } from "@gc/domain";
 import type { GreenCoreDB, SyncRecoveryEntry } from "./local-db.ts";
@@ -11,6 +12,7 @@ export interface SyncReport { pushed: number; duplicates: number; conflicts: num
 const active = new Set<string>();
 const busyReport = (): SyncReport => ({ pushed: 0, duplicates: 0, conflicts: 0, rejected: 0, pulled: 0, error: "sync already in progress" });
 export async function syncOnce(db: GreenCoreDB, workspaceId: string, deps: SyncDeps): Promise<SyncReport> {
+  if (isExerciseDatabase(db.name)) return { ...busyReport(), error: "exercise workspace is local only" };
   // The personal archive is local-only by contract. Do not even resolve credentials
   // or mark its queued operations attempted for a network request.
   if (workspaceId === PERSONAL_WORKSPACE_ID) return { ...busyReport(), error: "personal workspace is local only" };

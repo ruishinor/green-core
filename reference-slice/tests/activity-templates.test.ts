@@ -28,3 +28,21 @@ test("selected template tasks are ordinary private items; retry and concurrent a
   expect(await dest.items.toArray()).toEqual(rows);
  }finally{await db.delete();await dest.delete();}
 });
+
+test("injected failure rolls back the entire selection and all outbox writes",async()=>{
+ const db=new GreenCoreDB("template-rollback-"+crypto.randomUUID());
+ try {let count=0;db.items.hook("creating",()=>{if(++count===2)throw Error("injected failure");});
+ await expect(applyActivityTemplate(db,"event",[0,1,2])).rejects.toThrow();
+ expect(await db.items.count()).toBe(0);expect(await db.outbox.count()).toBe(0);
+ }finally{await db.delete();}
+});
+test("all five templates can be applied and normalized matches are retained",async()=>{
+ const db=new GreenCoreDB("template-all-"+crypto.randomUUID());
+ try{for(const id of ["cleanup","search","event","shelter","household"] as const){const indices=templateTasks(id).map((_,i)=>i);await applyActivityTemplate(db,id,indices);expect((await applyActivityTemplate(db,id,indices)).added).toHaveLength(0);}
+ const title=templateTasks("household")[0]!;
+ const row=(await db.items.toArray()).find(x=>x.title===title)!;
+ await patchItem(db,row.id,"local-user",{title:" "+title.toUpperCase()+" ",workStatus:"done"});
+ expect((await applyActivityTemplate(db,"household",[0])).skipped).toBe(1);
+ expect((await db.items.get(row.id))?.workStatus).toBe("done");
+ }finally{await db.delete();}
+});
