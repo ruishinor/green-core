@@ -326,16 +326,23 @@ export class MapCore {
       type: "Feature", id: i.id, geometry: i.geometry as any,
       properties: { id: i.id, title: i.title, label: Array.from(i.title.trim()).slice(0,80).join(""), kind: i.kind, fill: i.style.fill, fillOpacity: i.style.fillOpacity, stroke: i.style.stroke, strokeWidth: i.style.strokeWidth } })) });
   }
-  focusGeometry(g: Geometry) {
-    if (g.type === "Point") {
-      this.map.jumpTo({ center: [g.coordinates[0], g.coordinates[1]], zoom: Math.max(14, this.map.getZoom()) });
-      return;
-    }
-    const coords = g.type === "LineString" ? g.coordinates : g.type === "Polygon" ? g.coordinates.flat() : g.coordinates.flat(2);
+  focusGeometry(g: Geometry, card?:HTMLElement) {
+    const coords = g.type === "Point" ? [g.coordinates] : g.type === "LineString" ? g.coordinates : g.type === "Polygon" ? g.coordinates.flat() : g.coordinates.flat(2);
     let west = 180, east = -180, south = 90, north = -90;
     for (const c of coords) { west = Math.min(west, c[0]); east = Math.max(east, c[0]); south = Math.min(south, c[1]); north = Math.max(north, c[1]); }
-    const canvas = this.map.getCanvas();
-    this.map.fitBounds([[west, south], [east, north]], { duration: 0, padding: Math.min(32, canvas.clientWidth / 8, canvas.clientHeight / 8), maxZoom: 16 });
+    const canvas = this.map.getCanvas(), rect=canvas.getBoundingClientRect(), box=card?.getBoundingClientRect();
+    const margin=Math.min(32,canvas.clientWidth/8,canvas.clientHeight/8);
+    const padding={top:margin,bottom:margin,left:margin,right:margin};
+    if(box&&box.width>0&&box.height>0){
+      if(box.width<rect.width*.65&&box.left>rect.left+rect.width*.35)padding.right=Math.min(rect.width*.75,Math.max(margin,rect.right-box.left+margin));
+      else padding.bottom=Math.min(rect.height*.75,Math.max(margin,rect.bottom-box.top+margin));
+    }
+    // Clear any padding left by the graphical editor; calculate the new
+    // camera without retaining card-specific padding on later map actions.
+    this.map.setPadding({top:0,bottom:0,left:0,right:0});
+    const camera=this.map.cameraForBounds([[west,south],[east,north]],{padding,maxZoom:g.type==="Point"?Math.max(14,Math.min(16,this.map.getZoom())):16});
+    if(camera)this.map.jumpTo(camera);
+    else this.map.jumpTo({center:[(west+east)/2,(south+north)/2],zoom:g.type==="Point"?14:10});
   }
   private selected: string | null = null;
   setSelected(id: string | null) {
