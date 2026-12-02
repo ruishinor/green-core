@@ -6,7 +6,7 @@ Review dependency updates through PRs and tests. Do not enable blind auto-merge.
 
 Repository-level settings and paid feature availability must be checked in GitHub. No claim of enforced branch rules or security scanning is made here.
 
-[Personal workspace recovery — format v1](local-workspace-archive.md) is limited to committed local data. See the qualification register for physical-device and shared recovery gaps.
+[Personal workspace recovery — formats v1–v3](local-workspace-archive.md) is limited to committed local data. See the qualification register for physical-device and shared recovery gaps.
 
 ## Observed provider state
 
@@ -81,3 +81,5 @@ run qualifies only these public surfaces at the observed deployment.
 Missing security headers, unexpected requests and browser failures require
 disposition; physical devices, real shared accounts and server restore
 remain separate gates. No credential or real operational data is needed.
+
+Observed on 2 December 2026: [run 46884483397](https://github.com/ruishinor/green-core/actions/runs/46884483397) passed public HTTP checks but both browser profiles timed out at the exact title locator. [Corrected run 46885477747](https://github.com/ruishinor/green-core/actions/runs/46885477747), head `92c72428c86f758bb2ff762f3ac828bdfeae9c1d`, passed HTTP checks and synthetic local task creation, offline restart and zero unexpected requests in both desktop Chromium and emulated mobile WebKit. Alias re-read after the run remained deployment `dpl_HbrXPT9rZddAqWj7n9R72exyZrpX`, deployed source `ae4045499211008f27f8210773478e8ff92c6bc0`. Root and service worker HTTP 200, basemap 4,623,647 bytes matching manifest digest, Range 206. Root HSTS present; CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy and Permissions-Policy absent. The earlier unverified-runtime statement above describes the original release attempt and is superseded only for the observed surfaces. Security hardening, physical-device acceptance, server restore, real identity and shared-session acceptance remain open. No deployment requested.

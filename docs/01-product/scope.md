@@ -10,7 +10,7 @@ Capabilities may support independent civilian assistance and preparedness withou
 
 ## Initial direction, not an implemented specification
 
-First useful slice: draw, style, annotate, store, reload, undo and export valid geographic objects, with responsive accessible interaction. Investigate narrow authenticated collaboration early enough to test architectural assumptions. Qualify offline resources and official sources before use. No selected renderer, framework, database, host or synchronisation engine yet.
+First useful slice: draw, style, annotate, store, reload, undo and export valid geographic objects, with responsive accessible interaction. Investigate narrow authenticated collaboration early enough to test architectural assumptions. Qualify offline resources and official sources before use. At the initial research stage no renderer, framework, database, host or synchronisation engine had been selected. The current reference slice implements a web client and isolated reference server; its actual implementation, accepted decisions and qualification evidence govern continuation. This is not blanket approval of the research architecture or operational deployment.
 
 Deferred pending evidence: native/mesh, continuous tracking, automated safety determinations, institutional integrations, complex command structures. A warning intersection is relevance, not verified physical impact or safety.
 

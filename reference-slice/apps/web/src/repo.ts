@@ -48,6 +48,31 @@ export async function createItem(db: GreenCoreDB, workspaceId: string, actor: st
   return writeNewItem(db, workspaceId, actor, kind, geometry, style);
 }
 
+export const MAX_IMPORT_ITEMS = 500;
+
+/** One personal import = one transaction, with fresh identities and ordered create operations. */
+export async function importPersonalItems(db: GreenCoreDB, input: ItemFields[]): Promise<LocalItem[]> {
+  if (!input.length || input.length > MAX_IMPORT_ITEMS) throw new Error("Invalid import count");
+  const fields = input.map(value => {
+    const {relatedItemId,prerequisiteTaskIds,priority,dueAt,...rest}=value;
+    const schedule=value.kind==="task"?{...(priority!==undefined?{priority}:{}),...(dueAt!==undefined?{dueAt}:{})}:{};
+    return ItemFieldsSchema.parse({...rest,...schedule,sourceType:"reported_by_other",verification:"unverified"});
+  });
+  const now = iso();
+  return db.transaction("rw", db.items, db.outbox, async () => {
+    if(await db.items.count()+fields.length>5000)throw new Error("Workspace record limit for import");
+    const start = Date.parse(await queueTime(db, PERSONAL_WORKSPACE_ID, now));
+    const rows: LocalItem[] = fields.map(value => ({ ...value, id: uuid(), workspaceId: PERSONAL_WORKSPACE_ID, version: 0, deleted: false, createdBy: "local-user", createdAt: now, updatedBy: "local-user", updatedAt: now, syncState: "pending" }));
+    const ops: OutboxEntry[] = rows.map((row, index) => {
+      const op: Op = { type: "create", opId: uuid(), itemId: row.id, fields: fields[index]!, clientTime: now };
+      return { opId: op.opId, workspaceId: PERSONAL_WORKSPACE_ID, op, createdAt: new Date(start + index).toISOString(), attempts: 0 };
+    });
+    await db.items.bulkAdd(rows);
+    await db.outbox.bulkAdd(ops);
+    return rows;
+  });
+}
+
 // A completed personal drawing has an immutable identity before its first save.
 // Retrying after a lost acknowledgement never creates a second item.
 export function commitPersonalDrawing(db: GreenCoreDB, id: string, kind: "area" | "line" | "point" | "task", geometry: Geometry, style: Style): Promise<LocalItem> {
