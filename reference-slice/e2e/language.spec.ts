@@ -19,6 +19,7 @@ test("language changes live, preserves map identity and survives reload", async 
   await deleted.getByRole("button",{name:"Close",exact:true}).click();
   await expect(deleted).toHaveCount(0);
   await page.getByRole("button", {name:"List", exact:true}).click();
+  await page.getByText("Add using coordinates",{exact:true}).click();
   await page.getByRole("button", {name:"Add line or area using coordinates"}).click();
   const coordinates=page.getByRole("dialog", {name:"Add line or area using coordinates"});
   await expect(coordinates.getByRole("textbox", {name:"Coordinates (longitude latitude)"})).toBeVisible();
