@@ -17,6 +17,7 @@ import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
 import { KindIcon } from "./KindIcon.tsx";
+import { StorageStatus } from "./StorageStatus.tsx";
 import { journalDrawing, recoverDrawings, clearDrawing, type PendingDrawing } from "./drawing-journal.ts";
 import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
 
@@ -341,7 +342,7 @@ export function App() {
           </Button>
           <Popover placement="bottom start"><Dialog className="details" aria-label={t.statusDetails}>
             <p>{online ? t.savedLocal : t.offline}</p>
-            {(persist === "best-effort" || persist === "unsupported") && <p>{t.storageBestEffort}</p>}
+            <StorageStatus persistence={persist} hasItems={items.length > 0}/>
             <p>{t.basemap[basemap]}</p>
             <p>{t.coverage}</p>
             {updateWaiting && <p>{t.updateWaiting}</p>}
