@@ -66,6 +66,22 @@ test("import, link, plan, save, brief and preference persistence work across an 
     expect(content).toContain("Priority: High");
     expect(content).toContain("Prerequisite:\n  Forbered øvelse · Open");
     expect(content).toContain("Deadline (UTC): 2026-12-03T09:00:00.000Z");
+    const printableDownload = page.waitForEvent("download");
+    await page.getByRole("button",{name:"Download printable brief (HTML)"}).click();
+    const printable = await printableDownload;
+    expect(printable.suggestedFilename()).toBe("green-core-brief.html");
+    const htmlPath = await printable.path(); expect(htmlPath).not.toBeNull();
+    const html = await readFile(htmlPath!, "utf8");
+    const printPage = await context.newPage();
+    await printPage.setContent(html);
+    await expect(printPage.locator("svg.brief-diagram")).toBeVisible();
+    await expect(printPage.locator("svg.brief-diagram circle")).toHaveCount(1);
+    await expect(printPage.locator("figcaption")).toContainText("No basemap");
+    await expect(printPage.locator("pre")).toContainText("Kontroller testpunkt");
+    await printPage.emulateMedia({media:"print"});
+    await expect(printPage.locator(".print-hint")).toBeHidden();
+    await printPage.screenshot({path:`e2e-artifacts/p3-printable-${info.project.name}.png`,fullPage:true});
+    await printPage.close();
     await page.screenshot({path:`e2e-artifacts/p2-p3-offline-${info.project.name}.png`});
   } finally { await context.setOffline(false); }
 });
