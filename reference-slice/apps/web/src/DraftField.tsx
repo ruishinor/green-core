@@ -8,8 +8,9 @@ import { t } from "./i18n.ts";
 
 export type DraftFieldHandle = { flush: () => Promise<boolean> };
 
-export function DraftField(props: { saveRef?: Ref<DraftFieldHandle>; journalScope?: string; label: string; value: string; onCommit: (v: string) => Promise<void>; multiline?: boolean; placeholder?: string; delayMs?: number }) {
-  const { journalScope, label, value, onCommit, multiline, placeholder, delayMs = 400 } = props;
+export function DraftField(props: { saveRef?: Ref<DraftFieldHandle>; journalScope?: string; label: string; value: string; onCommit: (v: string) => Promise<void>; multiline?: boolean; placeholder?: string; delayMs?: number; manualSave?: boolean; inputType?: "datetime-local"; hint?: string }) {
+  const { journalScope, label, value, onCommit, multiline, placeholder, delayMs = 400, manualSave = false, inputType, hint } = props;
+  const inputRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(value);
   const [failed, setFailed] = useState(false);
   const [recoverable, setRecoverable] = useState<JournalEntry[]>([]);
@@ -54,6 +55,7 @@ export function DraftField(props: { saveRef?: Ref<DraftFieldHandle>; journalScop
     clearTimeout(timer.current);
     // Explicit save, blur, timers and teardown all share the same acknowledgement.
     if (inFlight.current) return inFlight.current;
+    if (inputType && inputRef.current?.validity.badInput) { if (mounted.current) setFailed(true); return Promise.resolve(false); }
     if (!dirty.current) return Promise.resolve(true);
     const drain = async () => {
       while (dirty.current) {
@@ -84,28 +86,29 @@ export function DraftField(props: { saveRef?: Ref<DraftFieldHandle>; journalScop
     const result = drain().finally(() => { inFlight.current = null; });
     inFlight.current = result;
     return result;
-  }, [refreshRecovery]);
+  }, [refreshRecovery, inputType]);
   useImperativeHandle(props.saveRef, () => ({ flush }), [flush]);
 
   useEffect(() => {
     mounted.current = true;
-    const onHide = () => { if (document.visibilityState === "hidden") void flush(); };
-    const onPageHide = () => { void flush(); };
+    const onHide = () => { if (!manualSave && document.visibilityState === "hidden") void flush(); };
+    const onPageHide = () => { if (!manualSave) void flush(); };
     document.addEventListener("visibilitychange", onHide);
     addEventListener("pagehide", onPageHide);
     return () => {
       mounted.current = false;
       document.removeEventListener("visibilitychange", onHide);
       removeEventListener("pagehide", onPageHide);
-      void flush();
+      if (!manualSave) void flush();
     };
-  }, [flush]);
+  }, [flush, manualSave]);
 
   return (
     <>
-      <TextField value={draft} aria-label={label} onBlur={() => { void flush(); }}
-        onChange={(v) => { setDraft(v); draftRef.current = v; dirty.current = true; journal(v); clearTimeout(timer.current); timer.current = setTimeout(() => { void flush(); }, delayMs); }}>
-        <Label>{label}</Label>{multiline ? <TextArea rows={3} /> : <Input placeholder={placeholder} />}
+      <TextField value={draft} aria-label={label} onBlur={() => { if (!manualSave) void flush(); }}
+        onChange={(v) => { setDraft(v); draftRef.current = v; dirty.current = true; journal(v); clearTimeout(timer.current); if (!manualSave) timer.current = setTimeout(() => { void flush(); }, delayMs); }}>
+        <Label>{label}</Label>{multiline ? <TextArea rows={3} /> : <Input ref={inputRef} type={inputType ?? "text"} placeholder={placeholder} step={inputType ? 60 : undefined} />}
+        {hint && <p>{hint}</p>}
       </TextField>
       {journalFailed && <p role="status">{t.draftJournalFailed}</p>}
       {unreadableDrafts && <p role="status">{t.draftRecoveryUnreadable}</p>}

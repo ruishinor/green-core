@@ -31,6 +31,7 @@ export function ImportDialog({db,onClose,onImported}:{db:GreenCoreDB;onClose:()=
       onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void read(file);}}/></label>
     {preview&&<section aria-label={t.importPreview}>
       <h3>{t.importPreview}</h3><p>{t.importCount(preview.fields.length,preview.skipped.length)}</p>
+      {preview.unresolvedLinks>0&&<p>{t.importLinksLost(preview.unresolvedLinks)}</p>}
       <ul>{preview.fields.slice(0,20).map((item,index)=><li key={index}>{t.kindName(item.kind)}: {item.title||t.untitled(item.kind)}</li>)}</ul>
       {preview.fields.length>20&&<p>{t.importMore(preview.fields.length-20)}</p>}
       {preview.skipped.length>0&&<ul>{preview.skipped.slice(0,20).map(n=><li key={n}>{t.importSkipped(n)}</li>)}</ul>}

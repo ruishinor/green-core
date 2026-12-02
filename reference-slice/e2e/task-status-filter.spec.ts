@@ -1,0 +1,36 @@
+import { test, expect } from "@playwright/test";
+
+test("status filters preserve tasks and portable brief across perspectives", async ({page}) => {
+  await page.goto("/");
+  await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
+  const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+  await nav.getByRole("button",{name:"Plan",exact:true}).click();
+  const plan=page.getByRole("region",{name:"Plan"});
+  await plan.getByRole("button",{name:"Legg til oppgave"}).click();
+  const editor=page.getByRole("region",{name:"Valgt objekt"});
+  await expect(editor).toBeVisible();
+  await editor.getByRole("textbox",{name:"Tittel"}).fill("Sjekk adkomst");
+  const rows=()=>page.evaluate(async()=> (await (window as any).__gcWorkspace.db.items.toArray()).filter((i:any)=>!i.deleted));
+  await expect.poll(async()=> (await rows())[0]?.title).toBe("Sjekk adkomst");
+  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+  const filter=plan.getByRole("combobox",{name:"Filtrer oppgavestatus"});
+  await filter.selectOption("open");
+  await plan.getByRole("combobox",{name:"Oppgavestatus: Sjekk adkomst"}).selectOption("done");
+  await expect.poll(async()=> (await rows())[0]?.workStatus).toBe("done");
+  await expect(plan.getByText("Ingen treff")).toBeVisible();
+  await filter.selectOption("done");
+  await expect(plan.getByRole("button",{name:/Sjekk adkomst/})).toBeVisible();
+  await nav.getByRole("button",{name:"Liste",exact:true}).click();
+  const list=page.getByRole("region",{name:"Liste"});
+  const task=list.getByRole("button",{name:/Sjekk adkomst/});
+  await expect(task).toBeVisible();
+  await list.getByRole("combobox",{name:"Filtrer oppgavestatus"}).selectOption("open");
+  await expect(task).toHaveCount(0);
+  await list.getByRole("combobox",{name:"Filtrer oppgavestatus"}).selectOption("done");
+  await expect(task).toBeVisible();
+  await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
+  const brief=page.getByRole("region",{name:"Oversikt"});
+  await expect(brief.getByRole("button",{name:/Sjekk adkomst/})).toBeVisible();
+  await expect(brief.getByText("Ferdig",{exact:true})).toBeVisible();
+  expect(await rows()).toHaveLength(1);
+});

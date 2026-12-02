@@ -468,3 +468,19 @@ describe("geographic relationship: Turf vs PostGIS on real MET polygons", () => 
     expect(disagreements).toEqual([]);
   });
 });
+
+
+describe("personal-only planning boundary",()=>{
+ it("rejects planning fields in authenticated shared creates and patches",async()=>{
+  const response=await anna.req("/api/workspaces",{method:"POST",json:{name:"Planning boundary",kind:"exercise"}});
+  expect(response.status).toBe(201);const ws=(await response.json()).id;
+  const id=randomUUID();
+  const create:Op={type:"create",opId:randomUUID(),itemId:id,fields:newItemFields("task",null),clientTime:now()};
+  expect((await (await anna.push(ws,[create])).json()).results[0].status).toBe("applied");
+  const before=await (await anna.pull(ws)).json();
+  const edits:Op[]=[{type:"patch",opId:randomUUID(),itemId:id,baseVersion:1,fields:{priority:"high"},clientTime:now()},
+    {type:"create",opId:randomUUID(),itemId:randomUUID(),fields:{...newItemFields("task",null),prerequisiteTaskIds:[id]},clientTime:now()}];
+  expect((await (await anna.push(ws,edits)).json()).results.map((r:any)=>r.status)).toEqual(["rejected","rejected"]);
+  expect(await (await anna.pull(ws)).json()).toEqual(before);
+ });
+});

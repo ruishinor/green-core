@@ -9,8 +9,9 @@ export function previewGeoJSON(text: string) {
   const features = value?.type === "FeatureCollection" ? value.features : value?.type === "Feature" ? [value] : null;
   if (!Array.isArray(features) || features.length > MAX_IMPORT_ITEMS) throw new Error("Unsupported collection or count");
   const fields: ItemFields[] = [], skipped: number[] = [];
+  let unresolvedLinks=0;
   for (const [index, feature] of features.entries()) {
-    if (!feature || feature.type !== "Feature" || !Object.hasOwn(feature, "geometry") ||
+    if (!feature || feature.type !== "Feature" || !Object.hasOwn(feature, "geometry") || feature.crs!==undefined ||
         (feature.properties != null && (typeof feature.properties !== "object" || Array.isArray(feature.properties)))) {
       skipped.push(index + 1); continue;
     }
@@ -18,8 +19,8 @@ export function previewGeoJSON(text: string) {
       const result = fromGeoJSON({type:"FeatureCollection",greenCore:value.greenCore,features:[feature]});
       const parsed = ItemFields.safeParse({ ...result.fields[0], sourceType:"reported_by_other", verification:"unverified" });
       if (result.skipped.length || !result.fields.length || !parsed.success) skipped.push(index + 1);
-      else fields.push(parsed.data);
+      else {fields.push(parsed.data);unresolvedLinks+=result.unresolvedLinks.length;}
     } catch { skipped.push(index + 1); }
   }
-  return {fields, skipped};
+  return {fields, skipped, unresolvedLinks};
 }
