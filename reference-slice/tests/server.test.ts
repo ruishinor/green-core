@@ -65,8 +65,47 @@ describe("invite-only access", () => {
     expect(list.length).toBe(1);
     expect(list.map((w: any) => [w.id, w.role])).toEqual([[W, "member"]]);
   });
+  it("renews an explicitly reissued expired unused invitation without granting access before renewal", async () => {
+    const created = await anna.req("/api/workspaces", { method: "POST", json: { name: "Invitation renewal exercise", kind: "exercise" } });
+    expect(created.status).toBe(201);
+    const ws = (await created.json()).id as string;
+    const member = new Client("renewed-invitation@example.test");
+    const endpoint = `/api/workspaces/${ws}/invitations`;
+    expect((await anna.req(endpoint, { method: "POST", json: { email: member.email, role: "member" } })).status).toBe(201);
+    const admin = new pg.Client({ connectionString: process.env.GC_OWNER_DATABASE_URL });
+    await admin.connect();
+    try {
+      expect((await admin.query("update invitations set expires_at = now() - interval '1 day' where workspace_id=$1 and email=$2", [ws, member.email])).rowCount).toBe(1);
+      expect((await member.signUp()).ok).toBe(false);
+      expect((await cato.req(endpoint, { method: "POST", json: { email: member.email, role: "viewer" } })).status).toBe(404);
+      expect((await member.signUp()).ok).toBe(false);
+      expect((await anna.req(endpoint, { method: "POST", json: { email: member.email, role: "viewer" } })).status).toBe(201);
+      const renewed = await admin.query("select role, expires_at > now() as valid, accepted_at from invitations where workspace_id=$1 and email=$2", [ws, member.email]);
+      expect(renewed.rows).toEqual([{ role: "viewer", valid: true, accepted_at: null }]);
+      expect((await member.signUp()).ok).toBe(true);
+      const list = await (await member.req("/api/workspaces")).json();
+      expect(list.map((w: any) => [w.id, w.role])).toEqual([[ws, "viewer"]]);
+      const accepted = await admin.query("select accepted_at is not null as accepted from invitations where workspace_id=$1 and email=$2", [ws, member.email]);
+      expect(accepted.rows).toEqual([{ accepted: true }]);
+    } finally { await admin.end(); }
+  });
   it("rejects unauthenticated requests", async () => {
     expect((await new Client("x@example.test").pull(W)).status).toBe(401);
+  });
+  it("marks authenticated workspace and authentication responses, including denials, no-store", async () => {
+    const anonymous = new Client("anonymous-cache@example.test");
+    for (const [res, status] of [
+      [await anna.req("/api/workspaces"), 200],
+      [await anna.pull(W), 200],
+      [await anna.req(`/api/workspaces/${W}/members`), 200],
+      [await cato.pull(W), 404],
+      [await anonymous.pull(W), 401],
+      [await anna.req("/api/workspaces/not-a-uuid/pull"), 400],
+      [await anna.req("/api/auth/get-session"), 200],
+    ] as const) {
+      expect(res.status).toBe(status);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+    }
   });
 });
 

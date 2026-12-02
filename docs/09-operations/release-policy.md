@@ -25,10 +25,12 @@ quota bypass.
 
 ## Repository control
 
-The web application's Vercel configuration disables automatic deployments
-from main, leaving unspecified preview branches unchanged. This is a
-versioned intended control; confirm the configured project root and
-effective provider behavior before claiming it is enforced. Vercel's
+The web application's Vercel configuration disables automatic Git deployments
+for all branches, matching the GitHub-first development policy. Preview and
+production builds remain explicit, separately approved activities. This is a
+versioned intended control; confirm the configured project root and effective
+provider behavior before claiming it is enforced. Do not request a build solely
+to test this control during the quota hold. Vercel's
 [Git configuration documentation](https://vercel.com/docs/project-configuration/git-configuration)
 describes branch-specific deployment settings. An ignored build can still
 consume quota; do not treat cancellation as a free preview.

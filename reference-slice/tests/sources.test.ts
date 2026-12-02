@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { parseMetAlerts, parseCap, capPolygonToRing, reconcileNotices, relation, parseDsbShelters, parseDsbShelterPage, isActive, noticePhase } from "@gc/sources";
+import { parseMetAlerts, parseAwarenessLevel, parseCap, capPolygonToRing, reconcileNotices, relation, parseDsbShelters, parseDsbShelterPage, isActive, noticePhase } from "@gc/sources";
 const fx = (f: string) => readFileSync(new URL(`./fixtures/${f}`, import.meta.url), "utf8");
 const T = "2026-12-01T18:00:00+01:00";
 
@@ -109,5 +109,31 @@ describe("DSB WFS page and source boundaries", () => {
       "<ExceptionReport/>",
       "<!DOCTYPE FeatureCollection><FeatureCollection numberReturned=\"0\"/>",
     ]) expect(() => parseDsbShelterPage(invalid)).toThrow();
+  });
+});
+
+describe("CAP input boundary", () => {
+  it("rejects malformed or out-of-range coordinates, not coercing empty fields to zero", () => {
+    for (const bad of ["59.9, 59.9,11.1 60,11.1", "59.9,11,4 59.9,11.1 60,11.1",
+      "91,11 59.9,11.1 60,11.1", "59.9,181 59.9,11.1 60,11.1", "59.9,0xB 59.9,11.1 60,11.1",
+      "59.9,11 59.9,11 59.9,11"]) expect(() => capPolygonToRing(bad)).toThrow();
+  });
+  it("preserves opaque numeric-looking identifiers and rejects incomplete or unsupported event identities", () => {
+    const valid = fx("synthetic_cap_update.xml");
+    expect(parseCap(valid.replace("<identifier>SYN-2</identifier>", "<identifier>00123</identifier>"), "nve", T).providerId).toBe("00123");
+    for (const bad of [
+      valid.replace("<identifier>SYN-2</identifier>", ""),
+      valid.replace("<msgType>Update</msgType>", "<msgType>Ack</msgType>"),
+      valid.replace("<status>Test</status>", "<status>Unknown</status>"),
+      valid.replace("<sent>2026-12-01T16:00:00+01:00</sent>", "<sent>bad-date</sent>"),
+      valid.replace(/<references>.*?<\/references>/, ""),
+      valid.replace("test@example.invalid,SYN-1,2026-12-01T15:00:00+01:00", "test@example.invalid,SYN-1"),
+      valid.replace("</alert>", ""),
+      valid.replace("<alert ", "<!DOCTYPE alert><alert "),
+    ]) expect(() => parseCap(bad, "nve", T)).toThrow();
+  });
+  it("does not classify fractional or unsupported awareness levels", () => {
+    expect(parseAwarenessLevel("2.5; yellow")).toEqual({ level: null, colour: "yellow" });
+    expect(parseAwarenessLevel("2; yellow").level).toBe(2);
   });
 });

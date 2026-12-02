@@ -48,3 +48,5 @@ Basemap `apps/web/public/basemap/lillestrom.pmtiles`: © OpenStreetMap contribut
 ### Synthetic membership lifecycle
 
 Owner-only member roster, role change and removal routes share the workspace writer lock with pushes and invitations. Owners cannot be changed or removed; coordinator invitation authority is unchanged. The database role can update only the role column and RLS restricts role changes/removal to owners of the target workspace. Removal expires outstanding invitations for the existing account and does not erase local copies or historical authored records. No collaboration UI, ownership transfer, identity proof, real account use or operational release is authorized by this reference API.
+
+Private reference API responses request HTTP no-store, and the sync client requests uncached push and pull responses. This is not account-specific IndexedDB isolation, cache erasure after revocation, verified account identity or authorization for shared use. The local shell and basemap service worker caching remain separate.

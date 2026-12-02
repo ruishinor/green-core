@@ -89,7 +89,8 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
   await sheet.getByRole("textbox", { name: "Tittel" }).fill(title);
   await sheet.getByRole("textbox", { name: "Notat" }).fill(note);
   await sheet.getByLabel("Oppgavestatus").selectOption("done");
-  await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.note)).toBe(note);
+  await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
+  await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.note)).toBe(note);
   await fits(".sheet-body");
   await keyboard(sheet.getByRole("button", { name: "Lukk" }));
   const plan = page.getByRole("region", { name: "Plan" });

@@ -3,6 +3,9 @@
 No source is approved for production integration yet.
 
 - [GC-SRC-001: bundled Protomaps basemap](GC-SRC-001-protomaps-basemap.md) — bounded reference-fixture source record.
+- [GC-SRC-002: MET MetAlerts](GC-SRC-002-metalerts.md) — fixture, rights and live-feed boundary.
+- [GC-SRC-003: NVE flood CAP](GC-SRC-003-nve-flood-cap.md) — fixture and lifecycle boundary.
+- [GC-SRC-004: DSB public shelter WFS](GC-SRC-004-dsb-public-shelter-fixture.md) — sample and unresolved distribution terms.
 
 Candidate research: Kartverket/Geonorge, MET, NVE/Varsom, DSB, Vegvesen, Entur, municipalities and appropriately licensed map data. These are candidates, not verified live integrations.
 
@@ -28,3 +31,7 @@ device exercise.
 ### Worker update boundary
 
 The application worker uses normal waiting activation rather than immediate takeover; installed updates are disclosed through the storage status without automatic reload. Save work and close all controlled tabs before reopening. The lifecycle exercise serves the actual emitted worker and shell through an isolated origin, varying the HTML marker and injected precache manifest to simulate a missing B resource and subsequent complete B. It checks A offline continuity, waiting activation, B offline startup and retained local task. This is a synthetic deployment transition with the same map fixture and application JS, not two independently built deployments or a physical-device result. Chromium only for this exercise; the existing wider browser suite remains intact.
+
+The retained CAP adapter is intentionally limited to polygonal Alert, Update and Cancel messages with complete identities and reference triplets. Invalid XML, declarations that define entities, malformed coordinate tokens and unsupported message types are refused. Identifiers remain strings. This is input-boundary validation for the existing fixtures, not CAP schema certification, provider coverage, topology validation or approval of live ingestion.
+
+An extended qualification candidate replaces the synthetic precache-manifest edit with two independent builds from the same source and map fixture. A test-only marker changes the real application bundle and its precache manifest; the exercise withholds the actual B entry script, then publishes it and verifies A/B execution. This remains an isolated Chromium exercise, not a new production deployment or physical-device qualification.
