@@ -25,9 +25,13 @@ test("exercise workspace is explicit, isolated and cannot transfer data",async({
   expect(await rows()).toHaveLength(0);
   await addTask("Syntetisk øvingsoppgave");
   await page.getByRole("button",{name:"Mer",exact:true}).click();
-  await expect(page.getByRole("menuitem",{name:/Eksporter objekter/})).toBeDisabled();
-  await expect(page.getByRole("menuitem",{name:/Importer/})).toBeDisabled();
-  await expect(page.getByRole("menuitem",{name:/Sikkerhetskopi av arbeidsflate/})).toBeDisabled();
+  for (const name of [
+    "Eksporter objekter (GeoJSON)", "Eksporter objekter (KML/GPX)",
+    "Importer objekter (GeoJSON)", "Importer objekter (KML/GPX)",
+    "Sikkerhetskopi av arbeidsflate", "Offisielle kilder",
+  ]) {
+    await expect(page.getByRole("menuitem", { name, exact: true })).toBeDisabled();
+  }
   await page.keyboard.press("Escape");
   await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
   await expect(page.getByRole("button",{name:"Last ned oversikt (tekst)"})).toHaveCount(0);

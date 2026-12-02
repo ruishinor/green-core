@@ -79,8 +79,9 @@ test("benchmark: draw area → style → note → keep using map → reload → 
 
   // 6. Keep using the map while the sheet is open (sheet is non-modal)
   const c1 = await page.evaluate(() => (window as any).__gc.core.map.getZoom());
-  await page.evaluate(() => (window as any).__gc.core.map.zoomTo(15, { duration: 0 }));
-  expect(await page.evaluate(() => (window as any).__gc.core.map.getZoom())).not.toBe(c1);
+  await page.getByRole("button", { name: "Zoom inn", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__gc.core.map.getZoom())).toBeGreaterThan(c1);
+  await page.waitForFunction(() => !(window as any).__gc.core.map.isMoving());
   await expect(sheet).toBeVisible();
   // Poll: after a zoom the GeoJSON source re-tiles asynchronously (a one-shot read here was flaky, 1 of 4 runs).
   await expect.poll(async () => (await renderedItems(page)).some((f: any) => f.fill === "#1971c2" && f.fillOpacity === 0.15 && f.type === "Polygon")).toBe(true);

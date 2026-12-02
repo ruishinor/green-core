@@ -114,7 +114,7 @@ export function DraftField(props: { saveRef?: Ref<DraftFieldHandle>; journalScop
 
   return (
     <>
-      <TextField value={draft} aria-label={label} onBlur={() => { if (!manualSave) void flush(); }}
+      <TextField value={draft} onBlur={() => { if (!manualSave) void flush(); }}
         onChange={(v) => { setDraft(v); draftRef.current = v; dirty.current = true; journal(v); clearTimeout(timer.current); if (!manualSave) timer.current = setTimeout(() => { void flush(); }, delayMs); }}>
         <Label>{label}</Label>{multiline ? <TextArea rows={3} /> : <Input ref={inputRef} type={inputType ?? "text"} placeholder={placeholder} step={inputType ? 60 : undefined} />}
         {hint && <p>{hint}</p>}
