@@ -32,9 +32,11 @@ else {
   }
   addEventListener("pagehide", () => {
     active = false;
-    root.unmount();
-    closeExerciseDatabase();
-    if (release) release(); else abort.abort();
+    try { root.unmount(); }
+    finally {
+      try { closeExerciseDatabase(); }
+      finally { if (release) release(); else abort.abort(); }
+    }
   }, { once: true });
   // A bfcache-restored exercise document must acquire a fresh lease.
   addEventListener("pageshow", event => { if (event.persisted) location.reload(); });

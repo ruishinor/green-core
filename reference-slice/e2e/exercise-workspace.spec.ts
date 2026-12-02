@@ -41,10 +41,18 @@ test("exercise workspace is explicit, isolated and cannot transfer data",async({
   expect((await rows()).map((i:any)=>i.title)).toEqual(["Syntetisk øvingsoppgave"]);
 });
 
-test("exercise route reorder and template application do not enable personal transfer",async({page,isMobile})=>{
+test("offline exercise route, stable tasks and overview remain isolated from personal transfer",async({page,context,isMobile})=>{
  await page.goto("/?gc-workspace=exercise");
  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
  await page.waitForFunction(()=> (window as any).__gc.core.map.areTilesLoaded());
+ await page.waitForFunction(()=>!!navigator.serviceWorker?.controller);
+ await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30000});
+ await context.setOffline(true);
+ try {
+ await page.reload();
+ await page.waitForFunction(()=> (window as any).__gc?.ready===true);
+ await page.waitForFunction(()=> (window as any).__gc.core.map.areTilesLoaded());
+ expect(await page.evaluate(()=>navigator.onLine)).toBe(false);
  await page.getByRole("button",{name:"Legg til",exact:true}).click();
  await page.getByRole("menuitem",{name:"Linje",exact:true}).click();
  const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
@@ -70,10 +78,30 @@ test("exercise route reorder and template application do not enable personal tra
  await plan.getByRole("button",{name:"Legg til valgte oppgaver"}).click();
  await expect(plan.getByText("5 lagt til, 0 fantes allerede.",{exact:true})).toBeVisible();
  expect((await rows()).filter((r:any)=>r.kind==="task")).toHaveLength(5);
+ const originalTitle="Gå gjennom vann og mat";
+ const seed=(await rows()).find((r:any)=>r.title===originalTitle);
+ expect(seed).toBeDefined();
+ await plan.getByRole("button",{name:new RegExp(originalTitle)}).click();
+ await editor.getByRole("textbox",{name:"Tittel"}).fill("Synthetic translated task");
+ await expect.poll(async()=>(await rows()).find((r:any)=>r.id===seed.id)?.title).toBe("Synthetic translated task");
+ await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+ const template=plan.locator("details").filter({has:plan.getByText("Aktivitetsmaler",{exact:true})});
+ if(!(await template.evaluate(element=>(element as HTMLDetailsElement).open))) await template.getByText("Aktivitetsmaler",{exact:true}).click();
+ await template.getByLabel("Velg mal").selectOption("household");
+ await template.getByRole("button",{name:"Legg til valgte oppgaver"}).click();
+ await expect(template.getByText("0 lagt til, 5 fantes allerede.",{exact:true})).toBeVisible();
+ expect((await rows()).filter((r:any)=>r.kind==="task")).toHaveLength(5);
+ await plan.getByText("Oppgavestatus – samlet oversikt",{exact:true}).click();
+ const overview=plan.locator("details").filter({hasText:"Oppgavestatus – samlet oversikt"});
+ await expect(overview.getByText("Åpen",{exact:true}).locator("..").locator("dd")).toHaveText("5");
+ await expect(plan.getByText("Mine steder – egenberedskap",{exact:true})).toHaveCount(0);
  await page.goto("/");
  await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
  expect(await rows()).toHaveLength(0);
  await page.goto("/?gc-workspace=exercise");
  await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
  expect(await rows()).toHaveLength(6);
+ expect((await rows()).find((r:any)=>r.id===seed.id)?.title).toBe("Synthetic translated task");
+ expect((await rows()).find((r:any)=>r.id===before.id)?.geometry.coordinates).toEqual([before.geometry.coordinates[1],before.geometry.coordinates[0],before.geometry.coordinates[2]]);
+ }finally{await context.setOffline(false);}
 });

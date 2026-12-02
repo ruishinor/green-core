@@ -668,10 +668,12 @@ export function App() {
         <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
       </dialog>}
       {EXERCISE && exerciseDataOpen && <ExerciseDataDialog db={db} onClose={()=>setExerciseDataOpen(false)} onChanged={async (erased)=>{
-        if (erased) { setPendingDrawings([]); setDrawingJournalFailed(false); setToast(null); pendingSettings.current.clear(); }
-        await reload();
-        const style = (await db.meta.get("lastStyle"))?.value as Style | undefined;
-        setLastStyle(style ?? DEFAULT_STYLE);
+        if (erased) { setItems([]); setPendingDrawings([]); setDrawingJournalFailed(false); setToast(null); pendingSettings.current.clear(); }
+        try {
+          await reload();
+          const style = (await db.meta.get("lastStyle"))?.value as Style | undefined;
+          setLastStyle(style ?? DEFAULT_STYLE);
+        } catch (error) { setWorkspaceState("failed"); throw error; }
       }}/>}
       {!EXERCISE && importOpen && <ImportDialog db={db} onClose={() => setImportOpen(false)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
       {!EXERCISE && archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
