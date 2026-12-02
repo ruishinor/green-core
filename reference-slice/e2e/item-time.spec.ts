@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 test("observation and validity times are explicit UTC drafts with committed acknowledgement", async ({page}) => {
+  await page.clock.setFixedTime(new Date("2026-12-03T00:00:00Z"));
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
@@ -21,6 +22,16 @@ test("observation and validity times are explicit UTC drafts with committed ackn
   await expect(dialog.getByText("Endringene er lagret",{exact:true})).toBeVisible();
   await dialog.getByRole("button",{name:"OK",exact:true}).click();
   expect((await rows())[0]).toMatchObject({observedAt:"2026-12-02T09:30:00.000Z",validUntil:"2026-12-02T12:00:00.000Z"});
+  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+  await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
+  const overview=page.getByRole("region",{name:"Oversikt"});
+  await expect(overview.getByRole("heading",{name:"Hva bør kontrolleres?"})).toBeVisible();
+  await expect(overview.getByRole("button",{name:"Vannstand",exact:true})).toHaveCount(1);
+  await expect(overview.getByText("Angitt gyldighet er utløpt",{exact:false})).toBeVisible();
+  await expect(overview.locator('time[datetime="2026-12-02T12:00:00.000Z"]')).toBeVisible();
+  await nav.getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByRole("button",{name:/Vannstand/}).click();
+  await editor.getByText("Kilde og tid",{exact:true}).click();
   await observed.fill("2026-12-02T10:00");
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
