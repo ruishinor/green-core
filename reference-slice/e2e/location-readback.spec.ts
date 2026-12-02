@@ -30,6 +30,8 @@ test("stored point readback, explicit copy, fallback and unchanged local rows", 
   const input = sheet.getByRole("textbox", { name: "Breddegrad, lengdegrad (WGS84)" });
   await expect(input).toHaveValue("59.9876543, 11.1234567");
   await expect(input).toHaveAttribute("readonly", "");
+  const utm = sheet.getByRole("textbox", { name: "UTM (øst, nord)" });
+  await expect(utm).toHaveValue("WGS84 UTM 32N (EPSG:32632): E 618472 m, N 6651938 m");
   // Simulate platform clipboard outcomes without reading or overwriting the real clipboard.
   await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
@@ -40,6 +42,9 @@ test("stored point readback, explicit copy, fallback and unchanged local rows", 
   await sheet.getByRole("button", { name: "Kopier koordinater" }).click();
   await expect(sheet.getByRole("status")).toHaveText("Koordinatene er kopiert.");
   expect(await page.evaluate(() => (window as any).__gcCopied)).toBe("59.9876543, 11.1234567");
+  await sheet.getByRole("button", { name: "Kopier UTM-koordinater" }).click();
+  await expect(sheet.getByRole("status")).toHaveText("Koordinatene er kopiert.");
+  expect(await page.evaluate(() => (window as any).__gcCopied)).toBe("WGS84 UTM 32N (EPSG:32632): E 618472 m, N 6651938 m");
   await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error("fixture denied"); }; });
   await sheet.getByRole("button", { name: "Kopier koordinater" }).click();
   await expect(sheet.getByRole("status")).toContainText("Kunne ikke kopiere");
