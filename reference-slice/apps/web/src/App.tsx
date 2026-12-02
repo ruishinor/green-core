@@ -28,6 +28,8 @@ export function App() {
   const [preview, setPreview] = useState(false);
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<"all" | ItemFields["kind"]>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | ItemFields["workStatus"]>("all");
+  const [planStatusFilter, setPlanStatusFilter] = useState<"all" | ItemFields["workStatus"]>("all");
   const [outsideCoverage, setOutsideCoverage] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const sourcesDialog = useRef<HTMLDialogElement>(null);
@@ -59,8 +61,9 @@ export function App() {
   const visibleItems = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("nb");
     return items.filter(i => (kindFilter === "all" || i.kind === kindFilter) &&
+      (statusFilter === "all" || (i.kind === "task" && i.workStatus === statusFilter)) &&
       (!query || [i.title, i.note, t.kindName(i.kind)].some(v => v.toLocaleLowerCase("nb").includes(query))));
-  }, [items, search, kindFilter]);
+  }, [items, search, kindFilter, statusFilter]);
   const reload = useCallback(async () => setItems(await liveItems(db, PERSONAL_WS)), []);
   useEffect(() => {
     if (sourcesOpen && sourcesDialog.current && !sourcesDialog.current.open) sourcesDialog.current.showModal();
@@ -240,6 +243,7 @@ export function App() {
     finally { statusWrites.current.delete(id); setStatusBusy([...statusWrites.current]); }
   };
   const tasks = items.filter(i => i.kind === "task");
+  const visibleTasks = tasks.filter(i => planStatusFilter === "all" || i.workStatus === planStatusFilter);
   const setStyle = async (style: Partial<Style>) => {
     try { await update({ style }); }
     catch { setToast({ text: t.actionFailed }); }
@@ -358,6 +362,10 @@ export function App() {
                   <option value="all">{t.allKinds}</option>
                   {(["area", "line", "point", "task", "note", "resource"] as const).map(kind => <option key={kind} value={kind}>{t.kindName(kind)}</option>)}
                 </select></label>
+                <label>{t.filterStatus}<select aria-label={t.filterStatus} value={statusFilter} onChange={e => setStatusFilter(e.target.value as typeof statusFilter)}>
+                  <option value="all">{t.allKinds}</option>
+                  {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
+                </select></label>
               </div>
               {visibleItems.length === 0 ? <p role="status">{t.noMatches}</p> : null}
               <ul>{visibleItems.map((i) => (
@@ -368,7 +376,11 @@ export function App() {
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
           <Button isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
-          {tasks.length === 0 ? <p>{t.noTasks}</p> : <ul>{tasks.map(i =>
+          {tasks.length > 0 && <div className="item-filters"><label>{t.filterStatus}<select aria-label={t.filterStatus} value={planStatusFilter} onChange={e => setPlanStatusFilter(e.target.value as typeof planStatusFilter)}>
+            <option value="all">{t.allKinds}</option>
+            {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
+          </select></label></div>}
+          {tasks.length === 0 ? <p>{t.noTasks}</p> : visibleTasks.length === 0 ? <p role="status">{t.noMatches}</p> : <ul>{visibleTasks.map(i =>
             <li key={i.id} className="task-row"><Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}>
               <KindIcon kind="task"/><span className="row-title">{i.title || t.untitled(i.kind)}</span>
             </Button>

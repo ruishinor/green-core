@@ -10,6 +10,7 @@ export const nb = {
   taskOnMap: "Oppgave på kartet", drawHintTask: "Trykk på kartet der oppgaven skal utføres.",
   itemInfo: "Objektinformasjon", edit: "Rediger", showOnMap: "Vis på kart",
   searchItems: "Søk i objekter", filterKind: "Type", allKinds: "Alle", noMatches: "Ingen treff",
+  filterStatus: "Filtrer oppgavestatus",
   coverage: "Kartutsnitt: Lillestrøm og omegn, 30.11.2026. Kartet dekker ikke hele Norge.",
   outsideCoverage: "utenfor kartutsnitt",
   officialSources: "Offisielle kilder", sourcesNotFetched: "Varsler er ikke hentet inn her. Åpne kildene for oppdatert informasjon.",
