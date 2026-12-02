@@ -123,7 +123,7 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
   return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
     const cur = await db.items.get(id);
     if (!cur) throw new Error(`unknown item ${id}`);
-    if (isTemplateSeedId(id) && patch.kind && patch.kind !== "task") throw new Error("Template task cannot change kind");
+    if (cur.workspaceId === PERSONAL_WORKSPACE_ID && isTemplateSeedId(id) && patch.kind && patch.kind !== "task") throw new Error("Template task cannot change kind");
     if (Object.hasOwn(patch, "relatedItemId")) {
       if (cur.deleted || cur.workspaceId !== PERSONAL_WORKSPACE_ID || (patch.kind ?? cur.kind) !== "task")
         throw new Error("Task links require a live personal task");

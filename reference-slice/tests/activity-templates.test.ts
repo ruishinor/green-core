@@ -54,7 +54,7 @@ test("language-independent seed identity survives arbitrary rename, archive rest
   const {added}=await applyActivityTemplate(db,"household",[0]);
   const row=added[0]!;
   expect(row.id).toBe(TEMPLATE_SEED_IDS.household[0]);
-  await patchItem(db,row.id,"local-user",{title:"Water and food",note:"Keep",workStatus:"done"});
+  await patchItem(db,row.id,"local-user",{title:"Water and food",note:"Keep",workStatus:"done",sourceType:"own_observation"});
   expect((await applyActivityTemplate(db,"household",[0])).skipped).toBe(1);
   expect(await db.items.count()).toBe(1);
   await restorePersonalArchive(dest,await exportPersonalArchive(db));

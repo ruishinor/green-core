@@ -30,7 +30,7 @@ export async function applyActivityTemplate(db:GreenCoreDB,id:TemplateId,indices
       const title=tasks[i]!, seedId=TEMPLATE_SEED_IDS[id][i]!;
       const seed=await db.items.get(seedId);
       if(seed){
-        if(seed.workspaceId!==PERSONAL_WORKSPACE_ID||seed.kind!=="task"||seed.createdBy!=="local-user"||seed.version!==0||seed.sourceType!=="plan") throw Error("Template identity collision");
+        if(seed.workspaceId!==PERSONAL_WORKSPACE_ID||seed.kind!=="task"||seed.createdBy!=="local-user"||seed.updatedBy!=="local-user"||seed.version!==0||seed.syncState!=="pending") throw Error("Template identity collision");
         if(!seed.deleted)present.push(seed);
         skipped++;continue; // A deleted seed is never silently recreated or restored.
       }
