@@ -7,7 +7,7 @@ test("task, delete and undo acknowledge committed writes and allow retry after r
   const plan = page.getByRole("region", { name: "Plan" });
   const add = plan.getByRole("button", { name: "Legg til oppgave" });
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
-  const error = page.getByText("Endringen kunne ikke lagres. Prøv igjen.", { exact: true });
+  const error = page.locator(".toast").filter({ hasText: "Endringen kunne ikke lagres. Prøv igjen." });
   const failNextWrite = () => page.evaluate(() => {
     const db = (window as any).__gc.db;
     const original = db.transaction;
@@ -52,7 +52,7 @@ test("task, delete and undo acknowledge committed writes and allow retry after r
   await sheet.getByRole("button", { name: "Slett", exact: true }).click();
   await expect(sheet).toHaveCount(0);
   const toast = page.locator(".toast");
-  await expect(toast.getByText("Slettet", { exact: true })).toBeVisible();
+  await expect(toast).toContainText("Slettet");
   expect(await counts()).toEqual({ items: [{ id, deleted: true }], ops: ["create", "delete"] });
 
   await failNextWrite();
@@ -88,7 +88,7 @@ test("style preference failure does not misreport a saved item style", async ({ 
       return Promise.reject(new Error("synthetic preference failure"));
     };
   });
-  await sheet.getByRole("radio", { name: "Blå" }).click();
+  await sheet.locator("label").filter({ has: page.getByRole("radio", { name: "Blå" }) }).click();
   await expect(page.getByText("Fargen eller gjennomsiktigheten er lagret på objektet, men ikke som standardvalg.")).toBeVisible();
   await expect(sheet.getByRole("radio", { name: "Blå" })).toBeChecked();
   const stored = await page.evaluate(async () => {
