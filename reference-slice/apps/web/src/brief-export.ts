@@ -1,5 +1,5 @@
 import type { Item, Geometry } from "@gc/domain";
-import { t } from "./i18n.ts";
+import { t, catalogLabel } from "./i18n.ts";
 import { linkTarget } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 
@@ -34,8 +34,9 @@ export function toBriefText(items: Item[], exportedAt: string): string {
     (index + 1) + ". " + t.kindName(item.kind),
     t.title+":",
     indented(item.title || t.untitled(item.kind)),
-    t.sourceType+": " + t.sources[item.sourceType],
-    t.verification+": " + t.verifications[item.verification],
+    t.sourceType+": " + catalogLabel(t.sources,item.sourceType),
+    t.verification+": " + catalogLabel(t.verifications,item.verification),
+    t.author+": " + t.authorUnidentified,
     ...(item.kind === "task" ? [t.workStatus+": " + t.workStatuses[item.workStatus],
       t.priority+": "+(item.priority?t.priorities[item.priority]:t.notRecorded),t.deadline+" (UTC): "+(item.dueAt??t.notRecorded),
       ...((item.prerequisiteTaskIds??[]).map(id=>{const target=prerequisiteTarget(item,id,live);return t.prerequisite+":\n"+indented(target?(target.title||t.untitled("task"))+" · "+t.workStatuses[target.workStatus]:t.prerequisiteUnavailable);})),

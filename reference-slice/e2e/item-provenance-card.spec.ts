@@ -1,0 +1,28 @@
+import {test,expect} from "@playwright/test";
+test("map card distinguishes missing observation and recorded validity from record creation",async({page,isMobile})=>{
+ await page.goto("/");await page.waitForFunction(()=>(window as any).__gc?.ready===true);
+ const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+ await page.getByRole("button",{name:"Legg til",exact:true}).click();
+ await page.getByRole("menuitem",{name:"Punkt",exact:true}).click();
+ const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
+ if(isMobile)await page.touchscreen.tap(box.x+box.width*.45,box.y+box.height*.40);else await page.mouse.click(box.x+box.width*.45,box.y+box.height*.40);
+ const editor=page.getByRole("region",{name:"Valgt objekt"});
+ await editor.getByRole("textbox",{name:"Tittel"}).fill("Vannstand");
+ await editor.getByText("Kilde og tid",{exact:true}).click();
+ await expect(editor.getByText("Forfatter: Ikke identifisert (lokal arbeidsflate)")).toBeVisible();
+ await editor.getByLabel("Gyldig til (UTC)",{exact:true}).fill("2026-12-02T12:00");
+ await editor.getByRole("button",{name:"Lagre",exact:true}).click();
+ const dialog=page.getByRole("dialog");
+ await expect(dialog.getByText("Endringene er lagret",{exact:true})).toBeVisible();
+ await dialog.getByRole("button",{name:"OK",exact:true}).click();
+ await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+ await nav.getByRole("button",{name:"Liste",exact:true}).click();
+ const list=page.getByRole("region",{name:"Liste"});
+ const row=list.getByRole("button",{name:/Vannstand/});
+ await expect(row.getByText("Egen observasjon · Ikke bekreftet")).toBeVisible();
+ await row.click();await editor.getByRole("button",{name:"Vis på kart"}).click();
+ const card=page.getByRole("region",{name:"Objektinformasjon"});
+ await expect(card.getByText("Observert: Ikke registrert",{exact:true})).toBeVisible();
+ await expect(card.locator('time[datetime="2026-12-02T12:00:00.000Z"]')).toBeAttached();
+ await expect(card.getByText("Gyldig til:",{exact:false})).toBeVisible();
+});

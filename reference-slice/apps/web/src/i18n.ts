@@ -41,6 +41,7 @@ export const nb = {
   provenance: "Kilde og tid", sourceType: "Kildetype", verification: "Vurdering",
   manualAssessment: "Dette er din vurdering, ikke en uavhengig bekreftelse.",
   createdAt: "Opprettet", updatedAt: "Sist endret", observedAt: "Observert", notRecorded: "Ikke registrert",
+  unknownValue: "Ukjent", author: "Forfatter", authorUnidentified: "Ikke identifisert (lokal arbeidsflate)",
   validUntil: "Gyldig til", observedAtUtc: "Observert (UTC)", validUntilUtc: "Gyldig til (UTC)",
   timeEditingDisclosure: "Tidspunktene fylles inn i UTC og lagres når du trykker Lagre. Tomt felt betyr ikke registrert.",
   validityDisclosure: "Gyldig til gjelder hvor lenge opplysningen anses relevant. Det er ikke en frist for oppgaven.",
@@ -214,6 +215,7 @@ export const en: Catalog<typeof nb> = {
   updatedAt: "Last updated",
   observedAt: "Observed",
   notRecorded: "Not recorded",
+  unknownValue: "Unknown", author: "Author", authorUnidentified: "Not identified (personal workspace)",
   validUntil: "Valid until",
   observedAtUtc: "Observed (UTC)",
   validUntilUtc: "Valid until (UTC)",
@@ -337,4 +339,10 @@ export function setLanguage(next: Language): boolean {
   language = next; t = next === "en" ? en : nb;
   if (typeof document !== "undefined") document.documentElement.lang = next;
   try { localStorage.setItem(LANGUAGE_KEY, next); return true; } catch { return false; }
+}
+
+// A missing value is not the same as an unrecognized enum. Keep the strict domain boundary;
+// this defensive display fallback never labels an unknown state as verified or complete.
+export function catalogLabel(labels: Record<string,string>, value: string): string {
+  return Object.hasOwn(labels, value) ? labels[value]! : t.unknownValue;
 }

@@ -8,7 +8,7 @@ import { toGeoJSON } from "./io.ts";
 import { toBriefText } from "./brief-export.ts";
 import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
-import { t, getLanguage, setLanguage, type Language } from "./i18n.ts";
+import { t, catalogLabel, getLanguage, setLanguage, type Language } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
 import { ExportXmlDialog } from "./ExportXmlDialog.tsx";
@@ -80,6 +80,7 @@ export function App() {
   const [toast, setToast] = useState<{ key: "stylePreferenceFailed" | "actionFailed" | "prerequisiteError" | "undoTooLate" | "deleted" | "briefExportFailed"; undo?: () => void } | null>(null);
   const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId]);
 
+  const localTime = (value: string | null) => value ? <time dateTime={value}>{new Date(value).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time> : t.notRecorded;
   const linkedObject = selected ? linkTarget(selected, items) : undefined;
   const linkLabel = (item: LocalItem) => {
     const target = linkTarget(item, items);
@@ -434,7 +435,7 @@ export function App() {
               {visibleItems.length === 0 ? <p role="status">{t.noMatches}</p> : null}
               <ul>{visibleItems.map((i) => (
                 <li key={i.id}><Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}>
-                  <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span></span>
+                  <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span><span className="row-kind">{catalogLabel(t.sources,i.sourceType)} · {catalogLabel(t.verifications,i.verification)}</span></span>
                   <small>{i.kind === "task" ? t.workStatuses[i.workStatus] : i.note.slice(0, 60)}</small></Button></li>))}</ul></>)}
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
@@ -461,7 +462,7 @@ export function App() {
           <p>{t.briefCounts(items.length, tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress").length)}</p>
           <ul>{items.map(i => <li key={i.id} className="brief-item">
             <Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
-            <p>{t.kindName(i.kind)} · {t.verifications[i.verification]} · {t.sources[i.sourceType]}</p>
+            <p>{t.kindName(i.kind)} · {catalogLabel(t.verifications,i.verification)} · {catalogLabel(t.sources,i.sourceType)}</p>
             <p>{t.observedAt}: {i.observedAt ? <time dateTime={i.observedAt}>{new Date(i.observedAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time> : t.notRecorded}</p>
             <p>{t.validUntil}: {i.validUntil ? <time dateTime={i.validUntil}>{new Date(i.validUntil).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time> : t.notRecorded}</p>
             {i.kind === "task" && <p>{t.workStatuses[i.workStatus]}</p>}
@@ -508,13 +509,15 @@ export function App() {
               <Button onPress={() => { setPreview(false); setSelectedId(null); }}>{t.close}</Button>
             </div>
             <div className="sheet-body">
-              <div className="row-kind">{t.kindName(selected.kind)} · {t.sources[selected.sourceType]} · {t.verifications[selected.verification]}</div>
+              <div className="row-kind">{t.kindName(selected.kind)} · {catalogLabel(t.sources,selected.sourceType)} · {catalogLabel(t.verifications,selected.verification)}</div>
               {selected.kind === "task" && selected.relatedItemId && <p>{t.relatedObject}: {linkLabel(selected)}</p>}
               {selected.note && <p className="card-note">{selected.note.slice(0, 240)}{selected.note.length > 240 ? "…" : ""}</p>}
               {selected.kind === "task" && <label>{t.workStatus}<select aria-label={t.workStatus} className="quick-status" value={selected.workStatus} disabled={statusBusy.includes(selected.id)}
                 onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"], selected.id)}>
                 {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
               </select></label>}
+              <div className="row-kind">{t.observedAt}: {localTime(selected.observedAt)}</div>
+              <div className="row-kind">{t.validUntil}: {localTime(selected.validUntil)}</div>
             </div>
           </section>)}
         {selected && !drawing && !preview && (
@@ -587,6 +590,7 @@ export function App() {
             <details className="item-provenance">
               <summary>{t.provenance}</summary>
               <p>{t.manualAssessment}</p>
+              <p>{t.author}: {t.authorUnidentified}</p>
               <label>{t.sourceType}<select aria-label={t.sourceType} value={selected.sourceType} onChange={e => {
                 const value = e.target.value as ItemFields["sourceType"];
                 if (value !== "external_feed") void updateSetting(selected.id, { sourceType: value }).catch(() => setToast({ key: "actionFailed" }));

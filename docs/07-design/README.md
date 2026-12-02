@@ -138,3 +138,7 @@ More → Show item types on map controls only rendered geographic items for the 
 ## KML/GPX local interchange (P2 candidate)
 
 The existing conversion library is reused without a new dependency. Import is local-only, bounded to 2 MiB and 500 converted features, rejects XML declarations containing DTD/entities, wrong roots and malformed XML, and uses the same preview, provenance reset and atomic persistence as GeoJSON. Unsupported XML elements may not produce features; the user is warned. KML/GPX export explicitly reports supported/omitted item counts before download; only geometry/name/note are exchanged, GPX omits areas, and neither format is a backup. No network fetch or shared workspace operation is introduced. File picker/device and hosted browser acceptance remain separate.
+
+## Compact source and time information (P2 candidate)
+
+List shows the existing source and user-assessed verification beside item kind. Map card shows observation and validity separately, with an explicit not-recorded state, not substituted creation time. The personal workspace does not authenticate author identity; editor and text brief disclose that rather than inventing a person or exposing an internal identifier. Unknown source/verification display values use an explicit unknown label; strict persisted/domain validation is unchanged, and future-enum round-trip compatibility is not qualified. No data migration or new source provider.
