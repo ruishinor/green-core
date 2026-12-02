@@ -121,6 +121,20 @@ A task can reference one existing geographic non-task record in the same local p
 
 Optional priority, deadline and up to twenty prerequisite tasks extend the existing personal item model. Deadline is independent of validity and uses the explicit UTC save/journal path. Prerequisites are stable IDs checked in the same transaction, with an acyclic graph including tombstones. Missing/deleted/cancelled/not-done targets remain unresolved; no automatic work status or safety decision. Plan and Brief expose priority, deadline and unmet prerequisites. Shared API rejects explicit planning fields until a separately qualified collaboration contract. GeoJSON interchange strips identity references and reports them unresolved. No scheduling engine or automated assignments.
 
+## Personal GeoJSON import (P2 candidate)
+
+Explicit local file selection, bounded 2 MiB / 500 feature preview, count and examples of accepted and skipped records. Only WGS84 GeoJSON Feature/FeatureCollection; legacy CRS rejected. Confirm imports the accepted subset in one item/outbox transaction with fresh identities and ordered create operations. Imported content is reported by others and unverified; no shared or remote write, no backup overwrite or identity recovery. Invalid features are skipped and shown before confirmation; long text follows the existing interchange limits. Cancel makes no write; a rejected transaction retains preview for retry. KML/GPX UI and physical-device file picker qualification remain separate.
+
+Integrated import drops identity-bearing relationships and reports unresolved counts before confirmation. It retains non-identity planning metadata on valid task records, resets provenance, and enforces fresh IDs at the transaction boundary. Batch import respects the archive record ceiling; byte-size limit remains separate.
+
+## Local appearance and FAQ (P2 candidate)
+
+A one-tap appearance switch and gear open a compact settings/FAQ interface. Default follows system, explicit light/dark persisted in a separate localStorage preference; a write failure is disclosed. Preferences neither alter IndexedDB nor join archive metadata. Semantic UI tokens and native form color scheme change without remounting the map/editor, filtering the canvas or recoloring authored objects. Basemap remains unchanged and is explicitly disclosed; dark cartography, complete bilingual localization, visual contrast and physical-device qualification remain outstanding. No new dependencies or provider calls.
+
 ## Personal ordered waypoints (WP-4.8 candidate)
 
 A line's existing GeoJSON coordinates are the sole ordered waypoint source. Personal line editors expose numbered coordinates and explicit earlier/later controls for lines of at most 100 vertices. Each action commits atomically through the existing item/outbox transaction, rejecting changed geometry, deleted items and foreign workspaces. No new field, migration, routing engine, duplicate point records or navigation guarantee. Brief text includes the ordered coordinates; GeoJSON and personal backups retain geometry as before. Larger lines remain exportable. Coordinate insertion, named stops, accessibility/device acceptance and shared routes remain outstanding.
+
+## Personal activity templates (WP-4.4 / WP-4.7 candidate)
+
+Plan offers a preview and individual selection of editable ordinary task seeds for cleanup, search exercise planning, events, shelter checks and household preparedness. Only explicitly selected titles are created in one personal item/outbox transaction. Existing live tasks with exact matching titles are skipped without changing their status or contents; renamed or deleted tasks are not a persistent template identity. Repeated applications and concurrent attempts cannot duplicate matching live titles through this operation. Templates do not create memberships, assignments, exercise isolation or a household registry. They are suggestions, not an official procedure or readiness certification. Existing backup and export semantics apply. Household places, checklist grouping, trusted contacts, exercise workspace isolation and pilot acceptance remain outstanding.

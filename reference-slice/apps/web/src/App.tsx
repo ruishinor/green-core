@@ -11,7 +11,12 @@ import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 import { t } from "./i18n.ts";
 import { OrderedWaypoints } from "./OrderedWaypoints.tsx";
 import { commitWaypointMove } from "./ordered-waypoints.ts";
+import { ActivityTemplates } from "./ActivityTemplates.tsx";
+import { applyActivityTemplate } from "./activity-templates.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
+import { ImportDialog } from "./ImportDialog.tsx";
+import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
+import { useAppearance } from "./appearance.ts";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
 import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
@@ -26,6 +31,7 @@ const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
 
 
 export function App() {
+  const appearance = useAppearance();
   const mapEl = useRef<HTMLDivElement>(null);
   const core = useRef<MapCore | null>(null);
   const [items, setItems] = useState<LocalItem[]>([]);
@@ -54,6 +60,7 @@ export function App() {
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
   const observedSave = useRef<DraftFieldHandle>(null);
@@ -347,10 +354,13 @@ export function App() {
           </Dialog></Popover>
         </DialogTrigger>
         <span className="spacer" />
+        <Button className="ghost appearance-toggle" aria-label={appearance.dark ? t.switchLight : t.switchDark} onPress={() => appearance.choose(appearance.dark ? "light" : "dark")}><ThemeIcon dark={appearance.dark}/></Button>
+        <SettingsPanel appearance={appearance}/>
         <MenuTrigger>
-          <Button className="ghost" aria-label={t.more}>{t.more}</Button>
-          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "sources") setSourcesOpen(true); }}>
+          <Button className="ghost more-menu" aria-label={t.more}>{t.more}</Button>
+          <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true); }}>
             <MenuItem id="export" isDisabled={workspaceState !== "ready"}>{t.exportGeoJSON}</MenuItem>
+            <MenuItem id="import" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importGeoJSON}</MenuItem>
             <MenuItem id="sources">{t.officialSources}</MenuItem>
             <MenuItem id="archive" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
           </Menu></Popover>
@@ -407,6 +417,11 @@ export function App() {
         {workspaceState === "ready" && view === "plan" && <section className="list perspective-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2><p>{t.planDisclosure}</p>
           <Button isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
+          <ActivityTemplates disabled={taskBusy||!!selected} onApply={async(id,indices)=>{
+            const result=await applyActivityTemplate(db,id,indices);
+            setItems(xs=>[...xs,...result.added.filter(row=>!xs.some(x=>x.id===row.id))]);
+            return result;
+          }}/>
           {tasks.length > 0 && <div className="item-filters"><label>{t.filterStatus}<select aria-label={t.filterStatus} value={planStatusFilter} onChange={e => setPlanStatusFilter(e.target.value as typeof planStatusFilter)}>
             <option value="all">{t.allKinds}</option>
             {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
@@ -538,7 +553,7 @@ export function App() {
             </div>}
             {selected.kind === "line" && selected.geometry?.type === "LineString" && <OrderedWaypoints key={selected.id} line={selected.geometry} onMove={async (expected,from,to)=>{
               const next=await commitWaypointMove(db,selected.id,expected,from,to);
-              setItems(xs=>xs.map(x=>x.id===next.id?{...x,geometry:next.geometry}:x));
+              setItems(xs=>xs.map(x=>x.id===next.id?{...x,geometry:next.geometry,updatedAt:x.updatedAt>next.updatedAt?x.updatedAt:next.updatedAt}:x));
             }}/>}
             {selected.geometry && <RadioGroup className="swatches" aria-label={t.colour} value={selected.style.fill} orientation="horizontal"
               onChange={(fill) => void setStyle({ fill, stroke: fill })}>
@@ -603,6 +618,7 @@ export function App() {
         <a href="https://www.varsom.no/flom-og-jordskred/varsling/" target="_blank" rel="noopener noreferrer">{t.nveSource}</a>
         <Button onPress={() => sourcesDialog.current?.close()}>{t.close}</Button>
       </dialog>}
+      {importOpen && <ImportDialog db={db} onClose={() => setImportOpen(false)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
     </div>
   );

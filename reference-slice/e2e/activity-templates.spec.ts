@@ -1,0 +1,23 @@
+import {test,expect} from "@playwright/test";
+test("private activity preview adds selected tasks once and persists after reload",async({page})=>{
+ await page.goto("/");
+ await page.waitForFunction(()=> (window as any).__gc?.ready===true);
+ const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+ await nav.getByRole("button",{name:"Plan",exact:true}).click();
+ const plan=page.getByRole("region",{name:"Plan"});
+ await plan.getByText("Aktivitetsmaler",{exact:true}).click();
+ await plan.getByLabel("Velg mal").selectOption("household");
+ await plan.getByRole("checkbox",{name:"Gå gjennom varme og lys"}).uncheck();
+ const apply=plan.getByRole("button",{name:"Legg til valgte oppgaver"});
+ await apply.click();
+ await expect(plan.getByText("4 lagt til, 0 fantes allerede.",{exact:true})).toBeVisible();
+ await apply.click();
+ await expect(plan.getByText("0 lagt til, 4 fantes allerede.",{exact:true})).toBeVisible();
+ await page.reload();
+ await page.waitForFunction(()=> (window as any).__gc?.ready===true);
+ await nav.getByRole("button",{name:"Plan",exact:true}).click();
+ await expect(plan.getByRole("button",{name:"Gå gjennom vann og mat",exact:false})).toBeVisible();
+ const rows=await page.evaluate(async()=> (await (window as any).__gc.db.items.toArray()).filter((i:any)=>!i.deleted));
+ expect(rows).toHaveLength(4);
+ expect(rows.some((r:any)=>r.title==="Gå gjennom varme og lys")).toBe(false);
+});
