@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger } from "react-aria-components";
+import { Button, Menu, MenuItem, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider } from "react-aria-components";
 import { DEFAULT_STYLE, type Style, type ItemFields } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
@@ -8,7 +8,7 @@ import { toGeoJSON } from "./io.ts";
 import { toBriefText } from "./brief-export.ts";
 import { linkTarget, linkChoices } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
-import { t } from "./i18n.ts";
+import { t, getLanguage, setLanguage, type Language } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
 import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
@@ -28,6 +28,10 @@ const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
 
 export function App() {
   const appearance = useAppearance();
+  const [language, chooseLanguage] = useState(getLanguage);
+  const [languageFailed, setLanguageFailed] = useState(false);
+  const changeLanguage = (next: Language) => { setLanguageFailed(!setLanguage(next)); chooseLanguage(next); };
+  useEffect(() => { document.documentElement.lang = language; }, [language]);
   const mapEl = useRef<HTMLDivElement>(null);
   const core = useRef<MapCore | null>(null);
   const [items, setItems] = useState<LocalItem[]>([]);
@@ -68,7 +72,7 @@ export function App() {
   const saveLock = useRef(false);
   const [saveState, setSaveState] = useState<"saving" | "saved" | "failed">("saving");
   const pendingSettings = useRef(new Map<string, { itemId: string; work: Promise<boolean> }>());
-  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
+  const [toast, setToast] = useState<{ key: "stylePreferenceFailed" | "actionFailed" | "prerequisiteError" | "undoTooLate" | "deleted" | "briefExportFailed"; undo?: () => void } | null>(null);
   const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId]);
 
   const linkedObject = selected ? linkTarget(selected, items) : undefined;
@@ -77,11 +81,11 @@ export function App() {
     return target ? target.title || t.untitled(target.kind) : t.linkUnavailable;
   };
   const visibleItems = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase("nb");
+    const query = search.trim().toLocaleLowerCase(language);
     return items.filter(i => (kindFilter === "all" || i.kind === kindFilter) &&
       (statusFilter === "all" || (i.kind === "task" && i.workStatus === statusFilter)) &&
-      (!query || [i.title, i.note, t.kindName(i.kind)].some(v => v.toLocaleLowerCase("nb").includes(query))));
-  }, [items, search, kindFilter, statusFilter]);
+      (!query || [i.title, i.note, t.kindName(i.kind)].some(v => v.toLocaleLowerCase(language).includes(query))));
+  }, [items, search, kindFilter, statusFilter, language]);
   const reload = useCallback(async () => setItems(await liveItems(db, PERSONAL_WS)), []);
   useEffect(() => {
     if (sourcesOpen && sourcesDialog.current && !sourcesDialog.current.open) sourcesDialog.current.showModal();
@@ -146,6 +150,17 @@ export function App() {
     return () => { active = false; core.current = null; c?.destroy(); };
   }, []);
 
+  // Relabel the existing navigation controls without reconstructing the map or its drawing adapter.
+  useEffect(() => {
+    const map = core.current?.map;
+    if (!map) return;
+    map.getCanvas().setAttribute("aria-label", t.map);
+    for (const [className, label] of [["maplibregl-ctrl-zoom-in", t.zoomIn], ["maplibregl-ctrl-zoom-out", t.zoomOut]]) {
+      const button = map.getContainer().querySelector("." + className);
+      button?.setAttribute("aria-label", label);
+      button?.setAttribute("title", label);
+    }
+  }, [language, mapState]);
   useEffect(() => { if (mapState === "ready") core.current?.setItems(items); }, [items, mapState]);
   useEffect(() => { if (mapState === "ready") core.current?.setSelected(selectedId); }, [selectedId, items, mapState]);
   useEffect(() => {
@@ -204,7 +219,7 @@ export function App() {
       setLastStyle(next.style);
       // A preference failure cannot undo the already committed item edit.
       try { await db.meta.put({ key: "lastStyle", value: next.style }); }
-      catch { setToast({ text: t.stylePreferenceFailed }); }
+      catch { setToast({ key: "stylePreferenceFailed" }); }
     }
   };
   // Style controls send only the property they change; the repository merges (see repo.ts).
@@ -247,7 +262,7 @@ export function App() {
       setItems(xs => [...xs.filter(x => x.id !== item.id), item]);
       setPreview(false);
       setSelectedId(item.id);
-    } catch { setToast({ text: t.actionFailed }); }
+    } catch { setToast({ key: "actionFailed" }); }
     finally { taskCreation.current = false; setTaskBusy(false); }
   };
   const statusWrites = useRef(new Set<string>());
@@ -257,7 +272,7 @@ export function App() {
     statusWrites.current.add(id);
     setStatusBusy([...statusWrites.current]);
     try { await updateSetting(id, { workStatus: status }); }
-    catch { setToast({ text: t.actionFailed }); }
+    catch { setToast({ key: "actionFailed" }); }
     finally { statusWrites.current.delete(id); setStatusBusy([...statusWrites.current]); }
   };
   const tasks = items.filter(i => i.kind === "task");
@@ -270,17 +285,17 @@ export function App() {
     if(dependencyLock.current)return;
     dependencyLock.current=true;setDependencyBusy(true);
     try{await updateSetting(id,{prerequisiteTaskIds:next});}
-    catch{setToast({text:t.prerequisiteError});}
+    catch{setToast({key: "prerequisiteError"});}
     finally{dependencyLock.current=false;setDependencyBusy(false);}
   };
   const scheduleSummary=(item:LocalItem)=><>
     {item.priority&&<span className="row-kind">{t.priority}: {t.priorities[item.priority]}</span>}
-    {item.dueAt&&<span className="row-kind">{t.deadline}: <time dateTime={item.dueAt}>{new Date(item.dueAt).toLocaleString("nb-NO")}</time></span>}
+    {item.dueAt&&<span className="row-kind">{t.deadline}: <time dateTime={item.dueAt}>{new Date(item.dueAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></span>}
     {!!pendingPrerequisites(item,items).length&&<span className="row-kind">{t.pendingPrerequisites(pendingPrerequisites(item,items).length)}</span>}
   </>;
   const setStyle = async (style: Partial<Style>) => {
     try { await update({ style }); }
-    catch { setToast({ text: t.actionFailed }); }
+    catch { setToast({ key: "actionFailed" }); }
   };
   const deletionInFlight = useRef(false);
   const [deleting, setDeleting] = useState(false);
@@ -301,14 +316,14 @@ export function App() {
         try {
           const restored = await restoreDeletedItem(db, id);
           if (restored) setItems(xs => [...xs.filter(x => x.id !== id), restored]);
-          setToast(current => current?.undo === undo ? (restored ? null : { text: t.undoTooLate }) : current);
+          setToast(current => current?.undo === undo ? (restored ? null : { key: "undoTooLate" }) : current);
         } catch {
           // Keep the same undo action available when the transaction rejects.
-          setToast(current => current?.undo === undo ? { text: t.actionFailed, undo } : current);
+          setToast(current => current?.undo === undo ? { key: "actionFailed", undo } : current);
         } finally { undoInFlight = false; }
       };
-      setToast({ text: t.deleted, undo });
-    } catch { setToast({ text: t.actionFailed }); }
+      setToast({ key: "deleted", undo });
+    } catch { setToast({ key: "actionFailed" }); }
     finally { deletionInFlight.current = false; setDeleting(false); }
   };
   const download = async () => {
@@ -322,14 +337,14 @@ export function App() {
       const committed = await liveItems(db, PERSONAL_WS);
       const url = URL.createObjectURL(new Blob([toBriefText(committed, new Date().toISOString())], { type: "text/plain;charset=utf-8" }));
       const link = document.createElement("a");
-      link.href = url; link.download = "green-core-oversikt.txt";
+      link.href = url; link.download = t.briefFilename;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch { setToast({ text: t.briefExportFailed }); }
+    } catch { setToast({ key: "briefExportFailed" }); }
   };
 
   return (
-    <div className="app">
+    <I18nProvider locale={language === "en" ? "en-GB" : "nb-NO"}><div className="app">
       <header className="topbar">
         <strong className="ws-name">{t.workspacePersonal}</strong>
         {/* Short, always-visible state. Details (storage durability, offline basemap) live behind the chip. */}
@@ -351,7 +366,7 @@ export function App() {
         </DialogTrigger>
         <span className="spacer" />
         <Button className="ghost appearance-toggle" aria-label={appearance.dark ? t.switchLight : t.switchDark} onPress={() => appearance.choose(appearance.dark ? "light" : "dark")}><ThemeIcon dark={appearance.dark}/></Button>
-        <SettingsPanel appearance={appearance}/>
+        <SettingsPanel appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
         <MenuTrigger>
           <Button className="ghost more-menu" aria-label={t.more}>{t.more}</Button>
           <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => { if (k === "export") download(); if (k === "archive") setArchiveOpen(true); if (k === "import") setImportOpen(true); if (k === "sources") setSourcesOpen(true); }}>
@@ -367,7 +382,7 @@ export function App() {
       </nav>
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
-        <div ref={mapEl} className="map" aria-label="Kart" role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready"} />
+        <div ref={mapEl} className="map" aria-label={t.map} role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready"} />
         {workspaceState !== "ready" && <section className="list" aria-label={t.statusDetails}>
           {workspaceState === "loading" ? <p role="status">{t.workspaceLoading}</p> : <>
             <p role="alert">{t.workspaceReadFailed}</p>
@@ -435,8 +450,8 @@ export function App() {
           <ul>{items.map(i => <li key={i.id} className="brief-item">
             <Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
             <p>{t.kindName(i.kind)} · {t.verifications[i.verification]} · {t.sources[i.sourceType]}</p>
-            <p>{t.observedAt}: {i.observedAt ? <time dateTime={i.observedAt}>{new Date(i.observedAt).toLocaleString("nb-NO")}</time> : t.notRecorded}</p>
-            <p>{t.validUntil}: {i.validUntil ? <time dateTime={i.validUntil}>{new Date(i.validUntil).toLocaleString("nb-NO")}</time> : t.notRecorded}</p>
+            <p>{t.observedAt}: {i.observedAt ? <time dateTime={i.observedAt}>{new Date(i.observedAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time> : t.notRecorded}</p>
+            <p>{t.validUntil}: {i.validUntil ? <time dateTime={i.validUntil}>{new Date(i.validUntil).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time> : t.notRecorded}</p>
             {i.kind === "task" && <p>{t.workStatuses[i.workStatus]}</p>}
             {i.kind === "task" && i.relatedItemId && <p>{t.relatedObject}: {linkLabel(i)}</p>}
             {i.kind==="task"&&<>{scheduleSummary(i)}{(i.prerequisiteTaskIds??[]).map(id=><p key={id}>{t.prerequisite}: {dependencyLabel(i,id)}</p>)}</>}
@@ -444,7 +459,7 @@ export function App() {
           </li>)}</ul>
         </section>}
         {drawing && (
-          <div className="drawbar" role="region" aria-label="Tegning">
+          <div className="drawbar" role="region" aria-label={t.drawing}>
             <p>{drawing === "area" ? t.drawHintArea : drawing === "line" ? t.drawHintLine : drawing === "task" ? t.drawHintTask : t.drawHintPoint} <b>{t.points(points)}</b></p>
             <div className="row-buttons">
               {drawing !== "point" && drawing !== "task" && <Button onPress={() => core.current?.undoPoint()} isDisabled={points === 0}>{t.undoPoint}</Button>}
@@ -511,7 +526,7 @@ export function App() {
             </select></label>}
             {selected.kind==="task"&&<details className="task-planning">
               <summary>{t.taskPlanning}</summary>
-              <label>{t.priority}<select aria-label={t.priority} value={selected.priority??""} onChange={e=>void updateSetting(selected.id,{priority:(e.target.value||null) as ItemFields["priority"]}).catch(()=>setToast({text:t.actionFailed}))}>
+              <label>{t.priority}<select aria-label={t.priority} value={selected.priority??""} onChange={e=>void updateSetting(selected.id,{priority:(e.target.value||null) as ItemFields["priority"]}).catch(()=>setToast({key: "actionFailed"}))}>
                 <option value="">{t.notRecorded}</option>
                 {(["low","normal","high"] as const).map(value=><option key={value} value={value}>{t.priorities[value]}</option>)}
               </select></label>
@@ -530,7 +545,7 @@ export function App() {
             </details>}
             {selected.kind === "task" && <div className="task-link">
               <label>{t.relatedObject}<select aria-label={t.relatedObject} value={selected.relatedItemId ?? ""}
-                onChange={e => void updateSetting(selected.id, { relatedItemId: e.target.value || null }).catch(() => setToast({ text: t.actionFailed }))}>
+                onChange={e => void updateSetting(selected.id, { relatedItemId: e.target.value || null }).catch(() => setToast({ key: "actionFailed" }))}>
                 <option value="">{t.noRelatedObject}</option>
                 {selected.relatedItemId && !linkedObject && <option value={selected.relatedItemId}>{t.linkUnavailable}</option>}
                 {linkChoices(selected, items).map(item => <option key={item.id} value={item.id}>{item.title || t.untitled(item.kind)} · {t.kindName(item.kind)}</option>)}
@@ -560,19 +575,19 @@ export function App() {
               <p>{t.manualAssessment}</p>
               <label>{t.sourceType}<select aria-label={t.sourceType} value={selected.sourceType} onChange={e => {
                 const value = e.target.value as ItemFields["sourceType"];
-                if (value !== "external_feed") void updateSetting(selected.id, { sourceType: value }).catch(() => setToast({ text: t.actionFailed }));
+                if (value !== "external_feed") void updateSetting(selected.id, { sourceType: value }).catch(() => setToast({ key: "actionFailed" }));
               }}>
                 {(["own_observation", "reported_by_other", "inferred", "plan", "external_feed"] as const).map(value =>
                   <option key={value} value={value} disabled={value === "external_feed"}>{t.sources[value]}</option>)}
               </select></label>
               <label>{t.verification}<select aria-label={t.verification} value={selected.verification} onChange={e => {
-                void updateSetting(selected.id, { verification: e.target.value as ItemFields["verification"] }).catch(() => setToast({ text: t.actionFailed }));
+                void updateSetting(selected.id, { verification: e.target.value as ItemFields["verification"] }).catch(() => setToast({ key: "actionFailed" }));
               }}>
                 {(["unverified", "confirmed", "disputed", "retracted"] as const).map(value =>
                   <option key={value} value={value}>{t.verifications[value]}</option>)}
               </select></label>
-              <p>{t.createdAt}: <time dateTime={selected.createdAt}>{new Date(selected.createdAt).toLocaleString("nb-NO")}</time></p>
-              <p>{t.updatedAt}: <time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString("nb-NO")}</time></p>
+              <p>{t.createdAt}: <time dateTime={selected.createdAt}>{new Date(selected.createdAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></p>
+              <p>{t.updatedAt}: <time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></p>
               <p>{t.timeEditingDisclosure}</p>
               <DraftField key={`observed-${selected.id}`} saveRef={observedSave} journalScope={`${PERSONAL_WS}:${selected.id}:observedAt`}
                 label={t.observedAtUtc} value={utcMinuteField(selected.observedAt)} inputType="datetime-local" manualSave
@@ -591,7 +606,7 @@ export function App() {
             </dialog>
           </section>)}
         {toast && (
-          <div className="toast" role="status"><span>{toast.text}</span>{toast.undo && <Button onPress={toast.undo}>{t.undo}</Button>}
+          <div className="toast" role="status"><span>{t[toast.key]}</span>{toast.undo && <Button onPress={toast.undo}>{t.undo}</Button>}
             <Button aria-label={t.close} onPress={() => setToast(null)}>×</Button></div>)}
       </main>
       <footer className="map-attribution" aria-label={t.mapAttribution}>
@@ -607,6 +622,6 @@ export function App() {
       </dialog>}
       {importOpen && <ImportDialog db={db} onClose={() => setImportOpen(false)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
       {archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
-    </div>
+    </div></I18nProvider>
   );
 }
