@@ -10,6 +10,7 @@ import { t } from "./i18n.ts";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
+import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
 import { KindIcon } from "./KindIcon.tsx";
 import { journalDrawing, recoverDrawings, clearDrawing, type PendingDrawing } from "./drawing-journal.ts";
 import { ensureOfflineBasemap, type BasemapState } from "./offline-basemap.ts";
@@ -51,6 +52,8 @@ export function App() {
   const [archiveOpen, setArchiveOpen] = useState(false);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
+  const observedSave = useRef<DraftFieldHandle>(null);
+  const validitySave = useRef<DraftFieldHandle>(null);
   const saveDialog = useRef<HTMLDialogElement>(null);
   const saveLock = useRef(false);
   const [saveState, setSaveState] = useState<"saving" | "saved" | "failed">("saving");
@@ -213,7 +216,7 @@ export function App() {
     try {
       saveDialog.current.showModal();
       const settings = [...pendingSettings.current.values()].filter(entry => entry.itemId === id).map(entry => entry.work);
-      const results = await Promise.all([titleSave.current.flush(), noteSave.current.flush(), ...settings]);
+      const results = await Promise.all([titleSave.current.flush(), noteSave.current.flush(), observedSave.current?.flush() ?? true, validitySave.current?.flush() ?? true, ...settings]);
       setSaveState(results.every(Boolean) ? "saved" : "failed");
     } catch { setSaveState("failed"); }
     finally { saveLock.current = false; }
@@ -399,6 +402,7 @@ export function App() {
             <Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
             <p>{t.kindName(i.kind)} · {t.verifications[i.verification]} · {t.sources[i.sourceType]}</p>
             <p>{t.observedAt}: {i.observedAt ? <time dateTime={i.observedAt}>{new Date(i.observedAt).toLocaleString("nb-NO")}</time> : t.notRecorded}</p>
+            <p>{t.validUntil}: {i.validUntil ? <time dateTime={i.validUntil}>{new Date(i.validUntil).toLocaleString("nb-NO")}</time> : t.notRecorded}</p>
             {i.kind === "task" && <p>{t.workStatuses[i.workStatus]}</p>}
             {i.note && <details><summary>{t.note}</summary><p className="brief-note">{i.note}</p></details>}
           </li>)}</ul>
@@ -499,7 +503,14 @@ export function App() {
               </select></label>
               <p>{t.createdAt}: <time dateTime={selected.createdAt}>{new Date(selected.createdAt).toLocaleString("nb-NO")}</time></p>
               <p>{t.updatedAt}: <time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString("nb-NO")}</time></p>
-              <p>{t.observedAt}: {selected.observedAt ? <time dateTime={selected.observedAt}>{new Date(selected.observedAt).toLocaleString("nb-NO")}</time> : t.notRecorded}</p>
+              <p>{t.timeEditingDisclosure}</p>
+              <DraftField key={`observed-${selected.id}`} saveRef={observedSave} journalScope={`${PERSONAL_WS}:${selected.id}:observedAt`}
+                label={t.observedAtUtc} value={utcMinuteField(selected.observedAt)} inputType="datetime-local" manualSave
+                onCommit={((id) => (value: string) => updateById(id, { observedAt: parseUtcMinute(value) }))(selected.id)} />
+              <DraftField key={`validity-${selected.id}`} saveRef={validitySave} journalScope={`${PERSONAL_WS}:${selected.id}:validUntil`}
+                label={t.validUntilUtc} value={utcMinuteField(selected.validUntil)} inputType="datetime-local" manualSave
+                onCommit={((id) => (value: string) => updateById(id, { validUntil: parseUtcMinute(value) }))(selected.id)} />
+              <p>{t.validityDisclosure}</p>
             </details>
             </div>
             <dialog ref={saveDialog} className="save-dialog" aria-labelledby="save-dialog-title"
