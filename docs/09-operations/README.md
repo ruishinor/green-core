@@ -18,3 +18,11 @@ existing deployment controls; do not promote an unqualified candidate.
 
 See the [release policy](release-policy.md) for the current quota hold,
 consolidated preview and production approval rules.
+
+Later read-only provider reconciliation on 2 December 2026 found alias
+`green-core-web.vercel.app` points to READY production-target deployment
+`dpl_56wbCC8wjBCHAegYm3Mbz6Hqve7y`, Git source
+`d1b814e3b964192b81d42a8b71b93f34e5fc1d11`. This supersedes the earlier
+alias observation, not the release policy. No deployment, promotion or
+runtime smoke performed by this continuation. The provider quota hold
+remains active; current main is newer than that deployment.

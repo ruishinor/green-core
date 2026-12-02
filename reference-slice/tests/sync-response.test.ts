@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
-import { newItemFields } from "@gc/domain";
+import { newItemFields, PERSONAL_WORKSPACE_ID } from "@gc/domain";
 import { GreenCoreDB } from "../apps/web/src/local-db.ts";
 import { createItem, patchItem, deleteItem } from "../apps/web/src/repo.ts";
 import { syncOnce, listSyncRecovery } from "../apps/web/src/sync-client.ts";
@@ -150,6 +150,49 @@ describe("durable outbox order", () => {
       expect(await syncOnce(db, ws, { baseUrl, fetch: f })).toMatchObject({ pushed: 2 });
       expect(await db.outbox.count()).toBe(0);
       expect(await db.items.get(item.id)).toMatchObject({ deleted: true, version: 2 });
+    } finally { await db.delete(); }
+  });
+});
+
+describe("private boundary and terminal rehydration", () => {
+  it("does not transmit or mark local-only personal operations attempted", async () => {
+    const db = new GreenCoreDB("private-boundary-" + crypto.randomUUID());
+    try {
+      await createItem(db, PERSONAL_WORKSPACE_ID, "local-user", "task", null);
+      const prior = await db.outbox.toArray();
+      const fetch = vi.fn(async () => { throw new Error("unexpected network"); });
+      const headers = vi.fn(() => ({ authorization: "synthetic" }));
+      expect((await syncOnce(db, PERSONAL_WORKSPACE_ID, { baseUrl, fetch: fetch as typeof globalThis.fetch, headers })).error).toBe("personal workspace is local only");
+      expect(fetch).not.toHaveBeenCalled();
+      expect(headers).not.toHaveBeenCalled();
+      expect(await db.outbox.toArray()).toEqual(prior);
+      expect(await db.meta.count()).toBe(0);
+    } finally { await db.delete(); }
+  });
+
+  it("revisits unchanged authoritative state after a rejected edit and interrupted pull", async () => {
+    const db = new GreenCoreDB("terminal-rehydrate-" + crypto.randomUUID()), ws = crypto.randomUUID();
+    try {
+      const server = { ...row(ws, 12), note: "authoritative" };
+      const pull = (async () => response({ items: [server], cursor: 12, more: false })) as typeof fetch;
+      expect((await syncOnce(db, ws, { baseUrl, fetch: pull })).pulled).toBe(1);
+      await patchItem(db, server.id, "fixture", { note: "rejected local intention" });
+      const [op] = await db.outbox.toArray();
+      const rejected = (async (url: RequestInfo | URL) => {
+        if (String(url).includes("/push")) return response({ results: [{ opId: op.opId, status: "rejected", reason: "role cannot write" }] });
+        throw new Error("interrupted pull");
+      }) as typeof fetch;
+      expect(await syncOnce(db, ws, { baseUrl, fetch: rejected })).toMatchObject({ rejected: 1, error: "interrupted pull" });
+      expect((await db.meta.get("cursor:" + ws))?.value).toBe(0);
+      expect(await listSyncRecovery(db, ws)).toMatchObject([{ op: { fields: { note: "rejected local intention" } } }]);
+      const retry = (async (url: RequestInfo | URL) => {
+        expect(String(url)).toContain("since=0");
+        return response({ items: [server], cursor: 12, more: false });
+      }) as typeof fetch;
+      expect(await syncOnce(db, ws, { baseUrl, fetch: retry })).toMatchObject({ pulled: 1 });
+      expect(await db.items.get(server.id)).toMatchObject({ note: "authoritative", syncState: "conflict" });
+      expect(await db.outbox.count()).toBe(0);
+      expect(await listSyncRecovery(db, ws)).toHaveLength(1);
     } finally { await db.delete(); }
   });
 });

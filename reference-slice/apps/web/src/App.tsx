@@ -69,10 +69,16 @@ export function App() {
           const drafts = recoverDrawings(localStorage, () => setDrawingJournalFailed(true));
           const pending: PendingDrawing[] = [];
           for (const draft of drafts) {
-            const prior = await db.items.get(draft.id);
-            if (prior && prior.workspaceId === PERSONAL_WS && prior.createdBy === ACTOR && prior.kind === draft.kind)
-              clearDrawing(localStorage, draft);
-            else pending.push(draft);
+            try {
+              const prior = await db.items.get(draft.id);
+              if (prior && prior.workspaceId === PERSONAL_WS && prior.createdBy === ACTOR && prior.kind === draft.kind)
+                clearDrawing(localStorage, draft);
+              else pending.push(draft);
+            } catch {
+              // A failed check/cleanup of one journal must not hide other drafts.
+              pending.push(draft);
+              if (active) setDrawingJournalFailed(true);
+            }
           }
           if (active) setPendingDrawings(pending);
         } catch { if (active) setDrawingJournalFailed(true); }
@@ -117,7 +123,7 @@ export function App() {
       // retrying the create and producing a duplicate.
       setItems(xs => item.deleted ? xs.filter(x => x.id !== item.id) : [...xs.filter(x => x.id !== item.id), item]);
       setSelectedId(item.deleted ? null : item.id);
-      try { clearDrawing(localStorage, pending); } catch { setDrawingJournalFailed(true); }
+      try { if (pending.journal) clearDrawing(localStorage, pending); } catch { setDrawingJournalFailed(true); }
       setPendingDrawings(xs => xs.filter(x => x.id !== pending.id));
     } catch {
       // The transaction rejected. The completed geometry remains in memory.
@@ -300,7 +306,7 @@ export function App() {
               <Button className="primary" isDisabled={savingDrawing} onPress={() => void saveDrawing(pendingDrawing)}>{t.retry}</Button>
               <Button isDisabled={savingDrawing} onPress={() => {
                 if (drawingSaveInFlight.current) return;
-                try { clearDrawing(localStorage, pendingDrawing); setPendingDrawings(xs => xs.filter(x => x.id !== pendingDrawing.id)); }
+                try { if (pendingDrawing.journal) clearDrawing(localStorage, pendingDrawing); setPendingDrawings(xs => xs.filter(x => x.id !== pendingDrawing.id)); }
                 catch { setDrawingJournalFailed(true); }
               }}>{t.discardDrawing}</Button>
             </div>
