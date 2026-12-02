@@ -161,3 +161,18 @@ The personal Plan exposes a read-only count of all local live tasks by explicit 
 The consolidated waypoint editor retains a standalone committed route text export only in personal mode. Exercise mode permits local waypoint edits and task templates but blocks the standalone route download along with ordinary archive and export controls. Template apply uses the same busy guard as ordinary task creation. Title matching trims, normalizes NFC and compares case-insensitively. Renamed or deleted tasks are not persistent template identities.
 
 Cross-feature acceptance must verify that a personal task filter does not change aggregate status counts and that exercise-mode template and route operations remain in the exercise database, with route transfer unavailable. Coordinate insertion/removal/correction should use the common coordinate-edit workflow from WP-1.4/WP-1.8 rather than another editor. Named stops require a separately defined identity and portable representation. No notification permission request or delivery is justified before the pilot feedback trigger.
+
+
+## Language-independent personal template identity (follow-up candidate)
+
+The template registry reserves a UUIDv5 per immutable semantic seed, separate
+from its translated title. Existing local task/item IDs carry the seed identity
+through rename, archive restore and deletion without an additional schema or
+archive migration. Deleted seeds are skipped, not resurrected automatically;
+ordinary same-title tasks are still skipped without claiming them as template
+seeds. GeoJSON import retains its fresh-ID semantics and is not a backup.
+Each workspace is local-only and separately stored; these reserved identities
+must not be reused for shared records or different seed meanings. Existing
+translation slots must remain aligned with the registry; additional variants
+require new stable identities. Repeated independent occurrences of one activity
+in a single workspace are not a supported template-instance model.

@@ -2,7 +2,7 @@
 export const nb = {
   appName: "Green Core",
   templates: "Aktivitetsmaler", templateChoice: "Velg mal", templateSelection: "Oppgaver som skal legges til",
-  templateDisclosure: "Velg forslagene som passer. De blir vanlige oppgaver i din private plan, ikke tildelinger. Oppgaver med samme tittel hoppes over. Endrede titler kan bli lagt til på nytt.",
+  templateDisclosure: "Velg forslagene som passer. De blir vanlige oppgaver i din private plan, ikke tildelinger. Tidligere opprettede maloppgaver hoppes over, også når de er omdøpt eller slettet. Vanlige oppgaver med samme tittel hoppes også over. Gjenopprett en slettet maloppgave dersom du vil bruke den igjen.",
   addTemplateTasks: "Legg til valgte oppgaver", templateResult: (added:number,skipped:number)=>`${added} lagt til, ${skipped} fantes allerede.`,
   templateFailed: "Kunne ikke legge til oppgavene. Prøv igjen.",
   activityTemplates: {
