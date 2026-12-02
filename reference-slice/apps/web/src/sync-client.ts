@@ -47,7 +47,7 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
     });
     if (batch.length) {
       const res = await deps.fetch(`${deps.baseUrl}/api/workspaces/${workspaceId}/push`, {
-        method: "POST", headers: { "content-type": "application/json", ...deps.headers?.() },
+        method: "POST", cache: "no-store", headers: { "content-type": "application/json", ...deps.headers?.() },
         body: JSON.stringify({ ops: batch.map((b) => b.op) }) });
       if (!res.ok) throw new Error(`push HTTP ${res.status}`);
       const parsed = PushResponse.safeParse(await res.json());
@@ -100,7 +100,7 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
     const key = `cursor:${workspaceId}`;
     let since = ((await db.meta.get(key))?.value as number) ?? 0, more = true;
     while (more) {
-      const res = await deps.fetch(`${deps.baseUrl}/api/workspaces/${workspaceId}/pull?since=${since}`, { headers: deps.headers?.() });
+      const res = await deps.fetch(`${deps.baseUrl}/api/workspaces/${workspaceId}/pull?since=${since}`, { cache: "no-store", headers: deps.headers?.() });
       if (!res.ok) throw new Error(`pull HTTP ${res.status}`);
       // Validate the entire response before touching IndexedDB, even if a local
       // pending operation would block processing of an earlier row.

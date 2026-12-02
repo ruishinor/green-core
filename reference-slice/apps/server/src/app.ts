@@ -9,6 +9,13 @@ import { config } from "./config.ts";
 type Vars = { user: { id: string; email: string } };
 export const app = new Hono<{ Variables: Vars }>();
 
+// Private API responses, including denials and session responses, must not be
+// stored in the ordinary HTTP cache. This does not erase IndexedDB or exports.
+app.use("/api/*", async (c, next) => {
+  await next();
+  c.header("Cache-Control", "no-store");
+});
+
 app.get("/healthz", async (c) => {
   const r = await pool.query("select 1 as ok");
   return c.json({ ok: r.rows[0].ok === 1 });

@@ -68,6 +68,21 @@ describe("invite-only access", () => {
   it("rejects unauthenticated requests", async () => {
     expect((await new Client("x@example.test").pull(W)).status).toBe(401);
   });
+  it("marks authenticated workspace and authentication responses, including denials, no-store", async () => {
+    const anonymous = new Client("anonymous-cache@example.test");
+    for (const [res, status] of [
+      [await anna.req("/api/workspaces"), 200],
+      [await anna.pull(W), 200],
+      [await anna.req(`/api/workspaces/${W}/members`), 200],
+      [await cato.pull(W), 404],
+      [await anonymous.pull(W), 401],
+      [await anna.req("/api/workspaces/not-a-uuid/pull"), 400],
+      [await anna.req("/api/auth/get-session"), 200],
+    ] as const) {
+      expect(res.status).toBe(status);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+    }
+  });
 });
 
 describe("two-user collaboration via op log", () => {

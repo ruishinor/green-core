@@ -196,3 +196,23 @@ describe("private boundary and terminal rehydration", () => {
     } finally { await db.delete(); }
   });
 });
+
+it("requests uncached shared push and pull responses", async () => {
+  const db = new GreenCoreDB("http-cache-" + crypto.randomUUID()), ws = crypto.randomUUID();
+  try {
+    await createItem(db, ws, "fixture", "task", null);
+    const [entry] = await db.outbox.toArray();
+    const seen: string[] = [];
+    const f = (async (url: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.cache).toBe("no-store");
+      if (String(url).includes("/push")) {
+        seen.push("push");
+        return response({ results: [{ opId: entry.opId, status: "applied", version: 1, seq: 1 }] });
+      }
+      seen.push("pull");
+      return response({ items: [], cursor: 0, more: false });
+    }) as typeof fetch;
+    expect(await syncOnce(db, ws, { baseUrl, fetch: f })).toMatchObject({ pushed: 1 });
+    expect(seen).toEqual(["push", "pull"]);
+  } finally { await db.delete(); }
+});
