@@ -65,6 +65,27 @@ describe("invite-only access", () => {
     expect(list.length).toBe(1);
     expect(list.map((w: any) => [w.id, w.role])).toEqual([[W, "member"]]);
   });
+  it("uses one invitation identity across email casing and applies the last explicit role", async () => {
+    const created = await anna.req("/api/workspaces", { method: "POST", json: { name: "Invitation identity exercise", kind: "exercise" } });
+    expect(created.status).toBe(201);
+    const ws = (await created.json()).id as string;
+    const member = new Client("invitation-case@example.test");
+    const endpoint = `/api/workspaces/${ws}/invitations`;
+    expect((await anna.req(endpoint, { method: "POST", json: { email: "Invitation-Case@EXAMPLE.TEST", role: "member" } })).status).toBe(201);
+    expect((await anna.req(endpoint, { method: "POST", json: { email: member.email, role: "viewer" } })).status).toBe(201);
+    const admin = new pg.Client({ connectionString: process.env.GC_OWNER_DATABASE_URL });
+    await admin.connect();
+    try {
+      const rows = await admin.query("select role, accepted_at from invitations where workspace_id=$1 and lower(email)=$2", [ws, member.email]);
+      expect(rows.rows).toEqual([{ role: "viewer", accepted_at: null }]);
+      expect((await member.signUp()).ok).toBe(true);
+      expect((await (await member.req("/api/workspaces")).json()).map((w: any) => [w.id, w.role])).toEqual([[ws, "viewer"]]);
+      // Reissuing to an existing account does not change its current membership.
+      expect((await anna.req(endpoint, { method: "POST", json: { email: "INVITATION-CASE@example.test", role: "member" } })).status).toBe(201);
+      expect((await (await member.req("/api/workspaces")).json()).map((w: any) => [w.id, w.role])).toEqual([[ws, "viewer"]]);
+      expect((await admin.query("select count(*)::int as n from invitations where workspace_id=$1 and lower(email)=$2", [ws, member.email])).rows).toEqual([{ n: 1 }]);
+    } finally { await admin.end(); }
+  });
   it("renews an explicitly reissued expired unused invitation without granting access before renewal", async () => {
     const created = await anna.req("/api/workspaces", { method: "POST", json: { name: "Invitation renewal exercise", kind: "exercise" } });
     expect(created.status).toBe(201);
