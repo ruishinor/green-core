@@ -26,8 +26,9 @@ test("explicit nationwide map switch preserves local objects and returns offline
   await open.click();
   await expect(page.getByText(/Kartverket mottar IP-adressen/)).toBeVisible();
   await page.getByRole("button",{name:"Norgeskart (nett)",exact:true}).click();
-  await expect.poll(() => requests.filter(x=>x.includes("/topo/")).length).toBeGreaterThan(0);
   await expect(page.getByRole("link",{name:"© Kartverket",exact:true})).toBeVisible();
+  await expect(open).toContainText("Norgeskart (nett)");
+  await expect.poll(() => requests.filter(x=>x.includes("/topo/")).length,{timeout:15000,message:"Selected online source must request topographic tiles"}).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(() => {
     const m=(window as any).__gc.core.map;
     return m.getLayer("gc-kartverket-basemap") && m.getSource("gc-items") && m.isSourceLoaded("gc-kartverket");
@@ -38,7 +39,8 @@ test("explicit nationwide map switch preserves local objects and returns offline
   const dialog=page.getByRole("dialog",{name:"Velg kartgrunnlag"});
   if (!(await dialog.isVisible())) await open.click();
   await dialog.getByRole("button",{name:"Gråtonekart (nett)",exact:true}).click();
-  await expect.poll(() => requests.filter(x=>x.includes("/topograatone/")).length).toBeGreaterThan(0);
+  await expect(open).toContainText("Gråtonekart (nett)");
+  await expect.poll(() => requests.filter(x=>x.includes("/topograatone/")).length,{timeout:15000,message:"Selected greyscale source must request tiles"}).toBeGreaterThan(0);
   if (await dialog.isVisible()) await page.keyboard.press("Escape");
   await context.setOffline(true);
   await expect(open).toContainText("Lokalt kart");

@@ -54,7 +54,7 @@ export class MapCore {
   private drawStyle: Style | null = null;
   readonly ready: Promise<void>;
   private basemapMode: MapMode = "local";
-  private localLayerIds: string[] = [];
+  private localLayers: { id: string; visibility: "visible" | "none" }[] = [];
 
   constructor(container: HTMLElement, opts: { pmtilesUrl: string; center: [number, number]; zoom: number }) {
     this.map = new MlMap({ container, style: basemapStyle(opts.pmtilesUrl), center: opts.center, zoom: opts.zoom, maxZoom: 18, attributionControl: false });
@@ -67,7 +67,7 @@ export class MapCore {
         this.handlers.onlineMapError?.();
     });
     this.ready = new Promise((resolve, reject) => this.map.once("load", () => {
-      try { this.localLayerIds = this.map.getStyle().layers.map(l => l.id); this.setupLayers(); this.setupDraw(); resolve(); }
+      try { this.localLayers = this.map.getStyle().layers.map(l => ({id:l.id, visibility: l.layout?.visibility === "none" ? "none" : "visible"})); this.setupLayers(); this.setupDraw(); resolve(); }
       catch (error) { reject(error); }
     }));
   }
@@ -76,22 +76,22 @@ export class MapCore {
 
   // Switch the background in place. Do not replace the style, the Terra Draw
   // instance, item source, selected feature state, camera or local cache.
-  setBasemap(mode: MapMode) {
-    if (mode === this.basemapMode) return;
+  setBasemap(mode: MapMode, retry = false) {
+    if (mode === this.basemapMode && !(retry && mode !== "local")) return;
     const m = this.map;
-    if (m.getLayer(KARTVERKET_LAYER)) m.removeLayer(KARTVERKET_LAYER);
-    if (m.getSource(KARTVERKET_SOURCE)) m.removeSource(KARTVERKET_SOURCE);
     try {
+      if (m.getLayer(KARTVERKET_LAYER)) m.removeLayer(KARTVERKET_LAYER);
+      if (m.getSource(KARTVERKET_SOURCE)) m.removeSource(KARTVERKET_SOURCE);
       if (mode !== "local") {
         m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: [kartverketTiles(mode)], tileSize: 256, maxzoom: 18, attribution: "© Kartverket" });
         m.addLayer({ id: KARTVERKET_LAYER, type: "raster", source: KARTVERKET_SOURCE, paint: { "raster-fade-duration": 0 } }, "gc-fill");
       }
-      for (const id of this.localLayerIds) m.setLayoutProperty(id, "visibility", mode === "local" ? "visible" : "none");
+      for (const layer of this.localLayers) m.setLayoutProperty(layer.id, "visibility", mode === "local" ? layer.visibility : "none");
       this.basemapMode = mode;
     } catch (error) {
       if (m.getLayer(KARTVERKET_LAYER)) m.removeLayer(KARTVERKET_LAYER);
       if (m.getSource(KARTVERKET_SOURCE)) m.removeSource(KARTVERKET_SOURCE);
-      for (const id of this.localLayerIds) m.setLayoutProperty(id, "visibility", "visible");
+      for (const layer of this.localLayers) m.setLayoutProperty(layer.id, "visibility", layer.visibility);
       this.basemapMode = "local";
       throw error;
     }

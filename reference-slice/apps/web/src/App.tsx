@@ -168,7 +168,7 @@ export function App() {
   const chooseMap = (mode: MapMode) => {
     if (mapState !== "ready" || (mode !== "local" && !online)) return;
     setOnlineMapFailed(false);
-    try { core.current?.setBasemap(mode); setMapMode(mode); }
+    try { core.current?.setBasemap(mode, onlineMapFailed); setMapMode(mode); }
     catch { setMapMode("local"); setOnlineMapFailed(true); }
   };
   useEffect(() => {
@@ -331,13 +331,13 @@ export function App() {
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></svg>
                 {mapMode === "local" ? t.localMap : mapMode === "topo" ? t.onlineTopo : t.onlineGray}
               </Button>
-              <Popover placement="bottom start"><Dialog className="details map-choices" aria-label={t.mapLayers}>
+              <Popover placement="bottom start"><Dialog className="details map-choices" aria-label={t.mapLayers}>{({close}) => <>
                 <p>{t.mapNetworkDisclosure}</p>
-                <Button aria-pressed={mapMode === "topo"} isDisabled={!online} onPress={() => chooseMap("topo")}>{t.onlineTopo}</Button>
-                <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online} onPress={() => chooseMap("topograatone")}>{t.onlineGray}</Button>
-                <Button aria-pressed={mapMode === "local"} onPress={() => chooseMap("local")}>{t.localMap}</Button>
+                <Button aria-pressed={mapMode === "topo"} isDisabled={!online} onPress={() => {chooseMap("topo"); close();}}>{t.onlineTopo}</Button>
+                <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online} onPress={() => {chooseMap("topograatone"); close();}}>{t.onlineGray}</Button>
+                <Button aria-pressed={mapMode === "local"} onPress={() => {chooseMap("local"); close();}}>{t.localMap}</Button>
                 <p>{t.localMapDetails}</p>
-              </Dialog></Popover>
+              </>}</Dialog></Popover>
             </DialogTrigger>
             <LocationSearch online={online} onSelect={showLocation}/>
             </div>
