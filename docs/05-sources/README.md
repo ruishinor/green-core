@@ -6,6 +6,7 @@ No source is approved for production integration yet.
 - [GC-SRC-002: MET MetAlerts](GC-SRC-002-metalerts.md) — fixture, rights and live-feed boundary.
 - [GC-SRC-003: NVE flood CAP](GC-SRC-003-nve-flood-cap.md) — fixture and lifecycle boundary.
 - [GC-SRC-004: DSB public shelter WFS](GC-SRC-004-dsb-public-shelter-fixture.md) — sample and unresolved distribution terms.
+- [GC-SRC-005: Kartverket online topographic background](GC-SRC-005-kartverket-online-basemap.md) — documented display-use candidate, no bulk/offline rights or live sample clearance.
 
 Candidate research: Kartverket/Geonorge, MET, NVE/Varsom, DSB, Vegvesen, Entur, municipalities and appropriately licensed map data. These are candidates, not verified live integrations.
 

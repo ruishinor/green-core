@@ -86,3 +86,21 @@ exercise malformed data. This does not establish full acquisition,
 provider availability, current shelter capacity or source equivalence.
 Do not apply the current returned-count rule to the other WFS without
 qualifying that service's different contract. No new data is acquired.
+
+## Nationwide mapping follow-up — 2 December 2026
+
+At Samvev revision 0a7671f4f445310801bcb8e73e85dfeab8a488d8,
+[transport tiles](https://github.com/ruishinor/samvev/blob/0a7671f4f445310801bcb8e73e85dfeab8a488d8/web/js/render/transport-tiles.js)
+use a 3.84 km tile span, bounded requests/cache, source-specific roles,
+coverage and projection checks. Oslo–Lillestrøm's recorded N50 window is
+30.72 by 23.04 km; [Bergen manifest](https://github.com/ruishinor/samvev/blob/0a7671f4f445310801bcb8e73e85dfeab8a488d8/data/prepared/bergen/source-manifest.json)
+records Kartverket N50, CC BY 4.0, exact archive digest, clipping,
+projection, attribution and feature-count validation. Transfer the
+source/coverage manifest and bounded retrieval pattern when selecting
+Green Core offline packages. Do not transfer LAEA coordinates, custom
+Canvas/hex renderer, unqualified derived assets or simulation. Samvev
+has broad Nordic overview and selected detail, not full street-level
+coverage. MapLibre/PMTiles remain better suited to conventional WGS84
+field capture. Kartverket's documented online WMTS provides a simpler
+initial nationwide viewing path, independently qualified for display
+rather than copied from Samvev. See GC-SRC-005 and P1 roadmap.
