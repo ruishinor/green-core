@@ -5,6 +5,7 @@ test("direct map shortcuts focus the intended point, reset and transient deletio
   const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
   const rows=()=>page.evaluate(async()=> (window as any).__gc.db.items.toArray());
   await nav.getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByText("Legg til med koordinater",{exact:true}).click();
   await page.getByRole("button",{name:"Legg til punkt med koordinater"}).click();
   const dialog=page.getByRole("dialog",{name:"Legg til punkt med koordinater"});
   await dialog.getByLabel("Breddegrad (WGS84)").fill("59.95");
