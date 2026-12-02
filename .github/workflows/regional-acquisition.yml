@@ -1,0 +1,61 @@
+name: Bounded regional source acquisition
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - reference-slice/scripts/acquire-regional-package.mjs
+      - .github/workflows/regional-acquisition.yml
+permissions:
+  contents: read
+jobs:
+  sample:
+    # No execution from forks. No secrets, production writes, cache or deploy.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch exact published CLI release and verify identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/gc-pmtiles-cli"
+          archive="$RUNNER_TEMP/gc-pmtiles-cli/release.tar.gz"
+          curl --fail --location --connect-timeout 10 --max-time 120 --max-filesize 17444324 \
+            https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Linux_x86_64.tar.gz -o "$archive"
+          printf '%s  %s\n' '3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f' "$archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP/gc-pmtiles-cli" --no-same-owner --no-same-permissions pmtiles
+          "$RUNNER_TEMP/gc-pmtiles-cli/pmtiles" version
+      - name: Acquire, verify and measure fixed source cutouts
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          mkdir "$RUNNER_TEMP/gc-map-staging"
+          # Bash on the Linux runner: 1024-byte blocks. Each child output file is bounded.
+          ulimit -f 65536
+          for region in mainland-overview svalbard-overview jan-mayen-overview bergen-detail; do
+            node reference-slice/scripts/acquire-regional-package.mjs "$RUNNER_TEMP/gc-pmtiles-cli/pmtiles" "$RUNNER_TEMP/gc-map-staging/$region" "$region"
+          done
+      - name: Retain verified acquisition staging files in private repository only
+        if: github.event.repository.private == true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: regional-source-staging-${{ github.run_id }}
+          path: ${{ runner.temp }}/gc-map-staging/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - name: Retain measurements and notices only when repository is public or visibility is unknown
+        if: github.event.repository.private != true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: regional-source-measurements-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/gc-map-staging/**/measurement.json
+            ${{ runner.temp }}/gc-map-staging/**/ATTRIBUTION.txt
+          if-no-files-found: error
+          retention-days: 7
