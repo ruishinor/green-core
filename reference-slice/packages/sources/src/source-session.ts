@@ -53,6 +53,7 @@ export function createSourceSession<T>(
     cacheStorage = restored.status;
   }
   let lastAttempt: SourceAttempt | null = null;
+  let lastDrift: { at: string; reason: Extract<SnapshotCheck<T>, { outcome: "contract_drift" }>["reason"] } | null = null;
   let failures = 0;
   let active = false;
 
@@ -103,7 +104,11 @@ export function createSourceSession<T>(
       if (response.status !== 200) return record("failed", at, retry);
       let parsed: SnapshotCheck<T>;
       try { parsed = decode(response.body); }
-      catch { return record("contract_drift", at, retry); }
+      catch {
+        lastDrift = { at, reason: "decode_failed" };
+        return record("contract_drift", at, retry);
+      }
+      if (parsed.outcome === "contract_drift") lastDrift = { at, reason: parsed.reason };
       if (parsed.outcome !== "complete") return record(parsed.outcome, at, retry);
       cache = {
         items: structuredClone(parsed.items), retrievedAt: at, checkedAt: at,
@@ -125,6 +130,7 @@ export function createSourceSession<T>(
       now, maxAgeMs: config.maxAgeMs, offline });
     return {
       scope: config.scope, ...state, cacheStorage,
+      lastAttemptAt: lastAttempt?.at ?? null, lastDrift: lastDrift ? { ...lastDrift } : null,
       retrievedAt: state.lastCompleteAt === null ? null : cache?.retrievedAt ?? null,
       items: state.lastCompleteAt === null ? [] : structuredClone(cache?.items ?? []),
     };

@@ -48,3 +48,18 @@ Actual storage rights, host singleton, cross-process retry persistence,
 browser eviction and integrated UI remain unqualified.
 [Tests](../../reference-slice/tests/source-cache.test.ts) exercise the
 storage port and session together using synthetic records.
+
+## Integrated synthetic acceptance and health readback
+
+The session also exposes the last attempt time and the latest bounded
+contract-drift reason/time in its current process. This signal is distinct
+from source freshness, retrieval health and publication time, and survives
+a later successful poll within that session; it is not an assertion that
+the upstream provider changed. It does not retain raw exception text.
+The [integrated exercise](../../reference-slice/tests/external-awareness.test.ts)
+drives scheduled success, malformed data, throttling, retry floor,
+conditional revalidation and offline restoration through one reference
+session and storage port. No monitor is installed on a live host. The
+drift history and retry floor are not persisted across process restarts.
+A host must exclusively own polling, enforce source-wide concurrency and
+cadence, and have an authorized operator-review workflow before activation.
