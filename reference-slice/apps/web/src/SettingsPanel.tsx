@@ -22,7 +22,7 @@ export function SettingsPanel({appearance,language,languageFailed,changeLanguage
     {appearance.failed&&<p role="alert">{t.appearanceFailed}</p>}
     <h3>{t.faq}</h3>
     {t.faqEntries.map(([question,answer])=><details key={question}><summary>{question}</summary><p>{answer}</p></details>)}
-    <PilotNotice />
+    <PilotNotice key={language} initialLanguage={language} />
     <Button onPress={close}>{t.close}</Button>
    </>}
   </Dialog></Popover>
