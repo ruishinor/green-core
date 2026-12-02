@@ -297,3 +297,7 @@ a { color: var(--link); }
 @media (max-width: 320px) {
   .map-visibility .authored-visibility { grid-template-columns: 1fr; }
 }
+
+.coordinate-create { margin: 0 0 12px; }
+.coordinate-create > summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 500; }
+.coordinate-create .row-buttons { margin: 4px 0 8px; }
