@@ -69,7 +69,12 @@ app.post("/api/workspaces/:ws/invitations", async (c) => {
     const role = await roleOf(db, ws);
     if (!role) return c.json({ error: "not found" }, 404); // do not reveal existence
     if (!canManageMembers(role)) return c.json({ error: "forbidden" }, 403);
-    await db.query("insert into invitations (workspace_id, email, role, invited_by) values ($1,$2,$3,$4) on conflict (workspace_id, email) do update set role = excluded.role",
+    await db.query(`insert into invitations (workspace_id, email, role, invited_by) values ($1,$2,$3,$4)
+      on conflict (workspace_id, email) do update set role = excluded.role,
+      expires_at = case when invitations.accepted_at is null and invitations.expires_at <= now()
+        then excluded.expires_at else invitations.expires_at end,
+      invited_by = case when invitations.accepted_at is null and invitations.expires_at <= now()
+        then excluded.invited_by else invitations.invited_by end`,
       [ws, body.email, body.role, u.id]);
     // Existing users are added immediately; new users get the membership on sign-up.
     await db.query(`insert into memberships (workspace_id, user_id, role, added_by)
