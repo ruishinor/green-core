@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-test("observation and validity times are explicit UTC drafts with committed acknowledgement", async ({page}) => {
+import { openMoreDetails, reopenRow, saveEditor } from "./editor-save";
+test("observation and validity times are explicit UTC fields committed only on Save", async ({page}) => {
   await page.clock.setFixedTime(new Date("2026-12-03T00:00:00Z"));
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
@@ -10,19 +11,15 @@ test("observation and validity times are explicit UTC drafts with committed ackn
   await expect(editor).toBeVisible();
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Vannstand");
   const rows=()=>page.evaluate(async()=> (await (window as any).__gcWorkspace.db.items.toArray()).filter((i:any)=>!i.deleted));
-  await expect.poll(async()=> (await rows())[0]?.title).toBe("Vannstand");
-  await editor.getByText("Detaljer",{exact:true}).click();
+  await openMoreDetails(page);
   const observed=editor.getByLabel("Observert (UTC)",{exact:true});
   const validity=editor.getByLabel("Gyldig til (UTC)",{exact:true});
   await observed.fill("2026-12-02T09:30");
   await validity.fill("2026-12-02T12:00");
-  expect((await rows())[0]).toMatchObject({observedAt:null,validUntil:null});
-  await editor.getByRole("button",{name:"Lagre",exact:true}).click();
-  const dialog=page.getByRole("dialog");
-  await expect(dialog.getByText("Endringene er lagret",{exact:true})).toBeVisible();
-  await dialog.getByRole("button",{name:"OK",exact:true}).click();
-  expect((await rows())[0]).toMatchObject({observedAt:"2026-12-02T09:30:00.000Z",validUntil:"2026-12-02T12:00:00.000Z"});
-  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+  expect(await rows()).toEqual([]); // nothing exists before the first Save (D-01)
+  await saveEditor(page);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect.poll(async()=> (await rows())[0]).toMatchObject({title:"Vannstand",observedAt:"2026-12-02T09:30:00.000Z",validUntil:"2026-12-02T12:00:00.000Z"});
   await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
   const overview=page.getByRole("region",{name:"Oversikt"});
   await expect(overview.getByRole("heading",{name:"Dato passert"})).toBeVisible();
@@ -30,21 +27,12 @@ test("observation and validity times are explicit UTC drafts with committed ackn
   await expect(overview.getByText("Kan være utdatert",{exact:false})).toBeVisible();
   await expect(overview.locator('time[datetime="2026-12-02T12:00:00.000Z"]')).toBeVisible();
   await nav.getByRole("button",{name:"Liste",exact:true}).click();
-  await page.getByRole("button",{name:/Vannstand/}).click();
-  await editor.getByText("Detaljer",{exact:true}).click();
+  await reopenRow(page,"Vannstand");
+  await openMoreDetails(page);
+  // The summary line shows what is inside More details.
+  await expect(editor.locator(".more-details-summary")).toContainText("Observert");
   await observed.fill("2026-12-02T10:00");
-  await page.reload();
-  await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await nav.getByRole("button",{name:"Liste",exact:true}).click();
-  await page.getByRole("button",{name:/Vannstand/}).click();
-  await editor.getByText("Detaljer",{exact:true}).click();
-  await expect(observed).toHaveValue("2026-12-02T09:30");
-  await editor.getByText("Tidligere utkast: Observert (UTC)",{exact:true}).click();
-  await editor.getByRole("button",{name:"Bruk og lagre utkast"}).click();
-  await expect.poll(async()=> (await rows())[0]?.observedAt).toBe("2026-12-02T10:00:00.000Z");
   await validity.fill("");
-  await editor.getByRole("button",{name:"Lagre",exact:true}).click();
-  await expect(dialog.getByText("Endringene er lagret",{exact:true})).toBeVisible();
-  await dialog.getByRole("button",{name:"OK",exact:true}).click();
-  expect((await rows())[0]).toMatchObject({observedAt:"2026-12-02T10:00:00.000Z",validUntil:null});
+  await saveEditor(page);
+  await expect.poll(async()=> (await rows())[0]).toMatchObject({observedAt:"2026-12-02T10:00:00.000Z",validUntil:null});
 });

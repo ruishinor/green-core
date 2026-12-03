@@ -144,8 +144,8 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     await page.getByRole("button", { name: "Legg til oppgave" }).click();
     const sheet = page.getByRole("region", { name: "Valgt objekt" });
     await sheet.getByRole("textbox", { name: "Tittel" }).fill("Bevart ved oppdatering");
+    await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
     await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Bevart ved oppdatering");
-    await sheet.getByRole("button", { name: "Lukk" }).click();
     generation = "B";
     // Observe an already-installing worker as well as updatefound. Reloading A
     // can schedule an automatic update before the explicit second observation.

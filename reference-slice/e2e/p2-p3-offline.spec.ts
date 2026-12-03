@@ -1,3 +1,4 @@
+import { openMoreDetails, reopenRow, saveEditor } from "./editor-save";
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
@@ -28,21 +29,18 @@ test("import, link, plan, save, brief and preference persistence work across an 
     const editor=page.getByRole("region",{name:"Valgt objekt"});
     await page.getByRole("button",{name:"Legg til oppgave"}).click();
     await editor.getByRole("textbox",{name:"Tittel"}).fill("Forbered øvelse");
+    await saveEditor(page);
     await expect.poll(async()=> (await rows()).find((i:any)=>i.title==="Forbered øvelse")?.id).toBeTruthy();
     const prerequisite=(await rows()).find((i:any)=>i.title==="Forbered øvelse").id;
-    await editor.getByRole("button",{name:"Lukk",exact:true}).click();
     await page.getByRole("button",{name:"Legg til oppgave"}).click();
     await editor.getByRole("textbox",{name:"Tittel"}).fill("Kontroller testpunkt");
-    await editor.getByRole("button",{name:"Planlegging og kilder",exact:true}).click();
+    await openMoreDetails(page);
     await editor.getByLabel("Tilknyttet kartobjekt",{exact:true}).selectOption(target);
-    await editor.getByText("Oppgaveplanlegging",{exact:true}).click();
     await editor.getByLabel("Prioritet",{exact:true}).selectOption("high");
     await editor.getByLabel("Frist (UTC)",{exact:true}).fill("2026-12-03T09:00");
     await editor.getByLabel("Legg til forutsetning",{exact:true}).selectOption(prerequisite);
-    await editor.getByRole("button",{name:"Lagre",exact:true}).click();
-    await expect(page.getByRole("dialog").getByText("Endringene er lagret",{exact:true})).toBeVisible();
-    await page.getByRole("dialog").getByRole("button",{name:"OK",exact:true}).click();
-    await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+    await saveEditor(page);
+    await expect.poll(async()=>(await rows()).length).toBe(3);
     const before=await rows();
     expect(before).toHaveLength(3);
     expect(before.find((i:any)=>i.title==="Kontroller testpunkt")).toMatchObject({relatedItemId:target,priority:"high",dueAt:"2026-12-03T09:00:00.000Z",prerequisiteTaskIds:[prerequisite]});
@@ -66,10 +64,10 @@ test("import, link, plan, save, brief and preference persistence work across an 
     expect(content).toContain("Kontroller testpunkt");
     expect(content).toContain("Linked map item:\n  Testpunkt");
     expect(content).toContain("Priority: High");
-    expect(content).toContain("Prerequisite:\n  Forbered øvelse · Open");
+    expect(content).toContain("Prerequisite:\n  Forbered øvelse · Not done");
     expect(content).toContain("Deadline (UTC): 2026-12-03T09:00:00.000Z");
     const printableDownload = page.waitForEvent("download");
-    await page.getByRole("button",{name:"Download printable overview (HTML)"}).click();
+    await page.getByRole("button",{name:"Download",exact:true}).click(); await page.getByRole("menuitem",{name:"Overview as web page (.html)"}).click();
     const printable = await printableDownload;
     expect(printable.suggestedFilename()).toBe("green-core-brief.html");
     const htmlPath = await printable.path(); expect(htmlPath).not.toBeNull();
@@ -92,7 +90,7 @@ test("import, link, plan, save, brief and preference persistence work across an 
     await printPage.close();
     // Optional actual raster is generated only from verified local fixture bytes.
     const mapDownload=page.waitForEvent("download",{timeout:30_000});
-    await page.getByRole("button",{name:"Download printable overview with local map (HTML)",exact:true}).click();
+    await page.getByRole("button",{name:"Download",exact:true}).click(); await page.getByRole("menuitem",{name:"Overview with map (.html)"}).click();
     const mapFile=await mapDownload; const mapPath=await mapFile.path(); expect(mapPath).not.toBeNull();
     const mapPage=await context.newPage(); await mapPage.setContent(await readFile(mapPath!,"utf8"));
     const raster=mapPage.locator("img.brief-basemap");
@@ -113,7 +111,7 @@ test("import, link, plan, save, brief and preference persistence work across an 
       return removed;
     })).toBe(true);
     const fallbackDownload=page.waitForEvent("download",{timeout:30_000});
-    await page.getByRole("button",{name:"Download printable overview with local map (HTML)",exact:true}).click();
+    await page.getByRole("button",{name:"Download",exact:true}).click(); await page.getByRole("menuitem",{name:"Overview with map (.html)"}).click();
     const fallbackFile=await fallbackDownload;const fallbackPath=await fallbackFile.path();expect(fallbackPath).not.toBeNull();
     const fallbackHtml=await readFile(fallbackPath!,"utf8");
     expect(fallbackHtml).toContain("The saved map could not be included");
@@ -151,9 +149,9 @@ test("offline coordinate capture, correction and recovery retain identity throug
     await expect(editor).toBeVisible();
     await editor.getByRole("textbox",{name:"Note",exact:true}).fill("Synthetic exercise note");
     await editor.getByRole("textbox",{name:"Title",exact:true}).fill("Recovery point");
-    await editor.getByRole("button",{name:"Save",exact:true}).click();
-    await expect(page.getByRole("dialog").getByText("Changes saved",{exact:true})).toBeVisible();
-    await page.getByRole("dialog").getByRole("button",{name:"OK",exact:true}).click();
+    await saveEditor(page);
+    await expect.poll(async()=>(await read()).items[0]?.title).toBe("Recovery point");
+    await reopenRow(page,"Recovery point");
     const original=(await read()).items[0];
     expect(original).toMatchObject({title:"Recovery point",note:"Synthetic exercise note",geometry:{type:"Point",coordinates:[11.05,59.95]}});
     await editor.getByRole("button",{name:"Edit point coordinates"}).click();

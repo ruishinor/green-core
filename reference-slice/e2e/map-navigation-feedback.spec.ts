@@ -14,9 +14,10 @@ test("direct map shortcuts focus the intended point, reset and transient deletio
   const editor=page.getByRole("region",{name:"Valgt objekt"});
   await expect(editor).toBeVisible();
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Testmål");
+  await editor.getByRole("button",{name:"Lagre",exact:true}).click();
+  await expect(editor).toHaveCount(0);
   await expect.poll(async()=> (await rows())[0]?.title).toBe("Testmål");
   const original=(await rows())[0];
-  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
   const list=page.getByRole("region",{name:"Liste"});
   await list.getByRole("button",{name:"Vis på kart",exact:true}).click();
   const card=page.getByRole("region",{name:"Objektinformasjon"});

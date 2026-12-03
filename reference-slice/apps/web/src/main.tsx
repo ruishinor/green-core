@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "./ui/tokens.css";
 import "./styles.css";
 import { App, closeExerciseDatabase } from "./App.tsx";
 import { EXERCISE_SESSION_LOCK, workspaceMode, workspaceModeUrl } from "./workspace-mode.ts";

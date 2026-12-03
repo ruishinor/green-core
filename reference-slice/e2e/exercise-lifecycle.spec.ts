@@ -10,8 +10,8 @@ test("exercise lock, separate backup, explicit erase and recovery",async({page,c
  await page.getByRole("region",{name:"Plan"}).getByRole("button",{name:"Legg til oppgave",exact:true}).click();
  const editor=page.getByRole("region",{name:"Valgt objekt"});
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Syntetisk øvelsesdata");
+ await editor.getByRole("button",{name:"Lagre", exact: true}).click();
  await expect.poll(async()=>(await rows())[0]?.title).toBe("Syntetisk øvelsesdata");
- await editor.getByRole("button",{name:"Lukk",exact:true}).click();
  const other=await context.newPage();
  try{
   await other.goto("/?gc-workspace=exercise");

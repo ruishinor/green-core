@@ -7,6 +7,7 @@ test("committed local tasks remain editable when map initialization is unavailab
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Oppgave uten kart");
+  await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Oppgave uten kart");
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
@@ -21,7 +22,8 @@ test("committed local tasks remain editable when map initialization is unavailab
   await page.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("region", { name: "Plan" }).getByRole("button", { name: /Oppgave uten kart/ }).click();
   await sheet.getByLabel("Oppgavestatus").selectOption("done");
-  await sheet.getByRole("button", { name: "Lukk" }).click();
+  await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
   await page.getByRole("button", { name: "Oversikt", exact: true }).click();
   await expect(page.getByRole("region", { name: "Oversikt" }).getByText("Gjort", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Liste", exact: true }).click();

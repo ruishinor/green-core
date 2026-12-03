@@ -12,9 +12,10 @@ test("link a private map point to a household task without creating another loca
  const editor=page.getByRole("region",{name:"Valgt objekt"});
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Avtalt møtested");
  const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
+ await editor.getByRole("button",{name:"Lagre",exact:true}).click();
  await expect.poll(async()=>(await rows())[0]?.title).toBe("Avtalt møtested");
  const pointId=(await rows())[0].id;
- await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+ await page.getByRole("region",{name:"Objektinformasjon"}).getByRole("button",{name:"Lukk",exact:true}).click();
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  await nav.getByRole("button",{name:"Plan",exact:true}).click();
  const plan=page.getByRole("region",{name:"Plan"});

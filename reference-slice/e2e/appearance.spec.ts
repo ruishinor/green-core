@@ -10,13 +10,15 @@ test("system appearance, direct toggle and preferences persist without altering 
  const editor=page.getByRole("region",{name:"Valgt objekt"});
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Bevar oppgaven");
  const items=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
- await expect.poll(async()=> (await items())[0]?.title).toBe("Bevar oppgaven");
- const before=await items();
+ // Changing the appearance keeps the unsaved form and writes nothing.
  await page.getByRole("button",{name:"Bytt til lyst utseende"}).click();
  await expect(root).toHaveAttribute("data-theme","light");
  await expect(editor.getByRole("textbox",{name:"Tittel"})).toHaveValue("Bevar oppgaven");
- expect(await items()).toEqual(before);
- await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+ expect(await items()).toEqual([]);
+ await editor.getByRole("button",{name:"Lagre",exact:true}).click();
+ await expect(editor).toHaveCount(0);
+ await expect.poll(async()=> (await items())[0]?.title).toBe("Bevar oppgaven");
+ const before=await items();
  const gear=page.getByRole("button",{name:"Innstillinger"});
  await gear.click();
  const settings=page.getByRole("dialog",{name:"Innstillinger"});

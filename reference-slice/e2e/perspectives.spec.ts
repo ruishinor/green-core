@@ -23,16 +23,17 @@ test("one workspace supports task creation, status changes, list and local brief
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Kontroller møteplass");
   await sheet.getByLabel("Oppgavestatus").selectOption("done");
   await sheet.getByRole("textbox", { name: "Notat" }).fill("Sjekk at alle har kommet fram.");
-  await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.note)).toBe("Sjekk at alle har kommet fram.");
-  await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Kontroller møteplass");
-  await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.workStatus)).toBe("done");
   await expect(credit).toBeInViewport();
   expect(await credit.evaluate(el => {
     const r = el.getBoundingClientRect();
     return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
   })).toBe(true);
   await page.screenshot({ path: `e2e-artifacts/plan-editor-${info.project.name}.png` });
-  await sheet.getByRole("button", { name: "Lukk" }).click();
+  await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.note)).toBe("Sjekk at alle har kommet fram.");
+  await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Kontroller møteplass");
+  await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.workStatus)).toBe("done");
   await page.screenshot({ path: `e2e-artifacts/plan-${info.project.name}.png` });
   await page.getByRole("button", { name: "Oversikt", exact: true }).click();
   const brief = page.getByRole("region", { name: "Oversikt" });
@@ -90,9 +91,9 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
   await sheet.getByRole("textbox", { name: "Notat" }).fill(note);
   await sheet.getByLabel("Oppgavestatus").selectOption("done");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.note)).toBe(note);
   await fits(".sheet-body");
-  await keyboard(sheet.getByRole("button", { name: "Lukk" }));
+  await keyboard(sheet.getByRole("button", { name: "Lagre", exact: true }));
+  await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.note)).toBe(note);
   const plan = page.getByRole("region", { name: "Plan" });
   await expect(plan.getByRole("button", { name: new RegExp(title) })).toBeVisible();
   await fits(".perspective-panel");
@@ -135,7 +136,7 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
   await page.screenshot({ path: `e2e-artifacts/brief-landscape-${info.project.name}.png` });
 });
 
-test("explicit save confirms committed fields, refuses false success and permits retry", async ({ page }) => {
+test("Save reports the committed result inline, refuses false success and permits retry", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
@@ -151,50 +152,38 @@ test("explicit save confirms committed fields, refuses false success and permits
   });
   await sheet.getByRole("textbox", { name: "Notat" }).fill("Behold teksten");
   await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
-  const failed = page.getByRole("dialog", { name: "Kunne ikke bekrefte lagring" });
-  await expect(failed).toBeVisible();
-  await failed.getByRole("button", { name: "OK", exact: true }).click();
+  // D-02: failure is inline and announced, never a blocking dialog, and nothing is claimed as saved.
+  await expect(sheet.locator("[data-form-status]")).toContainText("Ikke lagret. Endringene dine er fortsatt her.");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
   await expect(sheet.getByRole("textbox", { name: "Notat" })).toHaveValue("Behold teksten");
+  expect(await page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).length)).toBe(0);
   await page.evaluate(() => { (window as any).__gcWorkspace.db.transaction = (window as any).__gcOriginalTransaction; });
   await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
-  const saved = page.getByRole("dialog", { name: "Endringene er lagret" });
-  await expect(saved).toBeVisible();
-  await expect(saved.getByText("Lagret på denne enheten", { exact: true })).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page.locator("[data-gc-announcer=polite]")).toHaveText("«Bekreftet lagring» er lagt til.");
   await expect.poll(() => page.evaluate(async () => {
     const [item] = await (window as any).__gcWorkspace.db.items.toArray();
     return [item.title, item.note];
   })).toEqual(["Bekreftet lagring", "Behold teksten"]);
-  await saved.getByRole("button", { name: "OK", exact: true }).click();
-  await sheet.getByRole("button", { name: "Lukk", exact: true }).click();
   await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
   await list.getByRole("button", { name: /Bekreftet lagring/ }).click();
   await expect(list).toBeVisible();
   await expect(sheet.getByRole("textbox", { name: "Notat" })).toHaveValue("Behold teksten");
 });
 
- test("a failed status edit cannot be misrepresented by later explicit save", async ({ page }) => {
+test("a status chosen in the editor is committed only by Save, with the other fields", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   await page.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
-  await expect(sheet).toBeVisible();
-  await page.evaluate(() => {
-    const db = (window as any).__gcWorkspace.db;
-    (window as any).__gcOriginalTransaction = db.transaction;
-    db.transaction = () => Promise.reject(new Error("synthetic setting failure"));
-  });
+  await sheet.getByRole("textbox", { name: "Tittel" }).fill("Status i skjema");
   await sheet.getByLabel("Oppgavestatus").selectOption("done");
-  await expect(page.getByRole("status").filter({hasText: "Endringen kunne ikke lagres"})).toBeVisible();
-  await page.evaluate(() => { (window as any).__gcWorkspace.db.transaction = (window as any).__gcOriginalTransaction; });
+  expect(await page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).length)).toBe(0);
   await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
-  const failure = page.getByRole("dialog", { name: "Kunne ikke bekrefte lagring" });
-  await expect(failure).toBeVisible();
-  await failure.getByRole("button", { name: "OK", exact: true }).click();
-  await sheet.getByLabel("Oppgavestatus").selectOption("done");
-  await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Endringene er lagret" })).toBeVisible();
-  await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.workStatus)).toBe("done");
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.outbox.toArray()).map((o: any) => [o.op.type, o.op.fields?.workStatus]))).toEqual([["create", "done"]]);
 });
 
 

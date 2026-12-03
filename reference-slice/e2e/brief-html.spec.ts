@@ -10,8 +10,8 @@ test("printable brief downloads committed records offline without interpreting u
   const note = '<img src="https://example.invalid/x"> Æ ø å';
   await editor.getByRole("textbox", { name: "Tittel" }).fill("Kontroller møteplass");
   await editor.getByRole("textbox", { name: "Notat" }).fill(note);
+  await editor.getByRole("button", { name: "Lagre", exact: true }).click();
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.note)).toBe(note);
-  await editor.getByRole("button", { name: "Lukk", exact: true }).click();
   await nav.getByRole("button", { name: "Oversikt", exact: true }).click();
   await context.setOffline(true);
   const download = page.waitForEvent("download");

@@ -1,3 +1,4 @@
+import { openMoreDetails } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
 test("map card distinguishes missing observation and recorded validity from record creation",async({page,isMobile})=>{
@@ -11,13 +12,11 @@ test("map card distinguishes missing observation and recorded validity from reco
   await selectPlacedMarking(page, "point", isMobile);
  const editor=page.getByRole("region",{name:"Valgt objekt"});
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Vannstand");
- await editor.getByText("Detaljer",{exact:true}).click();
+ await openMoreDetails(page);
  await expect(editor.getByText("Lagt inn av: Navn ikke lagret")).toHaveCount(0);
  await editor.getByLabel("Gyldig til (UTC)",{exact:true}).fill("2026-12-02T12:00");
  await editor.getByRole("button",{name:"Lagre",exact:true}).click();
- const dialog=page.getByRole("dialog");
- await expect(dialog.getByText("Endringene er lagret",{exact:true})).toBeVisible();
- await dialog.getByRole("button",{name:"OK",exact:true}).click();
+ await expect(page.locator("dialog[open]")).toHaveCount(0);
  await expect(editor).toHaveCount(0);
  await nav.getByRole("button",{name:"Liste",exact:true}).click();
  const list=page.getByRole("region",{name:"Liste"});

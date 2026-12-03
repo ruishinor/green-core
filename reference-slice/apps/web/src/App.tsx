@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuSection, Header, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider } from "react-aria-components";
-import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry } from "@gc/domain";
+import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry, newItemFields, ItemFields as ItemFieldsSchema } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import { LOCAL_REGION, type MapMode } from "./map-sources.ts";
 import { EXTRA_OFFLINE_REGIONS, NORWAY_REGION, type OfflineRegion } from "./region-catalog.ts";
@@ -43,7 +43,9 @@ import { useAppearance } from "./appearance.ts";
 import { workspaceMode, workspaceDbName, workspaceModeUrl, journalNamespace } from "./workspace-mode.ts";
 import { ExerciseDataDialog } from "./ExerciseDataDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
-import { DraftField, type DraftFieldHandle } from "./DraftField.tsx";
+import { ItemEditor } from "./ItemEditor.tsx";
+import { draftKey, discardDraft, workspaceDrafts, migrateLegacyFieldDrafts, type FormDraft } from "./form-drafts.ts";
+import { ModalOverlay, Modal } from "react-aria-components";
 import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
 import { KindIcon } from "./KindIcon.tsx";
 import { HelpHint } from "./HelpHint.tsx";
@@ -95,9 +97,30 @@ export function App() {
   const [items, setRawItems] = useState<LocalItem[]>([]);
   const setItems = useCallback((next: LocalItem[] | ((xs: LocalItem[]) => LocalItem[])) =>
     setRawItems(xs => { const rows = typeof next === "function" ? next(xs) : next; return isSorted(rows) ? rows : sortItems(rows); }), []);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [advancedTaskId,setAdvancedTaskId]=useState<string|null>(null);
-  useEffect(()=>setAdvancedTaskId(null),[selectedId]);
+  const [selectedId, setRawSelectedId] = useState<string | null>(null);
+  // Create mode (WP-B2): an unsaved new record lives only in the open form.
+  const [creating, setCreating] = useState<LocalItem | null>(null);
+  const [restoreDraft, setRestoreDraft] = useState<FormDraft | null>(null);
+  const [formDrafts, setFormDrafts] = useState<FormDraft[]>([]);
+  // Leaving a form with unsaved changes asks first (N-5).
+  const editorDirty = useRef(false);
+  const [discardPrompt, setDiscardPrompt] = useState<null | { action: () => void }>(null);
+  const guard = useCallback((action: () => void) => {
+    if (!editorDirty.current) { action(); return; }
+    setDiscardPrompt({ action });
+  }, []);
+  const selectedRef = useRef<string | null>(null);
+  selectedRef.current = selectedId;
+  const setSelectedId = useCallback((next: string | null | ((current: string | null) => string | null)) => {
+    const value = typeof next === "function" ? next(selectedRef.current) : next;
+    if (value === selectedRef.current) return;
+    guard(() => {
+      selectedRef.current = value;
+      setCreating(current => current && current.id === value ? current : null);
+      setRestoreDraft(current => current && current.recordId === value ? current : null);
+      setRawSelectedId(value);
+    });
+  }, [guard]);
   const [preview, setPreview] = useState(false);
   const selectionPanel = useRef<HTMLElement>(null);
   const editorPanel = useRef<HTMLElement>(null);
@@ -201,20 +224,11 @@ export function App() {
       editMapButton.current?.focus();
     }
   }, [graphicalEdit]);
-  const titleSave = useRef<DraftFieldHandle>(null);
-  const noteSave = useRef<DraftFieldHandle>(null);
-  const referenceSave=useRef<DraftFieldHandle>(null);
-  const observedSave = useRef<DraftFieldHandle>(null);
-  const validitySave = useRef<DraftFieldHandle>(null);
-  const dueSave=useRef<DraftFieldHandle>(null);
   const dependencyLock=useRef(false);
   const [dependencyBusy,setDependencyBusy]=useState(false);
-  const saveDialog = useRef<HTMLDialogElement>(null);
-  const saveLock = useRef(false);
-  const [saveState, setSaveState] = useState<"saving" | "saved" | "failed">("saving");
   const pendingSettings = useRef(new Map<string, { itemId: string; work: Promise<boolean> }>());
   const [toast, setToast] = useState<{ key: "stylePreferenceFailed" | "actionFailed" | "prerequisiteError" | "undoTooLate" | "deleted" | "briefExportFailed"; undo?: () => void; title?: string } | null>(null);
-  const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId]);
+  const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? (creating && creating.id === selectedId ? creating : null), [items, selectedId, creating]);
   // Only successful deletion notices expire. Failed writes and recovery errors
   // remain visible. Deleted Items retains recovery after the notice disappears.
   // The deletion notice stays for 10 s and pauses while hovered or focused, so
@@ -282,6 +296,9 @@ export function App() {
         setWorkspaceName(name);
         if (style) setLastStyle(style);
         setItems(stored);
+        // WP-B3: move the old per-field journal into the drafts table, then list drafts.
+        try { await migrateLegacyFieldDrafts(db, localStorage, JOURNAL_WS, PERSONAL_WS); } catch { /* old entries stay in place */ }
+        if (active) void refreshDrafts();
         try {
           const drafts = recoverDrawings(localStorage, () => setDrawingJournalFailed(true), JOURNAL_WS);
           const pending: PendingDrawing[] = [];
@@ -345,7 +362,8 @@ export function App() {
   useEffect(() => { if (mapState === "ready") core.current?.setSelected(selectedId); }, [selectedId, items, mapState]);
   useEffect(() => {
     if (view === "map" && selectedId) {
-      (preview ? selectionPanel : editorPanel).current?.focus({preventScroll:true});
+      // The editor focuses its own first field when it opens.
+      if (preview) selectionPanel.current?.focus({preventScroll:true});
     }
   }, [view, selectedId, preview]);
   useEffect(() => {
@@ -527,33 +545,41 @@ export function App() {
     return work;
   };
   const update = (patch: ItemPatch) => selected ? updateSetting(selected.id, patch) : undefined;
-  const saveSelected = async () => {
-    if (!selected || saveLock.current || !saveDialog.current || !titleSave.current || !noteSave.current) return;
-    const id = selected.id;
-    saveLock.current = true;
-    setSaveState("saving");
-    // Modal confirmation keeps the underlying editor unchanged while writes settle.
-    try {
-      saveDialog.current.showModal();
-      const settings = [...pendingSettings.current.values()].filter(entry => entry.itemId === id).map(entry => entry.work);
-      const results = await Promise.all([titleSave.current.flush(), noteSave.current.flush(), referenceSave.current?.flush()??true, observedSave.current?.flush() ?? true, validitySave.current?.flush() ?? true, dueSave.current?.flush() ?? true, ...settings]);
-      setSaveState(results.every(Boolean) ? "saved" : "failed");
-    } catch { setSaveState("failed"); }
-    finally { saveLock.current = false; }
-  };
   const taskCreation = useRef(false);
   const [taskBusy, setTaskBusy] = useState(false);
-  const addLocalItem = async (kind: "task" | "note" | "resource") => {
+  // Add opens the editor in create mode; nothing is stored until Save (GC-UX-301, WP-B2).
+  const addLocalItem = async (kind: "task" | "note" | "resource", draft: FormDraft | null = null) => {
     if (taskCreation.current) return;
-    taskCreation.current = true; setTaskBusy(true);
-    try {
-      const item = await createItem(db, PERSONAL_WS, ACTOR, kind, null, lastStyle);
-      // The transaction result is the acknowledgement, not a second read.
-      setItems(xs => [...xs.filter(x => x.id !== item.id), item]);
-      setPreview(false);
-      setSelectedId(item.id);
-    } catch { setToast({ key: "actionFailed" }); }
-    finally { taskCreation.current = false; setTaskBusy(false); }
+    guard(() => {
+      const now = new Date().toISOString();
+      const fields = ItemFieldsSchema.parse(newItemFields(kind, null, lastStyle));
+      const record: LocalItem = { ...fields, id: draft?.recordId ?? crypto.randomUUID(), workspaceId: PERSONAL_WS, version: 0, deleted: false,
+        createdBy: ACTOR, createdAt: now, updatedBy: ACTOR, updatedAt: now, syncState: "local" };
+      selectedRef.current = record.id;
+      setCreating(record); setRestoreDraft(draft); setPreview(false); setRawSelectedId(record.id);
+    });
+  };
+  const refreshDrafts = useCallback(async () => {
+    try { setFormDrafts(await workspaceDrafts(db, PERSONAL_WS)); } catch { /* recovery list is best effort */ }
+  }, []);
+  const closeEditor = (record: LocalItem, wasNew: boolean) => {
+    if (view === "map" && !wasNew) { closeMapSelection(); return; }
+    selectedRef.current = null;
+    setCreating(null); setRestoreDraft(null); setRawSelectedId(null);
+    const focusView = view;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const opener = wasNew ? document.querySelector<HTMLElement>(`[data-perspective="${focusView}"] [data-create-kind="${record.kind}"]`) : null;
+      if (opener) opener.focus(); else focusRowOrHeading(focusView, wasNew ? null : record.id);
+    }));
+  };
+  const onEditorSaved = (record: LocalItem, wasNew: boolean) => {
+    editorDirty.current = false;
+    setItems(xs => [...xs.filter(x => x.id !== record.id), record]);
+    if (view === "map" && !wasNew) { setPreview(true); return; } // return to the selection card
+    selectedRef.current = null;
+    setCreating(null); setRestoreDraft(null); setRawSelectedId(null);
+    const focusView = view;
+    requestAnimationFrame(() => requestAnimationFrame(() => focusRowOrHeading(focusView, record.id)));
   };
   const addTemplate = async (id: TemplateId, indices: number[]) => {
     if (taskCreation.current || selected) throw Error("Workspace busy");
@@ -590,12 +616,19 @@ export function App() {
     const target=prerequisiteTarget(task,id,items);
     return target?(target.title||t.untitled("task"))+" · "+t.workStatuses[target.workStatus]:t.prerequisiteUnavailable;
   };
-  const changePrerequisites=async(id:string,next:string[])=>{
-    if(dependencyLock.current)return;
-    dependencyLock.current=true;setDependencyBusy(true);
-    try{await updateSetting(id,{prerequisiteTaskIds:next});}
-    catch{setToast({key: "prerequisiteError"});}
-    finally{dependencyLock.current=false;setDependencyBusy(false);}
+  // Recovery for interrupted edits (J-10): drafts are offered, never committed on their own.
+  const draftIds = useMemo(() => new Set(formDrafts.filter(d => !d.isNew).map(d => d.recordId)), [formDrafts]);
+  const unsavedNew = (kind: "task" | null) => {
+    const rows = formDrafts.filter(d => d.isNew && (kind === null || d.kind === kind) && d.recordId !== selectedId);
+    if (!rows.length) return null;
+    return <section className="unsaved-new" aria-labelledby={`unsaved-new-${kind ?? "all"}`}>
+      <h3 id={`unsaved-new-${kind ?? "all"}`}>{t.unsavedNewItems}</h3>
+      <ul>{rows.map(d => <li key={d.key} className="gc-cluster">
+        <span>{d.fields.title || t.untitled(d.kind)} · {t.kindName(d.kind)}</span>
+        <Button isDisabled={taskBusy || !!selected} onPress={() => { if (d.kind === "task" || d.kind === "note" || d.kind === "resource") void addLocalItem(d.kind, d); }}>{t.draftRestore}</Button>
+        <Button isDisabled={!!selected} onPress={() => void discardDraft(db, d.key).then(refreshDrafts, () => {})}>{t.draftDiscard}</Button>
+      </li>)}</ul>
+    </section>;
   };
   const scheduleSummary=(item:LocalItem)=><>
     {item.priority&&<span className="row-kind">{t.priority}: {t.priorities[item.priority]}</span>}
@@ -634,6 +667,8 @@ export function App() {
     setDeleting(true);
     try {
       await deleteItem(db, id, ACTOR);
+      editorDirty.current = false;
+      void discardDraft(db, draftKey(PERSONAL_WS, id)).then(refreshDrafts, () => {});
       for (const [key, entry] of pendingSettings.current) if (entry.itemId === id) pendingSettings.current.delete(key);
       setItems(xs => xs.filter(x => x.id !== id));
       setSelectedId(current => current === id ? null : current);
@@ -755,7 +790,7 @@ export function App() {
       </header>
       {EXERCISE && <p className="exercise-banner">{t.exerciseDisclosure}</p>}
       <nav className="perspectives" aria-label={t.perspectives}>
-        {(["map", "list", "plan", "brief", "library"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || !!graphicalEdit || regionChecking || taskBusy || preparednessBusy} onPress={() => { setMapFocus(null); setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
+        {(["map", "list", "plan", "brief", "library"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || !!graphicalEdit || regionChecking || taskBusy || preparednessBusy} onPress={() => guard(() => { setMapFocus(null); setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); })}>{t[v]}</Button>)}
       </nav>
       {view!=="map"&&!selected&&!overlapIds.length&&feedbackNotice&&<div className="notice-band">{feedbackNotice}</div>}
       <main className="stage">
@@ -812,8 +847,8 @@ export function App() {
           <section data-perspective="list" className="list perspective-panel items-panel" aria-label={t.list} inert={!!pendingDrawing}>
             <h2>{t.list}</h2>
             <div className="row-buttons item-create-actions">
-              <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("note")}><KindIcon kind="note"/>{t.addNote}</Button>
-              <Button isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button>
+              <Button data-create-kind="note" isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("note")}><KindIcon kind="note"/>{t.addNote}</Button>
+              <Button data-create-kind="resource" isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button>
             </div>
             <details className="coordinate-create">
               <summary>{t.coordinatesCreateHeading}</summary>
@@ -841,15 +876,16 @@ export function App() {
                   {STATUS_FILTERS.map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
                 </select></label>
               </div>
+              {unsavedNew(null)}
               {visibleItems.length === 0 ? <p role="status">{t.noMatches}</p> : null}
               <ul>{visibleItems.map((i) => (
                 <li key={i.id} className="map-link-row"><Button className="row" data-item-row={i.id} onPress={() => { setPreview(false); setSelectedId(i.id); }}>
-                  <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span>{(i.verification==="disputed"||i.verification==="retracted")&&<span className="row-kind">{catalogLabel(t.verifications,i.verification)}</span>}</span>
+                  <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span>{(i.verification==="disputed"||i.verification==="retracted")&&<span className="row-kind">{catalogLabel(t.verifications,i.verification)}</span>}{draftIds.has(i.id) && <span className="row-kind unsaved-tag">{t.unsavedChanges}</span>}</span>
                   <small>{i.kind === "task" ? t.workStatuses[i.workStatus] : i.note.slice(0, 60)}</small></Button>{i.geometry&&mapState==="ready"&&<Button className="map-row-action" aria-label={t.showOnMap} onPress={()=>showItemOnMap(i)}>{t.map}</Button>}</li>))}</ul></>)}
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section data-perspective="plan" className="list perspective-panel plan-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2>
-          <Button className="primary" isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
+          <Button className="primary" data-create-kind="task" isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
           {tasks.length > 0 && <div className="item-filters"><label>{t.filterStatus}<select aria-label={t.filterStatus} value={planStatusFilter} onChange={e => setPlanStatusFilter(e.target.value as typeof planStatusFilter)}>
             <option value="all">{t.allKinds}</option>
             {STATUS_FILTERS.map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
@@ -861,8 +897,9 @@ export function App() {
                 <span className="task-status-text">{t.taskCycleLabels[i.workStatus]}</span>
               </Button>
               <Button className="row" data-item-row={i.id} onPress={() => { setPreview(false); setSelectedId(i.id); }}>
-                <span className="row-title"><span id={`task-title-${i.id}`}>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}{scheduleSummary(i)}</span>
+                <span className="row-title"><span id={`task-title-${i.id}`}>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}{scheduleSummary(i)}{draftIds.has(i.id) && <span className="row-kind unsaved-tag">{t.unsavedChanges}</span>}</span>
               </Button>{mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="task-map-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}</li>)}</ul>}
+          {unsavedNew("task")}
           <div className="plan-tools">
           <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
           <PreparednessPanel key={`preparedness-${exerciseDataEpoch}`} mode={MODE} online={online} onBusy={setPreparednessBusy}
@@ -883,7 +920,7 @@ export function App() {
         {workspaceState==="ready"&&view==="library"&&<section data-perspective="library" className="list perspective-panel library-panel" aria-label={t.library}>
           <h2>{t.library}</h2>
           <label>{t.librarySearch}<input type="search" value={libraryQuery} onChange={e=>setLibraryQuery(e.target.value)}/></label>
-          <div className="row-buttons"><Button className="primary" isDisabled={taskBusy||!!selected} onPress={()=>void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button></div>
+          <div className="row-buttons"><Button className="primary" data-create-kind="resource" isDisabled={taskBusy||!!selected} onPress={()=>void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button></div>
           <h3>{t.libraryResources}</h3>
           <ul>{items.filter(i=>i.kind==="resource"&&(!libraryQuery.trim()||`${i.title} ${i.note}`.toLocaleLowerCase(language).includes(libraryQuery.trim().toLocaleLowerCase(language)))).map(i=><li key={i.id} className="library-resource-row"><Button className="row" data-item-row={i.id} onPress={()=>{setPreview(false);setSelectedId(i.id);}}><KindIcon kind="resource"/><span className="row-title">{i.title||t.untitled(i.kind)}</span></Button><CopyContent value={[i.title,i.note].filter(Boolean).join("\n")} label={t.libraryResources}/>{i.geometry&&mapState==="ready"&&<Button onPress={()=>showItemOnMap(i)}>{t.showOnMap}</Button>}</li>)}</ul>
           <PreparednessPanel key={`library-${exerciseDataEpoch}`} mode={MODE} online={online} onBusy={setPreparednessBusy} libraryQuery={libraryQuery} libraryMode canFocus={mapState==="ready"&&!selected&&!taskBusy&&!preparednessBusy&&!regionChecking&&!deleting&&!drawing&&!pendingDrawing&&!graphicalEdit} onFocus={showPreparednessOnMap}/>
@@ -1009,20 +1046,16 @@ export function App() {
             </div>
           </section>)}
         {selected && !drawing && !graphicalEdit && !preview && (
-          <section ref={editorPanel} tabIndex={-1} className="sheet" role="region" aria-label={t.selected}>
-            <div className="sheet-head">
-              <Button onPress={() => view==="map" ? closeMapSelection() : setSelectedId(null)}>{t.close}</Button>
-              <span className="sheet-kind">{t.kindName(selected.kind)}</span>
-              <Button className="primary" isDisabled={deleting} onPress={() => void saveSelected()}>{t.save}</Button>
-              <Button className="danger" isDisabled={deleting} onPress={remove}>{t.delete}</Button>
-            </div>
-            <div className="sheet-body">
-            {view !== "map" && mapState === "ready" && selected.geometry && <Button onPress={() => showItemOnMap(selected)}>{t.showOnMap}</Button>}
-            <DraftField copyable saveRef={titleSave} key={`title-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
-              onCommit={((id) => (v: string) => updateById(id, { title: v }))(selected.id)} />
-            <DraftField copyable saveRef={noteSave} key={`note-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
-              onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
-            <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE}/>
+          <ItemEditor key={selected.id} panelRef={editorPanel} db={db} workspaceId={PERSONAL_WS} actor={ACTOR} record={selected}
+            isNew={creating?.id === selected.id} restoreDraft={restoreDraft?.recordId === selected.id ? restoreDraft : null}
+            language={language} items={items} deleting={deleting}
+            onClose={() => guard(() => closeEditor(selected, creating?.id === selected.id))}
+            onDelete={() => void remove()} onSaved={onEditorSaved}
+            onDirtyChange={dirty => { editorDirty.current = dirty; }} onDraftsChanged={() => void refreshDrafts()}
+            linkChoices={record => linkChoices(record, items)} dependencyLabel={dependencyLabel}
+            showOnMap={mapState === "ready" && view !== "map" ? showItemOnMap : undefined}
+            locationReadback={<LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE}/>}
+            geometryControls={<>
             {selected.geometry && graphicalGeometrySupported(selected.geometry) && mapState === "ready" && <Button ref={editMapButton} isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={() => {
               revealMapItem(selected);
               setOverlapIds([]); setGraphicalEdit({ item: selected, previousView: view }); setPreview(false); setView("map");
@@ -1032,42 +1065,6 @@ export function App() {
               setCoordinateTarget({ kind: "edit", id: selected.id, point: [selected.geometry.coordinates[0], selected.geometry.coordinates[1]] });
             }}>{t.editPointCoordinates}</Button>}
             {selected.geometry && selected.geometry.type!=="Point" && (coordinateText(selected.geometry)!==null ? <Button isDisabled={deleting} onPress={()=>setShapeCoordinates(selected)}>{t.shapeCoordinateEdit}</Button> : <p>{t.shapeCoordinateUnsupported}</p>)}
-            {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} disabled={statusBusy.includes(selected.id)} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
-              {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
-            </select></label>}
-            <dl className="task-edit-meta"><div><dt>{t.lastUpdated}</dt><dd><time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString(language==="en"?"en-GB":"nb-NO",{dateStyle:"short",timeStyle:"short"})}</time></dd></div><div><dt>{t.editedBy}</dt><dd>{t.localEditor}</dd></div></dl>
-            <DraftField copyable manualSave maxLength={120} saveRef={referenceSave} key={`reference-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:referenceName`} label={t.referenceName} value={selected.referenceName??""} onCommit={v=>updateById(selected.id,{referenceName:v.trim()||null})}/>
-            {selected.kind==="task"&&<>
-              <Button className="advanced-task-trigger ghost" aria-label={t.taskAdvanced} aria-expanded={advancedTaskId===selected.id} onPress={()=>setAdvancedTaskId(old=>old===selected.id?null:selected.id)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--bg)"/><circle cx="15" cy="12" r="2" fill="var(--bg)"/><circle cx="10" cy="18" r="2" fill="var(--bg)"/></svg></Button>
-            </>}
-            {selected.kind==="task"&&<details className="task-planning" hidden={advancedTaskId!==selected.id}>
-              <summary>{t.taskPlanning}</summary>
-              <label>{t.priority}<select aria-label={t.priority} value={selected.priority??""} onChange={e=>void updateSetting(selected.id,{priority:(e.target.value||null) as ItemFields["priority"]}).catch(()=>setToast({key: "actionFailed"}))}>
-                <option value="">{t.notRecorded}</option>
-                {(["low","normal","high"] as const).map(value=><option key={value} value={value}>{t.priorities[value]}</option>)}
-              </select></label>
-              <DraftField key={`due-${selected.id}`} saveRef={dueSave} journalScope={`${JOURNAL_WS}:${selected.id}:dueAt`}
-                label={t.deadlineUtc} value={utcMinuteField(selected.dueAt??null)} inputType="datetime-local" manualSave
-                onCommit={((id)=>(value:string)=>updateById(id,{dueAt:parseUtcMinute(value)}))(selected.id)} />
-              <HelpHint label={t.deadline} text={t.deadlineDisclosure}/>
-              <label>{t.addPrerequisite}<select aria-label={t.addPrerequisite} value="" disabled={dependencyBusy||(selected.prerequisiteTaskIds??[]).length>=20}
-                onChange={e=>{if(e.target.value)void changePrerequisites(selected.id,[...(selected.prerequisiteTaskIds??[]),e.target.value]);}}>
-                <option value="">{t.chooseTask}</option>
-                {tasks.filter(task=>task.id!==selected.id&&!(selected.prerequisiteTaskIds??[]).includes(task.id)).map(task=><option key={task.id} value={task.id}>{task.title||t.untitled("task")}</option>)}
-              </select></label>
-              {(selected.prerequisiteTaskIds??[]).map(id=><div className="row-buttons" key={id}><span>{dependencyLabel(selected,id)}</span>
-                <Button isDisabled={dependencyBusy} onPress={()=>void changePrerequisites(selected.id,(selected.prerequisiteTaskIds??[]).filter(x=>x!==id))}>{t.removePrerequisite}</Button></div>)}
-            </details>}
-            {selected.kind === "task" && <div className="task-link" hidden={advancedTaskId!==selected.id}>
-              <label>{t.relatedObject}<select aria-label={t.relatedObject} value={selected.relatedItemId ?? ""}
-                onChange={e => void updateSetting(selected.id, { relatedItemId: e.target.value || null }).catch(() => setToast({ key: "actionFailed" }))}>
-                <option value="">{t.noRelatedObject}</option>
-                {selected.relatedItemId && !linkedObject && <option value={selected.relatedItemId}>{t.linkUnavailable}</option>}
-                {linkChoices(selected, items).map(item => <option key={item.id} value={item.id}>{item.title || t.untitled(item.kind)} · {t.kindName(item.kind)}</option>)}
-              </select></label>
-              {selected.relatedItemId && !linkedObject && <p>{t.linkUnavailable}</p>}
-              {linkedObject?.geometry && mapState === "ready" && <Button onPress={() => showItemOnMap(linkedObject)}>{t.showRelatedObject}</Button>}
-            </div>}
             {selected.kind === "line" && selected.geometry?.type === "LineString" && <RouteWaypoints key={selected.id} item={selected}
               onMove={(expected:Line,from,to)=>updateSetting(selected.id,{geometry:expected},async()=>{
                 const next=await movePersonalWaypoint(db,selected.id,ACTOR,expected,from,to);
@@ -1093,41 +1090,7 @@ export function App() {
                 <Label className="group-label">{t.opacity}</Label>
                 {t.opacities.map(([v, name]) => <Radio key={v} value={String(v)}>{name}</Radio>)}
               </RadioGroup>)}
-            <details className="item-provenance" hidden={selected.kind==="task"&&advancedTaskId!==selected.id}>
-              <summary>{t.itemDetails}</summary>
-              <label>{t.sourceType}<select aria-label={t.sourceType} value={selected.sourceType} onChange={e => {
-                const value = e.target.value as ItemFields["sourceType"];
-                if (value !== "external_feed") void updateSetting(selected.id, { sourceType: value }).catch(() => setToast({ key: "actionFailed" }));
-              }}>
-                {(["own_observation", "reported_by_other", "inferred", "plan", "external_feed"] as const).map(value =>
-                  <option key={value} value={value} disabled={value === "external_feed"}>{t.sources[value]}</option>)}
-              </select></label>
-              <label>{t.verification}<select aria-label={t.verification} value={selected.verification} onChange={e => {
-                void updateSetting(selected.id, { verification: e.target.value as ItemFields["verification"] }).catch(() => setToast({ key: "actionFailed" }));
-              }}>
-                {(["unverified", "confirmed", "disputed", "retracted"] as const).map(value =>
-                  <option key={value} value={value}>{t.verifications[value]}</option>)}
-              </select></label>
-              {selected.kind!=="task"&&<p>{t.createdAt}: <time dateTime={selected.createdAt}>{new Date(selected.createdAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></p>}
-              {selected.kind!=="task"&&<p>{t.updatedAt}: <time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></p>}
-              <HelpHint label={t.provenance} text={t.timeEditingDisclosure}/>
-              <DraftField key={`observed-${selected.id}`} saveRef={observedSave} journalScope={`${JOURNAL_WS}:${selected.id}:observedAt`}
-                label={t.observedAtUtc} value={utcMinuteField(selected.observedAt)} inputType="datetime-local" manualSave
-                onCommit={((id) => (value: string) => updateById(id, { observedAt: parseUtcMinute(value) }))(selected.id)} />
-              <DraftField key={`validity-${selected.id}`} saveRef={validitySave} journalScope={`${JOURNAL_WS}:${selected.id}:validUntil`}
-                label={t.validUntilUtc} value={utcMinuteField(selected.validUntil)} inputType="datetime-local" manualSave
-                onCommit={((id) => (value: string) => updateById(id, { validUntil: parseUtcMinute(value) }))(selected.id)} />
-              <HelpHint label={t.validUntil} text={t.validityDisclosure}/>
-            </details>
-            </div>
-            <dialog ref={saveDialog} className="save-dialog" aria-labelledby="save-dialog-title"
-              onCancel={e => { if (saveLock.current) e.preventDefault(); }}
-              onClose={() => { if (saveState === "saved" && view === "map") closeMapSelection(); }}>
-              <h2 id="save-dialog-title">{saveState === "saved" ? t.saveConfirmed : saveState === "failed" ? t.saveNotConfirmed : t.saving}</h2>
-              <p role={saveState === "failed" ? "alert" : "status"}>{saveState === "saved" ? t.saveLocalConfirmed : saveState === "failed" ? t.saveNotConfirmedHint : t.saveWaiting}</p>
-              <Button className="primary" isDisabled={saveState === "saving"} onPress={() => saveDialog.current?.close()}>{t.ok}</Button>
-            </dialog>
-          </section>)}
+            </>}/>)}
         </div>
       </main>
       <footer className="map-attribution" aria-label={t.mapAttribution}><span className="footer-build"><BuildInfo/></span><span className="footer-map-credit">
@@ -1223,6 +1186,21 @@ export function App() {
         setItems(xs => [...xs.filter(x => x.id !== item.id), item]); setToast(null);
       }} />}
       {!EXERCISE && archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); setWorkspaceName(await readWorkspaceName(db)); }} />}
+      <ModalOverlay className="gc-modal-overlay" isOpen={!!discardPrompt} isDismissable={false} isKeyboardDismissDisabled>
+        <Modal className="gc-modal"><Dialog role="alertdialog" aria-labelledby="discard-title" aria-describedby="discard-detail" className="gc-dialog">
+          <h2 id="discard-title">{t.discardQuestion}</h2>
+          <p id="discard-detail">{t.discardDetail}</p>
+          <div className="gc-cluster">
+            <Button autoFocus className="primary" onPress={() => setDiscardPrompt(null)}>{t.keepEditing}</Button>
+            <Button className="danger" onPress={() => {
+              const prompt = discardPrompt, id = selectedRef.current;
+              editorDirty.current = false; setDiscardPrompt(null);
+              prompt?.action();
+              if (id) void discardDraft(db, draftKey(PERSONAL_WS, id)).then(refreshDrafts, () => {});
+            }}>{t.discardChanges}</Button>
+          </div>
+        </Dialog></Modal>
+      </ModalOverlay>
       <Announcer/>
     </div></I18nProvider>
   );

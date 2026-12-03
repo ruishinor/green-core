@@ -11,8 +11,8 @@ test("status filters preserve tasks and portable brief across perspectives", asy
   await expect(editor).toBeVisible();
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Sjekk adkomst");
   const rows=()=>page.evaluate(async()=> (await (window as any).__gcWorkspace.db.items.toArray()).filter((i:any)=>!i.deleted));
+  await editor.getByRole("button",{name:"Lagre", exact: true}).click();
   await expect.poll(async()=> (await rows())[0]?.title).toBe("Sjekk adkomst");
-  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
   const filter=plan.getByRole("combobox",{name:"Filtrer oppgavestatus"});
   await filter.selectOption("open");
   await plan.locator(".task-row").filter({hasText:"Sjekk adkomst"}).locator(".task-status-toggle").click();

@@ -1,3 +1,4 @@
+import { closeCardIfOpen } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
 test("exercise workspace is explicit, isolated and cannot transfer data",async({page})=>{
@@ -10,8 +11,9 @@ test("exercise workspace is explicit, isolated and cannot transfer data",async({
     await nav.getByRole("button",{name:"Plan",exact:true}).click();
     await plan.getByRole("button",{name:"Legg til oppgave"}).click();
     await editor.getByRole("textbox",{name:"Tittel"}).fill(title);
+    await editor.getByRole("button",{name:"Lagre", exact: true}).click();
     await expect.poll(async()=>(await rows()).find((i:any)=>i.title===title)?.title).toBe(title);
-    await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+    await closeCardIfOpen(page);
   };
   const switchWorkspace=async(label:string,exercise:boolean)=>{
     await page.getByRole("button",{name:"Arbeidsområde og filer",exact:true}).click();
@@ -90,8 +92,9 @@ test("offline exercise route, stable tasks and overview remain isolated from per
  expect(seed).toBeDefined();
  await plan.getByRole("button",{name:new RegExp(originalTitle)}).click();
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Synthetic translated task");
+ await editor.getByRole("button",{name:"Lagre", exact: true}).click();
  await expect.poll(async()=>(await rows()).find((r:any)=>r.id===seed.id)?.title).toBe("Synthetic translated task");
- await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+ await closeCardIfOpen(page);
  const template=plan.locator("details").filter({has:page.getByText("Aktivitetsmaler",{exact:true})});
  if(!(await template.evaluate(element=>(element as HTMLDetailsElement).open))) await template.getByText("Aktivitetsmaler",{exact:true}).click();
  await template.getByLabel("Velg mal").selectOption("household");

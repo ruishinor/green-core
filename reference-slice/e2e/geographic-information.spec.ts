@@ -1,3 +1,4 @@
+import { closeCardIfOpen } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
 test("geographic notes and resources use one model, recover completed drawings and render distinct labels",async({page,isMobile})=>{
@@ -16,16 +17,18 @@ test("geographic notes and resources use one model, recover completed drawings a
  const pending=page.getByRole("region",{name:"Ulagret tegning"});
  await pending.getByRole("button",{name:"Prøv igjen"}).click();await expect(editor).toBeVisible();
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Kontrollert merknad");
+ await editor.getByRole("button",{name:"Lagre", exact: true}).click();
  await expect.poll(async()=> (await rows())[0]?.title).toBe("Kontrollert merknad");
- await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+ await closeCardIfOpen(page);
  await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.queryRenderedFeatures({layers:["gc-note-labels"]}).some((f:any)=>f.properties.label==="Kontrollert merknad"))).toBe(true);
  await tap(.38,.40);await expect(page.getByRole("region",{name:"Objektinformasjon"}).getByText("Kontrollert merknad",{exact:true})).toBeVisible();
  await page.getByRole("region",{name:"Objektinformasjon"}).getByRole("button",{name:"Lukk",exact:true}).click();
  await start("Ressurs på kartet");await tap(.62,.40);
   await selectPlacedMarking(page, "resource", isMobile);
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Førstehjelpsutstyr");
+ await editor.getByRole("button",{name:"Lagre", exact: true}).click();
  await expect.poll(async()=> (await rows()).find((i:any)=>i.kind==="resource")?.title).toBe("Førstehjelpsutstyr");
- await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+ await closeCardIfOpen(page);
  await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.queryRenderedFeatures({layers:["gc-resource-markers"]}).length)).toBeGreaterThan(0);
  expect((await rows()).map((i:any)=>[i.kind,i.geometry.type]).sort()).toEqual([["note","Point"],["resource","Point"]]);
  await nav.getByRole("button",{name:"Liste",exact:true}).click();

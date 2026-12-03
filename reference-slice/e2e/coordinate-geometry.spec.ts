@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+import {saveEditor,reopenRow} from "./editor-save";
 test("keyboard area creation, correction and cancellation preserve one object offline",async({page,context})=>{
  await page.goto("/");
  await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
@@ -23,7 +24,9 @@ test("keyboard area creation, correction and cancellation preserve one object of
   const original=(await rows())[0];
   expect(original.geometry).toEqual({type:"Polygon",coordinates:[[[11.05,59.95],[11.06,59.95],[11.06,59.96],[11.05,59.95]]]});
   await sheet.getByRole("textbox",{name:"Tittel"}).fill("Testområde");
+  await saveEditor(page);
   await expect.poll(async()=> (await rows())[0].title).toBe("Testområde");
+  await reopenRow(page,"Testområde");
   const correction="11.05 59.95\n11.07 59.95\n11.06 59.96\n11.05 59.96";
   await sheet.getByRole("button",{name:"Rediger formens koordinater"}).click();
   const edit=page.getByRole("dialog",{name:"Rediger formens koordinater"});

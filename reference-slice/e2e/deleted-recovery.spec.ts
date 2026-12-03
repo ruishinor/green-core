@@ -1,5 +1,6 @@
 import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
+import { saveEditor } from "./editor-save";
 
 test("personal deleted item can be recovered after reload, including a failed restore", async ({ page, isMobile }) => {
   await page.goto("/");
@@ -14,10 +15,11 @@ test("personal deleted item can be recovered after reload, including a failed re
   const editor = page.getByRole("region",{name:"Valgt objekt"});
   await expect(editor).toBeVisible();
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Gjenopprett meg");
+  await saveEditor(page);
   const rows = () => page.evaluate(async () => (window as any).__gc.db.items.toArray());
   await expect.poll(async () => (await rows())[0]?.title).toBe("Gjenopprett meg");
   const original = (await rows())[0];
-  await editor.getByRole("button",{name:"Slett",exact:true}).click();
+  await page.getByRole("region",{name:"Objektinformasjon"}).getByRole("button",{name:"Slett",exact:true}).click();
   await expect.poll(async () => (await rows())[0]?.deleted).toBe(true);
   await page.reload();
   await page.waitForFunction(() => (window as any).__gc?.ready === true);

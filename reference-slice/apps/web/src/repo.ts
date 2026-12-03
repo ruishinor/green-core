@@ -266,3 +266,39 @@ export async function personalDeletedItems(db: GreenCoreDB): Promise<{ item: Loc
 export async function liveItems(db: GreenCoreDB, workspaceId: string) {
   return sortItems(await db.items.where("workspaceId").equals(workspaceId).filter((i) => !i.deleted).toArray());
 }
+
+// ---- WP-B1: commit a whole form at once (handbook Part 4) ----
+export class FormCommitError extends Error {
+  constructor(readonly reason: "gone" | "stale", readonly fields: string[] = []) { super(reason === "gone" ? "Item no longer exists" : "Item changed since editing began"); }
+}
+export type FormCommit = {
+  workspaceId: string; actor: string; recordId: string; isNew: boolean; kind: ItemFields["kind"]; style?: Style;
+  changed: Partial<ItemFields>;     // only fields the person changed
+  base: Partial<ItemFields>;        // stored values of those fields when editing began
+  draftKey: string;
+};
+/**
+ * One Save = one item write + one outbox operation, and the draft is removed in
+ * the same transaction. A new record is created with all its fields in one
+ * `create` op; an existing record gets one `patch`. If another tab, an import or
+ * a restore changed a field the form also changed, nothing is written.
+ */
+export async function commitItemForm(db: GreenCoreDB, input: FormCommit): Promise<LocalItem> {
+  return db.transaction("rw", [db.items, db.outbox, db.meta, db.drafts], async () => {
+    let saved: LocalItem;
+    if (input.isNew) {
+      if (await db.items.get(input.recordId)) throw new FormCommitError("stale");
+      const created = await writeNewItem(db, input.workspaceId, input.actor, input.kind, null, input.style, input.recordId);
+      saved = Object.keys(input.changed).length ? await patchItem(db, created.id, input.actor, input.changed) : created;
+    } else {
+      const current = await db.items.get(input.recordId);
+      if (!current || current.deleted || current.workspaceId !== input.workspaceId) throw new FormCommitError("gone");
+      const clash = Object.keys(input.changed).filter(field =>
+        JSON.stringify((current as Record<string, unknown>)[field] ?? null) !== JSON.stringify((input.base as Record<string, unknown>)[field] ?? null));
+      if (clash.length) throw new FormCommitError("stale", clash);
+      saved = await patchItem(db, input.recordId, input.actor, input.changed);
+    }
+    await db.drafts.delete(input.draftKey);
+    return saved;
+  });
+}

@@ -8,8 +8,8 @@ test("Plan changes status without opening editor and retains state on failed wri
   await plan.getByRole("button", { name: "Legg til oppgave" }).click();
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Sjekk møteplass");
+  await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.title)).toBe("Sjekk møteplass");
-  await sheet.getByRole("button", { name: "Lukk", exact: true }).click();
   const row=plan.locator(".task-row").filter({hasText:"Sjekk møteplass"});
   const status=row.locator(".task-status-toggle");
   await expect(row).toHaveAttribute("data-task-status","open");
@@ -42,7 +42,8 @@ test("existing item kinds have distinct shape glyphs and visible kind labels", a
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
-  await page.getByRole("region", { name: "Valgt objekt" }).getByRole("button", { name: "Lukk", exact: true }).click();
+  await page.getByRole("region", { name: "Valgt objekt" }).getByRole("button", { name: "Lagre", exact: true }).click();
+  await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).length)).toBe(1);
   // Synthetic second item, same style, for visual vocabulary rather than drawing qualification.
   await page.evaluate(async () => {
     const db = (window as any).__gcWorkspace.db;

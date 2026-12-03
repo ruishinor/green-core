@@ -17,10 +17,11 @@ test("geographic task is found, viewed and updated without full editing", async 
   await editor.getByRole("textbox", { name: "Tittel" }).fill("Kontroller møteplass");
   await editor.getByRole("textbox", { name: "Notat" }).fill("Sjekk adkomst.");
   const rows = () => page.evaluate(async () => (await (window as any).__gc.db.items.toArray()).filter((i: any) => !i.deleted));
+  await editor.getByRole("button", { name: "Lagre", exact: true }).click();
   await expect.poll(async () => (await rows())[0]?.note).toBe("Sjekk adkomst.");
   expect(await rows()).toHaveLength(1);
   expect((await rows())[0]).toMatchObject({ kind: "task", sourceType: "plan", workStatus: "open", geometry: { type: "Point" } });
-  await editor.getByRole("button", { name: "Lukk", exact: true }).click();
+  await page.getByRole("region", { name: "Objektinformasjon" }).getByRole("button", { name: "Lukk", exact: true }).click();
   await page.waitForFunction(() => {
     const m = (window as any).__gc.core.map;
     return m.queryRenderedFeatures({layers:["gc-task-markers"]}).length > 0;

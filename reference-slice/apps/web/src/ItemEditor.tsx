@@ -1,0 +1,295 @@
+// The ordinary item editor (handbook D-01, D-02, D-12; WP-B1, B2, C1).
+// One form state; nothing reaches `items` or the outbox until Save, which writes
+// one operation. Typing is journalled locally (drafts table) for crash recovery.
+// Direct manipulation passed in as `geometryControls` (colour, waypoints, map edit)
+// keeps committing immediately; it is not part of this form.
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Button } from "react-aria-components";
+import type { Item, ItemFields } from "@gc/domain";
+import type { GreenCoreDB, LocalItem, FormDraft } from "./local-db.ts";
+import { EDITABLE_FIELDS, changedFields, draftKey, journalDraft, discardDraft, tabId, type DraftFields } from "./form-drafts.ts";
+import { commitItemForm, FormCommitError } from "./repo.ts";
+import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
+import { catalogLabel, t, type Language } from "./i18n.ts";
+import { announce } from "./ui/announce.tsx";
+import { HelpHint } from "./HelpHint.tsx";
+
+type Values = {
+  title: string; note: string; workStatus: ItemFields["workStatus"]; referenceName: string;
+  priority: "" | NonNullable<ItemFields["priority"]>; dueAt: string; prerequisiteTaskIds: string[];
+  relatedItemId: string; sourceType: ItemFields["sourceType"]; verification: ItemFields["verification"];
+  observedAt: string; validUntil: string;
+};
+const TIME_FIELDS = ["dueAt", "observedAt", "validUntil"] as const;
+const TASK_ONLY = new Set(["workStatus", "priority", "dueAt", "prerequisiteTaskIds", "relatedItemId"]);
+
+function toValues(fields: DraftFields & Pick<ItemFields, "title" | "note" | "workStatus" | "sourceType" | "verification">): Values {
+  return {
+    title: fields.title, note: fields.note, workStatus: fields.workStatus, referenceName: fields.referenceName ?? "",
+    priority: fields.priority ?? "", dueAt: utcMinuteField(fields.dueAt ?? null), prerequisiteTaskIds: [...(fields.prerequisiteTaskIds ?? [])],
+    relatedItemId: fields.relatedItemId ?? "", sourceType: fields.sourceType, verification: fields.verification,
+    observedAt: utcMinuteField(fields.observedAt ?? null), validUntil: utcMinuteField(fields.validUntil ?? null),
+  };
+}
+/** Convert form values to domain fields. Invalid times are reported, never guessed. */
+function toFields(values: Values, kind: ItemFields["kind"]): { fields: DraftFields; errors: Partial<Record<keyof Values, string>> } {
+  const errors: Partial<Record<keyof Values, string>> = {};
+  const time = (key: typeof TIME_FIELDS[number]) => {
+    try { return parseUtcMinute(values[key]); } catch { errors[key] = t.formTimeInvalid; return null; }
+  };
+  const fields: DraftFields = {
+    title: values.title, note: values.note, referenceName: values.referenceName.trim() || null,
+    sourceType: values.sourceType, verification: values.verification, observedAt: time("observedAt"), validUntil: time("validUntil"),
+  };
+  if (kind === "task") Object.assign(fields, {
+    workStatus: values.workStatus, priority: values.priority || null, dueAt: time("dueAt"),
+    prerequisiteTaskIds: values.prerequisiteTaskIds, relatedItemId: values.relatedItemId || null,
+  });
+  return { fields, errors };
+}
+/** Stored values in the same shape, for comparison. Absent optional fields compare as null/empty. */
+function storedFields(record: LocalItem): DraftFields {
+  const out: Record<string, unknown> = {};
+  for (const field of EDITABLE_FIELDS) {
+    if (record.kind !== "task" && TASK_ONLY.has(field)) continue;
+    const value = (record as Record<string, unknown>)[field];
+    out[field] = field === "prerequisiteTaskIds" ? (value ?? []) : (value ?? (field === "title" || field === "note" ? "" : null));
+  }
+  return out as DraftFields;
+}
+const MORE_KEY = (kind: string) => `gc-more-details-v1:${kind}`;
+function readMoreOpen(kind: string): boolean { try { return localStorage.getItem(MORE_KEY(kind)) === "1"; } catch { return false; } }
+function writeMoreOpen(kind: string, open: boolean) { try { localStorage.setItem(MORE_KEY(kind), open ? "1" : "0"); } catch { /* per-viewer convenience only */ } }
+
+export type ItemEditorHandle = { dirty: boolean; key: string };
+export function ItemEditor(props: {
+  db: GreenCoreDB; workspaceId: string; actor: string; record: LocalItem; isNew: boolean; language: Language;
+  items: readonly LocalItem[]; deleting: boolean; restoreDraft?: FormDraft | null;
+  onClose: () => void; onDelete: () => void; onSaved: (record: LocalItem, wasNew: boolean) => void;
+  onDirtyChange: (dirty: boolean) => void; onDraftsChanged: () => void;
+  linkChoices: (record: LocalItem) => readonly Item[]; dependencyLabel: (record: LocalItem, id: string) => string;
+  showOnMap?: (item: LocalItem) => void; geometryControls?: ReactNode; locationReadback?: ReactNode;
+  panelRef?: React.Ref<HTMLElement>;
+}) {
+  const { db, workspaceId, record, isNew, language } = props;
+  const key = draftKey(workspaceId, record.id);
+  const stored = useMemo(() => storedFields(record), [record]);
+  const initial = useMemo(() => toValues({ ...stored, title: record.title, note: record.note, workStatus: record.workStatus, sourceType: record.sourceType, verification: record.verification }), [stored, record]);
+  const [values, setValues] = useState<Values>(() => props.restoreDraft ? toValues({ ...stored, ...props.restoreDraft.fields } as never) : initial);
+  const [status, setStatus] = useState<"idle" | "saving" | "failed" | "stale" | "gone" | "invalid">("idle");
+  const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
+  const [recoverable, setRecoverable] = useState<FormDraft | null>(null);
+  const [moreOpen, setMoreOpen] = useState(() => readMoreOpen(record.kind));
+  const ids = useId();
+  const titleRef = useRef<HTMLInputElement>(null);
+  const saving = useRef(false);
+  const { fields: current, errors: parseErrors } = useMemo(() => toFields(values, record.kind), [values, record.kind]);
+  const changed = useMemo(() => changedFields(stored, current), [current, stored]);
+  const dirty = Object.keys(changed).length > 0;
+
+  useEffect(() => { props.onDirtyChange(dirty); }, [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => props.onDirtyChange(false), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // An older unsaved draft for this record is offered, never applied on its own.
+  useEffect(() => {
+    if (props.restoreDraft || isNew) return;
+    let active = true;
+    void db.drafts.get(key).then(draft => { if (active && draft && Object.keys(changedFields(stored, draft.fields)).length) setRecoverable(draft); }).catch(() => {});
+    return () => { active = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Journal (not commit) after 500 ms idle, and at once when the page is hidden.
+  // While an older draft awaits a decision, do not overwrite it.
+  const wroteDraft = useRef(false);
+  const journal = useCallback(async () => {
+    if (recoverable) return;
+    if (!dirty && !wroteDraft.current) return; // never touch a draft this form did not write
+    const base: Record<string, unknown> = {};
+    for (const field of Object.keys(changed)) base[field] = (stored as Record<string, unknown>)[field] ?? null;
+    try {
+      await journalDraft(db, { key, workspaceId, recordId: record.id, isNew, kind: record.kind, baseUpdatedAt: isNew ? null : record.updatedAt, base, fields: dirty ? changed : {} });
+      wroteDraft.current = dirty;
+      props.onDraftsChanged();
+    } catch { /* journalling is best effort; Save still works */ }
+  }, [changed, dirty, recoverable, key, isNew, record, stored]); // eslint-disable-line react-hooks/exhaustive-deps
+  const journalNow = useRef(journal); journalNow.current = journal;
+  useEffect(() => { const timer = window.setTimeout(() => void journalNow.current(), 500); return () => window.clearTimeout(timer); }, [values]);
+  useEffect(() => {
+    const hide = () => { if (document.visibilityState === "hidden") void journalNow.current(); };
+    const pagehide = () => void journalNow.current();
+    document.addEventListener("visibilitychange", hide); addEventListener("pagehide", pagehide);
+    return () => { document.removeEventListener("visibilitychange", hide); removeEventListener("pagehide", pagehide); };
+  }, []);
+  // The browser's own prompt while there are unsaved changes (rule 5).
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  useEffect(() => { titleRef.current?.focus(); }, []);
+
+  const set = <K extends keyof Values>(field: K, value: Values[K]) => {
+    setValues(old => ({ ...old, [field]: value }));
+    setErrors(old => { const next = { ...old }; delete next[field]; return next; });
+    if (status !== "saving") setStatus("idle");
+  };
+  const save = async () => {
+    if (saving.current || props.deleting) return;
+    if (Object.keys(parseErrors).length) {
+      setErrors(parseErrors); setStatus("invalid");
+      announce(t.formFieldsNeedAttention(Object.keys(parseErrors).length), true);
+      document.getElementById(`${ids}-${Object.keys(parseErrors)[0]}`)?.focus();
+      if (!moreOpen) { setMoreOpen(true); writeMoreOpen(record.kind, true); }
+      return;
+    }
+    if (!isNew && !dirty) { props.onSaved(record, false); return; }
+    saving.current = true; setStatus("saving");
+    const base: Record<string, unknown> = {};
+    for (const field of Object.keys(changed)) base[field] = (stored as Record<string, unknown>)[field] ?? null;
+    try {
+      const saved = await commitItemForm(db, { workspaceId, actor: props.actor, recordId: record.id, isNew, kind: record.kind, style: record.style,
+        changed: changed as Partial<ItemFields>, base: base as Partial<ItemFields>, draftKey: key });
+      props.onDirtyChange(false);
+      props.onDraftsChanged();
+      announce(isNew ? t.formAdded(saved.title || t.untitled(saved.kind)) : t.formSaved);
+      props.onSaved(saved, isNew);
+    } catch (error) {
+      const reason = error instanceof FormCommitError ? error.reason : "failed";
+      setStatus(reason === "stale" ? "stale" : reason === "gone" ? "gone" : "failed");
+      announce(reason === "stale" ? t.formStale : reason === "gone" ? t.formGone : t.formNotSaved, true);
+    } finally { saving.current = false; }
+  };
+  const restore = () => {
+    if (!recoverable) return;
+    setValues(toValues({ ...stored, ...recoverable.fields } as never)); setRecoverable(null);
+  };
+  const discardRecoverable = async () => {
+    if (!recoverable) return;
+    try { await discardDraft(db, recoverable.key); props.onDraftsChanged(); } finally { setRecoverable(null); }
+  };
+
+  const fieldId = (name: keyof Values) => `${ids}-${name}`;
+  const describedBy = (name: keyof Values) => errors[name] ? `${fieldId(name)}-e` : undefined;
+  const fieldError = (name: keyof Values) => errors[name] ? <p id={`${fieldId(name)}-e`} className="gc-field-error">{errors[name]}</p> : null;
+  const isTask = record.kind === "task";
+  const locale = language === "en" ? "en-GB" : "nb-NO";
+  const linked = values.relatedItemId ? props.items.find(item => item.id === values.relatedItemId && !item.deleted) ?? null : null;
+  const summary = [
+    values.referenceName.trim() && `${t.nameOrReferenceShort}: ${values.referenceName.trim()}`,
+    isTask && values.priority && `${t.priority}: ${t.priorities[values.priority]}`,
+    isTask && values.dueAt && `${t.deadline}: ${values.dueAt.replace("T", " ")}`,
+    isTask && values.prerequisiteTaskIds.length && t.prerequisiteCount(values.prerequisiteTaskIds.length),
+    isTask && linked && `${t.relatedObject}: ${linked.title || t.untitled(linked.kind)}`,
+    values.verification !== "unverified" && catalogLabel(t.verifications, values.verification),
+    values.observedAt && t.observedAtUtc,
+    values.validUntil && t.validUntilUtc,
+  ].filter(Boolean).join(" · ");
+  const statusText = status === "saving" ? t.saving : status === "failed" ? t.formNotSaved : status === "stale" ? t.formStale : status === "gone" ? t.formGone : status === "invalid" ? t.formFieldsNeedAttention(Object.keys(errors).length) : dirty ? t.unsavedChanges : "";
+
+  return <section ref={props.panelRef} tabIndex={-1} className="sheet item-editor" role="region" aria-label={t.selected} data-editor-mode={isNew ? "create" : "edit"}>
+    <div className="sheet-head">
+      <Button onPress={props.onClose} isDisabled={status === "saving"}>{t.close}</Button>
+      <span className="sheet-kind">{isNew ? t.newItem(t.kindName(record.kind)) : t.kindName(record.kind)}</span>
+      {!isNew && <Button className="danger" isDisabled={props.deleting || status === "saving"} onPress={props.onDelete}>{t.delete}</Button>}
+      <Button className="primary" isDisabled={props.deleting} aria-busy={status === "saving" || undefined} onPress={() => void save()}>{t.save}</Button>
+    </div>
+    <p className="form-status" data-form-status={status === "idle" ? (dirty ? "dirty" : "clean") : status} aria-hidden={!statusText}>
+      {statusText}{(status === "failed") && <> <Button className="quiet" onPress={() => void save()}>{t.retry}</Button></>}
+    </p>
+    <div className="sheet-body gc-stack" style={{ "--stack-gap": "var(--space-3)" } as React.CSSProperties}>
+      {recoverable && <div className="draft-banner" role="group" aria-label={t.unsavedChanges}>
+        <p>{recoverable.tabId !== tabId() ? t.draftFromOtherTab(new Date(recoverable.savedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })) : t.draftFrom(new Date(recoverable.savedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }))}</p>
+        <div className="gc-cluster"><Button onPress={restore}>{t.draftRestore}</Button><Button onPress={() => void discardRecoverable()}>{t.draftDiscard}</Button></div>
+      </div>}
+      {props.showOnMap && record.geometry && <Button onPress={() => props.showOnMap!(record)}>{t.showOnMap}</Button>}
+      <div className="gc-field">
+        <label htmlFor={fieldId("title")}>{t.title}</label>
+        <input ref={titleRef} id={fieldId("title")} type="text" value={values.title} placeholder={t.untitled(record.kind)} onChange={e => set("title", e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void save(); } }}/>
+      </div>
+      <div className="gc-field">
+        <label htmlFor={fieldId("note")}>{t.note}</label>
+        <textarea id={fieldId("note")} rows={3} value={values.note} onChange={e => set("note", e.target.value)}/>
+      </div>
+      {isTask && <div className="gc-field">
+        <label htmlFor={fieldId("workStatus")}>{t.workStatus}</label>
+        <select id={fieldId("workStatus")} value={values.workStatus} onChange={e => set("workStatus", e.target.value as ItemFields["workStatus"])}>
+          {(["open", "in_progress", "done", "cancelled"] as const).map(s => <option key={s} value={s}>{t.workStatuses[s]}</option>)}
+          {values.workStatus === "none" && <option value="none">{t.workStatuses.none}</option>}
+        </select>
+      </div>}
+      {props.locationReadback}
+      {props.geometryControls}
+      {!isNew && <p className="meta-line">{t.lastChanged} <time dateTime={record.updatedAt}>{new Date(record.updatedAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</time> {t.byMe}</p>}
+      <details className="more-details" open={moreOpen} onToggle={e => { const open = (e.currentTarget as HTMLDetailsElement).open; setMoreOpen(open); writeMoreOpen(record.kind, open); }}>
+        <summary><span className="more-details-label">{t.moreDetails}</span>{summary && <span className="more-details-summary">{summary}</span>}</summary>
+        <div className="gc-stack" style={{ "--stack-gap": "var(--space-3)" } as React.CSSProperties}>
+          <div className="gc-field">
+            <label htmlFor={fieldId("referenceName")}>{t.nameOrReference}</label>
+            <input id={fieldId("referenceName")} type="text" maxLength={120} value={values.referenceName} onChange={e => set("referenceName", e.target.value)}/>
+          </div>
+          {isTask && <>
+            <div className="gc-field">
+              <label htmlFor={fieldId("priority")}>{t.priority}</label>
+              <select id={fieldId("priority")} value={values.priority} onChange={e => set("priority", e.target.value as Values["priority"])}>
+                <option value="">{t.notRecorded}</option>
+                {(["low", "normal", "high"] as const).map(value => <option key={value} value={value}>{t.priorities[value]}</option>)}
+              </select>
+            </div>
+            <div className="gc-field">
+              <div className="gc-field-label"><label htmlFor={fieldId("dueAt")}>{t.deadlineUtc}</label><HelpHint label={t.deadline} text={t.deadlineDisclosure}/></div>
+              <input id={fieldId("dueAt")} type="datetime-local" step={60} value={values.dueAt} aria-invalid={errors.dueAt ? true : undefined} aria-describedby={describedBy("dueAt")} onChange={e => set("dueAt", e.target.value)}/>
+              {fieldError("dueAt")}
+            </div>
+            <div className="gc-field">
+              <label htmlFor={fieldId("prerequisiteTaskIds")}>{t.addPrerequisite}</label>
+              <select id={fieldId("prerequisiteTaskIds")} value="" disabled={values.prerequisiteTaskIds.length >= 20}
+                onChange={e => { if (e.target.value) set("prerequisiteTaskIds", [...values.prerequisiteTaskIds, e.target.value]); }}>
+                <option value="">{t.chooseTask}</option>
+                {props.items.filter(task => task.kind === "task" && !task.deleted && task.id !== record.id && !values.prerequisiteTaskIds.includes(task.id))
+                  .map(task => <option key={task.id} value={task.id}>{task.title || t.untitled("task")}</option>)}
+              </select>
+              {values.prerequisiteTaskIds.map(id => <div className="gc-cluster" key={id}><span>{props.dependencyLabel(record, id)}</span>
+                <Button onPress={() => set("prerequisiteTaskIds", values.prerequisiteTaskIds.filter(x => x !== id))}>{t.removePrerequisite}</Button></div>)}
+            </div>
+            <div className="gc-field">
+              <label htmlFor={fieldId("relatedItemId")}>{t.relatedObject}</label>
+              <select id={fieldId("relatedItemId")} value={values.relatedItemId} onChange={e => set("relatedItemId", e.target.value)}>
+                <option value="">{t.noRelatedObject}</option>
+                {values.relatedItemId && !linked && <option value={values.relatedItemId}>{t.linkUnavailable}</option>}
+                {props.linkChoices(record).map(item => <option key={item.id} value={item.id}>{item.title || t.untitled(item.kind)} · {t.kindName(item.kind)}</option>)}
+              </select>
+              {values.relatedItemId && !linked && <p>{t.linkUnavailable}</p>}
+              {linked?.geometry && props.showOnMap && <Button onPress={() => props.showOnMap!(linked)}>{t.showRelatedObject}</Button>}
+            </div>
+          </>}
+          <div className="gc-field">
+            <label htmlFor={fieldId("sourceType")}>{t.sourceType}</label>
+            <select id={fieldId("sourceType")} value={values.sourceType} onChange={e => { const value = e.target.value as ItemFields["sourceType"]; if (value !== "external_feed") set("sourceType", value); }}>
+              {(["own_observation", "reported_by_other", "inferred", "plan", "external_feed"] as const).map(value =>
+                <option key={value} value={value} disabled={value === "external_feed"}>{t.sources[value]}</option>)}
+            </select>
+          </div>
+          <div className="gc-field">
+            <label htmlFor={fieldId("verification")}>{t.verification}</label>
+            <select id={fieldId("verification")} value={values.verification} onChange={e => set("verification", e.target.value as ItemFields["verification"])}>
+              {(["unverified", "confirmed", "disputed", "retracted"] as const).map(value => <option key={value} value={value}>{t.verifications[value]}</option>)}
+            </select>
+          </div>
+          <div className="gc-field">
+            <div className="gc-field-label"><label htmlFor={fieldId("observedAt")}>{t.observedAtUtc}</label><HelpHint label={t.provenance} text={t.timeEditingDisclosure}/></div>
+            <input id={fieldId("observedAt")} type="datetime-local" step={60} value={values.observedAt} aria-invalid={errors.observedAt ? true : undefined} aria-describedby={describedBy("observedAt")} onChange={e => set("observedAt", e.target.value)}/>
+            {fieldError("observedAt")}
+          </div>
+          <div className="gc-field">
+            <div className="gc-field-label"><label htmlFor={fieldId("validUntil")}>{t.validUntilUtc}</label><HelpHint label={t.validUntil} text={t.validityDisclosure}/></div>
+            <input id={fieldId("validUntil")} type="datetime-local" step={60} value={values.validUntil} aria-invalid={errors.validUntil ? true : undefined} aria-describedby={describedBy("validUntil")} onChange={e => set("validUntil", e.target.value)}/>
+            {fieldError("validUntil")}
+          </div>
+          {!isNew && <p className="meta-line">{t.createdAt}: <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</time></p>}
+        </div>
+      </details>
+    </div>
+  </section>;
+}

@@ -12,8 +12,8 @@ test("brief downloads committed text locally", async ({ page }) => {
   expect(await titleField.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector(".sheet-body textarea")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   await titleField.fill("Kontroller møteplass");
   await editor.getByRole("textbox", { name: "Notat" }).fill("Sjekk adkomst.");
+  await editor.getByRole("button", { name: "Lagre", exact: true }).click();
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.note)).toBe("Sjekk adkomst.");
-  await editor.getByRole("button", { name: "Lukk", exact: true }).click();
   await nav.getByRole("button", { name: "Oversikt", exact: true }).click();
   const brief = page.getByRole("region", { name: "Oversikt" });
   const title = brief.getByRole("button", { name: "Kontroller møteplass", exact: true });

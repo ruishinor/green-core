@@ -1,5 +1,16 @@
 // Norwegian bokmål is the default UI language. Keep every user-facing string here.
 export const nb = {
+  formTimeInvalid: "Skriv inn en fullstendig dato og et klokkeslett, eller la feltet stå tomt.",
+  formFieldsNeedAttention: (n: number) => n === 1 ? "Ett felt må rettes." : `${n} felt må rettes.`,
+  formAdded: (title: string) => `«${title}» er lagt til.`, formSaved: "Lagret.",
+  formNotSaved: "Ikke lagret. Endringene dine er fortsatt her.", formStale: "Ikke lagret: elementet er endret et annet sted. Lukk og åpne det igjen for å se den nye versjonen.",
+  formGone: "Ikke lagret: elementet finnes ikke lenger.", unsavedChanges: "Ulagrede endringer", unsavedNewItems: "Ulagrede nye elementer",
+  newItem: (kind: string) => `Ny ${kind.toLocaleLowerCase("nb-NO")}`, moreDetails: "Flere detaljer",
+  nameOrReference: "Navn eller referanse (valgfritt)", nameOrReferenceShort: "Navn eller referanse",
+  prerequisiteCount: (n: number) => n === 1 ? "1 forutsetning" : `${n} forutsetninger`,
+  draftFrom: (time: string) => `Du har ulagrede endringer fra ${time}.`, draftFromOtherTab: (time: string) => `Det finnes ulagrede endringer fra ${time} i en annen fane.`,
+  draftRestore: "Gjenopprett", draftDiscard: "Forkast", lastChanged: "Sist endret", byMe: "av meg",
+  discardQuestion: "Forkaste endringene?", discardDetail: "Endringene du ikke har lagret, blir borte.", keepEditing: "Fortsett å redigere", discardChanges: "Forkast endringer",
   locationSearch: "Søk sted eller adresse", locationSearchKind: "Søk etter", placeName: "Sted", address: "Adresse",
   locationQuery: "Stedsnavn eller adresse", search: "Søk", searching: "Søker …", searchOffline: "Søk krever nett.",
   locationSearchDisclosure: "Det du skriver sendes til Kartverket. Et valgt treff åpnes på nettkartet.",
@@ -320,6 +331,17 @@ export const nb = {
 // Structural parity: no untranslated fallback for an application-owned key.
 type Catalog<T> = T extends (...args: infer A) => infer R ? (...args: A) => Catalog<R> : T extends string ? string : T extends object ? { [K in keyof T]: Catalog<T[K]> } : T;
 export const en: Catalog<typeof nb> = {
+  formTimeInvalid: "Enter a complete date and time, or leave the field empty.",
+  formFieldsNeedAttention: (n: number) => n === 1 ? "1 field needs attention." : `${n} fields need attention.`,
+  formAdded: (title: string) => `‘${title}’ added.`, formSaved: "Saved.",
+  formNotSaved: "Not saved. Your changes are still here.", formStale: "Not saved: this item was changed elsewhere. Close and open it again to see the new version.",
+  formGone: "Not saved: this item no longer exists.", unsavedChanges: "Unsaved changes", unsavedNewItems: "Unsaved new items",
+  newItem: (kind: string) => `New ${kind.toLocaleLowerCase("en-GB")}`, moreDetails: "More details",
+  nameOrReference: "Name or reference (optional)", nameOrReferenceShort: "Name or reference",
+  prerequisiteCount: (n: number) => n === 1 ? "1 prerequisite" : `${n} prerequisites`,
+  draftFrom: (time: string) => `You have unsaved changes from ${time}.`, draftFromOtherTab: (time: string) => `There are unsaved changes from ${time} in another tab.`,
+  draftRestore: "Restore", draftDiscard: "Discard", lastChanged: "Last changed", byMe: "by me",
+  discardQuestion: "Discard changes?", discardDetail: "Changes you have not saved will be lost.", keepEditing: "Keep editing", discardChanges: "Discard changes",
   locationSearch: "Search place or address", locationSearchKind: "Search for", placeName: "Place", address: "Address",
   locationQuery: "Place name or address", search: "Search", searching: "Searching …", searchOffline: "Search requires an internet connection.",
   locationSearchDisclosure: "What you type is sent to Kartverket. Selecting a result opens the online map.",

@@ -66,6 +66,11 @@ Before adding a component or CSS rule, look here. If the concept exists, change 
 | C-10 | Persistent announcer (`announce`, `<Announcer/>`); notices never move focus | `ui/announce.tsx` |
 | C-17 | One secondary Download menu in Overview | `App.tsx` Overview |
 | — | Stable ordering: `compareItems`, `sortItems`, `upsertSorted` | `ordering.ts` |
+| C-02 | Record form: Save-only editor with Close, Delete and Save in the head, inline status line | `ItemEditor.tsx` |
+| C-03 | More details disclosure with a summary line; open state remembered per kind | `ItemEditor.tsx`, `ui/tokens.css` |
+| — | Form drafts: journalled locally in the `drafts` table, never exported or synced; committed only by `commitItemForm` | `form-drafts.ts`, `repo.ts` |
+| — | Discard prompt (N-5): alert dialog with Keep editing (default) and Discard | `App.tsx` |
+| — | Design tokens and layout primitives (`gc-stack`, `gc-cluster`, `gc-field`) | `ui/tokens.css` |
 
 The remaining inventory (Field, RecordForm, SortableList, LocationPicker, SearchCombobox, Sheet and
 surface stack, MoreDetails, InfoTip, MetaLine, Tabs, map controls) is specified in handbook Part 3 and is

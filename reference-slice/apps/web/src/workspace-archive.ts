@@ -198,5 +198,6 @@ export async function restoreExerciseArchive(db: GreenCoreDB, text: string, stor
   if (!isExerciseDatabase(db.name)) throw new Error("Exercise database required");
   if (scopedDraftKeys(storage, journalNamespace("exercise", PERSONAL_WORKSPACE_ID)).length)
     throw new Error("Exercise drafts must be resolved before restore");
+  if (await db.drafts.count()) throw new Error("Exercise drafts must be resolved before restore");
   return restoreLocal(db, parseExerciseArchive(text));
 }

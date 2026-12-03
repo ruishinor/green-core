@@ -10,6 +10,9 @@ The [qualification register](qualification-register.md) tracks unclosed
 engineering and product acceptance. The
 [lessons-learned transfer](lessons-learned.md) records reusable controls
 without importing another product's release policy.
+The [usability, device and screen-reader session pack](ux-sessions-2026-12.md)
+prepares the human sessions the December 2026 usability handbook requires; it
+holds no results until people run them.
 
 Sync clients validate the complete push acknowledgement and pull response using shared runtime schemas before applying them. An invalid acknowledgement retains queued operations; an invalid pull page cannot advance the durable cursor or partially apply valid-looking rows. This is a protocol-boundary check, not proof of server authenticity or distributed causality. The dependency-light fixture probes do not exercise Zod; the real-schema tests cover malformed responses.
 

@@ -27,11 +27,11 @@ test("resource library reads existing resources and copies content only on reque
  const editor=page.getByRole("region",{name:"Valgt objekt"});
  await editor.getByRole("textbox",{name:"Tittel",exact:true}).fill("Testressurs");
  await editor.getByRole("textbox",{name:"Notat",exact:true}).fill("Fiktiv kontakt 123");
- await editor.getByRole("button",{name:"Kopier notat",exact:true}).click();
- expect(await page.evaluate(()=>(window as any).__copiedValue)).toBe("Fiktiv kontakt 123");
+ // Copy buttons are not placed on form inputs (WP-C1); nothing is copied without a request.
+ await expect(editor.getByRole("button",{name:"Kopier notat",exact:true})).toHaveCount(0);
  await editor.getByRole("button",{name:"Lagre",exact:true}).click();
- await page.getByRole("dialog").getByRole("button",{name:"OK",exact:true}).click();
- await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+ await expect(editor).toHaveCount(0);
+ expect(await page.evaluate(()=>(window as any).__copiedValue)).toBeUndefined();
  await library.getByRole("searchbox").fill("Testressurs");
  await expect(library.getByRole("button",{name:"Testressurs",exact:true})).toBeVisible();
  await library.getByRole("searchbox").fill("unmatched");

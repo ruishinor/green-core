@@ -1,3 +1,4 @@
+import { closeCardIfOpen } from "./editor-save";
 import { test, expect } from "@playwright/test";
 // Synthetic non-geographic 256 x 256 PNG; intercept every provider request.
 // No live traffic or private coordinates leave the browser.
@@ -19,8 +20,9 @@ test("explicit nationwide map switch preserves local objects and returns offline
   const editor = page.getByRole("region",{name:"Valgt objekt"});
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Privat testoppgave");
   const rows = () => page.evaluate(async () => (window as any).__gc.db.items.toArray());
+  await editor.getByRole("button",{name:"Lagre", exact: true}).click();
   await expect.poll(async () => (await rows())[0]?.title).toBe("Privat testoppgave");
-  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+  await closeCardIfOpen(page);
   await page.getByRole("button",{name:"Kart",exact:true}).click();
   await page.evaluate(() => (window as any).__gc.core.map.jumpTo({center:[5.3221,60.393],zoom:13}));
   await expect(page.getByText("Utenfor det lokale kartutsnittet.",{exact:true})).toBeVisible();

@@ -1,3 +1,4 @@
+import { closeCardIfOpen, openMoreDetails, reopenRow, saveEditor } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { test,expect } from "@playwright/test";
 test("a personal task links to an existing point without duplicating it",async({page,isMobile})=>{
@@ -15,16 +16,19 @@ test("a personal task links to an existing point without duplicating it",async({
  await expect(editor).toBeVisible();
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Møteplass");
  const rows=()=>page.evaluate(async()=> (await (window as any).__gc.db.items.toArray()).filter((i:any)=>!i.deleted));
+ await editor.getByRole("button",{name:"Lagre",exact:true}).click();
  await expect.poll(async()=> (await rows())[0]?.title).toBe("Møteplass");
  const target=(await rows())[0].id;
- await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+ await closeCardIfOpen(page);
  await nav.getByRole("button",{name:"Plan",exact:true}).click();
  await page.getByRole("button",{name:"Legg til oppgave"}).click();
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Kontroller adkomst");
  await expect(editor.getByLabel("Tilknyttet kartobjekt",{exact:true})).not.toBeVisible();
- await editor.getByRole("button",{name:"Planlegging og kilder",exact:true}).click();
+ await openMoreDetails(page);
  await editor.getByLabel("Tilknyttet kartobjekt",{exact:true}).selectOption(target);
+ await saveEditor(page);
  await expect.poll(async()=> (await rows()).find((i:any)=>i.kind==="task")?.relatedItemId).toBe(target);
+ await reopenRow(page,"Kontroller adkomst");
  expect((await rows()).find((i:any)=>i.kind==="task")?.geometry).toBeNull();
  await editor.getByRole("button",{name:"Vis tilknyttet objekt på kartet"}).click();
  const card=page.getByRole("region",{name:"Objektinformasjon"});

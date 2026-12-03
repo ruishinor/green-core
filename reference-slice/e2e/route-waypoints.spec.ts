@@ -29,8 +29,9 @@ test("personal route reorders waypoints and survives reload", async ({ page, isM
   const expected = [original[1],original[0],original[2]];
   expect((await rows())[0].geometry.coordinates).toEqual(expected);
   await editor.getByRole("button", {name:"Lagre",exact:true}).click();
-  await expect(page.getByRole("dialog").getByText("Endringene er lagret",{exact:true})).toBeVisible();
-  await page.getByRole("dialog").getByRole("button",{name:"OK",exact:true}).click();
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect.poll(async () => (await rows())[0].title).toBe("Øvingsrute");
   await page.reload();
   await page.waitForFunction(() => (window as any).__gcWorkspace?.db);
   await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("button",{name:"Liste",exact:true}).click();

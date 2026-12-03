@@ -30,14 +30,12 @@ export async function addTask(page: Page, title: string) {
   await saveAndClose(page);
   await expect(taskTitles(page).filter({ hasText: title })).toHaveCount(1);
 }
-/** Save the open editor and close it, whichever save feedback model is active. */
+/** Save the open editor; Save closes it without a dialog (D-01, D-02). */
 export async function saveAndClose(page: Page) {
   const sheet = editor(page);
   await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
-  const ok = page.locator("dialog[open]").getByRole("button", { name: "OK", exact: true });
-  if (await ok.isVisible().catch(() => false)) await ok.click();
-  if (await sheet.isVisible()) await sheet.getByRole("button", { name: "Lukk", exact: true }).click();
   await expect(sheet).toHaveCount(0);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
 }
 export async function storedCount(page: Page, table: "items" | "outbox") {
   return page.evaluate(async name => (await (window as any).__gcWorkspace.db[name].toArray()).filter((r: any) => !r.deleted).length, table);

@@ -22,11 +22,14 @@ test("task, delete and undo acknowledge committed writes and allow retry after r
     return { items: (await db.items.toArray()).map((i: any) => ({ id: i.id, deleted: i.deleted })),
       ops: (await db.outbox.toArray()).map((o: any) => o.op.type).sort() };
   });
-  await failNextWrite();
+  // Add opens an empty form and writes nothing (D-01).
   await add.click();
-  await expect(error).toBeVisible();
+  await expect(sheet).toBeVisible();
   expect(await counts()).toEqual({ items: [], ops: [] });
-  await page.locator(".toast").getByRole("button", { name: "Lukk" }).click();
+  await failNextWrite();
+  await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
+  await expect(sheet.locator("[data-form-status]")).toContainText("Ikke lagret.");
+  expect(await counts()).toEqual({ items: [], ops: [] });
 
   // The old task path committed create, then called liveItems and reported a false failure.
   await page.evaluate(() => {
@@ -35,13 +38,15 @@ test("task, delete and undo acknowledge committed writes and allow retry after r
     db.items.where = () => { throw new Error("synthetic subsequent read failure"); };
     (window as any).__gc.restoreWhere = () => { db.items.where = original; };
   });
-  await add.click();
-  await expect(sheet).toBeVisible();
+  await sheet.locator("[data-form-status]").getByRole("button", { name: "Prøv igjen" }).click();
+  await expect(sheet).toHaveCount(0);
   await page.evaluate(() => (window as any).__gc.restoreWhere());
   await expect(error).toHaveCount(0);
   const created = await counts();
   expect(created.items).toHaveLength(1);
   expect(created.ops).toEqual(["create"]);
+  await plan.getByRole("button", { name: /Oppgave uten navn/ }).click();
+  await expect(sheet).toBeVisible();
   const id = created.items[0].id;
 
   await failNextWrite();

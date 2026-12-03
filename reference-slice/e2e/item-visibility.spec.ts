@@ -1,3 +1,4 @@
+import { closeCardIfOpen } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
 test("filters and visibility preserve local records", async ({page, isMobile}) => {
@@ -14,8 +15,9 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   const editor=page.getByRole("region",{name:"Valgt objekt"});
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Sjekk møteplass");
   const rows=()=>page.evaluate(async()=> (await (window as any).__gc.db.items.toArray()).filter((i:any)=>!i.deleted));
+  await editor.getByRole("button",{name:"Lagre", exact: true}).click();
   await expect.poll(async()=> (await rows())[0]?.title).toBe("Sjekk møteplass");
-  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+  await closeCardIfOpen(page);
   const rendered=()=>page.evaluate(()=> (window as any).__gc.core.map.queryRenderedFeatures({layers:["gc-task-markers"]}).length);
   await expect.poll(rendered).toBeGreaterThan(0);
   await page.getByRole("button",{name:"Arbeidsområde og filer",exact:true}).click();
@@ -95,8 +97,9 @@ test("hide a selected marking without deleting it or hiding its type", async ({p
   await selectPlacedMarking(page,"point",isMobile);
   const editor=page.getByRole("region",{name:"Valgt objekt"});
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Første punkt");
+  await editor.getByRole("button",{name:"Lagre", exact: true}).click();
   await expect.poll(async()=> (await rows()).items[0]?.title).toBe("Første punkt");
-  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+  await closeCardIfOpen(page);
   await add(.65);
   await selectPlacedMarking(page,"point",isMobile,false);
   const before=await rows();

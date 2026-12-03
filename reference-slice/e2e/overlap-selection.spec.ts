@@ -1,3 +1,4 @@
+import { closeCardIfOpen } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
 
@@ -31,8 +32,9 @@ test("overlapping map items are explicitly selectable without changing their geo
     await selectPlacedMarking(page, name === "Punkt" ? "point" : "task", isMobile);
     await expect(editor).toBeVisible();
     await editor.getByRole("textbox", { name: "Tittel" }).fill(title);
+    await editor.getByRole("button", { name: "Lagre", exact: true }).click();
     await expect.poll(async () => (await rows()).some((i: any) => i.title === title)).toBe(true);
-    await editor.getByRole("button", { name: "Lukk", exact: true }).click();
+    await closeCardIfOpen(page);
   }
   const before = await rows();
   expect(before).toHaveLength(2);

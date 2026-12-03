@@ -1,3 +1,4 @@
+import { closeCardIfOpen } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -11,8 +12,9 @@ test("personal archive interface restores into fresh browser and refuses overwri
   if (isMobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
   await selectPlacedMarking(page, "point", isMobile);
   await page.getByRole("textbox", { name: "Tittel" }).fill("Arkivprøve");
+  await page.getByRole("region", { name: "Valgt objekt" }).getByRole("button", { name: "Lagre", exact: true }).click();
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Arkivprøve");
-  await page.getByRole("region", { name: "Valgt objekt" }).getByRole("button", { name: "Lukk" }).click();
+  await closeCardIfOpen(page);
   async function open(p: typeof page) {
     await p.getByRole("button", { name: "Arbeidsområde og filer" }).click();
     await p.getByRole("menuitem", { name: "Sikkerhetskopi av arbeidsområdet" }).click();

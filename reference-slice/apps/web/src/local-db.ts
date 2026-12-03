@@ -13,12 +13,29 @@ export type OutboxEntry = { opId: string; workspaceId: string; op: Op; createdAt
 export type SyncRecoveryEntry = { opId: string; workspaceId: string; op: Op;
   result: Extract<OpResult, { status: "conflict" | "rejected" }>; recordedAt: string };
 export type MetaEntry = { key: string; value: unknown };
+// v4: one uncommitted form draft per record being edited (handbook Part 4, WP-B1).
+// Local only: never exported, archived or synced. Exports read `items` only.
+export type DraftFields = Partial<Pick<Item, "title" | "note" | "workStatus" | "referenceName" | "priority" | "dueAt" |
+  "prerequisiteTaskIds" | "relatedItemId" | "sourceType" | "verification" | "observedAt" | "validUntil">>;
+export type FormDraft = {
+  key: string;                  // `${workspaceId}:${recordId}`
+  workspaceId: string;
+  recordId: string;             // a new record's identity is allocated when the form opens
+  isNew: boolean;               // true until the first Save creates the record
+  kind: Item["kind"];
+  baseUpdatedAt: string | null; // the stored record's updatedAt when editing began
+  base: DraftFields;            // stored values of the changed fields when editing began
+  fields: DraftFields;          // only the fields the person changed
+  savedAt: string;
+  tabId: string;
+};
 
 export class GreenCoreDB extends Dexie {
   items!: EntityTable<LocalItem, "id">;
   outbox!: EntityTable<OutboxEntry, "opId">;
   meta!: EntityTable<MetaEntry, "key">;
   recovery!: EntityTable<SyncRecoveryEntry, "opId">;
+  drafts!: EntityTable<FormDraft, "key">;
   constructor(name = "green-core") {
     super(name);
     // v1 (released): no syncState.
@@ -34,6 +51,8 @@ export class GreenCoreDB extends Dexie {
       });
     // v3 adds only the terminal-outcome store; preserve all existing rows.
     this.version(3).stores({ recovery: "opId, workspaceId" });
+    // v4 adds only the local form-draft store; existing rows are untouched.
+    this.version(4).stores({ drafts: "key, workspaceId, recordId" });
   }
 }
 
