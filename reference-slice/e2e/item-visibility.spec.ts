@@ -111,7 +111,7 @@ test("hide a selected marking without deleting it or hiding its type", async ({p
   await page.getByRole("button",{name:"Kartlag og synlighet",exact:true}).click();
   const dialog=page.getByRole("dialog",{name:"Kartlag og synlighet"});
   await expect(dialog.getByRole("tooltip")).toHaveCount(0);
-  await dialog.getByRole("button",{name:"Om Kartlag og synlighet",exact:true}).click();
+  await dialog.getByRole("button",{name:"Om Offentlige tilfluktsrom",exact:true}).click();
   await expect(dialog.getByRole("tooltip")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog.getByRole("tooltip")).toHaveCount(0);
@@ -141,11 +141,12 @@ test("contextual help stays in the viewport and can be dismissed without closing
   await trigger.focus();
   await trigger.press("Enter");
   const dialog = page.getByRole("dialog",{name:"Kartlag og synlighet"});
-  const help = dialog.getByRole("button",{name:"Om Kartlag og synlighet",exact:true});
+  const help = dialog.getByRole("button",{name:"Om Offentlige tilfluktsrom",exact:true});
   const tooltip = dialog.getByRole("tooltip");
   await expect(dialog.getByRole("heading",{name:"Kartlag og synlighet",exact:true})).toBeFocused();
   await expect(tooltip).toHaveCount(0);
-  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button",{name:"Om Kartlag og synlighet",exact:true})).toHaveCount(0);
+  await help.focus();
   await expect(help).toBeFocused();
   await expect(tooltip).toBeVisible();
   await expect(tooltip).toBeInViewport({ratio:1});

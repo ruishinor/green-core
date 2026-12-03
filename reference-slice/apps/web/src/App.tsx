@@ -61,6 +61,8 @@ const JOURNAL_WS = journalNamespace(MODE, PERSONAL_WS);
 const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
 
 
+function DownloadIcon(){return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>;}
+
 export function App() {
   const appearance = useAppearance();
   const [mapAppearanceFailed, setMapAppearanceFailed] = useState(false);
@@ -632,19 +634,15 @@ export function App() {
   const feedbackNotice=toast&&!graphicalEdit?<div className={`toast ${toast.key==="deleted"?"toast-success":""}`} role="status"><span>{t[toast.key]}</span>{toast.undo&&<Button onPress={toast.undo}>{t.undo}</Button>}
     {toast.key!=="deleted"&&<Button aria-label={t.close} onPress={()=>setToast(null)}>×</Button>}</div>:null;
 
+  const statusMessages = [workspaceState==="loading" && t.workspaceLoading, workspaceState!=="loading" && workspaceState!=="ready" && t.storageUnavailableShort, !online && t.offlineShort, updateWaiting && t.updateWaitingShort, basemap==="failed" && t.basemapMissingShort, view==="map" && mapMode==="local" && outsideCoverage && t.outsideCoverage, view==="map" && mapItems.length<geographicItems.length && t.hiddenMapItems, view==="map" && sheltersVisible && shelterSnapshot && t.sheltersLegend].filter(Boolean);
   return (
     <I18nProvider locale={language === "en" ? "en-GB" : "nb-NO"}><div className="app">
       <header className="topbar">
         <strong className="ws-name">{EXERCISE ? t.workspaceExercise : t.workspacePersonal}</strong>
-        {/* Short, always-visible state. Details (storage durability, offline basemap) live behind the chip. */}
         <DialogTrigger>
-          <Button className={`status-chip ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`} aria-label={t.statusDetails}>
+          <Button className={`status-chip ${statusMessages.length ? "has-status" : "normal-status"} ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`} aria-label={t.statusDetails}>
             <span role="status" aria-live="polite" data-basemap={basemap}>
-              {workspaceState==="ready" ? t.savedLocalShort : workspaceState==="loading" ? t.workspaceLoading : t.storageUnavailableShort}
-              {!online && <span className="status-offline"> · {t.offlineShort}</span>}{updateWaiting && <span> · {t.updateWaitingShort}</span>}{basemap === "failed" && <span> · {t.basemapMissingShort}</span>}
-              {view === "map" && mapMode === "local" && outsideCoverage && <span> · {t.outsideCoverage}</span>}
-              {view === "map" && mapItems.length < geographicItems.length && <span className="map-state-text"> · {t.hiddenMapItems}</span>}
-              {view === "map" && sheltersVisible && shelterSnapshot && <span className="map-state-text"> · {t.sheltersLegend}</span>}
+              {statusMessages.length ? statusMessages.join(" · ") : <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>}
             </span>
           </Button>
           <Popover placement="bottom start"><Dialog className="details" aria-label={t.statusDetails}>
@@ -663,7 +661,6 @@ export function App() {
         </DialogTrigger>
         <span className="spacer" />
         <Button className="ghost appearance-toggle" isDisabled={!!graphicalEdit} aria-label={appearance.dark ? t.switchLight : t.switchDark} onPress={() => appearance.choose(appearance.dark ? "light" : "dark")}><ThemeIcon dark={appearance.dark}/></Button>
-        <SettingsPanel disabled={!!graphicalEdit} appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
         <MenuTrigger>
           <Button ref={moreTrigger} className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit || regionChecking}>{t.more}</Button>
           <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => {
@@ -696,6 +693,7 @@ export function App() {
             </MenuSection>
           </Menu></Popover>
         </MenuTrigger>
+        <SettingsPanel disabled={!!graphicalEdit} appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
       </header>
       {EXERCISE && <p className="exercise-banner">{t.exerciseDisclosure}</p>}
       <nav className="perspectives" aria-label={t.perspectives}>
@@ -707,7 +705,7 @@ export function App() {
         <div ref={mapEl} className="map" aria-label={t.map} role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready" || regionChecking} />
         {view==="map"&&mapState==="ready"&&workspaceState==="ready"&&!drawing&&!pendingDrawing&&!graphicalEdit&&!regionChecking&&
           <Button className="map-reset" aria-label={t.resetMapView} onPress={resetMapView}>
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 10a9 9 0 1 1 2.6 8.5M3 4v6h6"/></svg>
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="m3 10 9-7 9 7M5 9v12h14V9m-10 12v-7h6v7"/></svg>
           </Button>}
         {view === "map" && mapState === "ready" && workspaceState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && !selected && !overlapIds.length && <div className="map-switch">
           <div className="map-switch-actions">
@@ -825,7 +823,8 @@ export function App() {
         </section>}
         {workspaceState === "ready" && view === "brief" && <section className="list perspective-panel overview-panel" aria-label={t.brief}>
           <h2>{t.brief}</h2>
-          <p className="overview-counts">{t.briefCounts(items.length, outstandingTasks.length)}</p>
+          {!EXERCISE && <p className="overview-intro">{t.briefDisclosure}</p>}
+          <p className="overview-counts">{t.briefCounts(items.length,tasks.filter(i=>i.workStatus==="open").length,tasks.filter(i=>i.workStatus==="in_progress").length)}</p>
           {outstandingTasks.length > 0 && <section className="overview-section">
             <h3>{t.overviewOutstanding}</h3>
             <ul>{outstandingTasks.map(briefRow)}</ul>
@@ -840,13 +839,12 @@ export function App() {
           </section>}
           {items.length === 0 && <p>{t.empty}</p>}
           <section className="overview-export">
-            <h3>{t.briefTransferHeading}</h3>
-            <p className="view-intro">{EXERCISE ? t.exerciseNoTransfer : t.briefExportDisclosure}</p>
-            {!EXERCISE && <><div className="brief-export-actions"><Button onPress={() => void downloadBrief()} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefExport}</Button>
-            <Button onPress={()=>void downloadBrief("html")} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefHtmlExport}</Button>
-            <HelpHint label={t.briefMapDownload} text={t.briefMapDisclosure}>
-              <Button onPress={()=>void downloadBrief("html",true)} isDisabled={!!selected || taskBusy || briefBusy}>{t.briefMapDownload}</Button>
-            </HelpHint></div>{briefBusy && <p role="status">{t.briefMapWorking}</p>}</>}
+            <div className="help-heading"><h3>{t.briefTransferHeading}</h3>{!EXERCISE && <HelpHint label={t.briefMapDownload} text={t.briefMapDisclosure}/>}</div>
+            {EXERCISE ? <p>{t.exerciseNoTransfer}</p> : <><div className="brief-export-actions">
+              <Button className="primary brief-export-button" aria-label={t.briefExport} onPress={() => void downloadBrief()} isDisabled={!!selected || taskBusy || briefBusy}><DownloadIcon/><span>.TXT</span></Button>
+              <Button className="primary brief-export-button" aria-label={t.briefHtmlExport} onPress={()=>void downloadBrief("html")} isDisabled={!!selected || taskBusy || briefBusy}><DownloadIcon/><span>HTML</span></Button>
+              <Button className="primary brief-export-button" aria-label={t.briefMapDownload} onPress={()=>void downloadBrief("html",true)} isDisabled={!!selected || taskBusy || briefBusy}><DownloadIcon/><span>{t.briefMapShort}</span></Button>
+            </div>{briefBusy && <p role="status">{t.briefMapWorking}</p>}</>}
           </section>
         </section>}
         {drawing && (
@@ -937,10 +935,10 @@ export function App() {
             </div>
             <div className="sheet-body">
             {view !== "map" && mapState === "ready" && selected.geometry && <Button onPress={() => showItemOnMap(selected)}>{t.showOnMap}</Button>}
-            <DraftField saveRef={noteSave} key={`note-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
-              onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
             <DraftField saveRef={titleSave} key={`title-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
               onCommit={((id) => (v: string) => updateById(id, { title: v }))(selected.id)} />
+            <DraftField saveRef={noteSave} key={`note-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
+              onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
             <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE}/>
             {selected.geometry && graphicalGeometrySupported(selected.geometry) && mapState === "ready" && <Button ref={editMapButton} isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={() => {
               revealMapItem(selected);
@@ -1071,7 +1069,7 @@ export function App() {
         <Button onPress={() => transferDialog.current?.close()}>{t.cancel}</Button>
       </dialog>}
       {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility" aria-labelledby="map-visibility-title" onClose={() => { setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
-        <div className="help-heading"><h2 id="map-visibility-title" tabIndex={-1}>{t.mapVisibilityTitle}</h2><HelpHint label={t.mapVisibilityTitle} text={t.visibilityDisclosure}/></div>
+        <h2 id="map-visibility-title" tabIndex={-1}>{t.mapVisibilityTitle}</h2>
         <div className="map-visibility-body">
         <fieldset className="map-item-visibility authored-visibility" aria-label={t.visibleMapItems}>
           <legend>{t.authoredObjectsHeading}</legend>

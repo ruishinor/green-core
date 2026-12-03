@@ -20,7 +20,7 @@ describe("portable brief", () => {
       }, observedAt: stamp }),
       record({ title: "SKAL IKKE EKSPORTERES", deleted: true }),
     ], stamp);
-    expect(out).toContain("2 objekter · 1 åpen eller pågående oppgave");
+    expect(out).toContain("2 elementer · Oppgaver: 0 åpne, 1 pågår");
     expect(out).toContain("Oppgavestatus: Pågår");
     expect(out).toContain("Observert: Ikke registrert");
     expect(out).toContain("Observert: " + stamp);
@@ -31,7 +31,7 @@ describe("portable brief", () => {
   });
   it("reports an empty workspace without inventing observations", () => {
     const out = toBriefText([], stamp);
-    expect(out).toContain("0 objekter · 0 åpne eller pågående oppgaver");
+    expect(out).toContain("0 elementer · Oppgaver: 0 åpne, 0 pågår");
     expect(out).not.toContain("1. ");
   });
 });

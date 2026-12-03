@@ -8,16 +8,23 @@ test("brief downloads committed text locally", async ({ page }) => {
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
   const editor = page.getByRole("region", { name: "Valgt objekt" });
-  await editor.getByRole("textbox", { name: "Tittel" }).fill("Kontroller møteplass");
+  const titleField=editor.getByRole("textbox",{name:"Tittel"});
+  expect(await titleField.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector(".sheet-body textarea")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await titleField.fill("Kontroller møteplass");
   await editor.getByRole("textbox", { name: "Notat" }).fill("Sjekk adkomst.");
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.note)).toBe("Sjekk adkomst.");
   await editor.getByRole("button", { name: "Lukk", exact: true }).click();
   await nav.getByRole("button", { name: "Oversikt", exact: true }).click();
   const brief = page.getByRole("region", { name: "Oversikt" });
   const title = brief.getByRole("button", { name: "Kontroller møteplass", exact: true });
-  const warning = brief.getByText(/Filene inneholder lagrede notater/);
+  const warning = brief.getByText(/Oversikt over lokalt lagrede elementer/);
   await expect(title).toBeVisible();
   await expect(warning).toBeVisible();
+  await expect(brief.getByText("1 element · Oppgaver: 1 åpen, 0 pågår",{exact:true})).toBeVisible();
+  const formats=brief.locator(".brief-export-actions button");
+  await expect(formats).toHaveCount(3);
+  const boxes=await formats.evaluateAll(elements=>elements.map(el=>({top:el.getBoundingClientRect().top,width:el.getBoundingClientRect().width})));
+  expect(boxes.every(b=>Math.abs(b.top-boxes[0]!.top)<1&&Math.abs(b.width-boxes[0]!.width)<2)).toBe(true);
   expect(await title.evaluate((el) => {
     const warning = document.querySelector(".overview-export");
     return !!warning && !!(el.compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING);
