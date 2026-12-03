@@ -446,3 +446,4 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
 .combobox-options [role=option], .location-results [role=option] { min-height: 44px; padding: 8px 12px; cursor: pointer; display: flex; align-items: center; overflow-wrap: anywhere; }
 .combobox-options [role=option][data-active], .location-results [role=option][data-active], .combobox-options [role=option]:hover, .location-results [role=option]:hover { background: var(--hover); outline: 2px solid var(--focus); outline-offset: -2px; }
 .search-combobox input { inline-size: 100%; min-height: 44px; font: inherit; }
+.templates-dialog details > summary, .private-group details > summary { min-height: 44px; display: list-item; padding: 10px 0; cursor: pointer; }
