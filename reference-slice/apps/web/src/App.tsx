@@ -142,7 +142,7 @@ export function App() {
   const [sheltersVisible, setSheltersVisible] = useState(false);
   const [coverage, setCoverage] = useState<Coverage>("detail");
   const [overviewLoaded, setOverviewLoaded] = useState(false);
-  const mapSwitchRef = useRef<HTMLButtonElement>(null);
+  const [mapSheetFocus, setMapSheetFocus] = useState<"online" | null>(null);
   const [mapMode, setMapMode] = useState<MapMode>("local");
   const [regionChecking,setRegionChecking]=useState(false);
   const regionCheckLock=useRef(false);
@@ -273,7 +273,8 @@ export function App() {
   useEffect(() => {
     if (!visibilityOpen || !visibilityDialog.current || visibilityDialog.current.open) return;
     visibilityDialog.current.showModal();
-    visibilityDialog.current.querySelector("h2")?.focus();
+    // "Use online map" from the coverage pill lands on the Online group; it never switches by itself.
+    ((mapSheetFocus === "online" ? visibilityDialog.current.querySelector<HTMLElement>("#map-group-online") : null) ?? visibilityDialog.current.querySelector("h2"))?.focus();
   }, [visibilityOpen]);
   useEffect(() => {
     if (transferChoice && transferDialog.current && !transferDialog.current.open) transferDialog.current.showModal();
@@ -852,38 +853,18 @@ export function App() {
           </Button>}
         {view === "map" && mapState === "ready" && workspaceState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && !selected && !overlapIds.length && <div className="map-switch">
           <div className="map-switch-actions">
-            {!EXERCISE && <><DialogTrigger>
-              {/* Accessible name starts with the visible map name (WCAG 2.5.3, GC-UX-309). */}
-              <Button ref={mapSwitchRef} className="map-switch-button" aria-label={`${currentBasemapName}: ${t.mapLayers}`}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></svg>
-                {currentBasemapName}
-              </Button>
-              <Popover placement="bottom start"><Dialog className="details map-choices" aria-label={t.mapLayers}>{({close}) => <>
-                {/* WP-E3: offline maps first (nothing is sent), then online maps with their disclosure. */}
-                <section className="map-choice-group" aria-labelledby="map-group-offline"><h3 id="map-group-offline">{t.mapGroupOffline}</h3>
-                <Button aria-pressed={mapMode === "local"} isDisabled={regionChecking} onPress={() => {chooseMap("local"); close();}}>{t.localMap}</Button>
-                <p role="status">{regionChecking?t.basemap.checking:t.basemap[basemap]}</p>
-                <Button isDisabled={regionChecking || basemap==="checking" || basemap==="downloading"} onPress={()=>{void focusOfflineRegion().then(ok=>{if(ok)close();});}}>{t.focusOfflineRegion}</Button>
-                {EXTRA_OFFLINE_REGIONS.map(region=><Button key={region.id} isDisabled={regionChecking} onPress={()=>{void focusExtraRegion(region,online).then(ok=>{if(ok)close();});}}>{region===NORWAY_REGION?t.norwayOfflineAction:t.regionalPilotAction}</Button>)}
-                {EXTRA_OFFLINE_REGIONS.length>1&&<HelpHint label={t.regionalPilotName} text={t.regionalPilotDisclosure}/>}
-                {regionalState!==null&&<p role="status" data-regional-state={regionalState}>{t.basemap[regionalState]}</p>}
-                <HelpHint label={t.norwayOfflineName} text={t.norwayOfflineDetails}/>
-                {activeRegion!==NORWAY_REGION&&<HelpHint label={t.localMap} text={activeRegion===LOCAL_REGION?t.localMapDetails:t.regionalPilotDetails}/>}
-                </section>
-                <section className="map-choice-group" aria-labelledby="map-group-online"><h3 id="map-group-online">{t.mapGroupOnline}</h3>
-                <p>{t.mapNetworkDisclosure}</p>
-                <Button aria-pressed={mapMode === "topo"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topo"); close();}}>{t.onlineTopo}</Button>
-                <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topograatone"); close();}}>{t.onlineGray}</Button>
-                </section>
-              </>}</Dialog></Popover>
-            </DialogTrigger>
+            {/* WP-E3 (GC-UX-309): one Map button opens one sheet with Background map and Show on map. The name starts with the visible text. */}
+            <Button ref={visibilityTrigger} className="map-sheet-trigger" isDisabled={regionChecking} onPress={()=>{setMapSheetFocus(null);setVisibilityOpen(true);}}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></svg>
+              {t.mapSheet}{!EXERCISE && <span className="map-sheet-current">{currentBasemapName}</span>}
+            </Button>
+            {!EXERCISE && <>
             <LocationSearch online={online} disabled={regionChecking} onSelect={showLocation} onCoordinate={point=>{if(!core.current||regionChecking||EXERCISE||mapState!=="ready")return;core.current.map.jumpTo({center:point,zoom:mapMode==="local"?Math.min(16,activeRegion.maxZoom):16});}}/></>}
-            <Button ref={visibilityTrigger} className="map-visibility-trigger" aria-label={t.mapVisibilityTitle} isDisabled={regionChecking} onPress={()=>setVisibilityOpen(true)}>{t.mapVisibilityShort}</Button>
           </div>
           {/* C-16 coverage pill (WP-E2): on the map, never in the header. It never switches to an online map by itself. */}
           {!EXERCISE && mapMode === "local" && coverage !== "detail" && <div className="map-coverage-pill">
             <span role="status">{coverage === "none" ? t.localOutside : t.overviewLessDetail}</span>
-            {online && <Button className="quiet" onPress={() => mapSwitchRef.current?.click()}>{t.useOnlineMap}</Button>}
+            {online && <Button className="quiet" onPress={() => { setMapSheetFocus("online"); setVisibilityOpen(true); }}>{t.useOnlineMap}</Button>}
           </div>}
           {!EXERCISE && mapMode==="local"&&offlineRestoreFailed&&<p className="map-coverage-warning" role="status">{t.norwayOfflineMissing}</p>}
           {!EXERCISE && onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
@@ -1209,6 +1190,25 @@ export function App() {
       {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility" aria-labelledby="map-visibility-title" onClose={() => { setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
         <h2 id="map-visibility-title" tabIndex={-1}>{t.mapVisibilityTitle}</h2>
         <div className="map-visibility-body">
+        {!EXERCISE && <section className="map-background" aria-labelledby="map-background-title"><h3 id="map-background-title">{t.backgroundMap}</h3>
+                {/* WP-E3: offline maps first (nothing is sent), then online maps with their disclosure. */}
+                <section className="map-choice-group" aria-labelledby="map-group-offline"><h4 id="map-group-offline">{t.mapGroupOffline}</h4>
+                <Button aria-pressed={mapMode === "local"} isDisabled={regionChecking} onPress={() => {chooseMap("local"); visibilityDialog.current?.close();}}>{t.localMap}</Button>
+                <p role="status">{regionChecking?t.basemap.checking:t.basemap[basemap]}</p>
+                <Button isDisabled={regionChecking || basemap==="checking" || basemap==="downloading"} onPress={()=>{void focusOfflineRegion().then(ok=>{if(ok)visibilityDialog.current?.close();});}}>{t.focusOfflineRegion}</Button>
+                {EXTRA_OFFLINE_REGIONS.map(region=><Button key={region.id} isDisabled={regionChecking} onPress={()=>{void focusExtraRegion(region,online).then(ok=>{if(ok)visibilityDialog.current?.close();});}}>{region===NORWAY_REGION?t.norwayOfflineAction:t.regionalPilotAction}</Button>)}
+                {EXTRA_OFFLINE_REGIONS.length>1&&<HelpHint label={t.regionalPilotName} text={t.regionalPilotDisclosure}/>}
+                {regionalState!==null&&<p role="status" data-regional-state={regionalState}>{t.basemap[regionalState]}</p>}
+                <HelpHint label={t.norwayOfflineName} text={t.norwayOfflineDetails}/>
+                {activeRegion!==NORWAY_REGION&&<HelpHint label={t.localMap} text={activeRegion===LOCAL_REGION?t.localMapDetails:t.regionalPilotDetails}/>}
+                </section>
+                <section className="map-choice-group" aria-labelledby="map-group-online"><h4 id="map-group-online" tabIndex={-1}>{t.mapGroupOnline}</h4>
+                <p>{t.mapNetworkDisclosure}</p>
+                <Button aria-pressed={mapMode === "topo"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topo"); visibilityDialog.current?.close();}}>{t.onlineTopo}</Button>
+                <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topograatone"); visibilityDialog.current?.close();}}>{t.onlineGray}</Button>
+                </section>
+        </section>}
+        <h3 className="map-show-heading">{t.showOnMapHeading}</h3>
         <fieldset className="map-item-visibility authored-visibility" aria-label={t.visibleMapItems}>
           <legend>{t.authoredObjectsHeading}</legend>
           {(["area", "line", "point", "task", "note", "resource"] as const).map(kind => <label key={kind}><input type="checkbox" checked={!hiddenKinds.includes(kind)} onChange={e => {

@@ -40,8 +40,8 @@ test("explicit verified second region survives offline restart and rejects missi
     await page.waitForFunction(()=>(window as any).__gc?.ready===true);
     await page.waitForFunction(()=>!!navigator.serviceWorker?.controller);
     await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30000});
-    const trigger=page.getByRole("button",{name:/: Velg kartgrunnlag$/});
-    const dialog=page.getByRole("dialog",{name:"Velg kartgrunnlag", exact:true});
+    const trigger=page.locator(".map-switch").getByRole("button",{name:/^Kart/});
+    const dialog=page.getByRole("dialog",{name:"Kart",exact:true});
     const rows=()=>page.evaluate(async()=>({items:await (window as any).__gc.db.items.toArray(),outbox:await (window as any).__gc.db.outbox.toArray()}));
     const fixtureReady=()=>page.evaluate(async()=>{
       const key="gc-basemaps-v2-c4f4d55433b1724321277a9d2c42c7910b112d6eea3674ead1e0d12a85274ac9";
@@ -69,11 +69,11 @@ test("explicit verified second region survives offline restart and rejects missi
     await expect(dialog.locator("[data-regional-state]")).toHaveAttribute("data-regional-state","failed");
     expect(bergenRequests).toBe(1);
     expect(await fixtureReady()).toBe(true);
-    await expect(trigger).toContainText("Lokalt kart");
+    await expect(trigger).toContainText("Detaljkart Lillestrøm (uten nett)");
     corrupt=false;
     await dialog.getByRole("button",{name:"Last ned eller vis Bergen sentrum"}).click();
     await expect(dialog).toHaveCount(0,{timeout:30000});
-    await expect(trigger).toContainText("Bergen sentrum");
+    await expect(trigger).toContainText("Detaljkart Bergen sentrum (uten nett)");
     await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.getCenter().lng)).toBeCloseTo(5.3221,3);
     await expect.poll(()=>page.evaluate(()=>{
       const map=(window as any).__gc.core.map;
@@ -101,7 +101,7 @@ test("explicit verified second region survives offline restart and rejects missi
     await trigger.click();
     await dialog.getByRole("button",{name:"Last ned eller vis Bergen sentrum"}).click();
     await expect(dialog).toHaveCount(0);
-    await expect(trigger).toContainText("Bergen sentrum");
+    await expect(trigger).toContainText("Detaljkart Bergen sentrum (uten nett)");
     await expect.poll(()=>page.evaluate(()=>{
       const map=(window as any).__gc.core.map;
       return map.isSourceLoaded("protomaps")&&map.queryRenderedFeatures().some((f:any)=>f.source==="protomaps"&&["roads","places","buildings"].includes(f.sourceLayer));
