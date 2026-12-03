@@ -24,6 +24,8 @@ test("explicit location search distinguishes names, focuses map and handles prov
   const dialog=page.getByRole("dialog",{name:"Søk sted eller adresse"});
   await open.click();
   const field=dialog.getByRole("searchbox",{name:"Stedsnavn eller adresse"});
+  await expect(dialog.getByLabel("Søk etter",{exact:true})).toHaveValue("address");
+  await dialog.getByLabel("Søk etter",{exact:true}).selectOption("place");
   await field.fill("Ås");
   expect(requests).toHaveLength(0);
   await dialog.getByRole("button",{name:"Søk",exact:true}).click();
@@ -39,7 +41,7 @@ test("explicit location search distinguishes names, focuses map and handles prov
   await open.click();
   await dialog.getByLabel("Søk etter",{exact:true}).selectOption("address");
   await field.fill("Testgata 1");
-  await dialog.getByRole("button",{name:"Søk",exact:true}).click();
+  // Suggestions follow user input without an explicit submit.
   await expect(dialog.getByRole("alert")).toContainText("Kunne ikke hente treff");
   failAddress=false;
   await dialog.getByRole("button",{name:"Søk",exact:true}).click();
@@ -49,6 +51,20 @@ test("explicit location search distinguishes names, focuses map and handles prov
   expect(center[0]).toBeCloseTo(5.3,5);expect(center[1]).toBeCloseTo(60.4,5);
   expect(requests).toHaveLength(3);
   expect(requests[2].searchParams.get("side")).toBe("0");
+  await context.setOffline(true);
+  await open.click();
+  await expect(dialog.getByRole("searchbox")).toBeDisabled();
+  await expect(dialog.getByLabel("Breddegrad (WGS84)")).not.toBeVisible();
+  await dialog.getByText("Søk med koordinater",{exact:true}).click();
+  await dialog.getByLabel("Breddegrad (WGS84)").fill("90");
+  await dialog.getByLabel("Lengdegrad (WGS84)").fill("11.05");
+  await dialog.getByRole("button",{name:"Vis på kart",exact:true}).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await dialog.getByLabel("Breddegrad (WGS84)").fill("59,95");
+  await dialog.getByRole("button",{name:"Vis på kart",exact:true}).click();
+  await expect(dialog).not.toBeVisible();
+  expect(requests).toHaveLength(3);
+  await context.setOffline(false);
   expect(requests.every(u=>u.searchParams.get("treffPerSide")==="10"&&u.searchParams.get("utkoordsys")==="4326")).toBe(true);
   expect(await page.evaluate(()=>(window as any).__gc.db.items.count())).toBe(0);
 });

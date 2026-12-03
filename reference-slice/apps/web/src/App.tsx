@@ -727,7 +727,7 @@ export function App() {
                 <HelpHint label={t.localMap} text={activeRegion.id==="lillestrom"?t.localMapDetails:t.regionalPilotDetails}/>
               </>}</Dialog></Popover>
             </DialogTrigger>
-            <LocationSearch online={online && !regionChecking} onSelect={showLocation}/></>}
+            <LocationSearch online={online} disabled={regionChecking} onSelect={showLocation} onCoordinate={point=>{if(!core.current||regionChecking||EXERCISE||mapState!=="ready")return;core.current.map.jumpTo({center:point,zoom:mapMode==="local"?Math.min(16,activeRegion.maxZoom):16});}}/></>}
             <Button ref={visibilityTrigger} className="map-visibility-trigger" aria-label={t.mapVisibilityTitle} isDisabled={regionChecking} onPress={()=>setVisibilityOpen(true)}>{t.mapVisibilityShort}</Button>
           </div>
           {!EXERCISE && mapMode === "local" && outsideCoverage && <p className="map-coverage-warning">{t.localOutside}</p>}

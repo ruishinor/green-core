@@ -1,5 +1,5 @@
-// Bounded explicit Kartverket lookup. No workspace input, saved search history,
-// reverse geocoding, automatic suggestions, location tracking or result import.
+// Bounded user-entered Kartverket lookup, including debounced suggestions.
+// No workspace input, search history, reverse geocoding, tracking or result import.
 export type SearchKind = "address" | "place";
 export type SearchResult = { title: string; detail: string; lon: number; lat: number; kind: SearchKind };
 const LIMIT = 10;
@@ -8,12 +8,14 @@ type Obj = Record<string, unknown>;
 function obj(v: unknown): Obj | null { return v !== null && typeof v === "object" && !Array.isArray(v) ? v as Obj : null; }
 function str(v: unknown) { return typeof v === "string" ? v.trim().slice(0,200) : ""; }
 function coord(v: unknown) { return typeof v === "number" && Number.isFinite(v) ? v : NaN; }
-export function locationSearchUrl(kind: SearchKind, query: string): URL {
+export function locationSearchUrl(kind: SearchKind, query: string, suggestion=false): URL {
   if (kind !== "address" && kind !== "place") throw new Error("Invalid search kind");
   const q = query.trim();
   if (q.length < 2 || q.length > 100 || /[\u0000-\u001f\u007f]/.test(q)) throw new Error("Invalid search phrase");
   const url = new URL(kind === "address" ? "https://ws.geonorge.no/adresser/v1/sok" : "https://api.kartverket.no/stedsnavn/v1/navn");
-  url.search = new URLSearchParams({ sok:q, treffPerSide:String(LIMIT), side:kind==="address"?"0":"1", utkoordsys:"4326" }).toString();
+  // Kartverket documents wildcard address searches; keep numeric endings exact.
+  const phrase=suggestion&&kind==="address"&&q.length<100&&/\p{L}$/u.test(q)?q+"*":q;
+  url.search = new URLSearchParams({ sok:phrase, treffPerSide:String(LIMIT), side:kind==="address"?"0":"1", utkoordsys:"4326" }).toString();
   return url;
 }
 export function parseLocationResults(kind: SearchKind, data: unknown): { results: SearchResult[]; discarded: number } {
@@ -38,8 +40,8 @@ export function parseLocationResults(kind: SearchKind, data: unknown): { results
   if (rows.length && !results.length) throw new Error("No usable coordinates");
   return { results, discarded };
 }
-export async function searchLocations(kind: SearchKind, query: string, signal: AbortSignal) {
-  const response = await fetch(locationSearchUrl(kind,query), { signal, credentials:"omit", referrerPolicy:"no-referrer", cache:"no-store", redirect:"error", headers:{ Accept:"application/json" } });
+export async function searchLocations(kind: SearchKind, query: string, signal: AbortSignal, suggestion=false) {
+  const response = await fetch(locationSearchUrl(kind,query,suggestion), { signal, credentials:"omit", referrerPolicy:"no-referrer", cache:"no-store", redirect:"error", headers:{ Accept:"application/json" } });
   if (!response.ok || !/^application\/(json|[^;]+\+json)(?:;|$)/i.test(response.headers.get("Content-Type") ?? "")) throw new Error("Search unavailable");
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Empty response");

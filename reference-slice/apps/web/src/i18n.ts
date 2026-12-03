@@ -2,7 +2,8 @@
 export const nb = {
   locationSearch: "Søk sted eller adresse", locationSearchKind: "Søk etter", placeName: "Sted", address: "Adresse",
   locationQuery: "Stedsnavn eller adresse", search: "Søk", searching: "Søker …", searchOffline: "Søk krever nett.",
-  locationSearchDisclosure: "Søkeord og IP-adresse sendes til Kartverket. Velger du et treff, hentes kartfliser for det stedet. Ikke bruk søket til private notater.",
+  locationSearchDisclosure: "Det du skriver sendes til Kartverket. Et valgt treff åpnes på nettkartet.",
+  locationCoordinatesOption: "Søk med koordinater", locationCoordinateInvalid: "Kontroller breddegrad (−85,051129 til 85,051129) og lengdegrad (−180 til 180).",
   locationSearchFailed: "Kunne ikke hente treff. Prøv igjen.", locationNoResults: "Ingen treff.",
   locationDiscarded: "Noen treff manglet gyldige koordinater.", locationFirstResults: "Opptil 10 treff. Avgrens søket ved behov.",
   showSearchResult: (title:string,detail:string) => `Vis på Norgeskart: ${title}${detail?" · "+detail:""}`,
@@ -315,7 +316,8 @@ type Catalog<T> = T extends (...args: infer A) => infer R ? (...args: A) => Cata
 export const en: Catalog<typeof nb> = {
   locationSearch: "Search place or address", locationSearchKind: "Search for", placeName: "Place", address: "Address",
   locationQuery: "Place name or address", search: "Search", searching: "Searching …", searchOffline: "Search requires an internet connection.",
-  locationSearchDisclosure: "Your search phrase and IP address are sent to Kartverket. Choosing a result requests map tiles for that place. Do not use search for private notes.",
+  locationSearchDisclosure: "What you type is sent to Kartverket. Selecting a result opens the online map.",
+  locationCoordinatesOption: "Search by coordinates", locationCoordinateInvalid: "Check latitude (−85.051129 to 85.051129) and longitude (−180 to 180).",
   locationSearchFailed: "Could not retrieve results. Try again.", locationNoResults: "No results.",
   locationDiscarded: "Some results lacked valid coordinates.", locationFirstResults: "Up to 10 results. Refine your search if needed.",
   showSearchResult: (title:string,detail:string) => `Show on Norwegian map: ${title}${detail?" · "+detail:""}`,

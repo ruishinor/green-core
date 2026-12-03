@@ -8,6 +8,9 @@ describe("Kartverket lookup",()=>{
     expect(a.searchParams.get("side")).toBe("0");
     expect(a.searchParams.get("treffPerSide")).toBe("10");
     expect(a.searchParams.get("utkoordsys")).toBe("4326");
+    expect(locationSearchUrl("address","Øvreveg",true).searchParams.get("sok")).toBe("Øvreveg*");
+    expect(locationSearchUrl("address","Øvreveg 14",true).searchParams.get("sok")).toBe("Øvreveg 14");
+    expect(locationSearchUrl("place","Tromsø",true).searchParams.get("sok")).toBe("Tromsø");
     const p=locationSearchUrl("place","Tromsø");
     expect(p.origin+p.pathname).toBe("https://api.kartverket.no/stedsnavn/v1/navn");
     expect(p.searchParams.get("side")).toBe("1");
