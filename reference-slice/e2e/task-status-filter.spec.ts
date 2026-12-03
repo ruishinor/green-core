@@ -4,7 +4,7 @@ test("status filters preserve tasks and portable brief across perspectives", asy
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
-  await nav.getByRole("button",{name:"Plan",exact:true}).click();
+  await nav.getByRole("tab",{name:"Plan",exact:true}).click();
   const plan=page.getByRole("region",{name:"Plan"});
   await plan.getByRole("button",{name:"Legg til oppgave"}).click();
   const editor=page.getByRole("region",{name:"Valgt objekt"});
@@ -19,8 +19,8 @@ test("status filters preserve tasks and portable brief across perspectives", asy
   await expect.poll(async()=> (await rows())[0]?.workStatus).toBe("done");
   await expect(plan.getByText("Ingen treff")).toBeVisible();
   await filter.selectOption("done");
-  await expect(plan.getByRole("button",{name:/Sjekk adkomst/})).toBeVisible();
-  await nav.getByRole("button",{name:"Liste",exact:true}).click();
+  await expect(plan.locator("[data-item-row]").filter({ hasText: /Sjekk adkomst/ })).toBeVisible();
+  await nav.getByRole("tab",{name:"Liste",exact:true}).click();
   const list=page.getByRole("region",{name:"Liste"});
   const task=list.getByRole("button",{name:/Sjekk adkomst/});
   await expect(task).toBeVisible();
@@ -28,7 +28,7 @@ test("status filters preserve tasks and portable brief across perspectives", asy
   await expect(task).toHaveCount(0);
   await list.getByRole("combobox",{name:"Filtrer oppgavestatus"}).selectOption("done");
   await expect(task).toBeVisible();
-  await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
+  await nav.getByRole("tab",{name:"Oversikt",exact:true}).click();
   const brief=page.getByRole("region",{name:"Oversikt"});
   await expect(brief.getByRole("button",{name:/Sjekk adkomst/})).toBeVisible();
   await expect(brief.getByText("Gjort",{exact:true})).toBeVisible();

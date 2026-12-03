@@ -13,7 +13,7 @@ test("workspace name is deliberate, survives reload and appears in the exported 
  await expect(page.locator(".workspace-name")).toContainText("Testhytte");
  await page.reload();await expect(page.locator(".workspace-name")).toContainText("Testhytte");
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
- await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
+ await nav.getByRole("tab",{name:"Oversikt",exact:true}).click();
  const waiting=page.waitForEvent("download");
  await page.getByRole("button",{name:"Last ned",exact:true}).click();await page.getByRole("menuitem",{name:"Oversikt som tekst (.txt)"}).click();
  const file=await waiting;expect(await readFile((await file.path())!,"utf8")).toContain("Testhytte");
@@ -21,7 +21,7 @@ test("workspace name is deliberate, survives reload and appears in the exported 
 test("resource library reads existing resources and copies content only on request",async({page})=>{
  await page.addInitScript(()=>{Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async(value:string)=>{(window as any).__copiedValue=value;}}});});
  await page.goto("/");await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
- await page.getByRole("navigation").getByRole("button",{name:"Ressurser",exact:true}).click();
+ await page.getByRole("navigation").getByRole("tab",{name:"Ressurser",exact:true}).click();
  const library=page.getByRole("region",{name:"Ressurser",exact:true});
  await library.getByRole("button",{name:"Legg til ressurs",exact:true}).click();
  const editor=page.getByRole("region",{name:"Valgt objekt"});

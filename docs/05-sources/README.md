@@ -8,6 +8,7 @@ The existing Protomaps basemap is qualified for bounded reference-fixture use, i
 - [GC-SRC-004: DSB public shelter WFS](GC-SRC-004-dsb-public-shelter-fixture.md) — sample and unresolved distribution terms.
 - [GC-SRC-005: Kartverket online topographic background](GC-SRC-005-kartverket-online-basemap.md) — documented display-use candidate, no bulk/offline rights or live sample clearance.
 
+- [GC-SRC-009: Nationwide municipality catalogue](GC-SRC-009-municipality-catalogue.md) — draft; build script ready, not generated (network blocked)
 - [GC-SRC-006: Kartverket address and place lookup](GC-SRC-006-kartverket-place-address.md) — documented interactive search candidate; live sample and browser acceptance outstanding.
 
 - [GC-SRC-007: manual contextual source directory](GC-SRC-007-manual-contextual-directory.md) — bounded links, independent feed gates; no live ingestion.

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuSection, Header, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider } from "react-aria-components";
 import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry, newItemFields, ItemFields as ItemFieldsSchema } from "@gc/domain";
-import { MapCore, type DrawKind } from "./map-core.ts";
+import { type Coverage, MapCore, type DrawKind } from "./map-core.ts";
 import { LOCAL_REGION, type MapMode } from "./map-sources.ts";
 import { EXTRA_OFFLINE_REGIONS, NORWAY_REGION, type OfflineRegion } from "./region-catalog.ts";
 import { LocationSearch } from "./LocationSearch.tsx";
@@ -10,8 +10,10 @@ import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
 import { sortItems, isSorted } from "./ordering.ts";
 import { Announcer, announce } from "./ui/announce.tsx";
 import { rowAfterDeletion, focusRowOrHeading } from "./ui/row-focus.ts";
-import { STATUS_FILTERS, matchesStatusFilter, statusCounts, type StatusGroup } from "./task-status.ts";
-import { createItem, importPersonalItems, commitPersonalDrawing, patchItem, movePersonalPoint, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
+import { TaskStatusToggle } from "./ui/TaskStatusToggle.tsx";
+import { PerspectiveTabs } from "./ui/PerspectiveTabs.tsx";
+import { STATUS_FILTERS, matchesStatusFilter, statusCounts, statusGroup, toggledStatus, type StatusGroup } from "./task-status.ts";
+import { createItem, importPersonalItems, commitPersonalDrawing, patchItem, movePersonalPoint, deleteItem, restoreDeletedItem, liveItems, moveInOrder, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
 import { toBriefText, toBriefHtml } from "./brief-export.ts";
 import { renderBriefMap } from "./brief-map.ts";
@@ -25,6 +27,8 @@ import { usePreparednessOverlay } from "./use-preparedness-overlay.ts";
 import { RouteWaypoints } from "./RouteWaypoints.tsx";
 import { movePersonalWaypoint, namePersonalWaypoint, routeText, type Line } from "./route-waypoints.ts";
 import { ActivityTemplates } from "./ActivityTemplates.tsx";
+import { TemplatesDialog } from "./TemplatesDialog.tsx";
+import { TaskPrivateLinks } from "./TaskPrivateLinks.tsx";
 import { applyActivityTemplate, type TemplateId } from "./activity-templates.ts";
 import { CoordinationOverview } from "./CoordinationOverview.tsx";
 import { HouseholdPlaces } from "./HouseholdPlaces.tsx";
@@ -46,7 +50,6 @@ import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
 import { ItemEditor } from "./ItemEditor.tsx";
 import { draftKey, discardDraft, workspaceDrafts, migrateLegacyFieldDrafts, type FormDraft } from "./form-drafts.ts";
 import { ModalOverlay, Modal } from "react-aria-components";
-import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
 import { KindIcon } from "./KindIcon.tsx";
 import { HelpHint } from "./HelpHint.tsx";
 import { LocationReadback } from "./LocationReadback.tsx";
@@ -137,7 +140,9 @@ export function App() {
   const visibilityTrigger = useRef<HTMLButtonElement>(null);
   const [shelterSnapshot, setShelterSnapshot] = useState<ShelterReferenceSnapshot | null>(EXERCISE ? null : qualifiedShelterReference);
   const [sheltersVisible, setSheltersVisible] = useState(false);
-  const [outsideCoverage, setOutsideCoverage] = useState(false);
+  const [coverage, setCoverage] = useState<Coverage>("detail");
+  const [overviewLoaded, setOverviewLoaded] = useState(false);
+  const mapSwitchRef = useRef<HTMLButtonElement>(null);
   const [mapMode, setMapMode] = useState<MapMode>("local");
   const [regionChecking,setRegionChecking]=useState(false);
   const regionCheckLock=useRef(false);
@@ -196,6 +201,7 @@ export function App() {
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
   }, [view]);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState<null | "list" | "create">(null);
   const [preparednessBusy,setPreparednessBusy]=useState(false);
   const [exerciseDataOpen, setExerciseDataOpen] = useState(false);
   const [exerciseDataEpoch,setExerciseDataEpoch]=useState(0);
@@ -227,7 +233,7 @@ export function App() {
   const dependencyLock=useRef(false);
   const [dependencyBusy,setDependencyBusy]=useState(false);
   const pendingSettings = useRef(new Map<string, { itemId: string; work: Promise<boolean> }>());
-  const [toast, setToast] = useState<{ key: "stylePreferenceFailed" | "actionFailed" | "prerequisiteError" | "undoTooLate" | "deleted" | "briefExportFailed"; undo?: () => void; title?: string } | null>(null);
+  const [toast, setToast] = useState<{ key: "stylePreferenceFailed" | "actionFailed" | "prerequisiteError" | "undoTooLate" | "deleted" | "statusChanged" | "briefExportFailed"; undo?: () => void; title?: string; message?: string } | null>(null);
   const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? (creating && creating.id === selectedId ? creating : null), [items, selectedId, creating]);
   // Only successful deletion notices expire. Failed writes and recovery errors
   // remain visible. Deleted Items retains recovery after the notice disappears.
@@ -235,7 +241,7 @@ export function App() {
   // keyboard and screen-reader users can reach Undo (GC-UX-303, WCAG 2.2.1).
   const [toastPaused,setToastPaused]=useState(false);
   useEffect(()=>{
-    if(toast?.key!=="deleted"||toastPaused)return;
+    if((toast?.key!=="deleted"&&toast?.key!=="statusChanged")||toastPaused)return;
     const timer=window.setTimeout(()=>setToast(current=>current===toast?null:current),UNDO_NOTICE_MS);
     return ()=>window.clearTimeout(timer);
   },[toast,toastPaused]);
@@ -411,7 +417,7 @@ export function App() {
     const c = core.current; if (!c) return;
     c.on("select", (id) => { setOverlapIds([]); setPreview(!!id); setSelectedId(id); });
     c.on("selectOverlaps", ids => { setSelectedId(null); setPreview(false); setOverlapIds(ids); });
-    c.on("outsideCoverage", setOutsideCoverage);
+    c.on("coverage", setCoverage);
     c.on("onlineMapError", () => setOnlineMapFailed(true));
     c.on("drawingProgress", setPoints);
     c.on("drawingValidity", valid => setInvalidDrawing(!valid));
@@ -459,7 +465,7 @@ export function App() {
       const ready=await ensureRegionalPack(region,allowDownload,setRegionalState);
       if(ready!=="ready"||core.current!==map)return false;
       map.setBasemap("local");setMapMode("local");setOnlineMapFailed(false);
-      map.setOfflineRegion(region);setActiveRegion(region);
+      map.setOfflineRegion(region);setActiveRegion(region);if(region===NORWAY_REGION)setOverviewLoaded(true);
       setMapFocus(null);setSelectedId(null);setPreview(false);setOverlapIds([]);
       centerOfflineMap(map,region);
       if(region===NORWAY_REGION){try{localStorage.setItem(OFFLINE_MAP_PREFERENCE,region.id);}catch{/* current session still works */}setOfflineRestoreFailed(false);}
@@ -593,14 +599,41 @@ export function App() {
   const statusWrites = useRef(new Set<string>());
   const [statusBusy, setStatusBusy] = useState<string[]>([]);
   const setTaskStatus = async (status: ItemFields["workStatus"], id = selected?.id) => {
-    if (!id || statusWrites.current.has(id)) return;
+    if (!id || statusWrites.current.has(id)) return false;
     statusWrites.current.add(id);
     setStatusBusy([...statusWrites.current]);
-    try { await updateSetting(id, { workStatus: status }); }
-    catch { setToast({ key: "actionFailed" }); }
+    try { await updateSetting(id, { workStatus: status }); return true; }
+    catch { setToast({ key: "actionFailed" }); return false; }
     finally { statusWrites.current.delete(id); setStatusBusy([...statusWrites.current]); }
   };
-  const nextTaskStatus=(status:ItemFields["workStatus"]):ItemFields["workStatus"]=>status==="done"?"cancelled":status==="cancelled"?"open":"done";
+  // Manual order (J-3, D-05): Move up / down / to top from the row menu, persisted at once.
+  const moving = useRef(false);
+  const moveTask = async (task: LocalItem, toIndex: number) => {
+    if (moving.current) return;
+    moving.current = true;
+    const order = tasks.map(x => x.id);
+    try {
+      const changed = await moveInOrder(db, ACTOR, order, task.id, toIndex);
+      setItems(xs => xs.map(x => changed.find(c => c.id === x.id) ?? x));
+      announce(t.movedTo(task.title || t.untitled(task.kind), toIndex + 1, order.length));
+    } catch { setToast({ key: "actionFailed" }); }
+    finally { moving.current = false; }
+  };
+  // Direct manipulation commits at once, is announced, and offers Undo for 10 s (D-01, J-2).
+  const changeTaskStatus = async (task: LocalItem, next: ItemFields["workStatus"]) => {
+    const previous = task.workStatus, title = task.title || t.untitled(task.kind);
+    if (previous === next || !(await setTaskStatus(next, task.id))) return;
+    const message = t.statusMarked(title, statusGroup(next));
+    announce(message);
+    const entry = { key: "statusChanged" as const, message, undo: () => void revert() };
+    const revert = async () => {
+      if (await setTaskStatus(previous, task.id)) {
+        setToast(current => current === entry ? null : current);
+        announce(t.statusMarked(title, statusGroup(previous)));
+      }
+    };
+    setToast(entry);
+  };
   const tasks = items.filter(i => i.kind === "task");
   const taskCounts = statusCounts(tasks);
   const outstandingTasks = tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress");
@@ -723,14 +756,14 @@ export function App() {
 
   // The deletion notice is announced through the persistent announcer, so it is
   // not itself a live region; failure notices keep their status role and never expire.
-  const feedbackNotice=toast&&!graphicalEdit?<div className={`toast ${toast.key==="deleted"?"toast-success":""}`} role={toast.key==="deleted"?undefined:"status"}
+  const feedbackNotice=toast&&!graphicalEdit?<div className={`toast ${toast.key==="deleted"||toast.key==="statusChanged"?"toast-success":""}`} role={toast.key==="deleted"||toast.key==="statusChanged"?undefined:"status"}
     onMouseEnter={()=>setToastPaused(true)} onMouseLeave={e=>{if(!e.currentTarget.contains(document.activeElement))setToastPaused(false);}}
     onFocus={()=>setToastPaused(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setToastPaused(false);}}>
-    <span>{toast.key==="deleted"&&toast.title?t.deletedNamed(toast.title):t[toast.key]}</span>{toast.undo&&<Button onPress={toast.undo}>{t.undo}</Button>}
+    <span>{toast.message??(toast.key==="deleted"&&toast.title?t.deletedNamed(toast.title):toast.key==="statusChanged"?"":t[toast.key])}</span>{toast.undo&&<Button onPress={toast.undo}>{t.undo}</Button>}
     <Button aria-label={t.close} onPress={()=>setToast(null)}>×</Button></div>:null;
 
   const currentBasemapName = mapMode === "local" ? (activeRegion===NORWAY_REGION?t.norwayOfflineName:activeRegion===LOCAL_REGION?t.localMap:t.regionalPilotName) : mapMode === "topo" ? t.onlineTopo : t.onlineGray;
-  const statusMessages = [workspaceState==="loading" && t.workspaceLoading, workspaceState!=="loading" && workspaceState!=="ready" && t.storageUnavailableShort, !online && t.offlineShort, updateWaiting && t.updateWaitingShort, basemap==="failed" && t.basemapMissingShort, view==="map" && mapMode==="local" && outsideCoverage && t.outsideCoverage, view==="map" && mapItems.length<geographicItems.length && t.hiddenMapItems, view==="map" && sheltersVisible && shelterSnapshot && t.sheltersLegend].filter(Boolean);
+  const statusMessages = [workspaceState==="loading" && t.workspaceLoading, workspaceState!=="loading" && workspaceState!=="ready" && t.storageUnavailableShort, !online && t.offlineShort, updateWaiting && t.updateWaitingShort, basemap==="failed" && t.basemapMissingShort, view==="map" && mapItems.length<geographicItems.length && t.hiddenMapItems, view==="map" && sheltersVisible && shelterSnapshot && t.sheltersLegend].filter(Boolean);
   return (
     <I18nProvider locale={language === "en" ? "en-GB" : "nb-NO"}><div className="app">
       <header className="topbar">
@@ -789,9 +822,9 @@ export function App() {
         <SettingsPanel triggerRef={settingsTrigger} isOpen={settingsOpen} onOpenChange={setSettingsOpen} onSources={EXERCISE ? undefined : () => {sourceOrigin.current="settings";setSettingsOpen(false);setSourcesOpen(true);}} disabled={!!graphicalEdit || regionChecking} appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
       </header>
       {EXERCISE && <p className="exercise-banner">{t.exerciseDisclosure}</p>}
-      <nav className="perspectives" aria-label={t.perspectives}>
-        {(["map", "list", "plan", "brief", "library"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || !!graphicalEdit || regionChecking || taskBusy || preparednessBusy} onPress={() => guard(() => { setMapFocus(null); setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); })}>{t[v]}</Button>)}
-      </nav>
+      <PerspectiveTabs label={t.perspectives} view={view} labels={{ map: t.map, list: t.list, plan: t.plan, brief: t.brief, library: t.library }}
+        disabled={!!drawing || !!pendingDrawing || !!graphicalEdit || regionChecking || taskBusy || preparednessBusy}
+        onSelect={v => guard(() => { setMapFocus(null); setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); })}/>
       {view!=="map"&&!selected&&!overlapIds.length&&feedbackNotice&&<div className="notice-band">{feedbackNotice}</div>}
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
@@ -804,14 +837,13 @@ export function App() {
           <div className="map-switch-actions">
             {!EXERCISE && <><DialogTrigger>
               {/* Accessible name starts with the visible map name (WCAG 2.5.3, GC-UX-309). */}
-              <Button className="map-switch-button" aria-label={`${currentBasemapName}: ${t.mapLayers}`}>
+              <Button ref={mapSwitchRef} className="map-switch-button" aria-label={`${currentBasemapName}: ${t.mapLayers}`}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></svg>
                 {currentBasemapName}
               </Button>
               <Popover placement="bottom start"><Dialog className="details map-choices" aria-label={t.mapLayers}>{({close}) => <>
-                <p>{t.mapNetworkDisclosure}</p>
-                <Button aria-pressed={mapMode === "topo"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topo"); close();}}>{t.onlineTopo}</Button>
-                <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topograatone"); close();}}>{t.onlineGray}</Button>
+                {/* WP-E3: offline maps first (nothing is sent), then online maps with their disclosure. */}
+                <section className="map-choice-group" aria-labelledby="map-group-offline"><h3 id="map-group-offline">{t.mapGroupOffline}</h3>
                 <Button aria-pressed={mapMode === "local"} isDisabled={regionChecking} onPress={() => {chooseMap("local"); close();}}>{t.localMap}</Button>
                 <p role="status">{regionChecking?t.basemap.checking:t.basemap[basemap]}</p>
                 <Button isDisabled={regionChecking || basemap==="checking" || basemap==="downloading"} onPress={()=>{void focusOfflineRegion().then(ok=>{if(ok)close();});}}>{t.focusOfflineRegion}</Button>
@@ -820,12 +852,22 @@ export function App() {
                 {regionalState!==null&&<p role="status" data-regional-state={regionalState}>{t.basemap[regionalState]}</p>}
                 <HelpHint label={t.norwayOfflineName} text={t.norwayOfflineDetails}/>
                 {activeRegion!==NORWAY_REGION&&<HelpHint label={t.localMap} text={activeRegion===LOCAL_REGION?t.localMapDetails:t.regionalPilotDetails}/>}
+                </section>
+                <section className="map-choice-group" aria-labelledby="map-group-online"><h3 id="map-group-online">{t.mapGroupOnline}</h3>
+                <p>{t.mapNetworkDisclosure}</p>
+                <Button aria-pressed={mapMode === "topo"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topo"); close();}}>{t.onlineTopo}</Button>
+                <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topograatone"); close();}}>{t.onlineGray}</Button>
+                </section>
               </>}</Dialog></Popover>
             </DialogTrigger>
             <LocationSearch online={online} disabled={regionChecking} onSelect={showLocation} onCoordinate={point=>{if(!core.current||regionChecking||EXERCISE||mapState!=="ready")return;core.current.map.jumpTo({center:point,zoom:mapMode==="local"?Math.min(16,activeRegion.maxZoom):16});}}/></>}
             <Button ref={visibilityTrigger} className="map-visibility-trigger" aria-label={t.mapVisibilityTitle} isDisabled={regionChecking} onPress={()=>setVisibilityOpen(true)}>{t.mapVisibilityShort}</Button>
           </div>
-          {!EXERCISE && mapMode === "local" && outsideCoverage && <p className="map-coverage-warning">{t.localOutside}</p>}
+          {/* C-16 coverage pill (WP-E2): on the map, never in the header. It never switches to an online map by itself. */}
+          {!EXERCISE && mapMode === "local" && coverage !== "detail" && <div className="map-coverage-pill">
+            <span role="status">{coverage === "none" ? t.localOutside : t.overviewLessDetail}</span>
+            {online && <Button className="quiet" onPress={() => mapSwitchRef.current?.click()}>{t.useOnlineMap}</Button>}
+          </div>}
           {!EXERCISE && mapMode==="local"&&offlineRestoreFailed&&<p className="map-coverage-warning" role="status">{t.norwayOfflineMissing}</p>}
           {!EXERCISE && onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
         </div>}
@@ -885,25 +927,49 @@ export function App() {
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section data-perspective="plan" className="list perspective-panel plan-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2>
-          <Button className="primary" data-create-kind="task" isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
+          <div className="row-buttons plan-actions">
+            <Button className="primary" data-create-kind="task" isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
+            {!EXERCISE && <MenuTrigger>
+              <Button className="templates-trigger" isDisabled={taskBusy || !!selected}>{t.myTemplates} <span aria-hidden="true">▾</span></Button>
+              <Popover placement="bottom start"><Menu onAction={key => setTemplatesOpen(key === "save" ? "create" : "list")}>
+                <MenuItem id="use">{t.useTemplate}</MenuItem>
+                <MenuItem id="save">{t.saveAsTemplate}</MenuItem>
+              </Menu></Popover>
+            </MenuTrigger>}
+          </div>
           {tasks.length > 0 && <div className="item-filters"><label>{t.filterStatus}<select aria-label={t.filterStatus} value={planStatusFilter} onChange={e => setPlanStatusFilter(e.target.value as typeof planStatusFilter)}>
             <option value="all">{t.allKinds}</option>
             {STATUS_FILTERS.map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
           </select></label></div>}
           {tasks.length === 0 ? <p>{t.noTasks}</p> : visibleTasks.length === 0 ? <p role="status">{t.noMatches}</p> : <ul>{visibleTasks.map(i =>
             <li key={i.id} className="task-row" data-task-status={i.workStatus}>
-              <Button className="task-status-toggle" aria-label={t.taskCycleAction(t.taskCycleLabels[i.workStatus],t.taskCycleLabels[nextTaskStatus(i.workStatus)])} aria-describedby={`task-title-${i.id}`} isDisabled={statusBusy.includes(i.id)} onPress={()=>void setTaskStatus(nextTaskStatus(i.workStatus),i.id)}>
-                <span className="task-status-mark" aria-hidden="true">{i.workStatus==="done"?"✓":i.workStatus==="cancelled"?"×":i.workStatus==="in_progress"?"–":""}</span>
-                <span className="task-status-text">{t.taskCycleLabels[i.workStatus]}</span>
-              </Button>
+              <TaskStatusToggle status={i.workStatus} title={i.title || t.untitled(i.kind)} busy={statusBusy.includes(i.id)} onToggle={() => void changeTaskStatus(i, toggledStatus(i.workStatus))}/>
               <Button className="row" data-item-row={i.id} onPress={() => { setPreview(false); setSelectedId(i.id); }}>
                 <span className="row-title"><span id={`task-title-${i.id}`}>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}{scheduleSummary(i)}{draftIds.has(i.id) && <span className="row-kind unsaved-tag">{t.unsavedChanges}</span>}</span>
-              </Button>{mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="task-map-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}</li>)}</ul>}
+              </Button>{mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="task-map-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}
+              <MenuTrigger>
+                <Button className="row-menu-trigger" aria-label={t.rowOptions(i.title || t.untitled(i.kind))}><span aria-hidden="true">⋯</span></Button>
+                <Popover placement="bottom end"><Menu onAction={key => {
+                  if (key === "edit") { setPreview(false); setSelectedId(i.id); }
+                  else if (key === "cancel") void changeTaskStatus(i, "cancelled");
+                  else if (key === "reopen") void changeTaskStatus(i, "open");
+                  else if (key === "top") void moveTask(i, 0);
+                  else if (key === "up") void moveTask(i, tasks.indexOf(i) - 1);
+                  else if (key === "down") void moveTask(i, tasks.indexOf(i) + 1);
+                }}>
+                  <MenuItem id="edit">{t.editItem}</MenuItem>
+                  {/* Moving needs the whole list; it is offered only when no filter is active (J-3). */}
+                  {planStatusFilter === "all" && tasks.indexOf(i) > 0 && <MenuItem id="up">{t.moveUp}</MenuItem>}
+                  {planStatusFilter === "all" && tasks.indexOf(i) < tasks.length - 1 && <MenuItem id="down">{t.moveDown}</MenuItem>}
+                  {planStatusFilter === "all" && tasks.indexOf(i) > 1 && <MenuItem id="top">{t.moveToTop}</MenuItem>}
+                  {i.workStatus === "cancelled" ? <MenuItem id="reopen">{t.reopenTask}</MenuItem> : <MenuItem id="cancel" isDisabled={statusBusy.includes(i.id)}>{t.markCancelled}</MenuItem>}
+                </Menu></Popover>
+              </MenuTrigger></li>)}</ul>}
           {unsavedNew("task")}
           <div className="plan-tools">
           <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
-          <PreparednessPanel key={`preparedness-${exerciseDataEpoch}`} mode={MODE} online={online} onBusy={setPreparednessBusy}
-            canFocus={mapState==="ready"&&!selected&&!taskBusy&&!preparednessBusy&&!regionChecking&&!deleting&&!drawing&&!pendingDrawing&&!graphicalEdit} onFocus={showPreparednessOnMap}/>
+          {/* G2: private places and contacts live in Resources only; Plan links there instead of a second copy. */}
+          <p className="plan-resources-link"><Button className="link-button" onPress={() => guard(() => { setMapFocus(null); setOverlapIds([]); setPreview(false); setSelectedId(null); setView("library"); })}>{t.preparedness}</Button></p>
           {EXERCISE&&<ExercisePlanningPanel key={`planning-${exerciseDataEpoch}`} db={db} items={items} disabled={taskBusy||!!selected} onBusy={busy=>{taskCreation.current=busy;setTaskBusy(busy);}} onApply={async(prep,row)=>{
             const result=await applyExerciseTemplate(prep,db,row,lastStyle);
             setItems(xs=>[...xs,...result.added.filter(item=>!xs.some(x=>x.id===item.id))]);return result;
@@ -921,7 +987,7 @@ export function App() {
           <h2>{t.library}</h2>
           <label>{t.librarySearch}<input type="search" value={libraryQuery} onChange={e=>setLibraryQuery(e.target.value)}/></label>
           <div className="row-buttons"><Button className="primary" data-create-kind="resource" isDisabled={taskBusy||!!selected} onPress={()=>void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button></div>
-          <h3>{t.libraryResources}</h3>
+          <h3>{t.thingsAndPlaces}</h3>
           <ul>{items.filter(i=>i.kind==="resource"&&(!libraryQuery.trim()||`${i.title} ${i.note}`.toLocaleLowerCase(language).includes(libraryQuery.trim().toLocaleLowerCase(language)))).map(i=><li key={i.id} className="library-resource-row"><Button className="row" data-item-row={i.id} onPress={()=>{setPreview(false);setSelectedId(i.id);}}><KindIcon kind="resource"/><span className="row-title">{i.title||t.untitled(i.kind)}</span></Button><CopyContent value={[i.title,i.note].filter(Boolean).join("\n")} label={t.libraryResources}/>{i.geometry&&mapState==="ready"&&<Button onPress={()=>showItemOnMap(i)}>{t.showOnMap}</Button>}</li>)}</ul>
           <PreparednessPanel key={`library-${exerciseDataEpoch}`} mode={MODE} online={online} onBusy={setPreparednessBusy} libraryQuery={libraryQuery} libraryMode canFocus={mapState==="ready"&&!selected&&!taskBusy&&!preparednessBusy&&!regionChecking&&!deleting&&!drawing&&!pendingDrawing&&!graphicalEdit} onFocus={showPreparednessOnMap}/>
         </section>}
@@ -1037,10 +1103,11 @@ export function App() {
               {selected.note && <div className="copy-row"><p className="card-note">{selected.note.slice(0, 240)}{selected.note.length > 240 ? "…" : ""}</p><CopyContent value={selected.note} label={t.note}/></div>}
               <CopyContent value={[selected.title,selected.note].filter(Boolean).join("\n")} label={t.itemContent}/>
               <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE}/>
-              {selected.kind === "task" && <label>{t.workStatus}<select aria-label={t.workStatus} className="quick-status" value={selected.workStatus} disabled={statusBusy.includes(selected.id)}
-                onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"], selected.id)}>
-                {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
-              </select></label>}
+              {selected.kind === "task" && <div className="gc-cluster card-status">
+                <TaskStatusToggle status={selected.workStatus} title={selected.title || t.untitled(selected.kind)} busy={statusBusy.includes(selected.id)} onToggle={() => void changeTaskStatus(selected, toggledStatus(selected.workStatus))}/>
+                {selected.workStatus !== "cancelled" && <Button className="quiet" isDisabled={statusBusy.includes(selected.id)} onPress={() => void changeTaskStatus(selected, "cancelled")}>{t.markCancelled}</Button>}
+              </div>}
+              {selected.kind === "task" && !EXERCISE && <TaskPrivateLinks taskId={selected.id}/>}
               
               {selected.validUntil&&Date.parse(selected.validUntil)<=Date.now()&&<div className="row-kind">{t.validUntil}: {localTime(selected.validUntil)} · {t.overviewPastDate}</div>}
             </div>
@@ -1094,7 +1161,7 @@ export function App() {
         </div>
       </main>
       <footer className="map-attribution" aria-label={t.mapAttribution}><span className="footer-build"><BuildInfo/></span><span className="footer-map-credit">
-        {t.mapAttribution}: {mapMode === "local" && activeRegion!==NORWAY_REGION ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a></> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
+        {t.mapAttribution}: {mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>{overviewLoaded && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a></>}</> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
       </span></footer>
       {!EXERCISE && transferChoice && <dialog ref={transferDialog} className="save-dialog transfer-choice" aria-labelledby="transfer-choice-title"
         onClose={() => { setTransferChoice(null); moreTrigger.current?.focus(); }}>
@@ -1185,6 +1252,10 @@ export function App() {
       {deletedItemsOpen && <DeletedItemsDialog db={db} onClose={() => setDeletedItemsOpen(false)} onRestored={item => {
         setItems(xs => [...xs.filter(x => x.id !== item.id), item]); setToast(null);
       }} />}
+      {!EXERCISE && templatesOpen && <TemplatesDialog db={db} items={items} start={templatesOpen} onClose={() => {
+        setTemplatesOpen(null);
+        requestAnimationFrame(() => { const opener = document.querySelector<HTMLElement>(".templates-trigger"); if (opener) opener.focus(); else focusRowOrHeading("plan", null); });
+      }} onApplied={reload}/>}
       {!EXERCISE && archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); setWorkspaceName(await readWorkspaceName(db)); }} />}
       <ModalOverlay className="gc-modal-overlay" isOpen={!!discardPrompt} isDismissable={false} isKeyboardDismissDisabled>
         <Modal className="gc-modal"><Dialog role="alertdialog" aria-labelledby="discard-title" aria-describedby="discard-detail" className="gc-dialog">

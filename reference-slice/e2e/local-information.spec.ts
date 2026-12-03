@@ -5,7 +5,7 @@ test("local notes and resources use committed writes and preserve provenance", a
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   const nav = page.getByRole("navigation", { name: "Visninger i arbeidsområdet" });
-  await nav.getByRole("button", { name: "Liste", exact: true }).click();
+  await nav.getByRole("tab", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   const rows = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).filter((i: any) => !i.deleted));
@@ -36,11 +36,11 @@ test("local notes and resources use committed writes and preserve provenance", a
   await expect.poll(rows).toHaveLength(2);
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await nav.getByRole("button", { name: "Liste", exact: true }).click();
+  await nav.getByRole("tab", { name: "Liste", exact: true }).click();
   await list.getByRole("combobox", { name: "Type", exact: true }).selectOption("resource");
   await expect(list.getByRole("button", { name: /Førstehjelpsutstyr/ })).toBeVisible();
   await expect(list.getByRole("button", { name: /Øvelsesnotat/ })).toHaveCount(0);
-  await nav.getByRole("button", { name: "Oversikt", exact: true }).click();
+  await nav.getByRole("tab", { name: "Oversikt", exact: true }).click();
   const brief = page.getByRole("region", { name: "Oversikt" });
   await expect(brief.getByText("Notat · Omstridt")).toBeVisible();
   expect((await rows()).find((i: any) => i.kind === "resource")).toMatchObject({ geometry:null, workStatus:"none", observedAt:null });

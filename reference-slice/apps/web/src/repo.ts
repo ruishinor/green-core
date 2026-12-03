@@ -1,5 +1,6 @@
 import { isExerciseDatabase } from "./workspace-mode.ts";
 import { sortItems } from "./ordering.ts";
+import { keyBetween, keysAfter } from "./sort-key.ts";
 import { isTemplateSeedId } from "./template-identities.ts";
 // Write path: every user change = (1) update local item, (2) append an op to the outbox,
 // in ONE IndexedDB transaction. The UI never waits for the network.
@@ -300,5 +301,31 @@ export async function commitItemForm(db: GreenCoreDB, input: FormCommit): Promis
     }
     await db.drafts.delete(input.draftKey);
     return saved;
+  });
+}
+
+/**
+ * Move one task to a new position in the person's manual order (WP-C3, D-05).
+ * `order` is the full current order of the list's tasks. On the first move,
+ * every task gets a key in its current order, in the same transaction.
+ * Returns every changed row.
+ */
+export async function moveInOrder(db: GreenCoreDB, actor: string, order: readonly string[], id: string, toIndex: number): Promise<LocalItem[]> {
+  const from = order.indexOf(id);
+  if (from < 0 || toIndex < 0 || toIndex >= order.length) throw new Error("Invalid move");
+  if (from === toIndex) return [];
+  return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+    const rows = await Promise.all(order.map(rowId => db.items.get(rowId)));
+    if (rows.some(row => !row || row.deleted)) throw new Error("List changed; try again");
+    const changed = new Map<string, LocalItem>();
+    let keys = rows.map(row => row!.sortKey ?? null);
+    if (keys.some(key => key === null) || keys.some((key, i) => i > 0 && !(keys[i - 1]! < key!))) {
+      keys = keysAfter(null, order.length);
+      for (const [i, rowId] of order.entries()) changed.set(rowId, await patchItem(db, rowId, actor, { sortKey: keys[i]! }));
+    }
+    const restKeys = keys.filter((_, i) => i !== from);
+    const key = keyBetween(restKeys[toIndex - 1] ?? null, restKeys[toIndex] ?? null);
+    changed.set(id, await patchItem(db, id, actor, { sortKey: key }));
+    return [...changed.values()];
   });
 }

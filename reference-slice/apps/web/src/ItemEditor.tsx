@@ -4,12 +4,12 @@
 // Direct manipulation passed in as `geometryControls` (colour, waypoints, map edit)
 // keeps committing immediately; it is not part of this form.
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button } from "react-aria-components";
+import { Button, Label, Radio, RadioGroup } from "react-aria-components";
 import type { Item, ItemFields } from "@gc/domain";
 import type { GreenCoreDB, LocalItem, FormDraft } from "./local-db.ts";
 import { EDITABLE_FIELDS, changedFields, draftKey, journalDraft, discardDraft, tabId, type DraftFields } from "./form-drafts.ts";
 import { commitItemForm, FormCommitError } from "./repo.ts";
-import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
+import { localMinuteField, parseLocalMinute } from "./item-time.ts";
 import { catalogLabel, t, type Language } from "./i18n.ts";
 import { announce } from "./ui/announce.tsx";
 import { HelpHint } from "./HelpHint.tsx";
@@ -26,16 +26,16 @@ const TASK_ONLY = new Set(["workStatus", "priority", "dueAt", "prerequisiteTaskI
 function toValues(fields: DraftFields & Pick<ItemFields, "title" | "note" | "workStatus" | "sourceType" | "verification">): Values {
   return {
     title: fields.title, note: fields.note, workStatus: fields.workStatus, referenceName: fields.referenceName ?? "",
-    priority: fields.priority ?? "", dueAt: utcMinuteField(fields.dueAt ?? null), prerequisiteTaskIds: [...(fields.prerequisiteTaskIds ?? [])],
+    priority: fields.priority ?? "", dueAt: localMinuteField(fields.dueAt ?? null), prerequisiteTaskIds: [...(fields.prerequisiteTaskIds ?? [])],
     relatedItemId: fields.relatedItemId ?? "", sourceType: fields.sourceType, verification: fields.verification,
-    observedAt: utcMinuteField(fields.observedAt ?? null), validUntil: utcMinuteField(fields.validUntil ?? null),
+    observedAt: localMinuteField(fields.observedAt ?? null), validUntil: localMinuteField(fields.validUntil ?? null),
   };
 }
 /** Convert form values to domain fields. Invalid times are reported, never guessed. */
 function toFields(values: Values, kind: ItemFields["kind"]): { fields: DraftFields; errors: Partial<Record<keyof Values, string>> } {
   const errors: Partial<Record<keyof Values, string>> = {};
   const time = (key: typeof TIME_FIELDS[number]) => {
-    try { return parseUtcMinute(values[key]); } catch { errors[key] = t.formTimeInvalid; return null; }
+    try { return parseLocalMinute(values[key]); } catch { errors[key] = t.formTimeInvalid; return null; }
   };
   const fields: DraftFields = {
     title: values.title, note: values.note, referenceName: values.referenceName.trim() || null,
@@ -101,8 +101,10 @@ export function ItemEditor(props: {
   // Journal (not commit) after 500 ms idle, and at once when the page is hidden.
   // While an older draft awaits a decision, do not overwrite it.
   const wroteDraft = useRef(false);
+  const committed = useRef(false);
   const journal = useCallback(async () => {
-    if (recoverable) return;
+    // Never journal during or after a Save: a late write would resurrect the draft Save removed.
+    if (recoverable || saving.current || committed.current) return;
     if (!dirty && !wroteDraft.current) return; // never touch a draft this form did not write
     const base: Record<string, unknown> = {};
     for (const field of Object.keys(changed)) base[field] = (stored as Record<string, unknown>)[field] ?? null;
@@ -153,6 +155,7 @@ export function ItemEditor(props: {
       props.onDirtyChange(false);
       props.onDraftsChanged();
       announce(isNew ? t.formAdded(saved.title || t.untitled(saved.kind)) : t.formSaved);
+      committed.current = true;
       props.onSaved(saved, isNew);
     } catch (error) {
       const reason = error instanceof FormCommitError ? error.reason : "failed";
@@ -182,8 +185,8 @@ export function ItemEditor(props: {
     isTask && values.prerequisiteTaskIds.length && t.prerequisiteCount(values.prerequisiteTaskIds.length),
     isTask && linked && `${t.relatedObject}: ${linked.title || t.untitled(linked.kind)}`,
     values.verification !== "unverified" && catalogLabel(t.verifications, values.verification),
-    values.observedAt && t.observedAtUtc,
-    values.validUntil && t.validUntilUtc,
+    values.observedAt && t.observedAtLocal,
+    values.validUntil && t.validUntilLocal,
   ].filter(Boolean).join(" · ");
   const statusText = status === "saving" ? t.saving : status === "failed" ? t.formNotSaved : status === "stale" ? t.formStale : status === "gone" ? t.formGone : status === "invalid" ? t.formFieldsNeedAttention(Object.keys(errors).length) : dirty ? t.unsavedChanges : "";
 
@@ -212,13 +215,15 @@ export function ItemEditor(props: {
         <label htmlFor={fieldId("note")}>{t.note}</label>
         <textarea id={fieldId("note")} rows={3} value={values.note} onChange={e => set("note", e.target.value)}/>
       </div>
-      {isTask && <div className="gc-field">
-        <label htmlFor={fieldId("workStatus")}>{t.workStatus}</label>
-        <select id={fieldId("workStatus")} value={values.workStatus} onChange={e => set("workStatus", e.target.value as ItemFields["workStatus"])}>
-          {(["open", "in_progress", "done", "cancelled"] as const).map(s => <option key={s} value={s}>{t.workStatuses[s]}</option>)}
-          {values.workStatus === "none" && <option value="none">{t.workStatuses.none}</option>}
-        </select>
-      </div>}
+      {isTask && <RadioGroup className="gc-field segmented" orientation="horizontal" value={values.workStatus === "none" ? "open" : values.workStatus}
+        onChange={value => set("workStatus", value as ItemFields["workStatus"])}>
+        <Label>{t.workStatus}</Label>
+        <div className="segmented-options">
+          {/* Started is kept and shown only for tasks stored as started (D-04). */}
+          {(["open", ...(stored.workStatus === "in_progress" ? ["in_progress"] as const : []), "done", "cancelled"] as const).map(s =>
+            <Radio key={s} value={s}>{t.workStatuses[s]}</Radio>)}
+        </div>
+      </RadioGroup>}
       {props.locationReadback}
       {props.geometryControls}
       {!isNew && <p className="meta-line">{t.lastChanged} <time dateTime={record.updatedAt}>{new Date(record.updatedAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</time> {t.byMe}</p>}
@@ -238,7 +243,7 @@ export function ItemEditor(props: {
               </select>
             </div>
             <div className="gc-field">
-              <div className="gc-field-label"><label htmlFor={fieldId("dueAt")}>{t.deadlineUtc}</label><HelpHint label={t.deadline} text={t.deadlineDisclosure}/></div>
+              <div className="gc-field-label"><label htmlFor={fieldId("dueAt")}>{t.deadlineLocal}</label><HelpHint label={t.deadline} text={t.deadlineDisclosure}/></div>
               <input id={fieldId("dueAt")} type="datetime-local" step={60} value={values.dueAt} aria-invalid={errors.dueAt ? true : undefined} aria-describedby={describedBy("dueAt")} onChange={e => set("dueAt", e.target.value)}/>
               {fieldError("dueAt")}
             </div>
@@ -278,12 +283,12 @@ export function ItemEditor(props: {
             </select>
           </div>
           <div className="gc-field">
-            <div className="gc-field-label"><label htmlFor={fieldId("observedAt")}>{t.observedAtUtc}</label><HelpHint label={t.provenance} text={t.timeEditingDisclosure}/></div>
+            <div className="gc-field-label"><label htmlFor={fieldId("observedAt")}>{t.observedAtLocal}</label><HelpHint label={t.provenance} text={t.timeEditingDisclosure}/></div>
             <input id={fieldId("observedAt")} type="datetime-local" step={60} value={values.observedAt} aria-invalid={errors.observedAt ? true : undefined} aria-describedby={describedBy("observedAt")} onChange={e => set("observedAt", e.target.value)}/>
             {fieldError("observedAt")}
           </div>
           <div className="gc-field">
-            <div className="gc-field-label"><label htmlFor={fieldId("validUntil")}>{t.validUntilUtc}</label><HelpHint label={t.validUntil} text={t.validityDisclosure}/></div>
+            <div className="gc-field-label"><label htmlFor={fieldId("validUntil")}>{t.validUntilLocal}</label><HelpHint label={t.validUntil} text={t.validityDisclosure}/></div>
             <input id={fieldId("validUntil")} type="datetime-local" step={60} value={values.validUntil} aria-invalid={errors.validUntil ? true : undefined} aria-describedby={describedBy("validUntil")} onChange={e => set("validUntil", e.target.value)}/>
             {fieldError("validUntil")}
           </div>

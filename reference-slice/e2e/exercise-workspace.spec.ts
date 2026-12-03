@@ -8,7 +8,7 @@ test("exercise workspace is explicit, isolated and cannot transfer data",async({
   const editor=page.getByRole("region",{name:"Valgt objekt"});
   const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
   const addTask=async(title:string)=>{
-    await nav.getByRole("button",{name:"Plan",exact:true}).click();
+    await nav.getByRole("tab",{name:"Plan",exact:true}).click();
     await plan.getByRole("button",{name:"Legg til oppgave"}).click();
     await editor.getByRole("textbox",{name:"Tittel"}).fill(title);
     await editor.getByRole("button",{name:"Lagre", exact: true}).click();
@@ -35,17 +35,17 @@ test("exercise workspace is explicit, isolated and cannot transfer data",async({
     await expect(page.getByRole("menuitem", { name, exact: true })).toBeDisabled();
   }
   await page.keyboard.press("Escape");
-  await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
+  await nav.getByRole("tab",{name:"Oversikt",exact:true}).click();
   await expect(page.getByRole("button",{name:"Last ned",exact:true})).toHaveCount(0);
   await expect(page.getByRole("menuitem")).toHaveCount(0);
   await switchWorkspace("Tilbake til mitt område",false);
   await expect(page).not.toHaveURL(/gc-workspace=exercise/);
-  await nav.getByRole("button",{name:"Plan",exact:true}).click();
-  await expect(plan.getByRole("button",{name:/Personlig oppgave/})).toBeVisible();
+  await nav.getByRole("tab",{name:"Plan",exact:true}).click();
+  await expect(plan.locator("[data-item-row]").filter({ hasText: /Personlig oppgave/ })).toBeVisible();
   expect((await rows()).map((i:any)=>i.title)).toEqual(["Personlig oppgave"]);
   await switchWorkspace("Åpne øvingsområde",true);
-  await nav.getByRole("button",{name:"Plan",exact:true}).click();
-  await expect(plan.getByRole("button",{name:/Syntetisk øvingsoppgave/})).toBeVisible();
+  await nav.getByRole("tab",{name:"Plan",exact:true}).click();
+  await expect(plan.locator("[data-item-row]").filter({ hasText: /Syntetisk øvingsoppgave/ })).toBeVisible();
   expect((await rows()).map((i:any)=>i.title)).toEqual(["Syntetisk øvingsoppgave"]);
 });
 
@@ -80,7 +80,7 @@ test("offline exercise route, stable tasks and overview remain isolated from per
  await expect(editor.getByText("Rekkefølgen er lagret",{exact:true})).toBeVisible();
  expect((await rows())[0].geometry.coordinates).toEqual([before.geometry.coordinates[1],before.geometry.coordinates[0],before.geometry.coordinates[2]]);
  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
- await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("button",{name:"Plan",exact:true}).click();
+ await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Plan",exact:true}).click();
  const plan=page.getByRole("region",{name:"Plan"});
  await plan.getByText("Aktivitetsmaler",{exact:true}).click();
  await plan.getByLabel("Velg mal").selectOption("household");
@@ -90,7 +90,7 @@ test("offline exercise route, stable tasks and overview remain isolated from per
  const originalTitle="Gå gjennom vann og mat";
  const seed=(await rows()).find((r:any)=>r.title===originalTitle);
  expect(seed).toBeDefined();
- await plan.getByRole("button",{name:new RegExp(originalTitle)}).click();
+ await plan.locator("[data-item-row]").filter({ hasText: new RegExp(originalTitle) }).click();
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Synthetic translated task");
  await editor.getByRole("button",{name:"Lagre", exact: true}).click();
  await expect.poll(async()=>(await rows()).find((r:any)=>r.id===seed.id)?.title).toBe("Synthetic translated task");

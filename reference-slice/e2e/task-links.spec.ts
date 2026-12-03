@@ -20,7 +20,7 @@ test("a personal task links to an existing point without duplicating it",async({
  await expect.poll(async()=> (await rows())[0]?.title).toBe("Møteplass");
  const target=(await rows())[0].id;
  await closeCardIfOpen(page);
- await nav.getByRole("button",{name:"Plan",exact:true}).click();
+ await nav.getByRole("tab",{name:"Plan",exact:true}).click();
  await page.getByRole("button",{name:"Legg til oppgave"}).click();
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Kontroller adkomst");
  await expect(editor.getByLabel("Tilknyttet kartobjekt",{exact:true})).not.toBeVisible();
@@ -36,9 +36,9 @@ test("a personal task links to an existing point without duplicating it",async({
  await card.getByRole("button",{name:"Lukk",exact:true}).click();
  await page.reload();
  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
- await nav.getByRole("button",{name:"Plan",exact:true}).click();
+ await nav.getByRole("tab",{name:"Plan",exact:true}).click();
  await expect(page.getByRole("region",{name:"Plan"}).getByText("Tilknyttet kartobjekt: Møteplass",{exact:true})).toBeVisible();
- await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
+ await nav.getByRole("tab",{name:"Oversikt",exact:true}).click();
  await expect(page.getByRole("region",{name:"Oversikt"}).getByText("Tilknyttet kartobjekt: Møteplass",{exact:true})).toBeVisible();
  expect(await rows()).toHaveLength(2);
 });

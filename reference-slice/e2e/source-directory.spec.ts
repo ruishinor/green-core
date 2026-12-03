@@ -19,18 +19,22 @@ test("manual directory switches municipality without transmitting workspace data
   await expect(dialog.getByRole("tooltip")).toContainText("Åpne lenkene");
   await page.keyboard.press("Escape");
   await dialog.getByText("Kommunal informasjon", { exact: true }).click();
-  const select = dialog.getByLabel("Velg kommune");
+  const select = dialog.getByRole("combobox", { name: "Velg kommune" });
   await expect(select).toHaveValue("");
   await expect(dialog.getByRole("link", { name: "Vann og avløp", exact: true })).toHaveCount(0);
   await select.fill("Lillestrom");
-  await dialog.getByRole("button",{name:"Lillestrøm",exact:true}).click();
+  // C-08: arrows and Enter choose a suggestion.
+  await select.press("ArrowDown");
+  await expect(dialog.getByRole("listbox",{name:"Forslag til kommuner"}).getByRole("option",{name:"Lillestrøm",exact:true})).toHaveAttribute("aria-selected","true");
+  await select.press("Enter");
   await expect(dialog.getByRole("link", { name: "Vann og avløp" })).toHaveAttribute("href", "https://www.lillestrom.kommune.no/vann-og-avlop/");
   await select.fill("Berg");
-  await dialog.getByRole("button",{name:"Bergen",exact:true}).click();
+  await dialog.getByRole("listbox",{name:"Forslag til kommuner"}).getByRole("option",{name:"Bergen",exact:true}).click();
+  expect(await page.evaluate(() => localStorage.getItem("gc-municipality-v1"))).toBe("bergen");
   await expect(dialog.getByRole("link", { name: "Vann og avløp" })).toHaveAttribute("href", "https://www.bergen.kommune.no/hvaskjer/tema/meldinger-fra-vaktsentralen");
   await expect(dialog.getByRole("link", { name: "Bergen", exact: true })).toHaveAttribute("rel", "noopener noreferrer");
   await select.fill("zzzzzzz");
-  await expect(dialog.locator(".municipality-results")).toHaveCount(0);
+  await expect(dialog.getByRole("listbox",{name:"Forslag til kommuner"}).getByRole("option")).toHaveCount(0);
   await expect(dialog.getByRole("link", { name: "Vann og avløp", exact: true })).toHaveCount(0);
   await dialog.getByText("Strøm og mobilnett", { exact: true }).click();
   await expect(dialog.getByRole("link", { name: "Driftsmeldinger – ice" })).toHaveAttribute("href", "https://www.ice.no/driftsmeldinger/");
@@ -65,6 +69,10 @@ test("source note requires explicit save, survives failure and is usable offline
   await page.evaluate(() => { const db = (window as any).__gcWorkspace.db; db.outbox.bulkAdd = (window as any).__gcSourceBulk; });
   await dialog.getByRole("button", { name: "Lagre privat notat" }).click();
   await expect(dialog.getByRole("status")).toContainText("Notatet er lagret");
+  // WP-F3: the form stays open with the same source, cleared, and Title focused for the next note.
+  await expect(dialog.getByLabel("Tittel", { exact: true })).toBeFocused();
+  await expect(dialog.getByLabel("Tittel", { exact: true })).toHaveValue("");
+  await expect(dialog.getByLabel("Velg kilde")).toHaveValue("met");
   const saved = await rows();
   expect(saved).toHaveLength(1);
   expect(saved[0]).toMatchObject({ title: "Øvelse – kildenotat", kind: "note", geometry: null,
@@ -74,7 +82,7 @@ test("source note requires explicit save, survives failure and is usable offline
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Lukk", exact: true }).click();
   await page.getByRole("dialog",{name:"Innstillinger"}).getByRole("button",{name:"Lukk",exact:true}).click();
-  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
   await expect(page.getByRole("region", { name: "Liste" }).getByRole("button", { name: /Øvelse – kildenotat/ })).toBeVisible();
   await context.setOffline(false);
   await page.reload();

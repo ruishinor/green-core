@@ -22,7 +22,7 @@ test("storage status distinguishes local estimate, persistence and backup remind
   await expect(details.getByText(/Det er ikke en sikkerhetskopi/)).toBeVisible();
   await expect(details.getByText(/Ta vare på arbeidet/)).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
   await page.getByRole("button", { name: "Legg til notat" }).click();
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   await expect(sheet).toBeVisible();

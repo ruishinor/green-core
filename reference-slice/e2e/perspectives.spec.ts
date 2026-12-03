@@ -15,13 +15,13 @@ test("one workspace supports task creation, status changes, list and local brief
   });
   await expect(map).toHaveJSProperty("inert", false);
   expect(await canFocusMapControl()).toBe(true);
-  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await expect(map).toHaveJSProperty("inert", true);
   expect(await canFocusMapControl()).toBe(false);
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Kontroller møteplass");
-  await sheet.getByLabel("Oppgavestatus").selectOption("done");
+  await sheet.getByRole("radiogroup", { name: "Oppgavestatus" }).getByText("Gjort", { exact: true }).click();
   await sheet.getByRole("textbox", { name: "Notat" }).fill("Sjekk at alle har kommet fram.");
   await expect(credit).toBeInViewport();
   expect(await credit.evaluate(el => {
@@ -35,7 +35,7 @@ test("one workspace supports task creation, status changes, list and local brief
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Kontroller møteplass");
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.workStatus)).toBe("done");
   await page.screenshot({ path: `e2e-artifacts/plan-${info.project.name}.png` });
-  await page.getByRole("button", { name: "Oversikt", exact: true }).click();
+  await page.getByRole("tab", { name: "Oversikt", exact: true }).click();
   const brief = page.getByRole("region", { name: "Oversikt" });
   await expect(brief.getByText("Kontroller møteplass")).toBeVisible();
   await expect(brief.getByText("Oppgave · Ikke bekreftet · Plan")).toHaveCount(0);
@@ -47,16 +47,16 @@ test("one workspace supports task creation, status changes, list and local brief
   await expect(map).toHaveJSProperty("inert", true);
   expect(await canFocusMapControl()).toBe(false);
   await page.screenshot({ path: `e2e-artifacts/brief-${info.project.name}.png` });
-  await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("tab", { name: "Liste", exact: true }).click();
   await expect(map).toHaveJSProperty("inert", true);
   expect(await canFocusMapControl()).toBe(false);
   await expect(page.getByRole("region", { name: "Liste" }).getByText("Kontroller møteplass")).toBeVisible();
-  await page.getByRole("button", { name: "Kart", exact: true }).click();
+  await page.getByRole("tab", { name: "Kart", exact: true }).click();
   await expect(map).toHaveJSProperty("inert", false);
   expect(await canFocusMapControl()).toBe(true);
   await page.reload();
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await expect(page.getByRole("region", { name: "Plan" }).getByText("Kontroller møteplass")).toBeVisible();
   expect(await page.evaluate(() => (window as any).__gc.db.items.count())).toBe(1);
 });
@@ -83,24 +83,24 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
   };
   await fits(".topbar");
   await expect(page.getByRole("button", { name: "Arbeidsområde og filer", exact: true })).toBeInViewport();
-  await keyboard(page.getByRole("button", { name: "Plan", exact: true }));
+  await keyboard(page.getByRole("tab", { name: "Plan", exact: true }));
   await keyboard(page.getByRole("button", { name: "Legg til oppgave" }));
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   const title = "Møteplass" + "X".repeat(100), note = "Observasjon" + "Y".repeat(110);
   await sheet.getByRole("textbox", { name: "Tittel" }).fill(title);
   await sheet.getByRole("textbox", { name: "Notat" }).fill(note);
-  await sheet.getByLabel("Oppgavestatus").selectOption("done");
+  await sheet.getByRole("radiogroup", { name: "Oppgavestatus" }).getByText("Gjort", { exact: true }).click();
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   await fits(".sheet-body");
   await keyboard(sheet.getByRole("button", { name: "Lagre", exact: true }));
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.note)).toBe(note);
   const plan = page.getByRole("region", { name: "Plan" });
-  await expect(plan.getByRole("button", { name: new RegExp(title) })).toBeVisible();
+  await expect(plan.locator("[data-item-row]").filter({ hasText: title })).toBeVisible();
   await fits(".perspective-panel");
-  await keyboard(page.getByRole("button", { name: "Liste", exact: true }));
+  await keyboard(page.getByRole("tab", { name: "Liste", exact: true }));
   await expect(page.getByRole("region", { name: "Liste" }).getByRole("button", { name: new RegExp(title) })).toBeVisible();
   await fits(".list");
-  await keyboard(page.getByRole("button", { name: "Oversikt", exact: true }));
+  await keyboard(page.getByRole("tab", { name: "Oversikt", exact: true }));
   const brief = page.getByRole("region", { name: "Oversikt" });
   await expect(brief.getByRole("button", { name: title })).toBeVisible();
   await brief.locator("summary").focus();
@@ -139,7 +139,7 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
 test("Save reports the committed result inline, refuses false success and permits retry", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
   await list.getByRole("button", { name: "Gå til plan" }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
@@ -166,7 +166,7 @@ test("Save reports the committed result inline, refuses false success and permit
     const [item] = await (window as any).__gcWorkspace.db.items.toArray();
     return [item.title, item.note];
   })).toEqual(["Bekreftet lagring", "Behold teksten"]);
-  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
   await list.getByRole("button", { name: /Bekreftet lagring/ }).click();
   await expect(list).toBeVisible();
   await expect(sheet.getByRole("textbox", { name: "Notat" })).toHaveValue("Behold teksten");
@@ -175,11 +175,11 @@ test("Save reports the committed result inline, refuses false success and permit
 test("a status chosen in the editor is committed only by Save, with the other fields", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Status i skjema");
-  await sheet.getByLabel("Oppgavestatus").selectOption("done");
+  await sheet.getByRole("radiogroup", { name: "Oppgavestatus" }).getByText("Gjort", { exact: true }).click();
   expect(await page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).length)).toBe(0);
   await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
   await expect(sheet).toHaveCount(0);
@@ -199,7 +199,7 @@ test.describe("map readiness and empty-list navigation", () => {
     try {
       await page.goto("/");
       await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-      await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
+      await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
       const list = page.getByRole("region", { name: "Liste" });
       const map = list.getByRole("button", { name: "Gå til kartet", exact: true });
       const plan = list.getByRole("button", { name: "Gå til plan", exact: true });

@@ -34,7 +34,8 @@ export function labelCollisions(page: Page) {
       if (!control || !text) continue;
       const range = document.createRange(); range.selectNodeContents(text);
       const a = range.getBoundingClientRect(), b = control.getBoundingClientRect();
-      if (!a.width || !b.width) continue;
+      // A visually hidden input (RAC Radio, Checkbox) cannot hide its label text.
+      if (!a.width || b.width <= 2 || b.height <= 2) continue;
       const ix = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)), iy = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
       if (ix * iy > 4) out.push(`${text.textContent!.trim().slice(0, 30)} overlaps its control`);
     }

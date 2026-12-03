@@ -31,7 +31,7 @@ test("geographic notes and resources use one model, recover completed drawings a
  await closeCardIfOpen(page);
  await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.queryRenderedFeatures({layers:["gc-resource-markers"]}).length)).toBeGreaterThan(0);
  expect((await rows()).map((i:any)=>[i.kind,i.geometry.type]).sort()).toEqual([["note","Point"],["resource","Point"]]);
- await nav.getByRole("button",{name:"Liste",exact:true}).click();
+ await nav.getByRole("tab",{name:"Liste",exact:true}).click();
  const list=page.getByRole("region",{name:"Liste"});
  await expect(list.getByRole("button",{name:/Kontrollert merknad/})).toBeVisible();
  await expect(list.getByRole("button",{name:/Førstehjelpsutstyr/})).toBeVisible();

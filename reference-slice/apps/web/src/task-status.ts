@@ -22,3 +22,12 @@ export function statusCounts(tasks: readonly { workStatus: WorkStatus }[]) {
   }
   return counts;
 }
+
+/**
+ * The square's one action (owner decision O-1): Not done ↔ Done.
+ * Started counts as not done; a cancelled task is reopened. Cancel is set only
+ * from the row menu or the editor, never by tapping through.
+ */
+export function toggledStatus(status: WorkStatus): WorkStatus {
+  return status === "done" || status === "cancelled" ? "open" : "done";
+}

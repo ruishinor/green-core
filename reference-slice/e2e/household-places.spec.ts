@@ -17,7 +17,7 @@ test("link a private map point to a household task without creating another loca
  const pointId=(await rows())[0].id;
  await page.getByRole("region",{name:"Objektinformasjon"}).getByRole("button",{name:"Lukk",exact:true}).click();
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
- await nav.getByRole("button",{name:"Plan",exact:true}).click();
+ await nav.getByRole("tab",{name:"Plan",exact:true}).click();
  const plan=page.getByRole("region",{name:"Plan"});
  await plan.getByText("Aktivitetsmaler",{exact:true}).click();
  await plan.getByLabel("Velg mal",{exact:true}).selectOption("household");
@@ -29,7 +29,7 @@ test("link a private map point to a household task without creating another loca
  await expect(plan.getByText("Tilknytningen er lagret",{exact:true})).toBeVisible();
  expect((await rows()).filter((row:any)=>row.geometry?.type==="Point")).toHaveLength(1);
  await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
- await nav.getByRole("button",{name:"Plan",exact:true}).click();
+ await nav.getByRole("tab",{name:"Plan",exact:true}).click();
  await plan.getByText("Mine steder – egenberedskap",{exact:true}).click();
  await expect(select).toHaveValue(pointId);
 });

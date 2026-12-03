@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
-import { searchLocations, type SearchKind, type SearchResult } from "./location-search.ts";
+import { searchBoth, takeSearchSlot, type SearchResult } from "./location-search.ts";
 import { t } from "./i18n.ts";
 import { parsePointCoordinates, type CoordinatePair } from "./point-coordinates.ts";
 
+// C-07 search (handbook Part 6, D-06): one combobox searches addresses and place names together.
+// Suggestions start at 3 characters after a 300 ms pause; only the latest request may render.
 function SearchPanel({ online, onSelect, onCoordinate, pick }: { online:boolean; onSelect:(result:SearchResult)=>void; onCoordinate:(point:CoordinatePair)=>void; pick:boolean }) {
-  const [kind,setKind]=useState<SearchKind>("address");
+  const id=useId();
   const [query,setQuery]=useState("");
   const [results,setResults]=useState<SearchResult[]>([]);
-  const [state,setState]=useState<"idle"|"busy"|"done"|"failed">("idle");
+  const [state,setState]=useState<"idle"|"busy"|"done"|"failed"|"limited">("idle");
+  const [partial,setPartial]=useState(false);
   const [discarded,setDiscarded]=useState(0);
+  const [open,setOpen]=useState(false);
+  const [active,setActive]=useState(-1);
   const current=useRef<AbortController|null>(null);
   const scheduled=useRef<number|undefined>(undefined);
   const [latitude,setLatitude]=useState("");
@@ -19,52 +24,63 @@ function SearchPanel({ online, onSelect, onCoordinate, pick }: { online:boolean;
     window.clearTimeout(scheduled.current);scheduled.current=undefined;
     current.current?.abort();current.current=null;
   },[]);
-  const reset=()=>{cancel();setResults([]);setDiscarded(0);setState("idle");};
+  const reset=()=>{cancel();setResults([]);setDiscarded(0);setPartial(false);setState("idle");setActive(-1);};
   const submit=useCallback(async(suggestion=false)=>{
     window.clearTimeout(scheduled.current);scheduled.current=undefined;
     if(!online || query.trim().length<(suggestion?3:2) || query.length>100) return;
+    if(!takeSearchSlot()){setState("limited");return;}
     current.current?.abort();
     const controller=new AbortController();current.current=controller;
-    setResults([]);setDiscarded(0);setState("busy");
+    setResults([]);setDiscarded(0);setPartial(false);setState("busy");setActive(-1);
     const timer=setTimeout(()=>controller.abort(),10000);
     try {
-      const response=await searchLocations(kind,query,controller.signal,suggestion);
+      const response=await searchBoth(query,controller.signal,suggestion);
       if(current.current!==controller) return;
-      setResults(response.results);setDiscarded(response.discarded);setState("done");
+      setResults(response.results);setDiscarded(response.discarded);setPartial(response.failed.length>0);setState("done");setOpen(true);
     } catch { if(current.current===controller) setState("failed"); }
     finally { clearTimeout(timer); if(current.current===controller) current.current=null; }
-  },[kind,query,online]);
+  },[query,online]);
   useEffect(()=>{
-    if(!online){setResults([]);setDiscarded(0);setState("idle");}
-    else if(query.trim().length>=3) scheduled.current=window.setTimeout(()=>{void submit(true);},650);
+    if(!online){cancel();setResults([]);setDiscarded(0);setState("idle");}
+    else if(query.trim().length>=3) scheduled.current=window.setTimeout(()=>{void submit(true);},300);
     return cancel;
   },[online,query,submit,cancel]);
+  const choose=(result:SearchResult)=>{setOpen(false);onSelect(result);};
+  const kindLabel=(result:SearchResult)=>result.kind==="address"?t.address:t.placeName;
+  const detailText=(result:SearchResult)=>[kindLabel(result),result.detail].filter(Boolean).join(" · ");
+  const listOpen=open&&results.length>0;
   return <>
     <p>{pick?t.locationPickDisclosure:t.locationSearchDisclosure}</p>
-    <form className="location-search-form" onSubmit={e=>{e.preventDefault();void submit();}}>
-      <label>{t.locationSearchKind}<select aria-label={t.locationSearchKind} value={kind} disabled={!online} onChange={e=>{reset();setKind(e.target.value as SearchKind);}}>
-        <option value="address">{t.address}</option><option value="place">{t.placeName}</option>
-      </select></label>
-      <label>{t.locationQuery}<input type="search" value={query} disabled={!online} maxLength={100} autoComplete="off" onChange={e=>{reset();setQuery(e.target.value);}}/></label>
-      <button className="primary" type="submit" disabled={!online||state==="busy"||query.trim().length<2}>{t.search}</button>
-    </form>
-    {!online && <p>{t.searchOffline}</p>}
-    {state==="busy" && <p role="status">{t.searching}</p>}
+    <div className="location-search-form">
+      <label htmlFor={`${id}-input`}>{t.locationQuery}</label>
+      <input id={`${id}-input`} type="search" role="combobox" aria-expanded={listOpen} aria-controls={`${id}-list`} aria-autocomplete="list"
+        aria-activedescendant={listOpen&&active>=0?`${id}-option-${active}`:undefined} value={query} maxLength={100} autoComplete="off"
+        onChange={e=>{reset();setOpen(true);setQuery(e.target.value);}}
+        onKeyDown={e=>{
+          if(e.key==="ArrowDown"&&results.length){e.preventDefault();setOpen(true);setActive(i=>Math.min(i+1,results.length-1));}
+          else if(e.key==="ArrowUp"&&results.length){e.preventDefault();setActive(i=>Math.max(i-1,0));}
+          else if(e.key==="Enter"){e.preventDefault();const row=listOpen&&active>=0?results[active]:undefined;if(row)choose(row);else void submit();}
+          // Escape closes the list first, then clears the text, then leaves the dialog to close.
+          else if(e.key==="Escape"&&(listOpen||query)){e.preventDefault();e.stopPropagation();if(listOpen)setOpen(false);else{reset();setQuery("");}}
+        }}/>
+      <ul id={`${id}-list`} role="listbox" aria-label={t.locationResultsLabel} className="location-results" hidden={!listOpen}>{results.map((result,i)=>
+        <li key={i} id={`${id}-option-${i}`} role="option" aria-selected={i===active} className="row" data-active={i===active||undefined}
+          aria-label={pick?t.pickSearchResult(result.title,detailText(result)):t.showSearchResult(result.title,detailText(result))}
+          onMouseDown={e=>e.preventDefault()} onClick={()=>choose(result)}>
+          <span className="row-title"><strong>{result.title}</strong><span className="row-kind">{detailText(result)}</span></span>
+        </li>)}</ul>
+    </div>
+    <p role="status" className="location-search-status">{!online&&query.trim()?t.searchOffline:state==="busy"?t.searching:state==="limited"?t.locationRateLimited
+      :state==="done"&&results.length===0?t.locationNoResults:state==="done"&&results.length?t.locationResultCount(results.length)+(partial?" "+t.locationPartial:"")+(discarded?" "+t.locationDiscarded:""):""}</p>
     {state==="failed" && <p role="alert">{t.locationSearchFailed}</p>}
-    {state==="done" && results.length===0 && <p role="status">{t.locationNoResults}</p>}
-    {discarded>0 && <p role="status">{t.locationDiscarded}</p>}
-    {results.length>0 && <><ul className="location-results">{results.map((result,i)=>
-      <li key={i}><Button className="row" aria-label={pick?t.pickSearchResult(result.title,result.detail):t.showSearchResult(result.title,result.detail)} onPress={()=>onSelect(result)}>
-        <span className="row-title"><strong>{result.title}</strong><span className="row-kind">{result.detail}</span></span>
-      </Button></li>)}</ul></>}
-    {!pick&&<details className="coordinate-search"><summary>{t.locationCoordinatesOption}</summary>
-      <form className="location-search-form" onSubmit={e=>{e.preventDefault();const point=parsePointCoordinates(latitude,longitude);if(!point||Math.abs(point[1])>85.051129){setCoordinateError(true);return;}onCoordinate(point);}}>
+    <details className="coordinate-search"><summary>{t.locationCoordinatesOption}</summary>
+      <form className="location-search-form" onSubmit={e=>{e.preventDefault();e.stopPropagation();const point=parsePointCoordinates(latitude,longitude);if(!point||Math.abs(point[1])>85.051129){setCoordinateError(true);return;}onCoordinate(point);}}>
         <label>{t.latitude}<input inputMode="decimal" value={latitude} onChange={e=>{setLatitude(e.target.value);setCoordinateError(false);}}/></label>
         <label>{t.longitude}<input inputMode="decimal" value={longitude} onChange={e=>{setLongitude(e.target.value);setCoordinateError(false);}}/></label>
         {coordinateError&&<p role="alert">{t.locationCoordinateInvalid}</p>}
         <button type="submit" className="primary">{pick?t.chooseLocation:t.showOnMap}</button>
       </form>
-    </details>}
+    </details>
     <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>
   </>;
 }

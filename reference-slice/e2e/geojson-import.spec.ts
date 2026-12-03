@@ -17,6 +17,6 @@ test("import preview does not write; cancel, retry after atomic failure, reload"
  await expect(dialog.getByRole("status")).toContainText("1 element importert");
  expect(await rows()).toHaveLength(1);await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
  await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
- await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("button",{name:"Liste",exact:true}).click();
+ await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Liste",exact:true}).click();
  await expect(page.getByRole("region",{name:"Liste"}).getByRole("button",{name:/Importert møteplass/})).toBeVisible();
 });

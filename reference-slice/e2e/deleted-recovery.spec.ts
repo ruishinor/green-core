@@ -45,6 +45,6 @@ test("personal deleted item can be recovered after reload, including a failed re
   await expect.poll(async () => (await rows())[0]).toMatchObject({id:original.id,deleted:false,geometry:original.geometry,title:original.title});
   expect(await page.evaluate(async () => (await (window as any).__gc.db.outbox.toArray()).some((o:any)=>o.op.type==="delete"))).toBe(false);
   await dialog.getByRole("button",{name:"Lukk"}).click();
-  await page.getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByRole("tab",{name:"Liste",exact:true}).click();
   await expect(page.getByRole("button",{name:/Gjenopprett meg/})).toBeVisible();
 });

@@ -1,6 +1,8 @@
 import { openMoreDetails } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
+// Editor times are local (C-02); pin the zone so typed values map to the asserted UTC values.
+test.use({ timezoneId: "UTC" });
 test("map card distinguishes missing observation and recorded validity from record creation",async({page,isMobile})=>{
  await page.clock.setFixedTime(new Date("2026-12-03T00:00:00Z"));
  await page.goto("/");await page.waitForFunction(()=>(window as any).__gc?.ready===true);
@@ -14,11 +16,11 @@ test("map card distinguishes missing observation and recorded validity from reco
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Vannstand");
  await openMoreDetails(page);
  await expect(editor.getByText("Lagt inn av: Navn ikke lagret")).toHaveCount(0);
- await editor.getByLabel("Gyldig til (UTC)",{exact:true}).fill("2026-12-02T12:00");
+ await editor.getByLabel("Gyldig til",{exact:true}).fill("2026-12-02T12:00");
  await editor.getByRole("button",{name:"Lagre",exact:true}).click();
  await expect(page.locator("dialog[open]")).toHaveCount(0);
  await expect(editor).toHaveCount(0);
- await nav.getByRole("button",{name:"Liste",exact:true}).click();
+ await nav.getByRole("tab",{name:"Liste",exact:true}).click();
  const list=page.getByRole("region",{name:"Liste"});
  const row=list.getByRole("button",{name:/Vannstand/});
  await expect(row.getByText("Egen observasjon · Ikke bekreftet")).toHaveCount(0);

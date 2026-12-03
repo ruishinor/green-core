@@ -51,11 +51,14 @@ export const ItemFields = z.object({
   priority: z.enum(["low", "normal", "high"]).nullable().optional(),
   dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
   prerequisiteTaskIds: z.array(z.uuid()).max(20).refine(ids => new Set(ids).size === ids.length, "duplicate prerequisite").optional(),
+  // Manual order (handbook D-05): a fractional-index key; absent until the person reorders.
+  sortKey: z.string().regex(/^[0-9A-Za-z]{1,64}$/).nullable().optional(),
   waypointNames: z.array(z.object({position:Position,name:z.string().min(1).max(80).refine(s=>s===s.trim()&&!/[\u0000-\u001f\u007f]/.test(s),"invalid waypoint name")})).max(100).optional(),
 });
 export type ItemFields = z.infer<typeof ItemFields>;
 export const FIELD_NAMES = Object.keys(ItemFields.shape) as (keyof ItemFields)[];
-export const PERSONAL_PLANNING_FIELDS = ["relatedItemId", "priority", "dueAt", "prerequisiteTaskIds", "waypointNames", "referenceName"] as const;
+// Personal-only until shared ordering has an agreed last-writer-wins rule (handbook WP-C3).
+export const PERSONAL_PLANNING_FIELDS = ["relatedItemId", "priority", "dueAt", "prerequisiteTaskIds", "waypointNames", "referenceName", "sortKey"] as const;
 export type WaypointName = NonNullable<ItemFields["waypointNames"]>[number];
 export const positionKey = (position: readonly number[]) => JSON.stringify(position);
 export function waypointName(fields: Pick<ItemFields,"waypointNames">, position: readonly number[]): string | undefined {

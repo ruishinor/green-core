@@ -3,7 +3,7 @@ test("private activity preview adds selected tasks once and persists after reloa
  await page.goto("/");
  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
- await nav.getByRole("button",{name:"Plan",exact:true}).click();
+ await nav.getByRole("tab",{name:"Plan",exact:true}).click();
  const plan=page.getByRole("region",{name:"Plan"});
  await plan.getByText("Aktivitetsmaler",{exact:true}).click();
  await plan.getByLabel("Velg mal").selectOption("household");
@@ -24,8 +24,8 @@ test("private activity preview adds selected tasks once and persists after reloa
  await expect(overview.getByText("Ikke gjort",{exact:true}).locator("..").locator("dd")).toHaveText("4");
  await page.reload();
  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
- await nav.getByRole("button",{name:"Plan",exact:true}).click();
- await expect(plan.getByRole("button",{name:"Gå gjennom vann og mat",exact:false})).toBeVisible();
+ await nav.getByRole("tab",{name:"Plan",exact:true}).click();
+ await expect(plan.locator("[data-item-row]").filter({ hasText: "Gå gjennom vann og mat" })).toBeVisible();
  const rows=await page.evaluate(async()=> (await (window as any).__gc.db.items.toArray()).filter((i:any)=>!i.deleted));
  expect(rows).toHaveLength(4);
  expect(rows.some((r:any)=>r.title==="Gå gjennom varme og lys")).toBe(false);

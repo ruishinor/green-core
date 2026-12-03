@@ -31,7 +31,7 @@ test("failed Save keeps the text, offers Retry and survives reload as a draft", 
   page.on("dialog", dialog => void dialog.accept());
   await page.reload();
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await page.getByRole("button", { name: "Liste" }).click();
+  await page.getByRole("tab", { name: "Liste" }).click();
   const row = page.getByRole("region", { name: "Liste" }).locator("[data-item-row]").filter({ hasText: /Punkt uten navn/ });
   await expect(page.getByRole("region", { name: "Liste" }).getByText("Ulagrede endringer").first()).toBeVisible();
   await row.click();
@@ -47,7 +47,7 @@ test("failed Save keeps the text, offers Retry and survives reload as a draft", 
 test("earlier per-field drafts are offered once and damaged entries are kept", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
   await saveEditor(page);
   const keys = await page.evaluate(async () => {
@@ -60,7 +60,7 @@ test("earlier per-field drafts are offered once and damaged entries are kept", a
   });
   await page.reload();
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("region", { name: "Plan" }).locator("[data-item-row]").filter({ hasText: /Oppgave uten navn/ }).click();
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   await expect(sheet.getByRole("group", { name: "Ulagrede endringer" })).toBeVisible();
@@ -78,7 +78,7 @@ test("earlier per-field drafts are offered once and damaged entries are kept", a
 test("unsaved changes from another tab are offered without being applied", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Felles");
@@ -87,7 +87,7 @@ test("unsaved changes from another tab are offered without being applied", async
   try {
     await second.goto(page.url());
     await second.waitForFunction(() => (window as any).__gc?.ready === true);
-    await second.getByRole("button", { name: "Plan", exact: true }).click();
+    await second.getByRole("tab", { name: "Plan", exact: true }).click();
     await second.getByRole("region", { name: "Plan" }).locator("[data-item-row]").filter({ hasText: "Felles" }).click();
     await second.getByRole("region", { name: "Valgt objekt" }).getByRole("textbox", { name: "Notat" }).fill("Utkast fra en annen fane");
     await expect.poll(() => second.evaluate(async () => (await (window as any).__gc.db.drafts.toArray()).length)).toBe(1);

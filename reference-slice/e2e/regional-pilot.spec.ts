@@ -49,7 +49,7 @@ test("explicit verified second region survives offline restart and rejects missi
     });
     // Preserve an actual committed item and outbox entry, not an empty workspace.
     const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
-    await nav.getByRole("button",{name:"Liste",exact:true}).click();
+    await nav.getByRole("tab",{name:"Liste",exact:true}).click();
     await page.getByText("Legg til med koordinater",{exact:true}).click();
     await page.getByRole("button",{name:"Legg til punkt med koordinater"}).click();
     const point=page.getByRole("dialog",{name:"Legg til punkt med koordinater"});
@@ -58,7 +58,7 @@ test("explicit verified second region survives offline restart and rejects missi
     await point.getByRole("button",{name:"Lagre",exact:true}).click();
     await expect(page.getByRole("region",{name:"Valgt objekt"})).toBeVisible();
     await page.getByRole("region",{name:"Valgt objekt"}).getByRole("button",{name:"Lukk",exact:true}).click();
-    await nav.getByRole("button",{name:"Kart",exact:true}).click();
+    await nav.getByRole("tab",{name:"Kart",exact:true}).click();
     const before=await rows();
     expect(before.items).toHaveLength(1);
     expect(before.items[0].geometry).toEqual({type:"Point",coordinates:[11.05,59.95]});
@@ -111,7 +111,7 @@ test("explicit verified second region survives offline restart and rejects missi
     expect(await fixtureReady()).toBe(true);
     // Offline export of the selected second region must not silently use the fixture.
     const exportMap=async()=>{
-      await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
+      await nav.getByRole("tab",{name:"Oversikt",exact:true}).click();
       const pending=page.waitForEvent("download");
       await page.getByRole("button",{name:"Last ned",exact:true}).click();await page.getByRole("menuitem",{name:"Oversikt med kart (.html)"}).click();
       const file=await pending;
@@ -122,7 +122,7 @@ test("explicit verified second region survives offline restart and rejects missi
     expect(outside).toContain("Det lagrede kartet kunne ikke tas med");
     expect(await rows()).toEqual(before);
     // Deliberate coordinate edit creates a record inside the selected second region.
-    await nav.getByRole("button",{name:"Liste",exact:true}).click();
+    await nav.getByRole("tab",{name:"Liste",exact:true}).click();
     await page.getByRole("region",{name:"Liste"}).getByRole("button",{name:/Punkt uten navn/}).click();
     const editor=page.getByRole("region",{name:"Valgt objekt"});
     await editor.getByRole("button",{name:"Endre punktets koordinater"}).click();
@@ -143,7 +143,7 @@ test("explicit verified second region survives offline restart and rejects missi
     await rendered.close();
     expect(await rows()).toEqual(afterEdit);
     expect(bergenRequests).toBe(requested);
-    await nav.getByRole("button",{name:"Kart",exact:true}).click();
+    await nav.getByRole("tab",{name:"Kart",exact:true}).click();
     await trigger.click();
     await dialog.getByRole("button",{name:"Vis Lillestrøm uten nett"}).click();
     await expect(dialog).toHaveCount(0);

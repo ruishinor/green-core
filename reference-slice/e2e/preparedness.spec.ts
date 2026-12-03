@@ -2,14 +2,15 @@ import {test,expect} from "@playwright/test";
 test("private places and contacts are editable, exercise records stay separate and preview toggles do not copy items",async({page})=>{
  const ready=()=>page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
- const plan=page.getByRole("region",{name:"Plan"});
- const open=async()=>{await nav.getByRole("button",{name:"Plan",exact:true}).click();await plan.getByText("Beredskapssteder og kontaktpersoner",{exact:true}).click();};
+ // G2: private places and contacts are in Resources only.
+ const plan=page.getByRole("region",{name:"Ressurser"});
+ const open=async()=>{await nav.getByRole("tab",{name:"Ressurser",exact:true}).click();await expect(plan.getByRole("heading",{name:"Private steder og kontakter"})).toBeVisible();};
  const addPlace=async(name:string)=>{await plan.getByLabel("Kort navn").fill(name);await expect(plan.getByLabel("Lengdegrad (WGS84)")).not.toBeVisible();await plan.getByText("Søk med koordinater",{exact:true}).click();await plan.getByLabel("Lengdegrad (WGS84)").fill("11.05");await plan.getByLabel("Breddegrad (WGS84)").fill("59.95");await plan.getByRole("button",{name:"Lagre",exact:true}).click();await expect(plan.getByText(name,{exact:true})).toBeVisible();};
  const focusPlace=async(name:string,source:string)=>{
   await page.waitForFunction(()=> (window as any).__gc?.ready===true);
   const row=plan.locator("li").filter({hasText:name});
   await row.getByRole("button",{name:"Vis på kart",exact:true}).click();
-  await expect(nav.getByRole("button",{name:"Kart",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(nav.getByRole("tab",{name:"Kart",exact:true})).toHaveAttribute("aria-selected","true");
   await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.getCenter().lng)).toBeCloseTo(11.05,4);
   await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.getCenter().lat)).toBeCloseTo(59.95,4);
   await expect.poll(()=>page.evaluate((id)=>{
@@ -39,7 +40,7 @@ test("private places and contacts are editable, exercise records stay separate a
  await expect(plan.getByText("Øvingsmøtested",{exact:true})).toHaveCount(0);
  const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
  expect(await rows()).toHaveLength(0);
- await nav.getByRole("button",{name:"Kart",exact:true}).click();
+ await nav.getByRole("tab",{name:"Kart",exact:true}).click();
  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
  const toggle=async(name:string,visible:boolean)=>{
   await page.getByRole("button",{name:"Kartlag og synlighet",exact:true}).click();
@@ -68,20 +69,23 @@ test.describe("preparedness address provider fixture",()=>{
  test.use({serviceWorkers:"block"});
  test("preparedness address choice remains a local unsaved draft until Save",async({page,context})=>{
  const queries:string[]=[];
+ await context.route("https://api.kartverket.no/stedsnavn/v1/**",route=>route.fulfill({status:200,headers:{"Access-Control-Allow-Origin":"*"},json:{navn:[]}}));
  await context.route("https://ws.geonorge.no/adresser/v1/**",async route=>{
   queries.push(new URL(route.request().url()).searchParams.get("sok")??"");
   await route.fulfill({status:200,headers:{"Access-Control-Allow-Origin":"*"},json:{adresser:[{adressetekst:"Testgata 1",kommunenavn:"Testkommune",representasjonspunkt:{epsg:4326,lon:11.05,lat:59.95}}]}});
  });
  await page.goto("/");await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
- await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("button",{name:"Plan",exact:true}).click();
+ // Plan links to Resources, where the private group lives (G2).
+ await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Plan",exact:true}).click();
+ await page.getByRole("region",{name:"Plan"}).getByRole("button",{name:"Beredskapssteder og kontaktpersoner"}).click();
+ await expect(page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Ressurser"})).toHaveAttribute("aria-selected","true");
  const panel=page.locator(".preparedness-panel");
- await panel.getByText("Beredskapssteder og kontaktpersoner",{exact:true}).click();
  await panel.getByLabel("Kort navn").fill("Møteplass");
  await expect(panel.getByLabel("Lengdegrad (WGS84)")).not.toBeVisible();
  await panel.getByRole("button",{name:"Søk sted eller adresse"}).click();
  const picker=page.getByRole("dialog",{name:"Søk sted eller adresse"});
- await picker.getByRole("searchbox").fill("Testgata 1");
- await picker.getByRole("button",{name:"Velg Testgata 1 · Testkommune",exact:true}).click();
+ await picker.getByRole("combobox").fill("Testgata 1");
+ await picker.getByRole("option",{name:"Velg Testgata 1 · Adresse · Testkommune",exact:true}).click();
  await expect(picker).not.toBeVisible();
  await expect(panel.getByText("Testgata 1 · Testkommune",{exact:true})).toBeVisible();
  await expect(panel.locator("li").filter({hasText:"Møteplass"})).toHaveCount(0);
@@ -91,6 +95,10 @@ test.describe("preparedness address provider fixture",()=>{
  await expect(panel.getByLabel("Lengdegrad (WGS84)")).not.toBeVisible();
  await expect(panel.locator("li").filter({hasText:"Møteplass"})).not.toContainText("11.05");
  expect(await page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.count())).toBe(0);
+ // The chosen address is stored with the place and shown after reload (handbook D2).
+ await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
+ await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Ressurser",exact:true}).click();
+ await expect(page.locator(".preparedness-panel li").filter({hasText:"Møteplass"})).toContainText("Sted: Testgata 1 · Testkommune");
 });
 
 });

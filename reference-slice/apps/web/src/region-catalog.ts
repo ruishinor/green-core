@@ -39,3 +39,12 @@ export function regionContains(region:OfflineRegion,lon:number,lat:number){
 }
 
 export function trustedOfflineRegion(id:OfflineRegion["id"]):OfflineRegion|undefined { return [FIXTURE_REGION,...EXTRA_OFFLINE_REGIONS].find(region=>region.id===id); }
+
+// WP-E1/E2 (handbook Part 7): coverage of the offline layer stack at a view.
+export type Coverage = "detail" | "overview-only" | "none";
+/** Over-zooming the overview more than three levels past its tiles is allowed but reported. */
+export function coverageFor(detail: OfflineRegion, overview: boolean, lng: number, lat: number, zoom: number): Coverage {
+  if (regionContains(detail, lng, lat)) return "detail";
+  if (overview && regionContains(NORWAY_REGION, lng, lat)) return zoom > NORWAY_REGION.maxZoom + 3 ? "overview-only" : "detail";
+  return "none";
+}

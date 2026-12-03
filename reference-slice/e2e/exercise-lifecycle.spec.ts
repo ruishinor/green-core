@@ -6,7 +6,7 @@ test("exercise lock, separate backup, explicit erase and recovery",async({page,c
  const ready=(exercise=true)=>page.waitForFunction(name=>(window as any).__gcWorkspace?.db?.name===name,exercise?"green-core-exercise-v1":"green-core");
  const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
- await nav.getByRole("button",{name:"Plan",exact:true}).click();
+ await nav.getByRole("tab",{name:"Plan",exact:true}).click();
  await page.getByRole("region",{name:"Plan"}).getByRole("button",{name:"Legg til oppgave",exact:true}).click();
  const editor=page.getByRole("region",{name:"Valgt objekt"});
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Syntetisk øvelsesdata");

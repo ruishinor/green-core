@@ -35,7 +35,7 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   await expect(page.getByText("Markeringer er skjult",{exact:false})).toBeVisible();
   await expect.poll(rendered).toBe(0);
   expect(await rows()).toHaveLength(1);
-  await nav.getByRole("button",{name:"Liste",exact:true}).click();
+  await nav.getByRole("tab",{name:"Liste",exact:true}).click();
   const list=page.getByRole("region",{name:"Liste"});
   const task=list.getByRole("button",{name:/Sjekk møteplass/});
   await expect(task).toBeVisible();
@@ -122,7 +122,7 @@ test("hide a selected marking without deleting it or hiding its type", async ({p
   await dialog.getByRole("checkbox",{name:"Punkt",exact:true}).uncheck();
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
   await expect.poll(ids).toEqual([]);
-  await page.getByRole("navigation").getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByRole("navigation").getByRole("tab",{name:"Liste",exact:true}).click();
   const list=page.getByRole("region",{name:"Liste"});
   await list.getByRole("button",{name:"Punkt uten navn",exact:false}).click();
   await editor.getByRole("button",{name:"Vis på kart",exact:true}).click();

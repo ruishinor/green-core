@@ -52,3 +52,12 @@ The owner's newer direction supersedes explicit-submit-only interaction. [Kartve
 The bounded hosted probe now includes one fixed public address prefix with the same ten-result limit as the candidate, validates MIME, size, CRS and map-compatible latitude, and records only counts/status rather than bodies. A separate mocked browser exercise holds the first suggestion response, changes the query and verifies that a late result cannot replace the newer result. Actual hosted results remain required; this is not a load test or a rate-limit guarantee.
 
 Observed [hosted source probe 47015857945](https://github.com/ruishinor/green-core/actions/runs/47015857945), job 143945046010, PR head `8507ade72406c05adca6558809dac947516a79c9`: passed. The public prefix sample returned ten address results, JSON, EPSG:4326 and CORS. Exact address and place samples each returned one result; nearby lookup returned five. This verifies that sampled HTTP contract only; the browser regression, broader provider behavior and service capacity remain separate. No response bodies retained.
+
+## Change: one search box (handbook C-07, December 2026)
+
+- The app now sends each search to both services at once: the address search (`ws.geonorge.no/adresser/v1/sok`) and the place-name search (`api.kartverket.no/stedsnavn/v1/navn`), with `treffPerSide=5` each, and shows addresses first. There is no kind selector.
+- Suggestions start at three characters after a 300 ms pause (was 650 ms). An `AbortController` cancels the previous pair; only the latest pair renders.
+- A tab sends at most 20 search pairs a minute; beyond that the person is asked to wait. The services' own limits are not documented in this repository [UNK].
+- Without network the box stays usable, says that address search needs a connection, and sends nothing. Coordinates still work.
+- What is sent is unchanged: only the typed phrase, never stored coordinates, notes or geometry, and nothing on focus.
+- Verification: unit tests (`tests/location-search.test.ts`) and the browser journey with intercepted providers (`e2e/location-search.spec.ts`). No live provider sample was taken for this change.

@@ -35,7 +35,7 @@ test("failed geometry creation retains the completed drawing for one retry or ex
   await page.getByRole("button", { name: "Ferdig", exact: true }).click();
   await expect(pending.getByRole("alert")).toContainText("Tegningen ble ikke lagret");
   expect(await counts()).toEqual({ items: 0, outbox: 0 });
-  await expect(page.getByRole("button", { name: "Plan", exact: true })).toBeDisabled();
+  await expect(page.getByRole("tab", { name: "Plan", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Legg til", exact: true })).toHaveCount(0);
   await page.reload();
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
@@ -57,7 +57,7 @@ test("failed geometry creation retains the completed drawing for one retry or ex
   await expect(pending.getByRole("alert")).toBeVisible();
   await pending.getByRole("button", { name: "Forkast tegning" }).click();
   await expect(pending).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Plan", exact: true })).toBeEnabled();
+  await expect(page.getByRole("tab", { name: "Plan", exact: true })).toBeEnabled();
   expect(await counts()).toEqual({ items: 1, outbox: 1 });
   await page.reload();
   await page.waitForFunction(() => (window as any).__gc?.ready === true);

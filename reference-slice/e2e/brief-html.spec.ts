@@ -4,7 +4,7 @@ test("printable brief downloads committed records offline without interpreting u
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   const nav = page.getByRole("navigation", { name: "Visninger i arbeidsområdet" });
-  await nav.getByRole("button", { name: "Plan", exact: true }).click();
+  await nav.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
   const editor = page.getByRole("region", { name: "Valgt objekt" });
   const note = '<img src="https://example.invalid/x"> Æ ø å';
@@ -12,7 +12,7 @@ test("printable brief downloads committed records offline without interpreting u
   await editor.getByRole("textbox", { name: "Notat" }).fill(note);
   await editor.getByRole("button", { name: "Lagre", exact: true }).click();
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.note)).toBe(note);
-  await nav.getByRole("button", { name: "Oversikt", exact: true }).click();
+  await nav.getByRole("tab", { name: "Oversikt", exact: true }).click();
   await context.setOffline(true);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Last ned", exact: true }).click();

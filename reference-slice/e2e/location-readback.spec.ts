@@ -40,7 +40,7 @@ test("stored point readback, explicit copy, fallback and unchanged local rows", 
     outbox: await (window as any).__gcWorkspace.db.outbox.toArray(),
   }));
   const before = await rows();
-  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
   await list.getByRole("button", { name: /Testpunkt/ }).click();
   const sheet = page.getByRole("region", { name: "Valgt objekt" });

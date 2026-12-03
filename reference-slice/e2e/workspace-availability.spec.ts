@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("committed local tasks remain editable when map initialization is unavailable", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Oppgave uten kart");
@@ -19,14 +19,14 @@ test("committed local tasks remain editable when map initialization is unavailab
   await page.reload();
   await expect(page.getByRole("region", { name: "Kart" }).getByRole("alert")).toContainText("Kartet er ikke tilgjengelig");
   await expect(page.getByRole("button", { name: "Legg til", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Plan", exact: true }).click();
-  await page.getByRole("region", { name: "Plan" }).getByRole("button", { name: /Oppgave uten kart/ }).click();
-  await sheet.getByLabel("Oppgavestatus").selectOption("done");
+  await page.getByRole("tab", { name: "Plan", exact: true }).click();
+  await page.getByRole("region", { name: "Plan" }).locator("[data-item-row]").filter({ hasText: /Oppgave uten kart/ }).click();
+  await sheet.getByRole("radiogroup", { name: "Oppgavestatus" }).getByText("Gjort", { exact: true }).click();
   await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
   await expect(sheet).toHaveCount(0);
-  await page.getByRole("button", { name: "Oversikt", exact: true }).click();
+  await page.getByRole("tab", { name: "Oversikt", exact: true }).click();
   await expect(page.getByRole("region", { name: "Oversikt" }).getByText("Gjort", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("tab", { name: "Liste", exact: true }).click();
   await page.getByRole("region", { name: "Liste" }).getByRole("button", { name: /Oppgave uten kart/ }).click();
   await expect(sheet).toBeVisible();
   await expect(page.getByRole("region", { name: "Liste" })).toBeVisible();
@@ -66,7 +66,7 @@ test("corrupt offline basemap is not reported ready and can be repaired", async 
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "failed");
-  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await expect(page.getByRole("region", { name: "Plan" })).toBeVisible();
   await context.setOffline(false);
   await page.getByRole("button", { name: "Lagringsstatus" }).click();
@@ -92,7 +92,7 @@ test("missing current generation retains older map and permits safe repair", asy
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "failed");
-  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await expect(page.getByRole("region", { name: "Plan" })).toBeVisible();
   expect(await page.evaluate(async previous => !!(await (await caches.open(previous)).match(location.origin + "/basemap/lillestrom.pmtiles")), previous)).toBe(true);
   await context.setOffline(false);

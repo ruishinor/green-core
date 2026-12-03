@@ -15,7 +15,7 @@ test("explicit nationwide map switch preserves local objects and returns offline
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{ timeout: 30000 });
   expect(requests).toHaveLength(0);
-  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
   const editor = page.getByRole("region",{name:"Valgt objekt"});
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Privat testoppgave");
@@ -23,7 +23,7 @@ test("explicit nationwide map switch preserves local objects and returns offline
   await editor.getByRole("button",{name:"Lagre", exact: true}).click();
   await expect.poll(async () => (await rows())[0]?.title).toBe("Privat testoppgave");
   await closeCardIfOpen(page);
-  await page.getByRole("button",{name:"Kart",exact:true}).click();
+  await page.getByRole("tab",{name:"Kart",exact:true}).click();
   await page.evaluate(() => (window as any).__gc.core.map.jumpTo({center:[5.3221,60.393],zoom:13}));
   await expect(page.getByText("Utenfor det lokale kartutsnittet.",{exact:true})).toBeVisible();
   const open = page.getByRole("button",{name:/: Velg kartgrunnlag$/});
@@ -54,6 +54,6 @@ test("explicit nationwide map switch preserves local objects and returns offline
   await expect.poll(() => page.evaluate(() => !(window as any).__gc.core.map.getSource("gc-kartverket"))).toBe(true);
   expect((await rows())[0]?.title).toBe("Privat testoppgave");
   await context.setOffline(false);
-  await page.getByRole("button",{name:"Plan",exact:true}).click();
+  await page.getByRole("tab",{name:"Plan",exact:true}).click();
   await expect(page.getByRole("region",{name:"Plan"}).getByText("Privat testoppgave")).toBeVisible();
 });

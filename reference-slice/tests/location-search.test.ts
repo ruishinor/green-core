@@ -35,3 +35,37 @@ describe("Kartverket lookup",()=>{
     expect(()=>parseLocationResults("place",{navn:Array(11).fill(p)})).toThrow();
   });
 });
+
+describe("one search box (C-07)", () => {
+  it("runs both services in parallel, puts addresses first, and keeps results when one service fails", async () => {
+    const { searchBoth } = await import("../apps/web/src/location-search.ts");
+    const seen: string[] = [];
+    const original = globalThis.fetch;
+    const reply = (json: unknown, ok = true) => new Response(ok ? JSON.stringify(json) : "x", { status: ok ? 200 : 503, headers: { "Content-Type": "application/json" } });
+    try {
+      globalThis.fetch = (async (input: URL) => {
+        seen.push(`${input.hostname}:${input.searchParams.get("treffPerSide")}`);
+        return input.hostname === "ws.geonorge.no"
+          ? reply({ adresser: [{ adressetekst: "Storgata 1", postnummer: "2000", poststed: "Lillestrøm", representasjonspunkt: { epsg: "4326", lon: 11.05, lat: 59.95 } }] })
+          : reply({ navn: [{ skrivemåte: "Storgata skole", navneobjekttype: "Skole", kommuner: [{ kommunenavn: "Lillestrøm" }], representasjonspunkt: { koordsys: 4326, øst: 11.06, nord: 59.96 } }] });
+      }) as typeof fetch;
+      const both = await searchBoth("Storga", new AbortController().signal, true);
+      expect(both.results.map(r => `${r.kind}:${r.title}`)).toEqual(["address:Storgata 1", "place:Storgata skole"]);
+      expect(both.failed).toEqual([]);
+      expect(seen.sort()).toEqual(["api.kartverket.no:5", "ws.geonorge.no:5"]);
+      globalThis.fetch = (async (input: URL) => input.hostname === "ws.geonorge.no" ? reply(null, false)
+        : reply({ navn: [] })) as typeof fetch;
+      expect(await searchBoth("Storga", new AbortController().signal)).toEqual({ results: [], discarded: 0, failed: ["address"] });
+      globalThis.fetch = (async () => reply(null, false)) as typeof fetch;
+      await expect(searchBoth("Storga", new AbortController().signal)).rejects.toThrow();
+    } finally { globalThis.fetch = original; }
+  });
+  it("allows at most 20 searches a minute in a tab", async () => {
+    const { takeSearchSlot, resetSearchSlots } = await import("../apps/web/src/location-search.ts");
+    resetSearchSlots();
+    for (let i = 0; i < 20; i++) expect(takeSearchSlot(1000 + i)).toBe(true);
+    expect(takeSearchSlot(2000)).toBe(false);
+    expect(takeSearchSlot(61_000)).toBe(true);
+    resetSearchSlots();
+  });
+});

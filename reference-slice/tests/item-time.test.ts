@@ -12,3 +12,13 @@ describe("explicit UTC time editor", () => {
     for (const input of ["2026-02-29T12:00","2026-04-31T12:00","2026-12-02T24:00","2026-12-02T11:15Z","2026-12-02T11","0000-01-01T00:00"]) expect(() => parseUtcMinute(input)).toThrow();
   });
 });
+
+describe("local editor times (C-02)", () => {
+  it("round-trips local minutes and refuses a time skipped by summer time", async () => {
+    const { localMinuteField, parseLocalMinute } = await import("../apps/web/src/item-time.ts");
+    const iso = parseLocalMinute("2026-12-02T10:30")!;
+    expect(localMinuteField(iso)).toBe("2026-12-02T10:30");
+    expect(parseLocalMinute("")).toBeNull();
+    for (const bad of ["2026-13-02T10:30", "2026-12-02 10:30", "0000-01-01T00:00", "2026-02-30T10:00"]) expect(() => parseLocalMinute(bad)).toThrow();
+  });
+});

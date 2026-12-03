@@ -2,6 +2,8 @@ import { openMoreDetails, reopenRow, saveEditor } from "./editor-save";
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
+// Editor times are local (C-02); pin the zone so typed values map to the asserted UTC values.
+test.use({ timezoneId: "UTC" });
 test("import, link, plan, save, brief and preference persistence work across an offline restart", async ({page, context}, info) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
@@ -25,7 +27,7 @@ test("import, link, plan, save, brief and preference persistence work across an 
     await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
     const target=(await rows())[0].id;
     const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
-    await nav.getByRole("button",{name:"Plan",exact:true}).click();
+    await nav.getByRole("tab",{name:"Plan",exact:true}).click();
     const editor=page.getByRole("region",{name:"Valgt objekt"});
     await page.getByRole("button",{name:"Legg til oppgave"}).click();
     await editor.getByRole("textbox",{name:"Tittel"}).fill("Forbered øvelse");
@@ -37,7 +39,7 @@ test("import, link, plan, save, brief and preference persistence work across an 
     await openMoreDetails(page);
     await editor.getByLabel("Tilknyttet kartobjekt",{exact:true}).selectOption(target);
     await editor.getByLabel("Prioritet",{exact:true}).selectOption("high");
-    await editor.getByLabel("Frist (UTC)",{exact:true}).fill("2026-12-03T09:00");
+    await editor.getByLabel("Frist",{exact:true}).fill("2026-12-03T09:00");
     await editor.getByLabel("Legg til forutsetning",{exact:true}).selectOption(prerequisite);
     await saveEditor(page);
     await expect.poll(async()=>(await rows()).length).toBe(3);
@@ -53,7 +55,7 @@ test("import, link, plan, save, brief and preference persistence work across an 
     await expect(page.locator("html")).toHaveAttribute("lang","en");
     await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
     expect(await rows()).toEqual(before);
-    await page.getByRole("navigation",{name:"Workspace views"}).getByRole("button",{name:"Overview",exact:true}).click();
+    await page.getByRole("navigation",{name:"Workspace views"}).getByRole("tab",{name:"Overview",exact:true}).click();
     await expect(page.getByRole("region",{name:"Overview"}).getByText("Priority: High",{exact:true})).toBeVisible();
     const download=page.waitForEvent("download");
     await page.getByRole("button",{name:"Download",exact:true}).click(); await page.getByRole("menuitem",{name:"Overview as text (.txt)"}).click();
@@ -138,7 +140,7 @@ test("offline coordinate capture, correction and recovery retain identity throug
     await page.getByRole("combobox",{name:"Utseende"}).selectOption("dark");
     await page.getByRole("combobox",{name:"Språk"}).selectOption("en");
     await page.getByRole("dialog",{name:"Settings"}).getByRole("button",{name:"Close",exact:true}).click();
-    await page.getByRole("navigation",{name:"Workspace views"}).getByRole("button",{name:"List",exact:true}).click();
+    await page.getByRole("navigation",{name:"Workspace views"}).getByRole("tab",{name:"List",exact:true}).click();
     await page.getByText("Add using coordinates",{exact:true}).click();
     await page.getByRole("button",{name:"Add point using coordinates"}).click();
     const form=page.getByRole("dialog",{name:"Add point using coordinates"});
@@ -176,7 +178,7 @@ test("offline coordinate capture, correction and recovery retain identity throug
     expect(restored.items).toMatchObject([{id:original.id,deleted:false,geometry:corrected,title:"Recovery point",note:"Synthetic exercise note"}]);
     expect(restored.outbox.some((op:any)=>op.op.type==="delete")).toBe(false);
     await deleted.getByRole("button",{name:"Close",exact:true}).click();
-    await page.getByRole("navigation",{name:"Workspace views"}).getByRole("button",{name:"List",exact:true}).click();
+    await page.getByRole("navigation",{name:"Workspace views"}).getByRole("tab",{name:"List",exact:true}).click();
     await expect(page.getByRole("region",{name:"List"}).getByRole("button",{name:/Recovery point/})).toBeVisible();
   } finally { await context.setOffline(false); }
 });

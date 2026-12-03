@@ -30,12 +30,29 @@ export type FormDraft = {
   tabId: string;
 };
 
+// v5: personal templates (handbook Part 5, WP-C4, owner decision O-4). User content:
+// included in the personal archive. Private place and contact links never live here.
+export type TemplateEntry = {
+  entryId: string;
+  kind: "task" | "note" | "point" | "line" | "area";
+  title: string; note: string;
+  geometry?: Item["geometry"];   // only when the person ticked "Include map location"
+  style?: Item["style"];
+  privateRef?: string;           // PreparednessDB.templateLinks id (a place); never the place itself
+  contactRefs?: string[];        // PreparednessDB.templateLinks ids (contacts) for "Who to contact"
+};
+export type PersonalTemplate = {
+  id: string; name: string; version: number; entries: TemplateEntry[];
+  createdAt: string; updatedAt: string; origin: "user" | "imported";
+};
+
 export class GreenCoreDB extends Dexie {
   items!: EntityTable<LocalItem, "id">;
   outbox!: EntityTable<OutboxEntry, "opId">;
   meta!: EntityTable<MetaEntry, "key">;
   recovery!: EntityTable<SyncRecoveryEntry, "opId">;
   drafts!: EntityTable<FormDraft, "key">;
+  templates!: EntityTable<PersonalTemplate, "id">;
   constructor(name = "green-core") {
     super(name);
     // v1 (released): no syncState.
@@ -53,6 +70,8 @@ export class GreenCoreDB extends Dexie {
     this.version(3).stores({ recovery: "opId, workspaceId" });
     // v4 adds only the local form-draft store; existing rows are untouched.
     this.version(4).stores({ drafts: "key, workspaceId, recordId" });
+    // v5 adds only the personal template store; existing rows are untouched.
+    this.version(5).stores({ templates: "id" });
   }
 }
 

@@ -1,23 +1,29 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ItemFields } from "@gc/domain";
 import { t } from "./i18n.ts";
 import {HelpHint} from "./HelpHint.tsx";
 import { manualSourceNote, type ManualSource } from "./manual-source-note.ts";
 
 import municipalities from "./reference-data/municipal-sources.json";
-// Locally bundled reviewed destinations. The catalogue can grow independently of the UI.
-const normalize=(value:string)=>value.trim().toLocaleLowerCase("nb-NO").normalize("NFD").replace(/\p{M}/gu,"").replace(/ø/g,"o");
+import { searchMunicipalities, municipalityLabel, readLastMunicipality, rememberMunicipality } from "./municipality-search.ts";
+import { SearchCombobox } from "./ui/SearchCombobox.tsx";
+// Locally bundled reviewed destinations. The nationwide catalogue (WP-F1) uses the same search when it is generated.
 type DirectoryEntry = ManualSource & { id: string };
 function SourceLink({ href, children }: { href: string; children: string }) {
   return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
 }
 export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (fields: ItemFields) => Promise<void> }) {
-  const [selected,setSelected]=useState("");
-  const [query,setQuery]=useState("");
+  // The last chosen municipality is a local preference (WP-F2), never shared.
+  const [selected,setSelected]=useState(()=>{const last=readLastMunicipality();return municipalities.some(row=>row.id===last)?last:"";});
+  const [query,setQuery]=useState(()=>municipalities.find(row=>row.id===selected)?.name??"");
   const municipality=municipalities.find(row=>row.id===selected);
-  const matches=normalize(query)?municipalities.filter(row=>normalize(row.name).includes(normalize(query))).slice(0,20):[];
+  const matches=municipality?[]:searchMunicipalities(municipalities,query);
   const [sourceId, setSourceId] = useState("");
   const [title, setTitle] = useState("");
+  const titleInput = useRef<HTMLInputElement>(null);
+  // The field is disabled while the save is pending; focus it once it is enabled again.
+  const focusTitle = useRef(false);
+  useEffect(() => { if (!busy && focusTitle.current) { focusTitle.current = false; titleInput.current?.focus(); } });
   const [summary, setSummary] = useState("");
   const [message, setMessage] = useState<"saved" | "failed" | null>(null);
   const primary: DirectoryEntry[] = [
@@ -43,7 +49,8 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
     setMessage(null);
     try {
       await onRecord(manualSourceNote(source, title, summary, t.sourceRecordProvenance));
-      setTitle(""); setSummary(""); setMessage("saved");
+      // WP-F3 / N-4: a repeatable form stays open, keeps the source, clears and focuses Title.
+      setTitle(""); setSummary(""); setMessage("saved"); focusTitle.current = true;
     } catch { setMessage("failed"); }
   };
   return <>
@@ -54,11 +61,11 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
     </details>
     <details>
       <summary>{t.municipalitySources}</summary>
-      <HelpHint label={t.municipalitySources} text={t.municipalityDirectoryDisclosure}>
-        <label htmlFor="source-municipality">{t.chooseMunicipality}</label>
-      </HelpHint>
-      <input type="search" className="source-municipality-search" id="source-municipality" value={query} disabled={busy} autoComplete="off" maxLength={100} onChange={e=>{setQuery(e.target.value);setSelected("");}}/>
-      {!municipality&&matches.length>0&&<ul className="municipality-results">{matches.map(row=><li key={row.id}><button type="button" disabled={busy} onClick={()=>{setSelected(row.id);setQuery(row.name);}}>{row.name}</button></li>)}</ul>}
+      <SearchCombobox inputId="source-municipality" label={t.chooseMunicipality} listLabel={t.municipalitySuggestions} query={query} disabled={busy}
+        labelSlot={<HelpHint label={t.municipalitySources} text={t.municipalityDirectoryDisclosure}><label htmlFor="source-municipality">{t.chooseMunicipality}</label></HelpHint>}
+        onQuery={text=>{setQuery(text);setSelected("");}}
+        options={matches.map(row=>({id:row.id,label:municipalityLabel(row,municipalities)}))}
+        onChoose={id=>{const row=municipalities.find(r=>r.id===id);if(!row)return;setSelected(id);setQuery(row.name);rememberMunicipality(id);}}/>
       {local.map(entry => <SourceLink key={entry.id} href={entry.href}>{entry.label}</SourceLink>)}
     </details>
     <details className="source-record">
@@ -70,7 +77,7 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
           {options.map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
         </select>
         <label htmlFor="record-source-title">{t.title}</label>
-        <input id="record-source-title" maxLength={200} value={title} disabled={busy} required onChange={e => { setTitle(e.target.value); setMessage(null); }}/>
+        <input ref={titleInput} id="record-source-title" maxLength={200} value={title} disabled={busy} required onChange={e => { setTitle(e.target.value); setMessage(null); }}/>
         <label htmlFor="record-source-summary">{t.sourceRecordSummary}</label>
         <textarea id="record-source-summary" rows={4} maxLength={4000} value={summary} disabled={busy} required onChange={e => { setSummary(e.target.value); setMessage(null); }}/>
         <button type="submit" disabled={busy || !source || !title.trim() || !summary.trim()}>{t.sourceRecordSave}</button>

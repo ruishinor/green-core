@@ -31,7 +31,7 @@ test("geographic task is found, viewed and updated without full editing", async 
   await expect(card).toBeVisible();
   await expect(editor).toHaveCount(0);
   await card.getByRole("button", { name: "Lukk", exact: true }).click();
-  await nav.getByRole("button", { name: "Liste", exact: true }).click();
+  await nav.getByRole("tab", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
   await list.getByLabel("Søk i listen").fill("adkomst");
   const row = list.getByRole("button", { name: /Kontroller møteplass/ });
@@ -45,12 +45,12 @@ test("geographic task is found, viewed and updated without full editing", async 
   await expect(card).toBeVisible();
   await expect(editor).toHaveCount(0);
   await expect(card.getByText("Sjekk adkomst.")).toBeVisible();
-  await card.getByLabel("Oppgavestatus").selectOption("done");
+  await card.getByRole("button", { name: "Merk «Kontroller møteplass» som gjort" }).click();
   await expect.poll(async () => (await rows())[0]?.workStatus).toBe("done");
   await card.getByRole("button", { name: "Lukk", exact: true }).click();
   await page.reload();
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await nav.getByRole("button", { name: "Plan", exact: true }).click();
+  await nav.getByRole("tab", { name: "Plan", exact: true }).click();
   await expect(page.locator(".task-row").filter({hasText:"Kontroller møteplass"})).toHaveAttribute("data-task-status","done");
   expect((await rows())[0].geometry.type).toBe("Point");
 });

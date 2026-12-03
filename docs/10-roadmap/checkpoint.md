@@ -1,5 +1,17 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Usability handbook programme (PR #150) — 3 December 2026
+
+Branch `claude/project-thread-327mcn` contains #148 unchanged and runs the handbook milestones on top. Owner decisions O-1 to O-7 are final.
+Landed on the branch: M1 (order, delete focus, status words, label in name, Overview tidy), M2 (Save-only editor, form drafts, More details),
+M3 (status square O-1, manual order with `sortKey`, phone tab bar O-2, personal templates O-4 with archive @8 and device-only links),
+M4 first parts (one location search box, preparedness place address, overview map under detail maps with a coverage pill, map chooser
+groups, Resources private group), M5 first parts (municipality build script and local search, source-note flow, local-time editor fields).
+Open and deferred, with reasons, in the PR: drag-and-drop ordering, shared-mode ordering rule, item `locationLabel` and the full
+LocationPicker (pick on map, saved place), one combined map button, generated nationwide catalogue (network refused here),
+"notes from this source" count, WebKit runs, and all device, screen-reader and usability sessions (prepared in
+[ux-sessions-2026-12](../08-assurance/ux-sessions-2026-12.md), not run). No merge or deployment without the owner.
+
 ## GC-UX-214–215 — 3 December 2026
 
 Owner supersedes pilot-facing copy and internal actor language. Ordinary local edit metadata uses Me/Meg with minute timestamp, optional manually authored reference distinct from actual actor identity. ReferenceName is optional local item content, never an authorization credential; domain/operation guard, personal archive v6 and exercise archive v3 preserve older formats. Reference commits through explicit Save; other form transaction redesign remains open. About uses the owner English text and Norwegian translation; remove pilot-participation draft from runtime settings, preserve actual data/privacy/recovery controls and technical release gates outside UI. Version 0.1.0 selected as initial product label (not maturity certification); one release.json plus generated UTC build date displayed in footer/About. Regional test labels removed from UI, staged publication restriction unchanged. No deployment or bypass of required checks. Verify exact candidate and cross-consumer tests before merge.

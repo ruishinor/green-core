@@ -236,7 +236,7 @@ test("accessible alternative: list perspective reaches and edits items without t
   await page.getByRole("textbox", { name: "Tittel" }).fill("Samlingspunkt");
   await saveEditor(page);
   await page.getByRole("region", { name: "Objektinformasjon" }).getByRole("button", { name: "Lukk" }).click();
-  await page.getByRole("button", { name: "Liste" }).click();
+  await page.getByRole("tab", { name: "Liste" }).click();
   const list = page.getByRole("region", { name: "Liste" });
   await expect(list).toBeVisible();
   const row = list.getByRole("button", { name: /Samlingspunkt/ });

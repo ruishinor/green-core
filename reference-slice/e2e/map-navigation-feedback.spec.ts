@@ -4,7 +4,7 @@ test("direct map shortcuts focus the intended point, reset and transient deletio
   await page.waitForFunction(()=>(window as any).__gc?.ready===true);
   const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
   const rows=()=>page.evaluate(async()=> (window as any).__gc.db.items.toArray());
-  await nav.getByRole("button",{name:"Liste",exact:true}).click();
+  await nav.getByRole("tab",{name:"Liste",exact:true}).click();
   await page.getByText("Legg til med koordinater",{exact:true}).click();
   await page.getByRole("button",{name:"Legg til punkt med koordinater"}).click();
   const dialog=page.getByRole("dialog",{name:"Legg til punkt med koordinater"});
@@ -22,7 +22,7 @@ test("direct map shortcuts focus the intended point, reset and transient deletio
   await list.getByRole("button",{name:"Vis på kart",exact:true}).click();
   const card=page.getByRole("region",{name:"Objektinformasjon"});
   await expect(card.getByText("Testmål",{exact:true})).toBeVisible();
-  await expect(nav.getByRole("button",{name:"Kart",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(nav.getByRole("tab",{name:"Kart",exact:true})).toHaveAttribute("aria-selected","true");
   await expect.poll(()=>page.evaluate(()=>{
     const m=(window as any).__gc.core.map,canvas=m.getCanvas().getBoundingClientRect();
     const card=document.querySelector(".map-card")!.getBoundingClientRect();
@@ -33,7 +33,7 @@ test("direct map shortcuts focus the intended point, reset and transient deletio
   await expect(card).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>(window as any).__gc.core.map.getCenter().toArray())).toEqual([11.0496,59.9556]);
   expect(await rows()).toEqual([original]);
-  await nav.getByRole("button",{name:"Liste",exact:true}).click();
+  await nav.getByRole("tab",{name:"Liste",exact:true}).click();
   await list.getByRole("button",{name:/Testmål/}).click();
   const notice=page.locator(".toast-success");
   await Promise.all([
@@ -47,7 +47,7 @@ test("direct map shortcuts focus the intended point, reset and transient deletio
   await notice.getByRole("button",{name:"Lukk",exact:true}).click();
   await expect(notice).toHaveCount(0);
   await expect.poll(async()=> (await rows())[0]?.deleted).toBe(true);
-  await nav.getByRole("button",{name:"Plan",exact:true}).click();
+  await nav.getByRole("tab",{name:"Plan",exact:true}).click();
   await expect(notice).toHaveCount(0);
   await page.getByRole("button",{name:"Arbeidsområde og filer",exact:true}).click();
   await page.getByRole("menuitem",{name:"Slettede elementer"}).click();

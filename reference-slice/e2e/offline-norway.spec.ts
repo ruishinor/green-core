@@ -40,6 +40,14 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
       return map.getLayer("gc-norway-offline")?.type === "raster" && map.isSourceLoaded("gc-norway-offline");
     })).toBe(true);
     await expect(page.getByRole("contentinfo", { name: "Kartgrunnlag" }).getByText("© Kartverket")).toBeVisible();
+    // WP-E1 layer stack: the overview sits directly above the background and below the
+    // detailed vector layers, which stay visible on top (no either/or switch).
+    expect(await page.evaluate(() => {
+      const map = (window as any).__gc.core.map, layers = map.getStyle().layers as { id: string; type: string; source?: string }[];
+      const raster = layers.findIndex(l => l.id === "gc-norway-offline"), detail = layers.findIndex(l => l.source === "protomaps");
+      return { below: raster >= 0 && detail > raster, detailVisible: map.getLayoutProperty(layers[detail]!.id, "visibility") !== "none",
+        rasterVisible: map.getLayoutProperty("gc-norway-offline", "visibility") === "visible" };
+    })).toEqual({ below: true, detailVisible: true, rasterVisible: true });
 
     await page.getByRole("button", { name: "Kartlag og synlighet", exact: true }).click();
     const layers = page.getByRole("dialog", { name: "Kartlag og synlighet" });
@@ -71,7 +79,7 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
     await expect(importer.getByRole("status")).toContainText("1 element importert");
     await importer.getByRole("button",{name:"Lukk",exact:true}).click();
     const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
-    await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
+    await nav.getByRole("tab",{name:"Oversikt",exact:true}).click();
     const downloading=page.waitForEvent("download",{timeout:30_000});
     await page.getByRole("button",{name:"Last ned",exact:true}).click();await page.getByRole("menuitem",{name:"Oversikt med kart (.html)"}).click();
     const download=await downloading;

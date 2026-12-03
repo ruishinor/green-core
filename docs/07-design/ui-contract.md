@@ -61,7 +61,16 @@ Before adding a component or CSS rule, look here. If the concept exists, change 
 
 | ID | Component | Where |
 | --- | --- | --- |
-| C-04 | Task status square and shared status vocabulary | `task-status.ts`, Plan rows |
+| C-04 | Task status square (O-1): one button toggles Not done ↔ Done, reopens Cancelled; status word beside it; Cancelled from the row menu, map card or editor with Undo | `ui/TaskStatusToggle.tsx`, `task-status.ts` |
+| C-15 | Perspective tabs (O-2): `tablist` in the navigation landmark, manual activation, arrow keys; phones one bottom bar of five icon tabs | `ui/PerspectiveTabs.tsx` |
+| — | Row menu (⋯): Edit, Move up / down / to top (whole list only), Mark as cancelled or Reopen | `App.tsx` Plan |
+| — | Manual order (D-05): base-62 fractional keys; first move keys the whole list in one transaction | `sort-key.ts`, `repo.ts` `moveInOrder` |
+| C-07 | Location search (first part): one combobox searches addresses and place names in parallel, five each, addresses first; 300 ms pause from 3 characters; only the latest request renders; 20 searches a minute per tab; stays usable without network and sends nothing | `LocationSearch.tsx`, `location-search.ts` `searchBoth` |
+| C-16 | Coverage pill on the map (not in the header): "Mindre detaljer her uten nett" or "Utenfor det lokale kartutsnittet", with "Bruk nettkart" opening the map chooser; never switches by itself | `App.tsx`, `region-catalog.ts` `coverageFor` |
+| — | Offline layer stack (WP-E1): once loaded, the Norway overview stays directly above the background and below the detailed vector layers | `map-core.ts` |
+| — | Map chooser grouped "Uten nett" first, then "På nett" with its disclosure (WP-E3, first part) | `App.tsx` |
+| — | Resources (G2): "Ting og steder" and the private group "Private steder og kontakter" with lock; Plan links there instead of a second copy | `App.tsx`, `PreparednessPanel.tsx` |
+| — | Personal templates (O-4): list, apply preview, editor; private places and contacts only through device-only links | `TemplatesDialog.tsx`, `personal-templates.ts`, `TaskPrivateLinks.tsx` |
 | C-05 | Rows: the main button carries `data-item-row` for focus restoration | `ui/row-focus.ts` |
 | C-10 | Persistent announcer (`announce`, `<Announcer/>`); notices never move focus | `ui/announce.tsx` |
 | C-17 | One secondary Download menu in Overview | `App.tsx` Overview |
@@ -72,8 +81,8 @@ Before adding a component or CSS rule, look here. If the concept exists, change 
 | — | Discard prompt (N-5): alert dialog with Keep editing (default) and Discard | `App.tsx` |
 | — | Design tokens and layout primitives (`gc-stack`, `gc-cluster`, `gc-field`) | `ui/tokens.css` |
 
-The remaining inventory (Field, RecordForm, SortableList, LocationPicker, SearchCombobox, Sheet and
-surface stack, MoreDetails, InfoTip, MetaLine, Tabs, map controls) is specified in handbook Part 3 and is
+The remaining inventory (Field, SortableList with drag and drop, LocationPicker, SearchCombobox, Sheet and
+surface stack, InfoTip, MetaLine, map controls) is specified in handbook Part 3 and is
 added here as each work package lands.
 
 ## Words

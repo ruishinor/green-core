@@ -34,7 +34,7 @@ test("personal route reorders waypoints and survives reload", async ({ page, isM
   await expect.poll(async () => (await rows())[0].title).toBe("Øvingsrute");
   await page.reload();
   await page.waitForFunction(() => (window as any).__gcWorkspace?.db);
-  await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Liste",exact:true}).click();
   await page.getByRole("region",{name:"Liste"}).getByRole("button",{name:/Øvingsrute/}).click();
   await editor.getByText("Rutepunkter i rekkefølge (3)",{exact:true}).click();
   await expect(editor.getByRole("button",{name:"Flytt punkt 1 opp",exact:true})).toBeDisabled();

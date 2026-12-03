@@ -4,7 +4,7 @@ import { test, expect } from "@playwright/test";
 test("task, delete and undo acknowledge committed writes and allow retry after rejection", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("tab", { name: "Plan", exact: true }).click();
   const plan = page.getByRole("region", { name: "Plan" });
   const add = plan.getByRole("button", { name: "Legg til oppgave" });
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
@@ -45,7 +45,7 @@ test("task, delete and undo acknowledge committed writes and allow retry after r
   const created = await counts();
   expect(created.items).toHaveLength(1);
   expect(created.ops).toEqual(["create"]);
-  await plan.getByRole("button", { name: /Oppgave uten navn/ }).click();
+  await plan.locator("[data-item-row]").filter({ hasText: /Oppgave uten navn/ }).click();
   await expect(sheet).toBeVisible();
   const id = created.items[0].id;
 
@@ -74,7 +74,7 @@ test("task, delete and undo acknowledge committed writes and allow retry after r
   await toast.getByRole("button", { name: "Angre", exact: true }).press("Enter");
   await page.clock.resume();
   await expect(toast).toHaveCount(0);
-  await expect(plan.getByRole("button", { name: /Oppgave uten navn/ })).toBeVisible();
+  await expect(plan.locator("[data-item-row]").filter({ hasText: /Oppgave uten navn/ })).toBeVisible();
   expect(await counts()).toEqual(created);
   await page.reload();
   await page.waitForFunction(() => (window as any).__gc?.ready === true);

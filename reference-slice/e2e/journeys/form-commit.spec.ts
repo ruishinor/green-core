@@ -72,7 +72,7 @@ test("J-10: an interrupted edit is offered for recovery without being committed"
   expect(await page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0].note)).toBe("");
   const row = planRegion(page).locator(".task-row").filter({ hasText: "Vann" });
   await expect(row.getByText("Ulagrede endringer")).toBeVisible();
-  await row.getByRole("button", { name: /Vann/ }).click();
+  await row.locator("[data-item-row]").click();
   await expect(editor(page).getByText(/Du har ulagrede endringer fra/)).toBeVisible();
   await editor(page).getByRole("button", { name: "Gjenopprett" }).click();
   await expect(editor(page).getByRole("textbox", { name: "Notat" })).toHaveValue("Tre kanner i boden");
@@ -107,7 +107,7 @@ test("D-12: ordinary editor shows title, note, status and keeps the rest under M
   const sheet = editor(page);
   await expect(sheet.getByRole("textbox", { name: "Tittel" })).toBeVisible();
   await expect(sheet.getByRole("textbox", { name: "Notat" })).toBeVisible();
-  await expect(sheet.getByRole("combobox", { name: "Oppgavestatus" })).toBeVisible();
+  await expect(sheet.getByRole("radiogroup", { name: "Oppgavestatus" })).toBeVisible();
   await expect(sheet.getByRole("textbox", { name: "Navn eller referanse (valgfritt)" })).toBeHidden();
   await expect(sheet.getByRole("button", { name: /Kopier/ })).toHaveCount(0);
   await sheet.getByText("Flere detaljer").click();

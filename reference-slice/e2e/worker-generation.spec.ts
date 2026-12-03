@@ -140,7 +140,7 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     await expectRetainedMap(page, "A-initial");
     denyMapNetwork = true;
-    await page.getByRole("button", { name: "Plan", exact: true }).click();
+    await page.getByRole("tab", { name: "Plan", exact: true }).click();
     await page.getByRole("button", { name: "Legg til oppgave" }).click();
     const sheet = page.getByRole("region", { name: "Valgt objekt" });
     await sheet.getByRole("textbox", { name: "Tittel" }).fill("Bevart ved oppdatering");
@@ -213,7 +213,7 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     await context.setOffline(true);
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-gc-test-generation", "A");
-    await page.getByRole("button", { name: "Plan", exact: true }).click();
+    await page.getByRole("tab", { name: "Plan", exact: true }).click();
     await expect(page.getByRole("region", { name: "Plan" }).getByText("Bevart ved oppdatering")).toBeVisible();
 
     await expectRetainedMap(page, "A-after-failed-install");
@@ -249,7 +249,7 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     await activePage.reload();
     await expect(activePage.locator("html")).toHaveAttribute("data-gc-test-generation", "B");
     await expectRetainedMap(activePage, "B-offline");
-    await activePage.getByRole("button", { name: "Plan", exact: true }).click();
+    await activePage.getByRole("tab", { name: "Plan", exact: true }).click();
     await expect(activePage.getByRole("region", { name: "Plan" }).getByText("Bevart ved oppdatering")).toBeVisible();
     await activePage.close();
   } finally {

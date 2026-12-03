@@ -74,3 +74,10 @@
 .gc-dialog h2 { margin: 0; font-size: var(--text-section); }
 .gc-dialog p { margin: 0; }
 .react-aria-Button.quiet { border-color: transparent; background: transparent; }
+
+/* Segmented control (C-04 in the editor): one row of choices, the chosen one filled. */
+.segmented { display: grid; gap: var(--space-1, 4px); }
+.segmented-options { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--color-control-border); border-radius: var(--radius-control, 8px); overflow: hidden; inline-size: fit-content; max-inline-size: 100%; }
+.segmented-options .react-aria-Radio { border: 0; border-radius: 0; padding: 0 var(--space-3, 12px); background: var(--color-surface); color: var(--color-fg, inherit); }
+.segmented-options .react-aria-Radio + .react-aria-Radio { border-inline-start: 1px solid var(--color-control-border); }
+.segmented-options .react-aria-Radio[data-selected] { background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }

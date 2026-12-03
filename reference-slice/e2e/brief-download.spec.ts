@@ -5,7 +5,7 @@ test("brief downloads committed text locally", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   const nav = page.getByRole("navigation", { name: "Visninger i arbeidsområdet" });
-  await nav.getByRole("button", { name: "Plan", exact: true }).click();
+  await nav.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
   const editor = page.getByRole("region", { name: "Valgt objekt" });
   const titleField=editor.getByRole("textbox",{name:"Tittel"});
@@ -14,7 +14,7 @@ test("brief downloads committed text locally", async ({ page }) => {
   await editor.getByRole("textbox", { name: "Notat" }).fill("Sjekk adkomst.");
   await editor.getByRole("button", { name: "Lagre", exact: true }).click();
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.note)).toBe("Sjekk adkomst.");
-  await nav.getByRole("button", { name: "Oversikt", exact: true }).click();
+  await nav.getByRole("tab", { name: "Oversikt", exact: true }).click();
   const brief = page.getByRole("region", { name: "Oversikt" });
   const title = brief.getByRole("button", { name: "Kontroller møteplass", exact: true });
   const warning = brief.getByText(/Oversikt over lokalt lagrede elementer/);
