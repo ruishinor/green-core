@@ -165,6 +165,7 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
     // Validate the complete candidate inside the same transaction as the write.
     const candidate=ItemFieldsSchema.parse({ ...cur, ...fields });
     if(candidate.waypointNames!==undefined&&cur.workspaceId!==PERSONAL_WORKSPACE_ID)throw Error("Waypoint names require a local workspace");
+    if(candidate.referenceName!==undefined&&cur.workspaceId!==PERSONAL_WORKSPACE_ID)throw Error("Reference names require a local workspace");
     assertWaypointNames(candidate);
     const now = iso();
     const identity = await replica(db, cur.workspaceId);

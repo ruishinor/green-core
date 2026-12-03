@@ -14,13 +14,15 @@ export const PERSONAL_LINK_ARCHIVE_FORMAT = "green-core/personal-local@2";
 export const PERSONAL_PLAN_ARCHIVE_FORMAT = "green-core/personal-local@3";
 export const PERSONAL_WAYPOINT_ARCHIVE_FORMAT = "green-core/personal-local@4";
 export const PERSONAL_NAMED_ARCHIVE_FORMAT = "green-core/personal-local@5";
+export const PERSONAL_REFERENCE_ARCHIVE_FORMAT="green-core/personal-local@6";
+export const EXERCISE_REFERENCE_ARCHIVE_FORMAT="green-core/exercise-local@3";
 export const MAX_ARCHIVE_BYTES = 10 * 1024 * 1024;
 export const EXERCISE_ARCHIVE_FORMAT = "green-core/exercise-local@1";
 export const EXERCISE_WAYPOINT_ARCHIVE_FORMAT = "green-core/exercise-local@2";
 const MAX_ITEMS = 5000;
 
 type PersonalArchive = {
-  format: typeof PERSONAL_ARCHIVE_FORMAT | typeof PERSONAL_LINK_ARCHIVE_FORMAT | typeof PERSONAL_PLAN_ARCHIVE_FORMAT | typeof PERSONAL_WAYPOINT_ARCHIVE_FORMAT | typeof PERSONAL_NAMED_ARCHIVE_FORMAT;
+  format: typeof PERSONAL_ARCHIVE_FORMAT | typeof PERSONAL_LINK_ARCHIVE_FORMAT | typeof PERSONAL_PLAN_ARCHIVE_FORMAT | typeof PERSONAL_WAYPOINT_ARCHIVE_FORMAT | typeof PERSONAL_NAMED_ARCHIVE_FORMAT | typeof PERSONAL_REFERENCE_ARCHIVE_FORMAT;
   workspaceName?:string;
   archivedAt: string;
   items: LocalItem[];
@@ -59,7 +61,7 @@ function parseArchive(text: string): PersonalArchive {
   if (text.length > MAX_ARCHIVE_BYTES || new TextEncoder().encode(text).length > MAX_ARCHIVE_BYTES)
     throw new Error("Archive exceeds size limit");
   const raw: unknown = JSON.parse(text);
-  if (!record(raw) || (raw.format !== PERSONAL_ARCHIVE_FORMAT && raw.format !== PERSONAL_LINK_ARCHIVE_FORMAT && raw.format !== PERSONAL_PLAN_ARCHIVE_FORMAT && raw.format !== PERSONAL_WAYPOINT_ARCHIVE_FORMAT && raw.format !== PERSONAL_NAMED_ARCHIVE_FORMAT) || !iso(raw.archivedAt) ||
+  if (!record(raw) || (raw.format !== PERSONAL_ARCHIVE_FORMAT && raw.format !== PERSONAL_LINK_ARCHIVE_FORMAT && raw.format !== PERSONAL_PLAN_ARCHIVE_FORMAT && raw.format !== PERSONAL_WAYPOINT_ARCHIVE_FORMAT && raw.format !== PERSONAL_NAMED_ARCHIVE_FORMAT && raw.format!==PERSONAL_REFERENCE_ARCHIVE_FORMAT) || !iso(raw.archivedAt) ||
       !Array.isArray(raw.items) || !Array.isArray(raw.outbox) ||
       raw.items.length > MAX_ITEMS || raw.outbox.length > 2 * MAX_ITEMS)
     throw new Error("Unsupported or invalid personal archive");
@@ -70,8 +72,9 @@ function parseArchive(text: string): PersonalArchive {
     const item = exact(fields, ItemSchema.parse(fields));
     if (Object.hasOwn(fields, "relatedItemId") && (raw.format === PERSONAL_ARCHIVE_FORMAT || item.kind !== "task" || item.relatedItemId === item.id))
       throw new Error("Invalid or unsupported personal task link");
-    if(hasSchedule(item)&&((raw.format!==PERSONAL_PLAN_ARCHIVE_FORMAT&&raw.format!==PERSONAL_WAYPOINT_ARCHIVE_FORMAT&&raw.format!==PERSONAL_NAMED_ARCHIVE_FORMAT)||item.kind!=="task"))throw new Error("Invalid or unsupported task planning fields");
-    if(Object.hasOwn(fields,"waypointNames")&&raw.format!==PERSONAL_WAYPOINT_ARCHIVE_FORMAT&&raw.format!==PERSONAL_NAMED_ARCHIVE_FORMAT)throw Error("Unsupported named waypoints");
+    if(hasSchedule(item)&&((raw.format!==PERSONAL_PLAN_ARCHIVE_FORMAT&&raw.format!==PERSONAL_WAYPOINT_ARCHIVE_FORMAT&&raw.format!==PERSONAL_NAMED_ARCHIVE_FORMAT&&raw.format!==PERSONAL_REFERENCE_ARCHIVE_FORMAT)||item.kind!=="task"))throw new Error("Invalid or unsupported task planning fields");
+    if(Object.hasOwn(fields,"waypointNames")&&raw.format!==PERSONAL_WAYPOINT_ARCHIVE_FORMAT&&raw.format!==PERSONAL_NAMED_ARCHIVE_FORMAT&&raw.format!==PERSONAL_REFERENCE_ARCHIVE_FORMAT)throw Error("Unsupported named waypoints");
+    if(Object.hasOwn(fields,"referenceName")&&raw.format!==PERSONAL_REFERENCE_ARCHIVE_FORMAT)throw Error("Unsupported reference name");
     assertWaypointNames(item);
     if (item.workspaceId !== PERSONAL_WORKSPACE_ID || item.version !== 0 ||
         item.createdBy !== ACTOR || item.updatedBy !== ACTOR || syncState !== "pending")
@@ -117,8 +120,8 @@ function parseArchive(text: string): PersonalArchive {
   }
 
   const lastStyle = raw.lastStyle === null ? null : exact(raw.lastStyle, StyleSchema.parse(raw.lastStyle));
-  if(raw.format===PERSONAL_NAMED_ARCHIVE_FORMAT&&!validWorkspaceName(raw.workspaceName))throw Error("Invalid archive workspace name");
-  return exact(raw, { format: raw.format, archivedAt: raw.archivedAt, items, outbox, lastStyle,...(raw.format===PERSONAL_NAMED_ARCHIVE_FORMAT?{workspaceName:raw.workspaceName as string}:{}) });
+  if((raw.format===PERSONAL_NAMED_ARCHIVE_FORMAT||(raw.format===PERSONAL_REFERENCE_ARCHIVE_FORMAT&&Object.hasOwn(raw,"workspaceName")))&&!validWorkspaceName(raw.workspaceName))throw Error("Invalid archive workspace name");
+  return exact(raw, { format: raw.format, archivedAt: raw.archivedAt, items, outbox, lastStyle,...((raw.format===PERSONAL_NAMED_ARCHIVE_FORMAT||raw.format===PERSONAL_REFERENCE_ARCHIVE_FORMAT)&&Object.hasOwn(raw,"workspaceName")?{workspaceName:raw.workspaceName as string}:{}) });
 }
 
 /** Read committed rows and pending operations from one consistent database snapshot. */
@@ -140,7 +143,7 @@ async function snapshotLocal(db: GreenCoreDB): Promise<PersonalArchive> {
     const name=meta.find(m=>m.key===WORKSPACE_NAME_KEY)?.value;
     if(name!==undefined&&!validWorkspaceName(name))throw Error("Invalid workspace name");
     return {
-      format: name!==undefined?PERSONAL_NAMED_ARCHIVE_FORMAT:items.some(i=>Object.hasOwn(i,"waypointNames")) ? PERSONAL_WAYPOINT_ARCHIVE_FORMAT : items.some(hasSchedule) ? PERSONAL_PLAN_ARCHIVE_FORMAT : items.some(i => Object.hasOwn(i, "relatedItemId")) ? PERSONAL_LINK_ARCHIVE_FORMAT : PERSONAL_ARCHIVE_FORMAT,
+      format: items.some(i=>Object.hasOwn(i,"referenceName"))?PERSONAL_REFERENCE_ARCHIVE_FORMAT:name!==undefined?PERSONAL_NAMED_ARCHIVE_FORMAT:items.some(i=>Object.hasOwn(i,"waypointNames")) ? PERSONAL_WAYPOINT_ARCHIVE_FORMAT : items.some(hasSchedule) ? PERSONAL_PLAN_ARCHIVE_FORMAT : items.some(i => Object.hasOwn(i, "relatedItemId")) ? PERSONAL_LINK_ARCHIVE_FORMAT : PERSONAL_ARCHIVE_FORMAT,
       archivedAt: new Date().toISOString(),
       items,
       outbox: await db.outbox.toArray(),
@@ -178,15 +181,16 @@ function parseExerciseArchive(text: string): PersonalArchive {
   if (text.length > MAX_ARCHIVE_BYTES || new TextEncoder().encode(text).length > MAX_ARCHIVE_BYTES)
     throw new Error("Archive exceeds size limit");
   const raw: unknown = JSON.parse(text);
-  if (!record(raw) || (raw.format !== EXERCISE_ARCHIVE_FORMAT && raw.format !== EXERCISE_WAYPOINT_ARCHIVE_FORMAT)) throw new Error("Invalid exercise archive");
-  const snapshot = parseArchive(JSON.stringify({ ...raw, format: raw.format===EXERCISE_WAYPOINT_ARCHIVE_FORMAT ? PERSONAL_WAYPOINT_ARCHIVE_FORMAT : PERSONAL_PLAN_ARCHIVE_FORMAT }));
+  if (!record(raw) || (raw.format !== EXERCISE_ARCHIVE_FORMAT && raw.format !== EXERCISE_WAYPOINT_ARCHIVE_FORMAT && raw.format!==EXERCISE_REFERENCE_ARCHIVE_FORMAT)) throw new Error("Invalid exercise archive");
+  const snapshot = parseArchive(JSON.stringify({ ...raw, format: raw.format===EXERCISE_REFERENCE_ARCHIVE_FORMAT ? PERSONAL_REFERENCE_ARCHIVE_FORMAT : raw.format===EXERCISE_WAYPOINT_ARCHIVE_FORMAT ? PERSONAL_WAYPOINT_ARCHIVE_FORMAT : PERSONAL_PLAN_ARCHIVE_FORMAT }));
+  if(snapshot.workspaceName!==undefined)throw Error("Exercise archive cannot contain a personal workspace name");
   exact(raw, { ...snapshot, format: raw.format });
   return snapshot;
 }
 export async function exportExerciseArchive(db: GreenCoreDB): Promise<string> {
   if (!isExerciseDatabase(db.name)) throw new Error("Exercise database required");
   const snapshot=await snapshotLocal(db);
-  const text = JSON.stringify({ ...snapshot, format: snapshot.format===PERSONAL_WAYPOINT_ARCHIVE_FORMAT ? EXERCISE_WAYPOINT_ARCHIVE_FORMAT : EXERCISE_ARCHIVE_FORMAT });
+  const text = JSON.stringify({ ...snapshot, format: snapshot.format===PERSONAL_REFERENCE_ARCHIVE_FORMAT ? EXERCISE_REFERENCE_ARCHIVE_FORMAT : snapshot.format===PERSONAL_WAYPOINT_ARCHIVE_FORMAT ? EXERCISE_WAYPOINT_ARCHIVE_FORMAT : EXERCISE_ARCHIVE_FORMAT });
   parseExerciseArchive(text);
   return text;
 }

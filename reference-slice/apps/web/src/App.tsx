@@ -33,6 +33,7 @@ import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { DeletedItemsDialog } from "./DeletedItemsDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
 import { ExportXmlDialog } from "./ExportXmlDialog.tsx";
+import { BuildInfo } from "./BuildInfo.tsx";
 import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
 import { useAppearance } from "./appearance.ts";
 import { workspaceMode, workspaceDbName, workspaceModeUrl, journalNamespace } from "./workspace-mode.ts";
@@ -189,6 +190,7 @@ export function App() {
   }, [graphicalEdit]);
   const titleSave = useRef<DraftFieldHandle>(null);
   const noteSave = useRef<DraftFieldHandle>(null);
+  const referenceSave=useRef<DraftFieldHandle>(null);
   const observedSave = useRef<DraftFieldHandle>(null);
   const validitySave = useRef<DraftFieldHandle>(null);
   const dueSave=useRef<DraftFieldHandle>(null);
@@ -517,7 +519,7 @@ export function App() {
     try {
       saveDialog.current.showModal();
       const settings = [...pendingSettings.current.values()].filter(entry => entry.itemId === id).map(entry => entry.work);
-      const results = await Promise.all([titleSave.current.flush(), noteSave.current.flush(), observedSave.current?.flush() ?? true, validitySave.current?.flush() ?? true, dueSave.current?.flush() ?? true, ...settings]);
+      const results = await Promise.all([titleSave.current.flush(), noteSave.current.flush(), referenceSave.current?.flush()??true, observedSave.current?.flush() ?? true, validitySave.current?.flush() ?? true, dueSave.current?.flush() ?? true, ...settings]);
       setSaveState(results.every(Boolean) ? "saved" : "failed");
     } catch { setSaveState("failed"); }
     finally { saveLock.current = false; }
@@ -681,7 +683,7 @@ export function App() {
             <h3 className="status-heading">{t.connectionStatusHeading}</h3><p>{online ? t.onlineStatus : t.offlineShort}</p>
             <h3 className="status-heading">{t.map}</h3>
             <p>{t.basemap[basemap]}</p>
-            <p>{activeRegion.id==="lillestrom" ? t.coverage : t.regionalPilotDetails}</p>
+            <p>{activeRegion===NORWAY_REGION?t.norwayOfflineDetails:activeRegion.id==="lillestrom" ? t.coverage : t.regionalPilotDetails}</p>
             {mapAppearanceFailed && <p role="status">{t.mapAppearanceFailed}</p>}
             {updateWaiting && <><h3 className="status-heading">{t.applicationStatusHeading}</h3><p>{t.updateWaiting}</p></>}
             {drawingJournalFailed && <p role="status">{t.drawingJournalFailed}</p>}
@@ -991,8 +993,9 @@ export function App() {
             {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} disabled={statusBusy.includes(selected.id)} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
               {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
             </select></label>}
+            <dl className="task-edit-meta"><div><dt>{t.lastUpdated}</dt><dd><time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString(language==="en"?"en-GB":"nb-NO",{dateStyle:"short",timeStyle:"short"})}</time></dd></div><div><dt>{t.editedBy}</dt><dd>{t.localEditor}</dd></div></dl>
+            <DraftField copyable manualSave saveRef={referenceSave} key={`reference-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:referenceName`} label={t.referenceName} value={selected.referenceName??""} onCommit={v=>updateById(selected.id,{referenceName:v.trim()||null})}/>
             {selected.kind==="task"&&<>
-              <dl className="task-edit-meta"><div><dt>{t.lastUpdated}</dt><dd><time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString(language==="en"?"en-GB":"nb-NO")}</time></dd></div><div><dt>{t.editedBy}</dt><dd>{selected.updatedBy===ACTOR?t.localEditor:t.unknownEditor}</dd></div></dl>
               <Button className="advanced-task-trigger ghost" aria-label={t.taskAdvanced} aria-expanded={advancedTaskId===selected.id} onPress={()=>setAdvancedTaskId(old=>old===selected.id?null:selected.id)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--bg)"/><circle cx="15" cy="12" r="2" fill="var(--bg)"/><circle cx="10" cy="18" r="2" fill="var(--bg)"/></svg></Button>
             </>}
             {selected.kind==="task"&&<details className="task-planning" hidden={advancedTaskId!==selected.id}>
@@ -1085,9 +1088,9 @@ export function App() {
           </section>)}
         </div>
       </main>
-      <footer className="map-attribution" aria-label={t.mapAttribution}>
+      <footer className="map-attribution" aria-label={t.mapAttribution}><span className="footer-build"><BuildInfo/></span><span className="footer-map-credit">
         {t.mapAttribution}: {mapMode === "local" && activeRegion!==NORWAY_REGION ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a></> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
-      </footer>
+      </span></footer>
       {!EXERCISE && transferChoice && <dialog ref={transferDialog} className="save-dialog transfer-choice" aria-labelledby="transfer-choice-title"
         onClose={() => { setTransferChoice(null); moreTrigger.current?.focus(); }}>
         <h2 id="transfer-choice-title">{transferChoice === "import" ? t.importItems : t.exportItems}</h2>

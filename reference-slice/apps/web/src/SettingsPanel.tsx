@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 import { Button,Dialog,DialogTrigger,Popover } from "react-aria-components";
 import type { Appearance,ThemePreference } from "./appearance.ts";
 import {t, type Language} from "./i18n.ts";
-import { PilotNotice } from "./PilotNotice.tsx";
+import { BuildInfo } from "./BuildInfo.tsx";
 import {HelpHint} from "./HelpHint.tsx";
 export function ThemeIcon({dark}:{dark:boolean}){
  return <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -27,8 +27,7 @@ export function SettingsPanel({appearance,language,languageFailed,changeLanguage
     {appearance.failed&&<p role="alert">{t.appearanceFailed}</p>}
     <h3>{t.faq}</h3>
     {t.faqEntries.map(([question,answer])=><details key={question}><summary>{question}</summary><p>{answer}</p></details>)}
-    {onSources && <details open={aboutOpen} onToggle={e=>setAboutOpen(e.currentTarget.open)}><summary>{t.aboutApp}</summary><Button onPress={()=>{setAboutOpen(true);onSources();}}>{t.officialSources}</Button></details>}
-    <PilotNotice key={language} initialLanguage={language} />
+    <details open={aboutOpen} onToggle={e=>setAboutOpen(e.currentTarget.open)}><summary>{t.aboutApp}</summary><p>{t.aboutDescription}</p><p className="about-build"><BuildInfo/></p>{onSources&&<Button onPress={()=>{setAboutOpen(true);onSources();}}>{t.officialSources}</Button>}</details>
     <Button onPress={close}>{t.close}</Button>
    </>}
   </Dialog></Popover>

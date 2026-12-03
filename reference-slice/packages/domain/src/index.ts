@@ -45,6 +45,7 @@ export const ItemFields = z.object({
   workStatus: WorkStatus,
   observedAt: z.iso.datetime({ offset: true }).nullable(),
   validUntil: z.iso.datetime({ offset: true }).nullable(),
+  referenceName: z.string().trim().min(1).max(120).refine(s=>!/[\u0000-\u001f\u007f]/u.test(s)).nullable().optional(),
   // Optional for exact compatibility with existing stored items and operations.
   relatedItemId: z.uuid().nullable().optional(),
   priority: z.enum(["low", "normal", "high"]).nullable().optional(),
@@ -54,7 +55,7 @@ export const ItemFields = z.object({
 });
 export type ItemFields = z.infer<typeof ItemFields>;
 export const FIELD_NAMES = Object.keys(ItemFields.shape) as (keyof ItemFields)[];
-export const PERSONAL_PLANNING_FIELDS = ["relatedItemId", "priority", "dueAt", "prerequisiteTaskIds", "waypointNames"] as const;
+export const PERSONAL_PLANNING_FIELDS = ["relatedItemId", "priority", "dueAt", "prerequisiteTaskIds", "waypointNames", "referenceName"] as const;
 export type WaypointName = NonNullable<ItemFields["waypointNames"]>[number];
 export const positionKey = (position: readonly number[]) => JSON.stringify(position);
 export function waypointName(fields: Pick<ItemFields,"waypointNames">, position: readonly number[]): string | undefined {

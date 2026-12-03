@@ -65,15 +65,15 @@ test("explicit verified second region survives offline restart and rejects missi
     expect(before.outbox).toHaveLength(1);
     expect(bergenRequests).toBe(0);
     await trigger.click();
-    await dialog.getByRole("button",{name:"Last ned eller vis Bergen (test)"}).click();
+    await dialog.getByRole("button",{name:"Last ned eller vis Bergen sentrum"}).click();
     await expect(dialog.locator("[data-regional-state]")).toHaveAttribute("data-regional-state","failed");
     expect(bergenRequests).toBe(1);
     expect(await fixtureReady()).toBe(true);
     await expect(trigger).toContainText("Lokalt kart");
     corrupt=false;
-    await dialog.getByRole("button",{name:"Last ned eller vis Bergen (test)"}).click();
+    await dialog.getByRole("button",{name:"Last ned eller vis Bergen sentrum"}).click();
     await expect(dialog).toHaveCount(0,{timeout:30000});
-    await expect(trigger).toContainText("Bergen (testkart)");
+    await expect(trigger).toContainText("Bergen sentrum");
     await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.getCenter().lng)).toBeCloseTo(5.3221,3);
     await expect.poll(()=>page.evaluate(()=>{
       const map=(window as any).__gc.core.map;
@@ -99,9 +99,9 @@ test("explicit verified second region survives offline restart and rejects missi
     await page.waitForFunction(()=>(window as any).__gc?.ready===true);
     await page.waitForFunction(()=>!!navigator.serviceWorker?.controller);
     await trigger.click();
-    await dialog.getByRole("button",{name:"Last ned eller vis Bergen (test)"}).click();
+    await dialog.getByRole("button",{name:"Last ned eller vis Bergen sentrum"}).click();
     await expect(dialog).toHaveCount(0);
-    await expect(trigger).toContainText("Bergen (testkart)");
+    await expect(trigger).toContainText("Bergen sentrum");
     await expect.poll(()=>page.evaluate(()=>{
       const map=(window as any).__gc.core.map;
       return map.isSourceLoaded("protomaps")&&map.queryRenderedFeatures().some((f:any)=>f.source==="protomaps"&&["roads","places","buildings"].includes(f.sourceLayer));
@@ -149,7 +149,7 @@ test("explicit verified second region survives offline restart and rejects missi
     await expect(dialog).toHaveCount(0);
     await page.evaluate(async()=>{await caches.delete("gc-basemaps-v2-d157a026b77a47555a2dc4582c886e0f009403cebcee8585ddbba12d5fc2b3ce");});
     await trigger.click();
-    await dialog.getByRole("button",{name:"Last ned eller vis Bergen (test)"}).click();
+    await dialog.getByRole("button",{name:"Last ned eller vis Bergen sentrum"}).click();
     await expect(dialog.locator("[data-regional-state]")).toHaveAttribute("data-regional-state","failed");
     expect(bergenRequests).toBe(requested);
     expect(await fixtureReady()).toBe(true);

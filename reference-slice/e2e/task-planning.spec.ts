@@ -14,7 +14,7 @@ test("plan with priority deadline and prerequisite survives reload and reflects 
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Sjekk adkomst");
  await expect(editor.getByText("Oppgaveplanlegging",{exact:true})).not.toBeVisible();
  await expect(editor.getByText("Sist oppdatert",{exact:true})).toBeVisible();
- await expect(editor.getByText("Lokal bruker",{exact:true})).toBeVisible();
+ await expect(editor.getByText("Meg",{exact:true})).toBeVisible();
  await editor.getByRole("button",{name:"Planlegging og kilder",exact:true}).click();
  await editor.getByText("Oppgaveplanlegging",{exact:true}).click();
  await editor.getByLabel("Prioritet",{exact:true}).selectOption("high");
