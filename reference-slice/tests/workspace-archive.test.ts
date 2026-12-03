@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
+import { readWorkspaceName,saveWorkspaceName } from "../apps/web/src/workspace-name.ts";
 import { GreenCoreDB } from "../apps/web/src/local-db.ts";
 import { createItem, patchItem, deleteItem, undeleteItem } from "../apps/web/src/repo.ts";
 import { PERSONAL_WORKSPACE_ID, exportPersonalArchive, restorePersonalArchive } from "../apps/web/src/workspace-archive.ts";
@@ -118,3 +119,5 @@ it("personal archive never silently omits or overwrites shared recovery records"
     expect(await target.items.count()).toBe(0);
   } finally { await source.delete(); await target.delete(); }
 });
+
+it("preserves an explicitly named workspace in v5 without changing older unnamed archives",async()=>{const source=db(),target=db(),invalid=db();try{await seed(source);const legacy=JSON.parse(await exportPersonalArchive(source));expect(legacy.format).toBe("green-core/personal-local@1");expect(legacy).not.toHaveProperty("workspaceName");await saveWorkspaceName(source,"  Hytta <Nord>  ");expect(await readWorkspaceName(source)).toBe("Hytta <Nord>");const snapshot=JSON.parse(await exportPersonalArchive(source));expect(snapshot.format).toBe("green-core/personal-local@5");expect(snapshot.workspaceName).toBe("Hytta <Nord>");await restorePersonalArchive(target,JSON.stringify(snapshot));expect(await readWorkspaceName(target)).toBe("Hytta <Nord>");expect(await target.items.toArray()).toEqual(await source.items.toArray());expect(await target.outbox.toArray()).toEqual(await source.outbox.toArray());for(const value of ["", "x".repeat(81), "name\nline", 42]){await expect(restorePersonalArchive(invalid,JSON.stringify({...snapshot,workspaceName:value}))).rejects.toThrow();expect(await invalid.meta.count()).toBe(0);expect(await invalid.items.count()).toBe(0);}await saveWorkspaceName(source,"");expect(await readWorkspaceName(source)).toBe("");expect(JSON.parse(await exportPersonalArchive(source)).format).toBe(legacy.format);}finally{await source.delete();await target.delete();await invalid.delete();}});

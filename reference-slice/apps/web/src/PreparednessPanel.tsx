@@ -16,10 +16,11 @@ export function PreparednessPanel({mode,online,onBusy,canFocus,onFocus,libraryMo
  const [placeText,setPlaceText]=useState("");
  const [coordsOpen,setCoordsOpen]=useState(false);
  const lock=useRef(false);
+ const labelInput=useRef<HTMLInputElement>(null);
  useEffect(()=>{const sub=liveQuery(()=>readPreparedness(db)).subscribe({next:rows=>{setRecords(rows);setReady(true);},error:()=>{setReady(false);setFailed(true);setMessage(t.preparednessFailed);}});
  return()=>{sub.unsubscribe();db.close();};},[db]);
  function reset(){setCoordsOpen(false);setPlaceText("");setEditing(undefined);setLabel("");setLon("");setLat("");setMethod("");setRemoveId(undefined);}
- function edit(row:PreparednessRecord){setCoordsOpen(false);setPlaceText("");setEditing(row);setKind(row.kind);setLabel(row.label);setRemoveId(undefined);if(row.kind==="place"){setLon(String(row.longitude));setLat(String(row.latitude));setMethod("");}else{setMethod(row.method);setLon("");setLat("");}}
+ function edit(row:PreparednessRecord){setCoordsOpen(false);setPlaceText("");setEditing(row);setKind(row.kind);setLabel(row.label);setRemoveId(undefined);if(row.kind==="place"){setLon(String(row.longitude));setLat(String(row.latitude));setMethod("");}else{setMethod(row.method);setLon("");setLat("");}if(libraryMode)labelInput.current?.focus();}
  async function save(){
   if(lock.current||!ready)return;lock.current=true;onBusy?.(true);setBusy(true);setFailed(false);setMessage("");
   try{
@@ -40,7 +41,7 @@ export function PreparednessPanel({mode,online,onBusy,canFocus,onFocus,libraryMo
   <HelpHint label={t.preparedness} text={t.preparednessBackupDisclosure}/>
   <fieldset disabled={!ready||busy}><legend>{editing?t.preparednessEdit:t.preparednessAdd}</legend>
    <label>{t.preparednessType}<select disabled={!!editing} value={kind} onChange={e=>{reset();setKind(e.target.value as "place"|"contact");}}><option value="place">{t.preparednessPlace}</option><option value="contact">{t.preparednessContact}</option></select></label>
-   <label>{t.preparednessLabel}<input maxLength={100} value={label} onChange={e=>setLabel(e.target.value)}/></label>
+   <label>{t.preparednessLabel}<input ref={labelInput} maxLength={100} value={label} onChange={e=>setLabel(e.target.value)}/></label>
    {kind==="place"?<>
      {mode!=="exercise"&&<LocationSearch online={online} disabled={busy||!ready} pick onSelect={result=>{setLon(String(result.lon));setLat(String(result.lat));setPlaceText([result.title,result.detail].filter(Boolean).join(" · "));}} onCoordinate={point=>{setLon(String(point[0]));setLat(String(point[1]));setPlaceText("");}}/>}
      {longitude.trim()&&latitude.trim()&&<p className="location-chosen" role="status">{placeText||t.locationChosen}</p>}

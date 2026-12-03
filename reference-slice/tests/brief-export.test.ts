@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { newItemFields, type Item } from "@gc/domain";
-import { toBriefText } from "../apps/web/src/brief-export.ts";
+import { toBriefText,toBriefHtml } from "../apps/web/src/brief-export.ts";
 
 const stamp = "2026-12-02T10:00:00.000Z";
 const record = (fields: Partial<Item> = {}): Item => ({
@@ -35,3 +35,5 @@ describe("portable brief", () => {
     expect(out).not.toContain("1. ");
   });
 });
+
+it("includes the custom workspace name in text and escapes it in printable HTML",()=>{const name="Hytta <script>test</script>";expect(toBriefText([],stamp,name)).toContain(name);const html=toBriefHtml([],stamp,undefined,name);expect(html).toContain("Hytta &lt;script&gt;test&lt;/script&gt;");expect(html).not.toContain("<script>");});
