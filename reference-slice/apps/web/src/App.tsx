@@ -1238,7 +1238,9 @@ export function App() {
         <HelpHint label={t.officialSources} text={t.sourcesNotFetched}>
           <h2 id="official-source-title" tabIndex={-1}>{t.officialSources}</h2>
         </HelpHint>
-        <SourceDirectory busy={sourceRecordBusy} onRecord={recordSourceNote} />
+        <SourceDirectory busy={sourceRecordBusy} onRecord={recordSourceNote}
+          notesFrom={href => items.filter(i => i.kind === "note" && i.note.includes(`\n${href}\n`)).length}
+          onShowInList={() => { if (sourceRecordLock.current) return; sourceReturnToSettings.current = false; sourcesDialog.current?.close(); setView("list"); }}/>
         <Button isDisabled={sourceRecordBusy} onPress={() => { if (!sourceRecordLock.current){sourceReturnToSettings.current=true;sourcesDialog.current?.close();} }}>{t.close}</Button>
       </dialog>}
       {shapeCoordinates && <CoordinateDialog geometry={shapeCoordinates==="create"?undefined:shapeCoordinates.geometry!} onClose={()=>setShapeCoordinates(null)} onCommit={async geometry=>{

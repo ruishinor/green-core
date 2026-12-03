@@ -21,8 +21,14 @@ test("J-3: dragging a task by its handle reorders the list and survives reload",
   // Keyboard drag: Enter on the handle, arrow down to a drop position, Enter.
   await handle("Pakk vann").focus();
   await page.keyboard.press("Enter");
+  // Wait for each step of the keyboard drag so the test does not outrun the drag session under load.
+  await expect(taskRows(page).filter({ hasText: "Pakk vann" })).toHaveAttribute("data-dragging", "true");
+  const position = () => planRegion(page).locator(".task-drop-indicator").evaluateAll(els => els.findIndex(el => el.hasAttribute("data-drop-target")));
   await page.keyboard.press("ArrowDown");
+  await expect.poll(position).toBeGreaterThanOrEqual(0);
+  const first = await position();
   await page.keyboard.press("ArrowDown");
+  await expect.poll(position).toBeGreaterThan(first);
   await page.keyboard.press("Enter");
   await expect(taskTitles(page)).toHaveText(["Sjekk veimeldinger", "Lad hodelykt", "Pakk vann"]);
   await page.reload();

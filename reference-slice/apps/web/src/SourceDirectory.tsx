@@ -12,7 +12,8 @@ type DirectoryEntry = ManualSource & { id: string };
 function SourceLink({ href, children }: { href: string; children: string }) {
   return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
 }
-export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (fields: ItemFields) => Promise<void> }) {
+export function SourceDirectory({ busy, onRecord, notesFrom, onShowInList }: { busy: boolean; onRecord: (fields: ItemFields) => Promise<void>;
+  /** WP-F3: how many saved notes point to this source address. */ notesFrom?: (href: string) => number; onShowInList?: () => void }) {
   // The last chosen municipality is a local preference (WP-F2), never shared.
   const [selected,setSelected]=useState(()=>{const last=readLastMunicipality();return municipalities.some(row=>row.id===last)?last:"";});
   const [query,setQuery]=useState(()=>municipalities.find(row=>row.id===selected)?.name??"");
@@ -83,6 +84,8 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
         <button type="submit" disabled={busy || !source || !title.trim() || !summary.trim()}>{t.sourceRecordSave}</button>
       </form>
       {busy ? <p role="status">{t.saving}</p> : message && <p role={message === "failed" ? "alert" : "status"}>{message === "saved" ? t.sourceRecordSaved : t.sourceRecordFailed}</p>}
+      {source && notesFrom && notesFrom(source.href) > 0 && <p className="source-note-count">{t.notesFromSource(notesFrom(source.href))}
+        {onShowInList && <> <button type="button" className="link-button" disabled={busy} onClick={onShowInList}>{t.showInList}</button></>}</p>}
     </details>
   </>;
 }

@@ -80,9 +80,11 @@ test("source note requires explicit save, survives failure and is usable offline
   expect(saved[0].note).toContain("https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler");
   expect(saved[0].note).toContain("Fiktiv melding for øvelse.");
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Lukk", exact: true }).click();
-  await page.getByRole("dialog",{name:"Innstillinger"}).getByRole("button",{name:"Lukk",exact:true}).click();
-  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
+  // WP-F3: the count of notes from this source, with a way to see them.
+  await expect(dialog.getByText("1 notat er lagret fra denne kilden.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Vis i listen" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("dialog",{name:"Innstillinger"})).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Liste" }).getByRole("button", { name: /Øvelse – kildenotat/ })).toBeVisible();
   await context.setOffline(false);
   await page.reload();

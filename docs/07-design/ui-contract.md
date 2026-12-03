@@ -65,10 +65,14 @@ Before adding a component or CSS rule, look here. If the concept exists, change 
 | C-15 | Perspective tabs (O-2): `tablist` in the navigation landmark, manual activation, arrow keys; phones one bottom bar of five icon tabs | `ui/PerspectiveTabs.tsx` |
 | — | Row menu (⋯): Edit, Move up / down / to top (whole list only), Mark as cancelled or Reopen | `App.tsx` Plan |
 | — | Manual order (D-05): base-62 fractional keys; first move keys the whole list in one transaction | `sort-key.ts`, `repo.ts` `moveInOrder` |
+| C-06 | Sortable Plan list: React Aria `GridList` with drag by the handle (mouse, touch, keyboard Enter → arrows → Enter); handles and drag only for the whole, unfiltered list; Move up / down stays as the single-pointer alternative (SC 2.5.7) | `App.tsx` Plan |
 | C-07 | Location search (first part): one combobox searches addresses and place names in parallel, five each, addresses first; 300 ms pause from 3 characters; only the latest request renders; 20 searches a minute per tab; stays usable without network and sends nothing | `LocationSearch.tsx`, `location-search.ts` `searchBoth` |
-| C-16 | Coverage pill on the map (not in the header): "Mindre detaljer her uten nett" or "Utenfor det lokale kartutsnittet", with "Bruk nettkart" opening the map chooser; never switches by itself | `App.tsx`, `region-catalog.ts` `coverageFor` |
+| C-16 | Coverage pill on the map (not in the header): "Mindre detaljer her uten nett" or "Utenfor det lokale kartutsnittet", with "Bruk nettkart" opening the Map sheet at the Online group; never switches by itself | `App.tsx`, `region-catalog.ts` `coverageFor` |
 | — | Offline layer stack (WP-E1): once loaded, the Norway overview stays directly above the background and below the detailed vector layers | `map-core.ts` |
-| — | Map chooser grouped "Uten nett" first, then "På nett" with its disclosure (WP-E3, first part) | `App.tsx` |
+| — | One "Kart" button (name starts with its visible text, GC-UX-309) opens one sheet: Background map ("Uten nett" first, then "På nett" with its disclosure) and Show on map (markings and other layers). Map names follow the terminology register (WP-E3) | `App.tsx` |
+| — | Location in words (WP-D2): optional "Sted" on personal map items, edited in the item editor and saved with Save; a nearby address can be used as "Nær …"; moving a point clears it; Plan, List and the map card show it | `ItemEditor.tsx`, `repo.ts` `patchItem` |
+| — | Date and time fields stay native `datetime-local` so each browser shows its own calendar picker; checked by `e2e/date-pickers.spec.ts` | `ItemEditor.tsx` |
+| — | Source notes (WP-F3): after Save the form stays open with the source kept; "N notater er lagret fra denne kilden" with "Vis i listen" | `SourceDirectory.tsx` |
 | — | Resources (G2): "Ting og steder" and the private group "Private steder og kontakter" with lock; Plan links there instead of a second copy | `App.tsx`, `PreparednessPanel.tsx` |
 | — | Personal templates (O-4): list, apply preview, editor; private places and contacts only through device-only links | `TemplatesDialog.tsx`, `personal-templates.ts`, `TaskPrivateLinks.tsx` |
 | C-05 | Rows: the main button carries `data-item-row` for focus restoration | `ui/row-focus.ts` |
