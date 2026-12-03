@@ -7,12 +7,12 @@ import { t } from "./i18n.ts";
 import { HelpHint } from "./HelpHint.tsx";
 import { NearbyAddressReadback } from "./NearbyAddressReadback.tsx";
 
-export function LocationReadback({ geometry, allowNearby = false }: { geometry: Geometry | null; allowNearby?: boolean }) {
+export function LocationReadback({ geometry, allowNearby = false, onUseAddress }: { geometry: Geometry | null; allowNearby?: boolean; onUseAddress?: (label: string) => void }) {
   const value = pointReadback(geometry);
-  return value === null || geometry?.type !== "Point" ? null : <PointReadback key={value} value={value} utm={pointUtmReadback(geometry)} lon={geometry.coordinates[0]} lat={geometry.coordinates[1]} allowNearby={allowNearby}/>;
+  return value === null || geometry?.type !== "Point" ? null : <PointReadback key={value} value={value} utm={pointUtmReadback(geometry)} lon={geometry.coordinates[0]} lat={geometry.coordinates[1]} allowNearby={allowNearby} onUseAddress={onUseAddress}/>;
 }
 
-function PointReadback({ value, utm, lon, lat, allowNearby }: { value: string; utm: UtmReadback | null; lon: number; lat: number; allowNearby: boolean }) {
+function PointReadback({ value, utm, lon, lat, allowNearby, onUseAddress }: { value: string; utm: UtmReadback | null; lon: number; lat: number; allowNearby: boolean; onUseAddress?: (label: string) => void }) {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<"idle" | "copied" | "failed">("idle");
   const [busy, setBusy] = useState(false);
@@ -40,6 +40,6 @@ function PointReadback({ value, utm, lon, lat, allowNearby }: { value: string; u
       <Button isDisabled={busy} onPress={() => void copy(utmCopyValue(utm))}>{t.locationUtmCopy}</Button>
     </>}
     {result !== "idle" && <p role="status">{result === "copied" ? t.locationCopied : t.locationCopyFailed}</p>}
-    {open && allowNearby && <NearbyAddressReadback lon={lon} lat={lat}/>}
+    {open && allowNearby && <NearbyAddressReadback lon={lon} lat={lat} onUse={onUseAddress}/>}
   </details>;
 }

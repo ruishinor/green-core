@@ -680,6 +680,7 @@ export function App() {
     </section>;
   };
   const scheduleSummary=(item:LocalItem)=><>
+    {item.locationLabel&&<span className="row-kind row-location">{item.locationLabel}</span>}
     {item.priority&&<span className="row-kind">{t.priority}: {t.priorities[item.priority]}</span>}
     {item.dueAt&&<span className="row-kind">{t.deadline}: <time dateTime={item.dueAt}>{new Date(item.dueAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></span>}
     {!!pendingPrerequisites(item,items).length&&<span className="row-kind">{t.pendingPrerequisites(pendingPrerequisites(item,items).length)}</span>}
@@ -938,7 +939,7 @@ export function App() {
               {visibleItems.length === 0 ? <p role="status">{t.noMatches}</p> : null}
               <ul>{visibleItems.map((i) => (
                 <li key={i.id} className="map-link-row"><Button className="row" data-item-row={i.id} onPress={() => { setPreview(false); setSelectedId(i.id); }}>
-                  <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span>{(i.verification==="disputed"||i.verification==="retracted")&&<span className="row-kind">{catalogLabel(t.verifications,i.verification)}</span>}{draftIds.has(i.id) && <span className="row-kind unsaved-tag">{t.unsavedChanges}</span>}</span>
+                  <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span>{i.locationLabel&&<span className="row-kind row-location">{i.locationLabel}</span>}{(i.verification==="disputed"||i.verification==="retracted")&&<span className="row-kind">{catalogLabel(t.verifications,i.verification)}</span>}{draftIds.has(i.id) && <span className="row-kind unsaved-tag">{t.unsavedChanges}</span>}</span>
                   <small>{i.kind === "task" ? t.workStatuses[i.workStatus] : i.note.slice(0, 60)}</small></Button>{i.geometry&&mapState==="ready"&&<Button className="map-row-action" aria-label={t.showOnMap} onPress={()=>showItemOnMap(i)}>{t.map}</Button>}</li>))}</ul></>)}
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section data-perspective="plan" className="list perspective-panel plan-panel" aria-label={t.plan}>
@@ -1111,6 +1112,7 @@ export function App() {
               <Button onPress={closeMapSelection}>{t.close}</Button>
             </div>
             <div className="sheet-body">
+              {selected.locationLabel && <p className="row-location">{selected.locationLabel}</p>}
               <div className="selection-actions">
                 <Button className="primary" isDisabled={deleting} onPress={() => setPreview(false)}>{t.edit}</Button>
                 <Button isDisabled={deleting} onPress={() => {setHiddenIds(xs=>[...new Set([...xs,selected.id])]);setOverlapIds([]);closeMapSelection();}}>{t.hideMarking}</Button>
@@ -1139,7 +1141,7 @@ export function App() {
             onDirtyChange={dirty => { editorDirty.current = dirty; }} onDraftsChanged={() => void refreshDrafts()}
             linkChoices={record => linkChoices(record, items)} dependencyLabel={dependencyLabel}
             showOnMap={mapState === "ready" && view !== "map" ? showItemOnMap : undefined}
-            locationReadback={<LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE}/>}
+            allowLocationLabel={!EXERCISE} locationReadback={useAsLabel => <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE} onUseAddress={useAsLabel}/>}
             geometryControls={<>
             {selected.geometry && graphicalGeometrySupported(selected.geometry) && mapState === "ready" && <Button ref={editMapButton} isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={() => {
               revealMapItem(selected);

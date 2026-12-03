@@ -18,7 +18,7 @@ type Values = {
   title: string; note: string; workStatus: ItemFields["workStatus"]; referenceName: string;
   priority: "" | NonNullable<ItemFields["priority"]>; dueAt: string; prerequisiteTaskIds: string[];
   relatedItemId: string; sourceType: ItemFields["sourceType"]; verification: ItemFields["verification"];
-  observedAt: string; validUntil: string;
+  observedAt: string; validUntil: string; locationLabel: string;
 };
 const TIME_FIELDS = ["dueAt", "observedAt", "validUntil"] as const;
 const TASK_ONLY = new Set(["workStatus", "priority", "dueAt", "prerequisiteTaskIds", "relatedItemId"]);
@@ -29,6 +29,7 @@ function toValues(fields: DraftFields & Pick<ItemFields, "title" | "note" | "wor
     priority: fields.priority ?? "", dueAt: localMinuteField(fields.dueAt ?? null), prerequisiteTaskIds: [...(fields.prerequisiteTaskIds ?? [])],
     relatedItemId: fields.relatedItemId ?? "", sourceType: fields.sourceType, verification: fields.verification,
     observedAt: localMinuteField(fields.observedAt ?? null), validUntil: localMinuteField(fields.validUntil ?? null),
+    locationLabel: fields.locationLabel ?? "",
   };
 }
 /** Convert form values to domain fields. Invalid times are reported, never guessed. */
@@ -40,6 +41,7 @@ function toFields(values: Values, kind: ItemFields["kind"]): { fields: DraftFiel
   const fields: DraftFields = {
     title: values.title, note: values.note, referenceName: values.referenceName.trim() || null,
     sourceType: values.sourceType, verification: values.verification, observedAt: time("observedAt"), validUntil: time("validUntil"),
+    locationLabel: values.locationLabel.trim() || null,
   };
   if (kind === "task") Object.assign(fields, {
     workStatus: values.workStatus, priority: values.priority || null, dueAt: time("dueAt"),
@@ -68,7 +70,9 @@ export function ItemEditor(props: {
   onClose: () => void; onDelete: () => void; onSaved: (record: LocalItem, wasNew: boolean) => void;
   onDirtyChange: (dirty: boolean) => void; onDraftsChanged: () => void;
   linkChoices: (record: LocalItem) => readonly Item[]; dependencyLabel: (record: LocalItem, id: string) => string;
-  showOnMap?: (item: LocalItem) => void; geometryControls?: ReactNode; locationReadback?: ReactNode;
+  showOnMap?: (item: LocalItem) => void; geometryControls?: ReactNode;
+  /** Position readback; may offer a nearby address as the location label (WP-D2). */
+  locationReadback?: (useAsLabel: ((label: string) => void) | undefined) => ReactNode; allowLocationLabel?: boolean;
   panelRef?: React.Ref<HTMLElement>;
 }) {
   const { db, workspaceId, record, isNew, language } = props;
@@ -86,6 +90,7 @@ export function ItemEditor(props: {
   const { fields: current, errors: parseErrors } = useMemo(() => toFields(values, record.kind), [values, record.kind]);
   const changed = useMemo(() => changedFields(stored, current), [current, stored]);
   const dirty = Object.keys(changed).length > 0;
+  const canLabel = !!props.allowLocationLabel && !!record.geometry;
 
   useEffect(() => { props.onDirtyChange(dirty); }, [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => props.onDirtyChange(false), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -224,7 +229,11 @@ export function ItemEditor(props: {
             <Radio key={s} value={s}>{t.workStatuses[s]}</Radio>)}
         </div>
       </RadioGroup>}
-      {props.locationReadback}
+      {canLabel && <div className="gc-field">
+        <label htmlFor={fieldId("locationLabel")}>{t.locationLabel}</label>
+        <input id={fieldId("locationLabel")} type="text" maxLength={200} autoComplete="off" value={values.locationLabel} onChange={e => set("locationLabel", e.target.value)}/>
+      </div>}
+      {props.locationReadback?.(canLabel ? label => set("locationLabel", label.slice(0, 200)) : undefined)}
       {props.geometryControls}
       {!isNew && <p className="meta-line">{t.lastChanged} <time dateTime={record.updatedAt}>{new Date(record.updatedAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</time> {t.byMe}</p>}
       <details className="more-details" open={moreOpen} onToggle={e => { const open = (e.currentTarget as HTMLDetailsElement).open; setMoreOpen(open); writeMoreOpen(record.kind, open); }}>
