@@ -99,6 +99,7 @@ export function App() {
   const [regionalState,setRegionalState]=useState<BasemapState|null>(null);
   const [onlineMapFailed, setOnlineMapFailed] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [settingsOpen,setSettingsOpen]=useState(false);
   const sourcesDialog = useRef<HTMLDialogElement>(null);
   const sourceRecordLock = useRef(false);
   const [sourceRecordBusy, setSourceRecordBusy] = useState(false);
@@ -528,6 +529,7 @@ export function App() {
     catch { setToast({ key: "actionFailed" }); }
     finally { statusWrites.current.delete(id); setStatusBusy([...statusWrites.current]); }
   };
+  const nextTaskStatus=(status:ItemFields["workStatus"]):ItemFields["workStatus"]=>status==="done"?"cancelled":status==="cancelled"?"open":"done";
   const tasks = items.filter(i => i.kind === "task");
   const outstandingTasks = tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress");
   const otherBriefItems = items.filter(i => i.kind !== "task" || (i.workStatus !== "open" && i.workStatus !== "in_progress"));
@@ -690,7 +692,7 @@ export function App() {
             </MenuSection>
           </Menu></Popover>
         </MenuTrigger>
-        <SettingsPanel triggerRef={settingsTrigger} onSources={EXERCISE ? undefined : () => setSourcesOpen(true)} disabled={!!graphicalEdit || regionChecking} appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
+        <SettingsPanel triggerRef={settingsTrigger} isOpen={settingsOpen} onOpenChange={setSettingsOpen} onSources={EXERCISE ? undefined : () => {setSettingsOpen(false);setSourcesOpen(true);}} disabled={!!graphicalEdit || regionChecking} appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
       </header>
       {EXERCISE && <p className="exercise-banner">{t.exerciseDisclosure}</p>}
       <nav className="perspectives" aria-label={t.perspectives}>
@@ -793,17 +795,17 @@ export function App() {
             {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
           </select></label></div>}
           {tasks.length === 0 ? <p>{t.noTasks}</p> : visibleTasks.length === 0 ? <p role="status">{t.noMatches}</p> : <ul>{visibleTasks.map(i =>
-            <li key={i.id} className="task-row"><Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}>
-              <KindIcon kind="task"/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}{scheduleSummary(i)}</span>
-            </Button>
-            <select className="quick-status" aria-label={t.statusFor(i.title || t.untitled(i.kind))}
-              value={i.workStatus} disabled={statusBusy.includes(i.id)}
-              onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"], i.id)}>
-              {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
-            </select>{mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="task-map-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}</li>)}</ul>}
+            <li key={i.id} className="task-row" data-task-status={i.workStatus}>
+              <Button className="task-status-toggle" aria-label={t.taskCycleAction(t.taskCycleLabels[i.workStatus],t.taskCycleLabels[nextTaskStatus(i.workStatus)])} aria-describedby={`task-title-${i.id}`} isDisabled={statusBusy.includes(i.id)} onPress={()=>void setTaskStatus(nextTaskStatus(i.workStatus),i.id)}>
+                <span className="task-status-mark" aria-hidden="true">{i.workStatus==="done"?"✓":i.workStatus==="cancelled"?"×":i.workStatus==="in_progress"?"–":""}</span>
+                <span className="task-status-text">{t.taskCycleLabels[i.workStatus]}</span>
+              </Button>
+              <Button className="row" onPress={() => { setPreview(false); setSelectedId(i.id); }}>
+                <span className="row-title"><span id={`task-title-${i.id}`}>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}{scheduleSummary(i)}</span>
+              </Button>{mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="task-map-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}</li>)}</ul>}
           <div className="plan-tools">
           <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
-          <PreparednessPanel key={`preparedness-${exerciseDataEpoch}`} mode={MODE} onBusy={setPreparednessBusy}
+          <PreparednessPanel key={`preparedness-${exerciseDataEpoch}`} mode={MODE} online={online} onBusy={setPreparednessBusy}
             canFocus={mapState==="ready"&&!selected&&!taskBusy&&!preparednessBusy&&!regionChecking&&!deleting&&!drawing&&!pendingDrawing&&!graphicalEdit} onFocus={showPreparednessOnMap}/>
           {EXERCISE&&<ExercisePlanningPanel key={`planning-${exerciseDataEpoch}`} db={db} items={items} disabled={taskBusy||!!selected} onBusy={busy=>{taskCreation.current=busy;setTaskBusy(busy);}} onApply={async(prep,row)=>{
             const result=await applyExerciseTemplate(prep,db,row,lastStyle);
@@ -1094,7 +1096,7 @@ export function App() {
       </dialog>}
       {!EXERCISE && sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
         onCancel={e => { if (sourceRecordLock.current) e.preventDefault(); }}
-        onClose={() => { setSourcesOpen(false); settingsTrigger.current?.focus(); }}>
+        onClose={() => { setSourcesOpen(false); setSettingsOpen(true); }}>
         <HelpHint label={t.officialSources} text={t.sourcesNotFetched}>
           <h2 id="official-source-title" tabIndex={-1}>{t.officialSources}</h2>
         </HelpHint>

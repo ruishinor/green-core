@@ -23,7 +23,7 @@ test("plan with priority deadline and prerequisite survives reload and reflects 
  expect((await rows()).find((i:any)=>i.title==="Sjekk adkomst")).toMatchObject({priority:"high",dueAt:"2026-12-03T09:00:00.000Z",prerequisiteTaskIds:[prerequisite]});
  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
  await expect(plan.getByText("1 uavklarte forutsetninger")).toBeVisible();
- await plan.getByRole("combobox",{name:"Oppgavestatus: Åpne port"}).selectOption("done");
+ await plan.locator(".task-row").filter({hasText:"Åpne port"}).filter({has:plan.getByRole("button",{name:"Åpne port",exact:true})}).locator(".task-status-toggle").click();
  await expect(plan.getByText("1 uavklarte forutsetninger")).toHaveCount(0);
  await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
  await nav.getByRole("button",{name:"Oversikt",exact:true}).click();

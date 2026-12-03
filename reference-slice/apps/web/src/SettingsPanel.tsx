@@ -1,3 +1,4 @@
+import {useState} from "react";
 import type { RefObject } from "react";
 import { Button,Dialog,DialogTrigger,Popover } from "react-aria-components";
 import type { Appearance,ThemePreference } from "./appearance.ts";
@@ -9,8 +10,9 @@ export function ThemeIcon({dark}:{dark:boolean}){
  {dark?<><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></>:<path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/>}
  </svg>;
 }
-export function SettingsPanel({appearance,language,languageFailed,changeLanguage,disabled=false,triggerRef,onSources}:{appearance:Appearance; language:Language; languageFailed:boolean; changeLanguage:(value:Language)=>void; disabled?:boolean; triggerRef?:RefObject<HTMLButtonElement|null>; onSources?:()=>void}){
- return <DialogTrigger>
+export function SettingsPanel({appearance,language,languageFailed,changeLanguage,disabled=false,triggerRef,onSources,isOpen,onOpenChange}:{appearance:Appearance; language:Language; languageFailed:boolean; changeLanguage:(value:Language)=>void; disabled?:boolean; triggerRef?:RefObject<HTMLButtonElement|null>; onSources?:()=>void;isOpen:boolean;onOpenChange:(open:boolean)=>void}){
+ const [aboutOpen,setAboutOpen]=useState(false);
+ return <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
   <Button ref={triggerRef} className="ghost settings-trigger" aria-label={t.settings} isDisabled={disabled}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M10 2h4l.7 3 2 .9 2.7-1.6 2.8 2.8-1.6 2.7.9 2 3 .7v4l-3 .7-.9 2 1.6 2.7-2.8 2.8-2.7-1.6-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.6L2 21l1.6-2.7-.9-2L0 15.5v-4l2.7-.7.9-2L2 6.1l2.8-2.8 2.7 1.6 2-.9Z" transform="translate(2 1) scale(.83)"/><circle cx="12" cy="12" r="3"/></svg></Button>
   <Popover placement="bottom end"><Dialog className="details settings-panel" aria-label={t.settings}>
    {({close})=><>
@@ -25,7 +27,7 @@ export function SettingsPanel({appearance,language,languageFailed,changeLanguage
     {appearance.failed&&<p role="alert">{t.appearanceFailed}</p>}
     <h3>{t.faq}</h3>
     {t.faqEntries.map(([question,answer])=><details key={question}><summary>{question}</summary><p>{answer}</p></details>)}
-    {onSources && <details><summary>{t.aboutApp}</summary><Button onPress={()=>{close();onSources();}}>{t.officialSources}</Button></details>}
+    {onSources && <details open={aboutOpen} onToggle={e=>setAboutOpen(e.currentTarget.open)}><summary>{t.aboutApp}</summary><Button onPress={()=>{setAboutOpen(true);onSources();}}>{t.officialSources}</Button></details>}
     <PilotNotice key={language} initialLanguage={language} />
     <Button onPress={close}>{t.close}</Button>
    </>}

@@ -340,3 +340,37 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
 .react-aria-MenuItem:has(>svg),.archive-download{display:flex;align-items:center;gap:8px;}
 .react-aria-MenuItem>svg,.archive-download>svg{flex:none;}
 .coordinate-search{margin:12px 0;}.coordinate-search summary{min-height:44px;cursor:pointer;}
+
+/* Consistent native and React Aria form rhythm, without fixed-width controls. */
+.sheet-body {gap:16px;}
+.sheet-body label,.source-record label,.preparedness-panel label,.plan-tools > details > label {display:grid;gap:8px;min-width:0;overflow-wrap:anywhere;}
+.sheet-body details,.source-directory details,.plan-tools details {min-width:0;overflow-wrap:anywhere;}
+.sheet-body details > summary,.source-directory details > summary,.plan-tools details > summary {padding:6px 0;cursor:pointer;}
+.sheet-body details[open] > label,.sheet-body details[open] > .react-aria-TextField,.source-directory details[open] > .help-line,.plan-tools details[open] > label {margin-top:10px;}
+.sheet select,.plan-tools select,.source-directory select {display:block;width:100%;max-width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--control-border);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;}
+.sheet-body input,.sheet-body textarea,.plan-tools input:not([type="checkbox"]),.source-record input,.source-record textarea {min-width:0;max-width:100%;}
+.source-record form,.source-directory details[open],.preparedness-coordinates[open] {display:grid;gap:10px;}
+.source-directory {width:min(460px,calc(100vw - 24px));}
+.source-directory .help-line {justify-content:space-between;gap:8px;}
+.source-directory .source-municipality-select {margin:0 0 6px;}
+.source-record input,.source-record textarea {padding:10px;border:1px solid var(--control-border);border-radius:8px;}
+.location-pick-button {display:flex;align-items:center;justify-content:center;gap:8px;white-space:normal;}
+.location-chosen {font-size:var(--type-meta);color:var(--muted);margin:0;}
+.preparedness-panel fieldset {gap:12px;}
+.preparedness-coordinates[open] label {margin-top:6px;}
+/* The three-state control is a button, not an ARIA mixed checkbox: cancelled is not partial selection. */
+:root {--task-done:#e9f6ec;--task-done-border:#4b8460;--task-done-mark:#17643a;--task-cancel:#fff2e1;--task-cancel-border:#aa6a24;--task-cancel-mark:#9b4f00;--task-progress:#eaf2fc;--task-progress-border:#5079aa;}
+:root[data-theme="dark"] {--task-done:#1b392b;--task-done-border:#75b991;--task-done-mark:#86d8a6;--task-cancel:#402d1a;--task-cancel-border:#d29b57;--task-cancel-mark:#ffbc73;--task-progress:#25384c;--task-progress-border:#88afd8;}
+.perspective-panel .task-row {grid-template-columns:minmax(44px,auto) minmax(0,1fr);gap:8px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);}
+.perspective-panel .task-row[data-task-status="done"] {background:var(--task-done);border-color:var(--task-done-border);}
+.perspective-panel .task-row[data-task-status="cancelled"] {background:var(--task-cancel);border-color:var(--task-cancel-border);}
+.perspective-panel .task-row[data-task-status="in_progress"] {background:var(--task-progress);border-color:var(--task-progress-border);}
+.task-row > .row {background:transparent;min-width:0;min-height:52px;align-self:stretch;}
+.task-row .task-map-action {grid-column:2;justify-self:start;max-width:100%;white-space:normal;}
+.task-status-toggle {display:flex;align-items:center;gap:7px;min-width:44px;min-height:44px;padding:5px 8px;border-color:transparent;background:transparent;justify-self:start;}
+.task-status-mark {width:22px;height:22px;flex:none;display:grid;place-items:center;border:1.5px solid var(--control-border);border-radius:4px;background:var(--bg);font-size:17px;font-weight:700;line-height:1;}
+[data-task-status="done"] .task-status-mark {border-color:var(--task-done-mark);color:var(--task-done-mark);}
+[data-task-status="cancelled"] .task-status-mark {border-color:var(--task-cancel-mark);color:var(--task-cancel-mark);}
+[data-task-status="in_progress"] .task-status-mark {border-color:var(--task-progress-border);}
+.task-status-text {font-size:.8125rem;line-height:1.2;max-width:7ch;overflow-wrap:normal;}
+@media(max-width:480px){.task-status-toggle {flex-direction:column;gap:4px;padding:4px;}.task-row > .row {padding:8px;}}

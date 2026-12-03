@@ -34,6 +34,10 @@ test("manual directory switches municipality without transmitting workspace data
   expect(external).toEqual([]);
   await dialog.getByRole("button", { name: "Lukk", exact: true }).click();
   await expect(dialog).not.toBeVisible();
+  const settings=page.getByRole("dialog",{name:"Innstillinger"});
+  await expect(settings).toBeVisible();
+  await expect(settings.getByRole("button",{name:"Offisielle kilder"})).toBeVisible();
+  await settings.getByRole("button",{name:"Lukk",exact:true}).click();
 });
 
 test("source note requires explicit save, survives failure and is usable offline", async ({ page, context }) => {
@@ -64,7 +68,9 @@ test("source note requires explicit save, survives failure and is usable offline
     sourceType: "reported_by_other", verification: "unverified", observedAt: null, validUntil: null });
   expect(saved[0].note).toContain("https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler");
   expect(saved[0].note).toContain("Fiktiv melding for øvelse.");
+  await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Lukk", exact: true }).click();
+  await page.getByRole("dialog",{name:"Innstillinger"}).getByRole("button",{name:"Lukk",exact:true}).click();
   await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
   await expect(page.getByRole("region", { name: "Liste" }).getByRole("button", { name: /Øvelse – kildenotat/ })).toBeVisible();
   await context.setOffline(false);

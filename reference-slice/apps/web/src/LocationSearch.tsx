@@ -4,7 +4,7 @@ import { searchLocations, type SearchKind, type SearchResult } from "./location-
 import { t } from "./i18n.ts";
 import { parsePointCoordinates, type CoordinatePair } from "./point-coordinates.ts";
 
-function SearchPanel({ online, onSelect, onCoordinate }: { online:boolean; onSelect:(result:SearchResult)=>void; onCoordinate:(point:CoordinatePair)=>void }) {
+function SearchPanel({ online, onSelect, onCoordinate, pick }: { online:boolean; onSelect:(result:SearchResult)=>void; onCoordinate:(point:CoordinatePair)=>void; pick:boolean }) {
   const [kind,setKind]=useState<SearchKind>("address");
   const [query,setQuery]=useState("");
   const [results,setResults]=useState<SearchResult[]>([]);
@@ -40,7 +40,7 @@ function SearchPanel({ online, onSelect, onCoordinate }: { online:boolean; onSel
     return cancel;
   },[online,query,submit,cancel]);
   return <>
-    <p>{t.locationSearchDisclosure}</p>
+    <p>{pick?t.locationPickDisclosure:t.locationSearchDisclosure}</p>
     <form className="location-search-form" onSubmit={e=>{e.preventDefault();void submit();}}>
       <label>{t.locationSearchKind}<select aria-label={t.locationSearchKind} value={kind} disabled={!online} onChange={e=>{reset();setKind(e.target.value as SearchKind);}}>
         <option value="address">{t.address}</option><option value="place">{t.placeName}</option>
@@ -54,7 +54,7 @@ function SearchPanel({ online, onSelect, onCoordinate }: { online:boolean; onSel
     {state==="done" && results.length===0 && <p role="status">{t.locationNoResults}</p>}
     {discarded>0 && <p role="status">{t.locationDiscarded}</p>}
     {results.length>0 && <><ul className="location-results">{results.map((result,i)=>
-      <li key={i}><Button className="row" aria-label={t.showSearchResult(result.title,result.detail)} onPress={()=>onSelect(result)}>
+      <li key={i}><Button className="row" aria-label={pick?t.pickSearchResult(result.title,result.detail):t.showSearchResult(result.title,result.detail)} onPress={()=>onSelect(result)}>
         <span className="row-title"><strong>{result.title}</strong><span className="row-kind">{result.detail}</span></span>
       </Button></li>)}</ul></>}
     <details className="coordinate-search"><summary>{t.locationCoordinatesOption}</summary>
@@ -62,21 +62,22 @@ function SearchPanel({ online, onSelect, onCoordinate }: { online:boolean; onSel
         <label>{t.latitude}<input inputMode="decimal" value={latitude} onChange={e=>{setLatitude(e.target.value);setCoordinateError(false);}}/></label>
         <label>{t.longitude}<input inputMode="decimal" value={longitude} onChange={e=>{setLongitude(e.target.value);setCoordinateError(false);}}/></label>
         {coordinateError&&<p role="alert">{t.locationCoordinateInvalid}</p>}
-        <button type="submit" className="primary">{t.showOnMap}</button>
+        <button type="submit" className="primary">{pick?t.chooseLocation:t.showOnMap}</button>
       </form>
     </details>
     <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>
   </>;
 }
 
-export function LocationSearch({online,disabled,onSelect,onCoordinate}:{online:boolean;disabled?:boolean;onSelect:(result:SearchResult)=>void;onCoordinate:(point:CoordinatePair)=>void}) {
+export function LocationSearch({online,disabled,onSelect,onCoordinate,pick=false}:{online:boolean;disabled?:boolean;onSelect:(result:SearchResult)=>void;onCoordinate:(point:CoordinatePair)=>void;pick?:boolean}) {
   return <DialogTrigger>
-    <Button className="map-search-button" aria-label={t.locationSearch} isDisabled={disabled}>
+    <Button className={pick?"location-pick-button":"map-search-button"} aria-label={t.locationSearch} isDisabled={disabled}>
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+      {pick&&<span>{t.locationSearch}</span>}
     </Button>
     <Popover placement="bottom start" className="location-popover">
       <Dialog className="details location-search" aria-label={t.locationSearch}>{({close})=>
-        <SearchPanel online={online} onSelect={result=>{onSelect(result);close();}} onCoordinate={point=>{onCoordinate(point);close();}}/>
+        <SearchPanel online={online} pick={pick} onSelect={result=>{onSelect(result);close();}} onCoordinate={point=>{onCoordinate(point);close();}}/>
       }</Dialog>
     </Popover>
   </DialogTrigger>;

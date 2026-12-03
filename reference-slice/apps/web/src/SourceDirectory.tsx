@@ -56,9 +56,10 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
     </details>
     <details>
       <summary>{t.municipalitySources}</summary>
-      <HelpHint label={t.municipalitySources} text={t.municipalityDirectoryDisclosure}/>
-      <label htmlFor="source-municipality">{t.chooseMunicipality}</label>
-      <select id="source-municipality" value={selected} disabled={busy} onChange={e => {
+      <HelpHint label={t.municipalitySources} text={t.municipalityDirectoryDisclosure}>
+        <label htmlFor="source-municipality">{t.chooseMunicipality}</label>
+      </HelpHint>
+      <select className="source-municipality-select" id="source-municipality" value={selected} disabled={busy} onChange={e => {
         const next = e.target.value;
         setSelected(Object.prototype.hasOwnProperty.call(municipalities, next) ? next as Municipality : "");
       }}>

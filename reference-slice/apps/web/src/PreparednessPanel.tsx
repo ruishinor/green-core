@@ -4,18 +4,20 @@ import {PreparednessDB,readPreparedness,savePreparedness,removePreparedness,type
 import type {WorkspaceMode} from "./workspace-mode.ts";
 import {t} from "./i18n.ts";
 import {HelpHint} from "./HelpHint.tsx";
+import {LocationSearch} from "./LocationSearch.tsx";
 
-export function PreparednessPanel({mode,onBusy,canFocus,onFocus}:{mode:WorkspaceMode;onBusy?:(busy:boolean)=>void;canFocus:boolean;onFocus:(place:Extract<PreparednessRecord,{kind:"place"}>)=>void}){
+export function PreparednessPanel({mode,online,onBusy,canFocus,onFocus}:{mode:WorkspaceMode;online:boolean;onBusy?:(busy:boolean)=>void;canFocus:boolean;onFocus:(place:Extract<PreparednessRecord,{kind:"place"}>)=>void}){
  const [db]=useState(()=>new PreparednessDB(mode));
  const [records,setRecords]=useState<PreparednessRecord[]>([]),[ready,setReady]=useState(false);
  const [kind,setKind]=useState<"place"|"contact">("place"),[editing,setEditing]=useState<PreparednessRecord>();
  const [label,setLabel]=useState(""),[longitude,setLon]=useState(""),[latitude,setLat]=useState(""),[method,setMethod]=useState("");
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[failed,setFailed]=useState(false),[removeId,setRemoveId]=useState<string>();
+ const [placeText,setPlaceText]=useState("");
  const lock=useRef(false);
  useEffect(()=>{const sub=liveQuery(()=>readPreparedness(db)).subscribe({next:rows=>{setRecords(rows);setReady(true);},error:()=>{setReady(false);setFailed(true);setMessage(t.preparednessFailed);}});
  return()=>{sub.unsubscribe();db.close();};},[db]);
- function reset(){setEditing(undefined);setLabel("");setLon("");setLat("");setMethod("");setRemoveId(undefined);}
- function edit(row:PreparednessRecord){setEditing(row);setKind(row.kind);setLabel(row.label);setRemoveId(undefined);if(row.kind==="place"){setLon(String(row.longitude));setLat(String(row.latitude));setMethod("");}else{setMethod(row.method);setLon("");setLat("");}}
+ function reset(){setPlaceText("");setEditing(undefined);setLabel("");setLon("");setLat("");setMethod("");setRemoveId(undefined);}
+ function edit(row:PreparednessRecord){setPlaceText("");setEditing(row);setKind(row.kind);setLabel(row.label);setRemoveId(undefined);if(row.kind==="place"){setLon(String(row.longitude));setLat(String(row.latitude));setMethod("");}else{setMethod(row.method);setLon("");setLat("");}}
  async function save(){
   if(lock.current||!ready)return;lock.current=true;onBusy?.(true);setBusy(true);setFailed(false);setMessage("");
   try{
@@ -37,10 +39,17 @@ export function PreparednessPanel({mode,onBusy,canFocus,onFocus}:{mode:Workspace
   <fieldset disabled={!ready||busy}><legend>{editing?t.preparednessEdit:t.preparednessAdd}</legend>
    <label>{t.preparednessType}<select disabled={!!editing} value={kind} onChange={e=>{reset();setKind(e.target.value as "place"|"contact");}}><option value="place">{t.preparednessPlace}</option><option value="contact">{t.preparednessContact}</option></select></label>
    <label>{t.preparednessLabel}<input maxLength={100} value={label} onChange={e=>setLabel(e.target.value)}/></label>
-   {kind==="place"?<><label>{t.preparednessLongitude}<input inputMode="decimal" value={longitude} onChange={e=>setLon(e.target.value)}/></label><label>{t.preparednessLatitude}<input inputMode="decimal" value={latitude} onChange={e=>setLat(e.target.value)}/></label></>:<label>{t.preparednessMethod}<input maxLength={160} value={method} onChange={e=>setMethod(e.target.value)}/></label>}
+   {kind==="place"?<>
+     {mode!=="exercise"&&<LocationSearch online={online} disabled={busy||!ready} pick onSelect={result=>{setLon(String(result.lon));setLat(String(result.lat));setPlaceText([result.title,result.detail].filter(Boolean).join(" · "));}} onCoordinate={point=>{setLon(String(point[0]));setLat(String(point[1]));setPlaceText("");}}/>}
+     {longitude.trim()&&latitude.trim()&&<p className="location-chosen" role="status">{placeText||t.locationChosen}</p>}
+     <details className="preparedness-coordinates"><summary>{t.locationCoordinatesOption}</summary>
+       <label>{t.preparednessLongitude}<input inputMode="decimal" value={longitude} onChange={e=>{setPlaceText("");setLon(e.target.value);}}/></label>
+       <label>{t.preparednessLatitude}<input inputMode="decimal" value={latitude} onChange={e=>{setPlaceText("");setLat(e.target.value);}}/></label>
+     </details>
+   </>:<label>{t.preparednessMethod}<input maxLength={160} value={method} onChange={e=>setMethod(e.target.value)}/></label>}
    <button onClick={()=>void save()}>{t.save}</button>{editing&&<button onClick={reset}>{t.cancel}</button>}
   </fieldset>
-  <ul>{records.map(row=><li key={row.id}><strong>{row.label}</strong><p>{row.kind==="place"?t.preparednessPlace+": "+row.longitude+", "+row.latitude:t.preparednessContact+": "+row.method}</p>
+  <ul>{records.map(row=><li key={row.id}><strong>{row.label}</strong><p>{row.kind==="place"?t.preparednessPlace:t.preparednessContact+(row.method?": "+row.method:"")}</p>
    <div className="row-buttons">{row.kind==="place"&&<button disabled={!canFocus||busy||!!editing||!!label||!!longitude||!!latitude||!!method||!!removeId} onClick={()=>onFocus(row)}>{t.showOnMap}</button>}<button disabled={busy} onClick={()=>edit(row)}>{t.edit}</button><button disabled={busy} onClick={()=>setRemoveId(row.id)}>{t.delete}</button>
    {removeId===row.id&&<><button className="danger" disabled={busy} onClick={()=>void remove(row)}>{t.preparednessConfirmDelete}</button><button disabled={busy} onClick={()=>setRemoveId(undefined)}>{t.cancel}</button></>}</div></li>)}</ul>
   {message&&<p role={failed?"alert":"status"}>{message}</p>}

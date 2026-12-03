@@ -50,7 +50,7 @@ test("geographic task is found, viewed and updated without full editing", async 
   await page.reload();
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
-  await expect(page.getByRole("combobox", { name: "Oppgavestatus: Kontroller møteplass" })).toHaveValue("done");
+  await expect(page.locator(".task-row").filter({hasText:"Kontroller møteplass"})).toHaveAttribute("data-task-status","done");
   expect((await rows())[0].geometry.type).toBe("Point");
 });
 

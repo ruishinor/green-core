@@ -15,7 +15,7 @@ test("status filters preserve tasks and portable brief across perspectives", asy
   await editor.getByRole("button",{name:"Lukk",exact:true}).click();
   const filter=plan.getByRole("combobox",{name:"Filtrer oppgavestatus"});
   await filter.selectOption("open");
-  await plan.getByRole("combobox",{name:"Oppgavestatus: Sjekk adkomst"}).selectOption("done");
+  await plan.locator(".task-row").filter({hasText:"Sjekk adkomst"}).locator(".task-status-toggle").click();
   await expect.poll(async()=> (await rows())[0]?.workStatus).toBe("done");
   await expect(plan.getByText("Ingen treff")).toBeVisible();
   await filter.selectOption("done");
