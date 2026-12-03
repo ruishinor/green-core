@@ -621,7 +621,7 @@ export function App() {
     try {
       const committed = await liveItems(db, PERSONAL_WS);
       const stamp=new Date().toISOString();
-      const snapshot = format === "html" && includeMap ? await renderBriefMap(committed, db.name) : undefined;
+      const snapshot = format === "html" && includeMap ? await renderBriefMap(committed, db.name,activeRegion.id) : undefined;
       const body=format==="html"?toBriefHtml(committed,stamp,snapshot):toBriefText(committed,stamp);
       const url=URL.createObjectURL(new Blob([body],{type:format==="html"?"text/html;charset=utf-8":"text/plain;charset=utf-8"}));
       const link = document.createElement("a");

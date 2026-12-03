@@ -2,11 +2,11 @@ import { Map as MlMap, addProtocol, removeProtocol, type LayerSpecification, typ
 import { FileSource, PMTiles } from "pmtiles";
 import { PERSONAL_WORKSPACE_ID, type Item } from "@gc/domain";
 import type { FeatureCollection } from "geojson";
-import manifest from "../../../test-assets/basemap/manifest.json";
-import { BASEMAP_CACHE, BASEMAP_PATH, matchesBasemap } from "./basemap-identity.ts";
+import { regionCacheName, trustedOfflineRegion, type OfflineRegion } from "./region-catalog.ts";
+import { verifiedPackBytes } from "./offline-pack.ts";
 import { basemapStyle } from "./map-core.ts";
 import { buildBriefDiagram } from "./brief-diagram.ts";
-import { BRIEF_FIXTURE_BOUNDS, BRIEF_MAP_WIDTH, BRIEF_MAP_HEIGHT, insideBriefFixture, snapshotCoversRecords, validBriefPng, type BriefMapSnapshot, type SnapshotBounds } from "./brief-map-contract.ts";
+import { BRIEF_MAP_WIDTH, BRIEF_MAP_HEIGHT, insideBriefCoverage, snapshotCoversRecords, validBriefPng, type BriefMapSnapshot, type SnapshotBounds } from "./brief-map-contract.ts";
 import { workspaceDbName } from "./workspace-mode.ts";
 
 const scheme = "gcbrief";
@@ -16,31 +16,33 @@ let rendering = false;
 // Independent, bounded map for an explicit personal export. Never copy a
 // rendered live canvas: its selections/drafts/filters may not match the brief.
 // Tile reads come only from the verified cache blob, not fetch or cache repair.
-export async function renderBriefMap(items: Item[], dbName: string): Promise<BriefMapSnapshot> {
+export async function renderBriefMap(items: Item[], dbName: string, regionId:OfflineRegion["id"]): Promise<BriefMapSnapshot> {
   if (dbName !== workspaceDbName("personal") || items.some(i => i.workspaceId !== PERSONAL_WORKSPACE_ID) || rendering)
     return { reason: "render" };
   const diagram = buildBriefDiagram(items);
   if (!("bounds" in diagram)) return { reason: diagram.reason === "empty" ? "empty" : "outside" };
-  if (!insideBriefFixture(diagram.bounds)) return { reason: "outside" };
+  const region=trustedOfflineRegion(regionId);
+  if (!region) return {reason:"missing"};
+  if (!insideBriefCoverage(diagram.bounds,region.bounds)) return { reason: "outside" };
   rendering = true;
   let map: MlMap | undefined;
   let host: HTMLDivElement | undefined;
   let protocolRegistered = false;
   let timer: number | undefined;
   try {
-    if (!("caches" in self) || !(await caches.keys()).includes(BASEMAP_CACHE)) return { reason: "missing" };
-    const cached = await (await caches.open(BASEMAP_CACHE)).match(new URL(BASEMAP_PATH, location.origin).href);
-    if (!cached || cached.status !== 200) return { reason: "missing" };
-    const blob = await cached.blob();
-    if (blob.size !== manifest.size || !(await matchesBasemap(new Response(blob,{status:200})))) return { reason: "missing" };
-    const archive = new PMTiles(new FileSource(new File([blob], manifest.filename)));
+    const cacheName=regionCacheName(region);
+    if (!("caches" in self) || !(await caches.keys()).includes(cacheName)) return { reason: "missing" };
+    const cached = await (await caches.open(cacheName)).match(new URL(region.path, location.origin).href);
+    const bytes=cached?await verifiedPackBytes(cached,region):null;
+    if(!bytes)return {reason:"missing"};
+    const archive = new PMTiles(new FileSource(new File([bytes], region.id+".pmtiles")));
     const header = await archive.getHeader();
-    if (header.minZoom !== 0 || header.maxZoom !== 15) return { reason: "missing" };
+    if (header.minZoom !== 0 || header.maxZoom !== region.maxZoom) return { reason: "missing" };
     addProtocol(scheme, async (request, controller) => {
       const match = /^gcbrief:\/\/local\/(\d+)\/(\d+)\/(\d+)$/.exec(request.url);
       if (!match) throw Error("Unexpected print tile URL");
       const [z,x,y] = match.slice(1).map(Number) as [number,number,number];
-      if (z > 15 || x >= 2**z || y >= 2**z || controller.signal.aborted) throw Error("Invalid print tile");
+      if (z > region.maxZoom || x >= 2**z || y >= 2**z || controller.signal.aborted) throw Error("Invalid print tile");
       const tile = await archive.getZxy(z,x,y,controller.signal);
       if (!tile) throw Error("Print tile unavailable");
       return {data: tile.data};
@@ -48,7 +50,7 @@ export async function renderBriefMap(items: Item[], dbName: string): Promise<Bri
     protocolRegistered = true;
     const features: FeatureCollection = {type:"FeatureCollection",features:items.filter(i=>!i.deleted).flatMap((item,index)=>item.geometry
       ? [{type:"Feature" as const,geometry:item.geometry,properties:{number:String(index+1)}}] : [])};
-    const base = basemapStyle(BASEMAP_PATH);
+    const base = basemapStyle(region.path);
     const authored: LayerSpecification[] = [
       {id:"brief-fill",type:"fill",source:"brief-items",filter:["==",["geometry-type"],"Polygon"],paint:{"fill-color":"#1d4ed8","fill-opacity":0.20}},
       {id:"brief-outline",type:"line",source:"brief-items",filter:["!=",["geometry-type"],"Point"],paint:{"line-color":"#1e3a8a","line-width":3}},
@@ -57,7 +59,7 @@ export async function renderBriefMap(items: Item[], dbName: string): Promise<Bri
     ];
     // Only explicit local sources/layers; never inherit glyph or sprite URLs.
     const style: StyleSpecification = {version:8,sources:{
-      protomaps:{type:"vector",tiles:[tilePrefix+"{z}/{x}/{y}"],minzoom:0,maxzoom:15,bounds:BRIEF_FIXTURE_BOUNDS},
+      protomaps:{type:"vector",tiles:[tilePrefix+"{z}/{x}/{y}"],minzoom:0,maxzoom:region.maxZoom,bounds:[...region.bounds]},
       "brief-items":{type:"geojson",data:features},
     },layers:[...base.layers,...authored]};
     const [w,s,e,n] = diagram.bounds;
@@ -68,8 +70,8 @@ export async function renderBriefMap(items: Item[], dbName: string): Promise<Bri
     Object.assign(host.style,{position:"fixed",left:"-10000px",top:"0",width:BRIEF_MAP_WIDTH+"px",height:BRIEF_MAP_HEIGHT+"px",overflow:"hidden",pointerEvents:"none"});
     document.body.append(host);
     const current = new MlMap({container:host,style,interactive:false,attributionControl:false,
-      bounds:[[cx-lonHalf,cy-latHalf],[cx+lonHalf,cy+latHalf]],fitBoundsOptions:{padding:32,maxZoom:15,duration:0},
-      maxZoom:15,bearing:0,pitch:0,pixelRatio:1,trackResize:false,renderWorldCopies:false,fadeDuration:0,
+      bounds:[[cx-lonHalf,cy-latHalf],[cx+lonHalf,cy+latHalf]],fitBoundsOptions:{padding:32,maxZoom:region.maxZoom,duration:0},
+      maxZoom:region.maxZoom,bearing:0,pitch:0,pixelRatio:1,trackResize:false,renderWorldCopies:false,fadeDuration:0,
       canvasContextAttributes:{preserveDrawingBuffer:true},
       transformRequest: url => {if(!url.startsWith(tilePrefix))throw Error("Unexpected print resource");return {url};}});
     map=current;
@@ -80,12 +82,12 @@ export async function renderBriefMap(items: Item[], dbName: string): Promise<Bri
     });
     const bounds=current.getBounds();
     const viewport: SnapshotBounds=[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()];
-    if (!snapshotCoversRecords(viewport, diagram.bounds))
+    if (!snapshotCoversRecords(viewport, diagram.bounds,region.bounds))
       return {reason:"outside"};
     if (!current.areTilesLoaded() || !current.queryRenderedFeatures().some(feature=>feature.source==="protomaps"))
       return {reason:"render"};
     const image=current.getCanvas().toDataURL("image/png");
-    return validBriefPng(image)?{image,bounds:viewport}:{reason:"render"};
+    return validBriefPng(image)?{image,bounds:viewport,regionId:region.id}:{reason:"render"};
   } catch {
     return {reason:"render"};
   } finally {

@@ -1,6 +1,7 @@
 import {test as base,expect,type BrowserContext} from "@playwright/test";
 import {createServer,request} from "node:http";
 import {mkdtempSync,rmSync} from "node:fs";
+import {readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import type {AddressInfo} from "node:net";
@@ -108,6 +109,19 @@ test("explicit verified second region survives offline restart and rejects missi
     expect(bergenRequests).toBe(requested);
     expect(await rows()).toEqual(before);
     expect(await fixtureReady()).toBe(true);
+    // Offline export of the selected second region must not silently use the fixture.
+    const exportMap=async()=>{
+      await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
+      const pending=page.waitForEvent("download");
+      await page.getByRole("button",{name:"Last ned utskriftsvennlig oversikt med lokalt kart (HTML)",exact:true}).click();
+      const file=await pending;
+      return readFile((await file.path())!,"utf8");
+    };
+    const outside=await exportMap();
+    expect(outside).not.toContain('class="brief-basemap"');
+    expect(outside).toContain("Det lagrede kartet kunne ikke tas med");
+    expect(await rows()).toEqual(before);
+    await nav.getByRole("button",{name:"Kart",exact:true}).click();
     await trigger.click();
     await dialog.getByRole("button",{name:"Vis Lillestrøm uten nett"}).click();
     await expect(dialog).toHaveCount(0);

@@ -1,5 +1,6 @@
 import { PERSONAL_WORKSPACE_ID, type Item, type Geometry } from "@gc/domain";
-import { BRIEF_FIXTURE_CREDIT, snapshotCoversRecords, validBriefPng, type BriefMapSnapshot } from "./brief-map-contract.ts";
+import { trustedOfflineRegion } from "./region-catalog.ts";
+import { snapshotCoversRecords, validBriefPng, type BriefMapSnapshot } from "./brief-map-contract.ts";
 import { t, catalogLabel, getLanguage } from "./i18n.ts";
 import { buildBriefDiagram } from "./brief-diagram.ts";
 import {orderedWaypointLines} from "./route-waypoints.ts";
@@ -101,9 +102,10 @@ export function toBriefHtml(items: Item[], exportedAt: string, snapshot?: BriefM
   const map = "svg" in diagram
     ? `<figure><figcaption>${escapeHtml(t.briefDiagramTitle)} — ${escapeHtml(t.briefDiagramNotice)}</figcaption>${diagram.svg}<p>${escapeHtml(t.boundsPosition)}${diagram.bounds.join(", ")}</p></figure>`
     : `<p>${escapeHtml(diagram.reason === "empty" ? t.briefDiagramEmpty : t.briefDiagramUnsupported)}</p>`;
+  const region=snapshot && "image" in snapshot ? trustedOfflineRegion(snapshot.regionId) : undefined;
   const printableMap = snapshot === undefined ? "" : "image" in snapshot && validBriefPng(snapshot.image) && "bounds" in diagram &&
-    items.every(i=>i.deleted || i.workspaceId===PERSONAL_WORKSPACE_ID) && snapshotCoversRecords(snapshot.bounds, diagram.bounds)
-    ? `<figure><figcaption>${escapeHtml(t.briefMapTitle)} — ${escapeHtml(t.briefMapNotice)}</figcaption><img class="brief-basemap" alt="${escapeHtml(t.briefMapTitle)}" src="${escapeHtml(snapshot.image)}"><p>${escapeHtml(t.boundsPosition)}${snapshot.bounds.join(", ")}</p><p class="map-credit">${escapeHtml(BRIEF_FIXTURE_CREDIT)}</p></figure>`
+    items.every(i=>i.deleted || i.workspaceId===PERSONAL_WORKSPACE_ID) && region && snapshotCoversRecords(snapshot.bounds, diagram.bounds,region.bounds)
+    ? `<figure><figcaption>${escapeHtml(t.briefMapTitle)} — ${escapeHtml(t.briefMapNotice(new Date(region.sourceDate+"T00:00:00Z").toLocaleDateString(getLanguage()==="nb"?"nb-NO":"en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})))}</figcaption><img class="brief-basemap" alt="${escapeHtml(t.briefMapTitle)}" src="${escapeHtml(snapshot.image)}"><p>${escapeHtml(t.boundsPosition)}${snapshot.bounds.join(", ")}</p><p class="map-credit">${escapeHtml(region.credit)}</p></figure>`
     : `<p>${escapeHtml(t.briefMapUnavailable)}</p>`;
   return `<!doctype html>
 <html lang="${getLanguage()}">
