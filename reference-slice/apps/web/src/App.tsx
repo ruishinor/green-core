@@ -994,7 +994,7 @@ export function App() {
               {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
             </select></label>}
             <dl className="task-edit-meta"><div><dt>{t.lastUpdated}</dt><dd><time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString(language==="en"?"en-GB":"nb-NO",{dateStyle:"short",timeStyle:"short"})}</time></dd></div><div><dt>{t.editedBy}</dt><dd>{t.localEditor}</dd></div></dl>
-            <DraftField copyable manualSave saveRef={referenceSave} key={`reference-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:referenceName`} label={t.referenceName} value={selected.referenceName??""} onCommit={v=>updateById(selected.id,{referenceName:v.trim()||null})}/>
+            <DraftField copyable manualSave maxLength={120} saveRef={referenceSave} key={`reference-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:referenceName`} label={t.referenceName} value={selected.referenceName??""} onCommit={v=>updateById(selected.id,{referenceName:v.trim()||null})}/>
             {selected.kind==="task"&&<>
               <Button className="advanced-task-trigger ghost" aria-label={t.taskAdvanced} aria-expanded={advancedTaskId===selected.id} onPress={()=>setAdvancedTaskId(old=>old===selected.id?null:selected.id)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--bg)"/><circle cx="15" cy="12" r="2" fill="var(--bg)"/><circle cx="10" cy="18" r="2" fill="var(--bg)"/></svg></Button>
             </>}

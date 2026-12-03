@@ -340,7 +340,7 @@ export const en: Catalog<typeof nb> = {
   localMapDetails: "Local map: Lillestrøm and surroundings, 30 November 2026. Not nationwide.",
   focusOfflineRegion:"Show Lillestrøm offline",
   norwayOfflineName:"Mainland Norway (offline)",norwayOfflineAction:"Download or show mainland Norway",norwayOfflineDetails:"Kartverket overview map, 3 December 2026 · 9.2 MB. Covers mainland Norway at overview detail.",norwayOfflineMissing:"The saved mainland Norway map is missing. Choose it again when you are online.",
-  regionalPilotAction:"Download or show Bergen (test)",regionalPilotName:"Bergen centre",regionalPilotDisclosure:"3.72 MB. Downloaded when you select the map.",regionalPilotDetails:"Local map: Bergen centre, 30 November 2026, up to zoom 14.",
+  regionalPilotAction:"Download or show Bergen centre",regionalPilotName:"Bergen centre",regionalPilotDisclosure:"3.72 MB. Downloaded when you select the map.",regionalPilotDetails:"Local map: Bergen centre, 30 November 2026, up to zoom 14.",
   localOutside: "Outside the local map area.",
   onlineMapError: "Some map tiles could not load. Switch basemap or try again.",
   waypointNameHeading:"Named waypoints",waypointChoose:"Choose waypoint",waypointNameLabel:"Waypoint name",waypointNameSave:"Save waypoint name",waypointNameSaved:"Waypoint name saved",waypointNameFailed:"Could not save the name. Check that the point still exists and has not changed in another tab.",
