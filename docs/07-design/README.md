@@ -1,5 +1,9 @@
 # Design principles
 
+## Owner-directed ordinary workflow — 3 December 2026
+
+The [coordinated UX milestone](coordinated-ux-milestone.md) supersedes the old Save-as-acknowledgement contract for editable forms: draft separately and commit deliberately; direct status actions may commit immediately with acknowledgement. Until the transactional form refactor is implemented and tested, label it outstanding; existing autosave is not new acceptance. Default location interaction uses place/address, coordinates only on request. Ordinary tasks have a square status cycle with text/shape and green/done, orange/cancelled, neutral/open. Keep advanced planning/provenance out of ordinary task editing without deleting existing data. Close child workflows to their parent. No new source, map coverage or template claims without qualification.
+
 ## Current owner interface contract — 3 December 2026
 
 The [coordinated milestone](coordinated-ux-milestone.md) contains the acceptance dispositions for the latest feedback. It supersedes older note-first and green primary-action direction: title/function comes before notes; primary actions are blue; routine storage labels and explanatory prose are not permanent UI. Keep actionable failures, privacy boundaries, recovery, accessible focus and required attribution. Settings is the rightmost topbar control. Prefer familiar semantic icons and concise purpose-specific labels. Use arbeidsområde for Norwegian workspace and distinguish mixed records from map geometry. Address/place search is the ordinary path, with coordinate entry optional; suggestions require bounded and qualified provider behavior. No change to underlying record identity, persistence or exercise isolation is authorized by these presentation changes.

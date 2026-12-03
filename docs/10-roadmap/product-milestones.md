@@ -1,5 +1,9 @@
 # Consolidated Green Core development roadmap — P0–P4 and M0–M5
 
+## Owner review continuation — 3 December 2026
+
+See GC-UX-201–210 in [coordinated UX milestone](../07-design/coordinated-ux-milestone.md). Prioritize explicit form draft/commit and recovery, ordinary task interaction, consistent address-first capture, stable accessible task/list ordering, personal templates with content and identity semantics, nationwide municipality search, continuous offline map coverage, and actual rendered responsive acceptance. Preserve working capabilities and reconcile parallel #149 before merging map changes. Existing autosave and title-only templates are not accepted against these new criteria.
+
 ### Implementation update — 3 December 2026
 
 PR #148 now contains candidate implementations for selected-region HTML map export, bounded address suggestions and collapsed coordinate navigation, separate overview statistics and contextual metadata. Staged Bergen remains test-only. Resolve current exact-head CI, inspect new rendered evidence, qualify positive/offline export and provider behavior; no acceptance or deployment inferred from source changes. See checkpoint and coordinated UX milestone.

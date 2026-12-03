@@ -1,5 +1,9 @@
 # Engineering and product qualification register
 
+## Second owner review — 3 December 2026
+
+Baseline `d86acc5` passed integrated/regional/provider checks, but owner captures establish remaining usability concerns. GC-UX-201–210 and revision-bound evidence are in coordinated design/checkpoint. Require current-candidate checks and fresh actual rendering; verify square cycle semantics and failed writes, explicit source-note save and parent return, preparedness search privacy and collapsed coordinates, hidden advanced task controls, long labels/reflow and actual accessibility-tree relationships. Form draft/commit, template and ordering changes remain separate unimplemented gates, as do nationwide municipal catalogue and geospatial fallback reconciliation. No device/assistive-tech or release acceptance inferred.
+
 ### Continuation qualification — 3 December 2026
 
 Latest candidate adds source-aware offline printable export, a positive staged Bergen PNG decode exercise, bounded address suggestions, coordinate navigation and presentation fixes. Actual earlier screenshot and trace establish a failed mobile Chromium Save confirmation and a mid-word navigation label at 320px; proposed fixes need fresh browser validation. No closure of physical-device, live suggestion-provider, regional publication or assistive-technology gaps. See checkpoint for run evidence.
