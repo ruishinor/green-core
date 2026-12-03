@@ -1,4 +1,5 @@
 import { isExerciseDatabase } from "./workspace-mode.ts";
+import { sortItems } from "./ordering.ts";
 import { isTemplateSeedId } from "./template-identities.ts";
 // Write path: every user change = (1) update local item, (2) append an op to the outbox,
 // in ONE IndexedDB transaction. The UI never waits for the network.
@@ -261,6 +262,7 @@ export async function personalDeletedItems(db: GreenCoreDB): Promise<{ item: Loc
   });
 }
 
-export function liveItems(db: GreenCoreDB, workspaceId: string) {
-  return db.items.where("workspaceId").equals(workspaceId).filter((i) => !i.deleted).toArray();
+// Sorted by compareItems so lists keep their order across reloads (GC-UX-302).
+export async function liveItems(db: GreenCoreDB, workspaceId: string) {
+  return sortItems(await db.items.where("workspaceId").equals(workspaceId).filter((i) => !i.deleted).toArray());
 }

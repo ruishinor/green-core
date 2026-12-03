@@ -7,6 +7,7 @@ import { EXTRA_OFFLINE_REGIONS, NORWAY_REGION, type OfflineRegion } from "./regi
 import { LocationSearch } from "./LocationSearch.tsx";
 import type { SearchResult } from "./location-search.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
+import { sortItems, isSorted } from "./ordering.ts";
 import { createItem, importPersonalItems, commitPersonalDrawing, patchItem, movePersonalPoint, deleteItem, restoreDeletedItem, liveItems, type ItemPatch } from "./repo.ts";
 import { toGeoJSON } from "./io.ts";
 import { toBriefText, toBriefHtml } from "./brief-export.ts";
@@ -84,7 +85,11 @@ export function App() {
   const mapEl = useRef<HTMLDivElement>(null);
   const [mapFocus,setMapFocus]=useState<{geometry:Geometry}|null>(null);
   const core = useRef<MapCore | null>(null);
-  const [items, setItems] = useState<LocalItem[]>([]);
+  // Every state update keeps compareItems order, so new rows appear where they
+  // will be after a reload instead of being appended (GC-UX-302, WP-A1).
+  const [items, setRawItems] = useState<LocalItem[]>([]);
+  const setItems = useCallback((next: LocalItem[] | ((xs: LocalItem[]) => LocalItem[])) =>
+    setRawItems(xs => { const rows = typeof next === "function" ? next(xs) : next; return isSorted(rows) ? rows : sortItems(rows); }), []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [advancedTaskId,setAdvancedTaskId]=useState<string|null>(null);
   useEffect(()=>setAdvancedTaskId(null),[selectedId]);
