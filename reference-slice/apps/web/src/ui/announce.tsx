@@ -26,7 +26,7 @@ export function Announcer() {
     return () => { listeners.delete(listener); for (const frame of frames) cancelAnimationFrame(frame); };
   }, []);
   return <>
-    <div className="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-gc-announcer="polite">{polite}</div>
-    <div className="visually-hidden" role="alert" aria-live="assertive" aria-atomic="true" data-gc-announcer="assertive">{assertive}</div>
+    <div className="visually-hidden" aria-live="polite" aria-atomic="true" data-gc-announcer="polite">{polite}</div>
+    <div className="visually-hidden" aria-live="assertive" aria-atomic="true" data-gc-announcer="assertive">{assertive}</div>
   </>;
 }

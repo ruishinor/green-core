@@ -58,7 +58,7 @@ test("import, link, plan, save, brief and preference persistence work across an 
     await page.getByRole("navigation",{name:"Workspace views"}).getByRole("button",{name:"Overview",exact:true}).click();
     await expect(page.getByRole("region",{name:"Overview"}).getByText("Priority: High",{exact:true})).toBeVisible();
     const download=page.waitForEvent("download");
-    await page.getByRole("button",{name:"Download overview (text)"}).click();
+    await page.getByRole("button",{name:"Download",exact:true}).click(); await page.getByRole("menuitem",{name:"Overview as text (.txt)"}).click();
     const file=await download;
     expect(file.suggestedFilename()).toBe("green-core-brief.txt");
     const path=await file.path(); expect(path).not.toBeNull();
