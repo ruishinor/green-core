@@ -476,3 +476,6 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
 .location-move .location-moved { flex-basis: 100%; margin: 0; }
 .map-pick-banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--bg); color: var(--fg); border: 2px solid var(--focus); border-radius: 12px; max-width: calc(100% - 32px); }
 .sheet[hidden], .item-editor[hidden] { display: none !important; }
+/* The map button may shrink: its current-map name truncates instead of widening the page (structure test at 320 px). */
+.map-switch-actions > .map-sheet-trigger { min-width: 0; max-width: 100%; flex: 0 1 auto; overflow: hidden; }
+.map-sheet-trigger .map-sheet-current { min-width: 0; flex: 1 1 auto; }
