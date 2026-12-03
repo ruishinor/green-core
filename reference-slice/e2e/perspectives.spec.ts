@@ -116,7 +116,8 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
   await page.screenshot({ path: `e2e-artifacts/brief-320-dark-${info.project.name}.png` });
   await keyboard(page.getByRole("button", { name: "Arbeidsområde og filer", exact: true }));
   const menu = page.getByRole("menu", { name: "Arbeidsområde og filer", exact: true });
-  await expect(menu.getByRole("menuitem")).toHaveCount(6);
+  await expect(menu.getByRole("menuitem")).toHaveCount(5);
+  await expect(menu.getByRole("menuitem",{name:"Offisielle kilder"})).toHaveCount(0);
   await expect(menu.getByRole("menuitem", { name: "Eksporter elementer", exact: true })).toBeVisible();
   await fits(".react-aria-Menu");
   await page.screenshot({ path: `e2e-artifacts/more-320-dark-${info.project.name}.png` });

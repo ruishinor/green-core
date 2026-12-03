@@ -1,5 +1,9 @@
 # Coordinated visual hierarchy and operational usability milestone
 
+### Continuation — 3 December 2026
+
+The previous owner contract remains the acceptance authority. New candidate source binds printable HTML maps to the selected trusted offline region, with verified cache bytes, coverage, zoom, source date and attribution; ordinary builds still exclude the staged Bergen pack. Search defaults to address, uses bounded debounced suggestions, and offers collapsed coordinate navigation without automatic provider switching. See GC-SRC-006 for provider constraints. The three overview counts are distinct semantic statistics, notes open directly without placeholder metadata, and editable source/time fields remain under Details. Preparedness and exercise layers receive matching icons and everyday labels; backup download is identifiable inside its recovery dialog. Narrow perspective labels and non-map editor anchoring are refined after actual captured evidence. These are implementations, not acceptance. Full browser validation, positive and negative regional export, source qualification, actual new captures and physical-device evidence remain required.
+
 ## Current owner acceptance — 3 December 2026
 
 This section supersedes conflicting earlier UI direction, including note-first editing, green primary controls, and a generic More menu. The owner supplied eleven full/cropped images and a separate archive containing 20 screenshots. These are owner observations of prior builds, not fresh captures of the candidate. Keep personal screenshots outside Git.

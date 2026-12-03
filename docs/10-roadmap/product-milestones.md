@@ -1,5 +1,9 @@
 # Consolidated Green Core development roadmap — P0–P4 and M0–M5
 
+### Implementation update — 3 December 2026
+
+PR #148 now contains candidate implementations for selected-region HTML map export, bounded address suggestions and collapsed coordinate navigation, separate overview statistics and contextual metadata. Staged Bergen remains test-only. Resolve current exact-head CI, inspect new rendered evidence, qualify positive/offline export and provider behavior; no acceptance or deployment inferred from source changes. See checkpoint and coordinated UX milestone.
+
 ## Latest owner UX direction — 3 December 2026
 
 [Coordinated UX milestone](../07-design/coordinated-ux-milestone.md) owns the detailed acceptance criteria and [checkpoint](checkpoint.md) the revision-bound status. UX-03 now means title/function before note, overriding historical note-first descriptions. Primary UI actions are blue, not green. Routine status and obvious explanations are removed; actionable limitations, source rights and recovery remain. P1.3 now requires address-first location suggestions with a collapsed coordinate alternative, subject to bounded provider qualification, privacy, offline and error behavior. P1.4 and printable HTML map export must reconcile the selected qualified saved region rather than hardcode Lillestrøm; current fixture-only exporter is not nationwide. Menu, language, contextual provenance, compact exports and separate open/in-progress counts belong to the same coordinated milestone. Implementation is not acceptance; no new deployment clearance.

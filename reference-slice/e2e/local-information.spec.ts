@@ -18,7 +18,7 @@ test("local notes and resources use committed writes and preserve provenance", a
   await expect(sheet).toBeVisible();
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Øvelsesnotat");
   await sheet.getByRole("textbox", { name: "Notat" }).fill("Møtested må avklares.");
-  await sheet.getByText("Kilde og tid", { exact: true }).click();
+  await sheet.getByText("Detaljer", { exact: true }).click();
   await expect(sheet.getByText("Du velger selv hvor sikker du er på opplysningene. Green Core sjekker dem ikke for deg.")).toHaveCount(0);
   await sheet.getByRole("combobox", { name: "Kilde" }).selectOption("reported_by_other");
   await sheet.getByRole("combobox", { name: "Bekreftelse" }).selectOption("disputed");

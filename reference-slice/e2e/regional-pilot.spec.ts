@@ -121,6 +121,28 @@ test("explicit verified second region survives offline restart and rejects missi
     expect(outside).not.toContain('class="brief-basemap"');
     expect(outside).toContain("Det lagrede kartet kunne ikke tas med");
     expect(await rows()).toEqual(before);
+    // Deliberate coordinate edit creates a record inside the selected second region.
+    await nav.getByRole("button",{name:"Liste",exact:true}).click();
+    await page.getByRole("region",{name:"Liste"}).getByRole("button",{name:/Punkt uten navn/}).click();
+    const editor=page.getByRole("region",{name:"Valgt objekt"});
+    await editor.getByRole("button",{name:"Endre punktets koordinater"}).click();
+    const correction=page.getByRole("dialog",{name:"Endre punktets koordinater"});
+    await correction.getByLabel("Breddegrad (WGS84)").fill("60.393");
+    await correction.getByLabel("Lengdegrad (WGS84)").fill("5.3221");
+    await correction.getByRole("button",{name:"Lagre",exact:true}).click();
+    await expect(correction).toHaveCount(0);
+    await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+    const afterEdit=await rows();
+    expect(afterEdit.items[0]).toMatchObject({id:before.items[0].id,geometry:{type:"Point",coordinates:[5.3221,60.393]}});
+    const inside=await exportMap();
+    expect(inside).toContain('class="brief-basemap"');
+    expect(inside).toContain("20261130");
+    const rendered=await context.newPage();
+    await rendered.setContent(inside);
+    expect(await rendered.locator("img.brief-basemap").evaluate(async (img:HTMLImageElement)=>{await img.decode();return [img.naturalWidth,img.naturalHeight];})).toEqual([800,500]);
+    await rendered.close();
+    expect(await rows()).toEqual(afterEdit);
+    expect(bergenRequests).toBe(requested);
     await nav.getByRole("button",{name:"Kart",exact:true}).click();
     await trigger.click();
     await dialog.getByRole("button",{name:"Vis Lillestrøm uten nett"}).click();
@@ -131,7 +153,7 @@ test("explicit verified second region survives offline restart and rejects missi
     await expect(dialog.locator("[data-regional-state]")).toHaveAttribute("data-regional-state","failed");
     expect(bergenRequests).toBe(requested);
     expect(await fixtureReady()).toBe(true);
-    expect(await rows()).toEqual(before);
+    expect(await rows()).toEqual(afterEdit);
   }finally{
     await context.setOffline(false);
     server.closeAllConnections();

@@ -11,7 +11,7 @@ test("observation and validity times are explicit UTC drafts with committed ackn
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Vannstand");
   const rows=()=>page.evaluate(async()=> (await (window as any).__gcWorkspace.db.items.toArray()).filter((i:any)=>!i.deleted));
   await expect.poll(async()=> (await rows())[0]?.title).toBe("Vannstand");
-  await editor.getByText("Kilde og tid",{exact:true}).click();
+  await editor.getByText("Detaljer",{exact:true}).click();
   const observed=editor.getByLabel("Observert (UTC)",{exact:true});
   const validity=editor.getByLabel("Gyldig til (UTC)",{exact:true});
   await observed.fill("2026-12-02T09:30");
@@ -31,13 +31,13 @@ test("observation and validity times are explicit UTC drafts with committed ackn
   await expect(overview.locator('time[datetime="2026-12-02T12:00:00.000Z"]')).toBeVisible();
   await nav.getByRole("button",{name:"Liste",exact:true}).click();
   await page.getByRole("button",{name:/Vannstand/}).click();
-  await editor.getByText("Kilde og tid",{exact:true}).click();
+  await editor.getByText("Detaljer",{exact:true}).click();
   await observed.fill("2026-12-02T10:00");
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   await nav.getByRole("button",{name:"Liste",exact:true}).click();
   await page.getByRole("button",{name:/Vannstand/}).click();
-  await editor.getByText("Kilde og tid",{exact:true}).click();
+  await editor.getByText("Detaljer",{exact:true}).click();
   await expect(observed).toHaveValue("2026-12-02T09:30");
   await editor.getByText("Tidligere utkast: Observert (UTC)",{exact:true}).click();
   await editor.getByRole("button",{name:"Bruk og lagre utkast"}).click();

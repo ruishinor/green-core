@@ -562,12 +562,11 @@ export function App() {
     {i.kind==="task"&&<>{scheduleSummary(i)}{(i.prerequisiteTaskIds??[]).map(id=><p key={id}>{t.prerequisite}: {dependencyLabel(i,id)}</p>)}</>}
     {i.observedAt && <p className="brief-time">{t.observedAt}: {localTime(i.observedAt)}</p>}
     {i.validUntil && <p className="brief-time">{t.validUntil}: {localTime(i.validUntil)}{validityEnded(i) && <strong className="brief-expired"> · {t.handoverExpired}</strong>}</p>}
-    <details className="brief-details"><summary>{i.note ? t.noteAndDetails : t.handoverDetails}</summary>
-      <p>{t.sourceType}: {catalogLabel(t.sources,i.sourceType)}</p><p>{t.verification}: {catalogLabel(t.verifications,i.verification)}</p>
-      {!i.observedAt && <p>{t.observedAt}: {t.notRecorded}</p>}
-      {!i.validUntil && <p>{t.validUntil}: {t.notRecorded}</p>}
+    {(i.note || i.sourceType==="external_feed" || i.sourceType==="reported_by_other" || i.verification==="confirmed") && <details className="brief-details"><summary>{i.note ? t.noteAndDetails : t.itemDetails}</summary>
       {i.note && <p className="brief-note">{i.note}</p>}
-    </details>
+      {(i.sourceType==="external_feed"||i.sourceType==="reported_by_other")&&<p>{t.sourceType}: {catalogLabel(t.sources,i.sourceType)}</p>}
+      {i.verification==="confirmed"&&<p>{t.verification}: {catalogLabel(t.verifications,i.verification)}</p>}
+    </details>}
     {mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="context-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}
   </li>;
   const setStyle = async (style: Partial<Style>) => {
@@ -686,7 +685,7 @@ export function App() {
             <MenuSection><Header>{t.transferMenuHeading}</Header>
               <MenuItem id="import" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importItems}</MenuItem>
               <MenuItem id="export" isDisabled={EXERCISE || workspaceState !== "ready"}>{t.exportItems}</MenuItem>
-              <MenuItem id="archive" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
+              <MenuItem id="archive" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}><DownloadIcon/><span>{t.archiveTitle}</span></MenuItem>
               <MenuItem id="deleted" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || deleting || taskBusy}>{t.deletedItemsTitle}</MenuItem>
             </MenuSection>
           </Menu></Popover>
@@ -822,7 +821,11 @@ export function App() {
         {workspaceState === "ready" && view === "brief" && <section className="list perspective-panel overview-panel" aria-label={t.brief}>
           <h2>{t.brief}</h2>
           {!EXERCISE && <p className="overview-intro">{t.briefDisclosure}</p>}
-          <p className="overview-counts">{t.briefCounts(items.length,tasks.filter(i=>i.workStatus==="open").length,tasks.filter(i=>i.workStatus==="in_progress").length)}</p>
+          <dl className="overview-counts">
+            <div><dt>{t.overviewItemCount}</dt><dd>{items.length}</dd></div>
+            <div><dt>{t.overviewOpenCount}</dt><dd>{tasks.filter(i=>i.workStatus==="open").length}</dd></div>
+            <div><dt>{t.overviewProgressCount}</dt><dd>{tasks.filter(i=>i.workStatus==="in_progress").length}</dd></div>
+          </dl>
           {outstandingTasks.length > 0 && <section className="overview-section">
             <h3>{t.overviewOutstanding}</h3>
             <ul>{outstandingTasks.map(briefRow)}</ul>
@@ -1004,7 +1007,7 @@ export function App() {
                 {t.opacities.map(([v, name]) => <Radio key={v} value={String(v)}>{name}</Radio>)}
               </RadioGroup>)}
             <details className="item-provenance">
-              <summary>{t.provenance}</summary>
+              <summary>{t.itemDetails}</summary>
               <label>{t.sourceType}<select aria-label={t.sourceType} value={selected.sourceType} onChange={e => {
                 const value = e.target.value as ItemFields["sourceType"];
                 if (value !== "external_feed") void updateSetting(selected.id, { sourceType: value }).catch(() => setToast({ key: "actionFailed" }));
@@ -1079,8 +1082,8 @@ export function App() {
         </fieldset>
         <fieldset className="map-item-visibility">
           <legend>{t.referenceLayers}</legend>
-          <label><input type="checkbox" checked={showPlaces} onChange={e=>setShowPlaces(e.target.checked)}/>{t.preparednessPlacesLayer}</label>
-          {!EXERCISE && <label><input type="checkbox" checked={showExercise} onChange={e=>setShowExercise(e.target.checked)}/>{t.exerciseGeometryLayer}</label>}
+          <label><input type="checkbox" checked={showPlaces} onChange={e=>setShowPlaces(e.target.checked)}/><KindIcon kind="point"/>{t.preparednessPlacesLayer}</label>
+          {!EXERCISE && <label><input type="checkbox" checked={showExercise} onChange={e=>setShowExercise(e.target.checked)}/><KindIcon kind="area"/>{t.exerciseGeometryLayer}</label>}
           <label><input type="checkbox" disabled={!shelterSnapshot} checked={sheltersVisible && !!shelterSnapshot} onChange={e => setSheltersVisible(e.target.checked)}/>{t.publicShelters}</label>
           {shelterSnapshot ? <p>{shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : t.shelterSnapshot(shelterSnapshot.sourceDate, shelterSnapshot.rows.length)}</p> : <p>{t.shelterUnavailable}</p>}
           <HelpHint label={t.publicShelters} text={t.shelterMeaning}/>

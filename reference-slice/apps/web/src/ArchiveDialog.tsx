@@ -39,7 +39,7 @@ export function ArchiveDialog({ db, onClose, onRestored }: { db: GreenCoreDB; on
     onCancel={e => { e.preventDefault(); if (!lock.current) onClose(); }}>
     <h2 id="archive-title">{t.archiveTitle}</h2>
     <p>{t.archiveDisclosure}</p><p>{t.archiveEmptyOnly}</p>
-    <button disabled={busy} onClick={() => void run("export")}>{t.archiveExport}</button>
+    <button className="primary archive-download" disabled={busy} onClick={() => void run("export")}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>{t.archiveExport}</button>
     <label>{t.archiveFile}<input ref={fileInput} type="file" accept=".json,application/json" disabled={busy}
       onChange={e => { setFile(e.currentTarget.files?.[0] ?? null); setMessage(""); setError(false); }} /></label>
     <button disabled={busy || !file} onClick={() => void run("restore")}>{t.archiveRestore}</button>

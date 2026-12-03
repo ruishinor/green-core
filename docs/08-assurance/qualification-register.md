@@ -1,5 +1,9 @@
 # Engineering and product qualification register
 
+### Continuation qualification — 3 December 2026
+
+Latest candidate adds source-aware offline printable export, a positive staged Bergen PNG decode exercise, bounded address suggestions, coordinate navigation and presentation fixes. Actual earlier screenshot and trace establish a failed mobile Chromium Save confirmation and a mid-word navigation label at 320px; proposed fixes need fresh browser validation. No closure of physical-device, live suggestion-provider, regional publication or assistive-technology gaps. See checkpoint for run evidence.
+
 ## 3 December 2026 UX qualification update
 
 The [coordinated milestone](../07-design/coordinated-ux-milestone.md) records owner acceptance criteria and [checkpoint](../10-roadmap/checkpoint.md) records exact revision/run evidence. Previous passing browser matrices do not close GC-Q07, GC-Q12 or GC-Q14 for the latest owner-directed changes. Verify the compact header and export controls, title-first editor, source/visibility controls, reset and zoom across both languages/themes and responsive widths. Native touch, screen reader, zoom, and offline restart remain separate physical-device exercises. Regional selection does not qualify the still fixture-bound HTML map exporter. Search suggestions need source-specific bounded-request/privacy/error qualification before deployment. No additional acceptance claims or provider clearance.

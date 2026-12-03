@@ -20,7 +20,7 @@ test("brief downloads committed text locally", async ({ page }) => {
   const warning = brief.getByText(/Oversikt over lokalt lagrede elementer/);
   await expect(title).toBeVisible();
   await expect(warning).toBeVisible();
-  await expect(brief.getByText("1 element · Oppgaver: 1 åpen, 0 pågår",{exact:true})).toBeVisible();
+  await expect(brief.locator(".overview-counts dd")).toHaveText(["1","1","0"]);
   const formats=brief.locator(".brief-export-actions button");
   await expect(formats).toHaveCount(3);
   const boxes=await formats.evaluateAll(elements=>elements.map(el=>({top:el.getBoundingClientRect().top,width:el.getBoundingClientRect().width})));
@@ -31,9 +31,10 @@ test("brief downloads committed text locally", async ({ page }) => {
   })).toBe(true);
   const missing = brief.getByText("Observert: Ikke registrert", { exact: true });
   await expect(missing).not.toBeVisible();
-  await brief.getByText("Notat og detaljer", { exact: true }).click();
-  await expect(missing).toBeVisible();
-  await expect(brief.getByText("Gyldig til: Ikke registrert", { exact: true })).toBeVisible();
+  await brief.getByText("Notat", { exact: true }).click();
+  await expect(brief.getByText("Sjekk adkomst.",{exact:true})).toBeVisible();
+  await expect(missing).toHaveCount(0);
+  await expect(brief.getByText("Gyldig til: Ikke registrert", { exact: true })).toHaveCount(0);
   const download = page.waitForEvent("download");
   await brief.getByRole("button", { name: "Last ned oversikt (tekst)" }).click();
   const file = await download;

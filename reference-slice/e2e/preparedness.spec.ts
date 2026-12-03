@@ -28,7 +28,7 @@ test("private places and contacts are editable, exercise records stay separate a
  await expect(plan.getByText("Fiktiv kontakt",{exact:true})).toBeVisible();
  await expect(plan.locator("li").filter({hasText:"Fiktiv kontakt"}).getByRole("button",{name:"Vis på kart",exact:true})).toHaveCount(0);
  await focusPlace("Privat møtested","gc-private-places");
- await expect(page.getByText("Blå stiplet/ring: private beredskapssteder (kun visning)")).toBeVisible();
+ await expect(page.getByText("Blå stiplet/ring: mine steder – egenberedskap")).toBeVisible();
  await page.goto("/?gc-workspace=exercise");await ready();await open();
  await expect(plan.getByText("Privat møtested",{exact:true})).toHaveCount(0);
  await addPlace("Øvingsmøtested");
@@ -47,11 +47,11 @@ test("private places and contacts are editable, exercise records stay separate a
   await dialog.getByRole("checkbox",{name,exact:true}).setChecked(visible);
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
  };
- await toggle("Beredskapssteder",true);await expect(page.getByText("Blå stiplet/ring: private beredskapssteder (kun visning)")).toBeVisible();
+ await toggle("Mine steder – egenberedskap",true);await expect(page.getByText("Blå stiplet/ring: mine steder – egenberedskap")).toBeVisible();
  await toggle("Markeringer fra øvingen",true);await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toBeVisible();
  expect(await rows()).toHaveLength(0);
  await toggle("Markeringer fra øvingen",false);await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toHaveCount(0);
- await toggle("Beredskapssteder",false);await expect(page.getByText(/Blå stiplet\/ring/)).toHaveCount(0);
+ await toggle("Mine steder – egenberedskap",false);await expect(page.getByText(/Blå stiplet\/ring/)).toHaveCount(0);
  await open();
  const li=plan.locator("li").filter({hasText:"Privat møtested"});
  await li.getByRole("button",{name:"Rediger",exact:true}).click();

@@ -11,7 +11,7 @@ test("map card distinguishes missing observation and recorded validity from reco
   await selectPlacedMarking(page, "point", isMobile);
  const editor=page.getByRole("region",{name:"Valgt objekt"});
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Vannstand");
- await editor.getByText("Kilde og tid",{exact:true}).click();
+ await editor.getByText("Detaljer",{exact:true}).click();
  await expect(editor.getByText("Lagt inn av: Navn ikke lagret")).toHaveCount(0);
  await editor.getByLabel("Gyldig til (UTC)",{exact:true}).fill("2026-12-02T12:00");
  await editor.getByRole("button",{name:"Lagre",exact:true}).click();
