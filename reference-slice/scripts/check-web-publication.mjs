@@ -4,16 +4,21 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const required = new Set([
-  "index.html", "manifest.webmanifest", "sw.js", "favicon.svg",
-  "basemap/ATTRIBUTION.txt", "basemap/lillestrom.pmtiles",
-]);
+const norway = JSON.parse(readFileSync(new URL("../apps/web/src/reference-data/norge-topo.json", import.meta.url), "utf8"));
 const generatedAsset = /^assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{6,}\.(?:js|mjs|css)$/;
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 
-export function inspectPublication(root, expected) {
-  if (!Number.isSafeInteger(expected.size) || expected.size <= 0 ||
-      !/^[a-f0-9]{64}$/.test(expected.sha256)) throw new Error("Invalid expected map identity");
+export function inspectPublication(root, expected, expectedNorway = norway) {
+  const maps = new Map([
+    ["basemap/lillestrom.pmtiles", expected],
+    ["basemap/norge-topo.pmtiles", expectedNorway],
+  ]);
+  for (const identity of maps.values()) {
+    if (!Number.isSafeInteger(identity.size) || identity.size <= 0 ||
+        !/^[a-f0-9]{64}$/.test(identity.sha256)) throw new Error("Invalid expected map identity");
+  }
+  const required = new Set(["index.html", "manifest.webmanifest", "sw.js", "favicon.svg",
+    "basemap/ATTRIBUTION.txt", ...maps.keys()]);
   const inventory = [];
   function walk(directory, prefix = "") {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -32,12 +37,14 @@ export function inspectPublication(root, expected) {
         if (relative === "basemap/ATTRIBUTION.txt") {
           const notice = bytes.toString("utf8");
           if (!notice.includes("OpenStreetMap") || !notice.includes("https://www.openstreetmap.org/copyright") ||
-              !notice.includes("https://opendatacommons.org/licenses/odbl/1-0/") || !notice.includes("Protomaps"))
+              !notice.includes("https://opendatacommons.org/licenses/odbl/1-0/") || !notice.includes("Protomaps") ||
+              !notice.includes("© Kartverket") || !notice.includes("https://creativecommons.org/licenses/by/4.0/") ||
+              !notice.includes("DSB") || !notice.includes("https://data.norge.no/nlod/no/1.0"))
             throw new Error("Missing basemap attribution or licence notice");
         }
-        if (relative === "basemap/lillestrom.pmtiles" &&
-            (bytes.length !== expected.size || digest !== expected.sha256)) {
-          throw new Error("Published map identity mismatch");
+        const identity = maps.get(relative);
+        if (identity && (bytes.length !== identity.size || digest !== identity.sha256)) {
+          throw new Error("Published map identity mismatch: " + relative);
         }
         inventory.push({ path: relative, size: bytes.length, sha256: digest });
       }
