@@ -1,8 +1,8 @@
 import {test,expect} from "@playwright/test";
 test("import preview does not write; cancel, retry after atomic failure, reload",async({page})=>{
  await page.goto("/");await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
- const open=async()=>{await page.getByRole("button",{name:"Mer",exact:true}).click();await page.getByRole("menuitem",{name:"Importer objekter",exact:true}).click();await page.getByRole("dialog",{name:"Importer objekter",exact:true}).getByRole("button",{name:"GeoJSON",exact:true}).click();};
- const dialog=page.getByRole("dialog",{name:"Importer objekter (GeoJSON)"});
+ const open=async()=>{await page.getByRole("button",{name:"Arbeidsområde og filer",exact:true}).click();await page.getByRole("menuitem",{name:"Importer elementer",exact:true}).click();await page.getByRole("dialog",{name:"Importer elementer",exact:true}).getByRole("button",{name:"GeoJSON",exact:true}).click();};
+ const dialog=page.getByRole("dialog",{name:"Importer elementer (GeoJSON)"});
  const file={name:"test.geojson",mimeType:"application/geo+json",buffer:Buffer.from(JSON.stringify({type:"FeatureCollection",features:[{type:"Feature",geometry:{type:"Point",coordinates:[11.05,59.95]},properties:{name:"Importert møteplass"}},{type:"Feature",geometry:{type:"Point",coordinates:[999,0]},properties:{}}]}))};
  const rows=()=>page.evaluate(async()=> (await (window as any).__gcWorkspace.db.items.toArray()));
  await open();await dialog.getByLabel("Velg GeoJSON-fil").setInputFiles(file);
@@ -10,13 +10,13 @@ test("import preview does not write; cancel, retry after atomic failure, reload"
  expect(await rows()).toHaveLength(0);await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
  await open();await dialog.getByLabel("Velg GeoJSON-fil").setInputFiles(file);
  await page.evaluate(()=>{const db=(window as any).__gcWorkspace.db;(window as any).__gcImportBulk=db.outbox.bulkAdd;db.outbox.bulkAdd=()=>Promise.reject(new Error("fixture"));});
- await dialog.getByRole("button",{name:"Importer viste objekter"}).click();
+ await dialog.getByRole("button",{name:"Importer viste elementer"}).click();
  await expect(dialog.getByRole("alert")).toContainText("Ingen objekter ble importert");expect(await rows()).toHaveLength(0);
  await page.evaluate(()=>{const db=(window as any).__gcWorkspace.db;db.outbox.bulkAdd=(window as any).__gcImportBulk;});
- await dialog.getByRole("button",{name:"Importer viste objekter"}).click();
- await expect(dialog.getByRole("status")).toContainText("1 objekter importert");
+ await dialog.getByRole("button",{name:"Importer viste elementer"}).click();
+ await expect(dialog.getByRole("status")).toContainText("1 element importert");
  expect(await rows()).toHaveLength(1);await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
  await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
- await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();
+ await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("button",{name:"Liste",exact:true}).click();
  await expect(page.getByRole("region",{name:"Liste"}).getByRole("button",{name:/Importert møteplass/})).toBeVisible();
 });

@@ -4,7 +4,7 @@ test("a personal task links to an existing point without duplicating it",async({
  await page.goto("/");
  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
  await page.waitForFunction(()=> (window as any).__gc.core.map.areTilesLoaded());
- const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+ const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  await page.getByRole("button",{name:"Legg til",exact:true}).click();
  await page.getByRole("menuitem",{name:"Punkt",exact:true}).click();
  const box=(await page.locator(".maplibregl-canvas").boundingBox())!;

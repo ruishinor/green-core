@@ -4,7 +4,7 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
-  const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
   await page.getByRole("button",{name:"Legg til",exact:true}).click();
   await page.getByRole("menuitem",{name:"Oppgave på kartet",exact:true}).click();
   const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
@@ -18,7 +18,7 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   await editor.getByRole("button",{name:"Lukk",exact:true}).click();
   const rendered=()=>page.evaluate(()=> (window as any).__gc.core.map.queryRenderedFeatures({layers:["gc-task-markers"]}).length);
   await expect.poll(rendered).toBeGreaterThan(0);
-  await page.getByRole("button",{name:"Mer",exact:true}).click();
+  await page.getByRole("button",{name:"Arbeidsområde og filer",exact:true}).click();
   await expect(page.getByRole("menuitem",{name:"Kartlag og synlighet"})).toHaveCount(0);
   await expect(page.getByRole("menuitem",{name:"Vis objekttyper på kartet"})).toHaveCount(0);
   await page.keyboard.press("Escape");

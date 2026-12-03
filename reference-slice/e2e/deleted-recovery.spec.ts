@@ -21,9 +21,9 @@ test("personal deleted item can be recovered after reload, including a failed re
   await expect.poll(async () => (await rows())[0]?.deleted).toBe(true);
   await page.reload();
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await page.getByRole("button",{name:"Mer",exact:true}).click();
-  await page.getByRole("menuitem",{name:"Slettede objekter"}).click();
-  const dialog=page.getByRole("dialog",{name:"Slettede objekter"});
+  await page.getByRole("button",{name:"Arbeidsområde og filer",exact:true}).click();
+  await page.getByRole("menuitem",{name:"Slettede elementer"}).click();
+  const dialog=page.getByRole("dialog",{name:"Slettede elementer"});
   const restore=dialog.getByRole("button",{name:"Gjenopprett: Gjenopprett meg"});
   await expect(restore).toBeVisible();
   await page.evaluate(() => {
@@ -39,7 +39,7 @@ test("personal deleted item can be recovered after reload, including a failed re
   expect((await rows())[0].deleted).toBe(true);
   await restore.click();
   await expect(dialog.getByText("Objektet er gjenopprettet.")).toBeVisible();
-  await expect(dialog.getByText("Ingen slettede objekter.")).toBeVisible();
+  await expect(dialog.getByText("Ingen slettede elementer.")).toBeVisible();
   await expect.poll(async () => (await rows())[0]).toMatchObject({id:original.id,deleted:false,geometry:original.geometry,title:original.title});
   expect(await page.evaluate(async () => (await (window as any).__gc.db.outbox.toArray()).some((o:any)=>o.op.type==="delete"))).toBe(false);
   await dialog.getByRole("button",{name:"Lukk"}).click();

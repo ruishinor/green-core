@@ -2,7 +2,7 @@ import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
 test("exercise workspace is explicit, isolated and cannot transfer data",async({page})=>{
   const ready=(exercise=false)=>page.waitForFunction(name=>(window as any).__gcWorkspace?.db?.name===name,exercise?"green-core-exercise-v1":"green-core");
-  const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
   const plan=page.getByRole("region",{name:"Plan"});
   const editor=page.getByRole("region",{name:"Valgt objekt"});
   const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
@@ -14,7 +14,7 @@ test("exercise workspace is explicit, isolated and cannot transfer data",async({
     await editor.getByRole("button",{name:"Lukk",exact:true}).click();
   };
   const switchWorkspace=async(label:string,exercise:boolean)=>{
-    await page.getByRole("button",{name:"Mer",exact:true}).click();
+    await page.getByRole("button",{name:"Arbeidsområde og filer",exact:true}).click();
     await page.getByRole("menuitem",{name:label,exact:true}).click();
     await page.waitForURL(url=>(url.searchParams.get("gc-workspace")==="exercise")===exercise);
     await ready(exercise);
@@ -25,10 +25,10 @@ test("exercise workspace is explicit, isolated and cannot transfer data",async({
   await expect(page.getByText("ØVELSE – bruk bare øvingsdata. Lagres separat på denne enheten.",{exact:true})).toBeVisible();
   expect(await rows()).toHaveLength(0);
   await addTask("Syntetisk øvingsoppgave");
-  await page.getByRole("button",{name:"Mer",exact:true}).click();
+  await page.getByRole("button",{name:"Arbeidsområde og filer",exact:true}).click();
   for (const name of [
-    "Eksporter objekter", "Importer objekter",
-    "Sikkerhetskopi av arbeidsflate", "Offisielle kilder",
+    "Eksporter elementer", "Importer elementer",
+    "Sikkerhetskopi av arbeidsområdet",
   ]) {
     await expect(page.getByRole("menuitem", { name, exact: true })).toBeDisabled();
   }
@@ -78,7 +78,7 @@ test("offline exercise route, stable tasks and overview remain isolated from per
  await expect(editor.getByText("Rekkefølgen er lagret",{exact:true})).toBeVisible();
  expect((await rows())[0].geometry.coordinates).toEqual([before.geometry.coordinates[1],before.geometry.coordinates[0],before.geometry.coordinates[2]]);
  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
- await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Plan",exact:true}).click();
+ await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("button",{name:"Plan",exact:true}).click();
  const plan=page.getByRole("region",{name:"Plan"});
  await plan.getByText("Aktivitetsmaler",{exact:true}).click();
  await plan.getByLabel("Velg mal").selectOption("household");

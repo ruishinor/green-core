@@ -3,7 +3,7 @@ import {test,expect} from "@playwright/test";
 test("map card distinguishes missing observation and recorded validity from record creation",async({page,isMobile})=>{
  await page.clock.setFixedTime(new Date("2026-12-03T00:00:00Z"));
  await page.goto("/");await page.waitForFunction(()=>(window as any).__gc?.ready===true);
- const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+ const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  await page.getByRole("button",{name:"Legg til",exact:true}).click();
  await page.getByRole("menuitem",{name:"Punkt",exact:true}).click();
  const box=(await page.locator(".maplibregl-canvas").boundingBox())!;

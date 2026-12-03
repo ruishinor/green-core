@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("local notes and resources use committed writes and preserve provenance", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  const nav = page.getByRole("navigation", { name: "Arbeidsflatevisninger" });
+  const nav = page.getByRole("navigation", { name: "Visninger i arbeidsområdet" });
   await nav.getByRole("button", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
   const sheet = page.getByRole("region", { name: "Valgt objekt" });

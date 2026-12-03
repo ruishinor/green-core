@@ -68,8 +68,8 @@ test("native IndexedDB upgrade retains a personal task, its pending operation an
     expect(await read()).toEqual({ version: 3, ...snapshot, recovery: 0 });
     await p.getByRole("button", { name: "Plan", exact: true }).click();
     await expect(p.getByRole("region", { name: "Plan" }).getByRole("button", { name: /Kontroller utstyr/ })).toBeVisible();
-    await p.getByRole("button", { name: "Mer", exact: true }).click();
-    await p.getByRole("menuitem", { name: "Sikkerhetskopi av arbeidsflate" }).click();
+    await p.getByRole("button", { name: "Arbeidsområde og filer", exact: true }).click();
+    await p.getByRole("menuitem", { name: "Sikkerhetskopi av arbeidsområdet" }).click();
     const download = p.waitForEvent("download");
     await p.getByRole("button", { name: "Last ned sikkerhetskopi" }).click();
     const path = await (await download).path();

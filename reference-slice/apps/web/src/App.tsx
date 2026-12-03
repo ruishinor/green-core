@@ -152,6 +152,7 @@ export function App() {
   const [transferChoice, setTransferChoice] = useState<"import" | "export" | null>(null);
   const transferDialog = useRef<HTMLDialogElement>(null);
   const moreTrigger = useRef<HTMLButtonElement>(null);
+  const settingsTrigger = useRef<HTMLButtonElement>(null);
   const [graphicalEdit, setGraphicalEdit] = useState<{ item: LocalItem; previousView: typeof view } | null>(null);
   const editMapButton = useRef<HTMLButtonElement>(null);
   const restoreGeometryFocus = useRef(false);
@@ -662,7 +663,7 @@ export function App() {
         <span className="spacer" />
         <Button className="ghost appearance-toggle" isDisabled={!!graphicalEdit} aria-label={appearance.dark ? t.switchLight : t.switchDark} onPress={() => appearance.choose(appearance.dark ? "light" : "dark")}><ThemeIcon dark={appearance.dark}/></Button>
         <MenuTrigger>
-          <Button ref={moreTrigger} className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit || regionChecking}>{t.more}</Button>
+          <Button ref={moreTrigger} className="ghost more-menu" aria-label={t.more} isDisabled={!!graphicalEdit || regionChecking}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M3 6h7l2 3h9v11H3z"/></svg></Button>
           <Popover placement="bottom end"><Menu aria-label={t.more} onAction={(k) => {
             if (k === "workspaceMode") {
               if (!selected && !drawing && !pendingDrawing && !taskBusy && !preparednessBusy && !savingDrawing && !deleting && !dependencyBusy && !statusBusy.length)
@@ -676,7 +677,7 @@ export function App() {
             }
             if (k === "export" && workspaceState === "ready") setTransferChoice("export");
             if (k === "import" && workspaceState === "ready" && !selected && !drawing && !pendingDrawing && !taskBusy) setTransferChoice("import");
-            if (k === "archive") setArchiveOpen(true); if (k === "sources") setSourcesOpen(true);
+            if (k === "archive") setArchiveOpen(true);
           }}>
             <MenuSection><Header>{t.workspaceMenuHeading}</Header>
               <MenuItem id="workspaceMode" isDisabled={!!selected || !!drawing || !!pendingDrawing || taskBusy || preparednessBusy || savingDrawing || deleting || dependencyBusy || !!statusBusy.length}>{EXERCISE ? t.openPersonalWorkspace : t.openExerciseWorkspace}</MenuItem>
@@ -688,12 +689,9 @@ export function App() {
               <MenuItem id="archive" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}>{t.archiveTitle}</MenuItem>
               <MenuItem id="deleted" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || deleting || taskBusy}>{t.deletedItemsTitle}</MenuItem>
             </MenuSection>
-            <MenuSection><Header>{t.informationMenuHeading}</Header>
-              <MenuItem id="sources" isDisabled={EXERCISE}>{t.officialSources}</MenuItem>
-            </MenuSection>
           </Menu></Popover>
         </MenuTrigger>
-        <SettingsPanel disabled={!!graphicalEdit} appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
+        <SettingsPanel triggerRef={settingsTrigger} onSources={EXERCISE ? undefined : () => setSourcesOpen(true)} disabled={!!graphicalEdit || regionChecking} appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
       </header>
       {EXERCISE && <p className="exercise-banner">{t.exerciseDisclosure}</p>}
       <nav className="perspectives" aria-label={t.perspectives}>
@@ -1093,7 +1091,7 @@ export function App() {
       </dialog>}
       {!EXERCISE && sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
         onCancel={e => { if (sourceRecordLock.current) e.preventDefault(); }}
-        onClose={() => { setSourcesOpen(false); moreTrigger.current?.focus(); }}>
+        onClose={() => { setSourcesOpen(false); settingsTrigger.current?.focus(); }}>
         <HelpHint label={t.officialSources} text={t.sourcesNotFetched}>
           <h2 id="official-source-title" tabIndex={-1}>{t.officialSources}</h2>
         </HelpHint>

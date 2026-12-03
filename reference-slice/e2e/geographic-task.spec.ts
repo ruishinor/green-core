@@ -5,7 +5,7 @@ test("geographic task is found, viewed and updated without full editing", async 
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
-  const nav = page.getByRole("navigation", { name: "Arbeidsflatevisninger" });
+  const nav = page.getByRole("navigation", { name: "Visninger i arbeidsområdet" });
   await page.getByRole("button", { name: "Legg til", exact: true }).click();
   await page.getByRole("menuitem", { name: "Oppgave på kartet", exact: true }).click();
   const canvas = page.locator(".maplibregl-canvas"), box = (await canvas.boundingBox())!;
@@ -56,8 +56,9 @@ test("geographic task is found, viewed and updated without full editing", async 
 
 test("manual source directory does not claim retrieved warnings", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Mer", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Offisielle kilder" }).click();
+  await page.getByRole("button", { name: "Innstillinger", exact: true }).click();
+  await page.getByText("Om Green Core", { exact: true }).click();
+  await page.getByRole("button", { name: "Offisielle kilder", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Offisielle kilder" });
   await expect(dialog.getByRole("tooltip")).toHaveCount(0);
   await dialog.getByRole("button",{name:"Om Offisielle kilder",exact:true}).click();

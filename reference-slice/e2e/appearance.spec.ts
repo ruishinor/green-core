@@ -4,7 +4,7 @@ test("system appearance, direct toggle and preferences persist without altering 
  await page.goto("/");await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
  const root=page.locator("html");
  await expect(root).toHaveAttribute("data-theme","dark");
- const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+ const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  await nav.getByRole("button",{name:"Plan",exact:true}).click();
  await page.getByRole("button",{name:"Legg til oppgave"}).click();
  const editor=page.getByRole("region",{name:"Valgt objekt"});

@@ -15,7 +15,7 @@ test("link a private map point to a household task without creating another loca
  await expect.poll(async()=>(await rows())[0]?.title).toBe("Avtalt møtested");
  const pointId=(await rows())[0].id;
  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
- const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+ const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  await nav.getByRole("button",{name:"Plan",exact:true}).click();
  const plan=page.getByRole("region",{name:"Plan"});
  await plan.getByText("Aktivitetsmaler",{exact:true}).click();

@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("Plan changes status without opening editor and retains state on failed write", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Plan", exact: true }).click();
   const plan = page.getByRole("region", { name: "Plan" });
   await plan.getByRole("button", { name: "Legg til oppgave" }).click();
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
@@ -26,14 +26,14 @@ test("Plan changes status without opening editor and retains state on failed wri
   await expect(status).toHaveValue("done");
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Plan", exact: true }).click();
   await expect(status).toHaveValue("done");
 });
 
 test("existing item kinds have distinct shape glyphs and visible kind labels", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
   await page.getByRole("region", { name: "Valgt objekt" }).getByRole("button", { name: "Lukk", exact: true }).click();
   // Synthetic second item, same style, for visual vocabulary rather than drawing qualification.
@@ -44,7 +44,7 @@ test("existing item kinds have distinct shape glyphs and visible kind labels", a
   });
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
   const task = list.getByRole("button", { name: /Oppgave uten navn/ });
   const point = list.getByRole("button", { name: /Testpunkt/ });

@@ -2,7 +2,7 @@ import {test,expect} from "@playwright/test";
 test("private activity preview adds selected tasks once and persists after reload",async({page})=>{
  await page.goto("/");
  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
- const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+ const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  await nav.getByRole("button",{name:"Plan",exact:true}).click();
  const plan=page.getByRole("region",{name:"Plan"});
  await plan.getByText("Aktivitetsmaler",{exact:true}).click();

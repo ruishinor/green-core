@@ -1,7 +1,7 @@
 import {test,expect} from "@playwright/test";
 test("private places and contacts are editable, exercise records stay separate and preview toggles do not copy items",async({page})=>{
  const ready=()=>page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
- const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+ const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  const plan=page.getByRole("region",{name:"Plan"});
  const open=async()=>{await nav.getByRole("button",{name:"Plan",exact:true}).click();await plan.getByText("Beredskapssteder og kontaktpersoner",{exact:true}).click();};
  const addPlace=async(name:string)=>{await plan.getByLabel("Kort navn").fill(name);await plan.getByLabel("Lengdegrad (WGS84)").fill("11.05");await plan.getByLabel("Breddegrad (WGS84)").fill("59.95");await plan.getByRole("button",{name:"Lagre",exact:true}).click();await expect(plan.getByText(name,{exact:true})).toBeVisible();};

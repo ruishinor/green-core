@@ -172,11 +172,11 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   await expect.poll(() => page.evaluate(() => (window as any).__gc.core.map.getZoom())).toBeGreaterThan(c1);
   await page.waitForFunction(() => !(window as any).__gc.core.map.isMoving());
   await expect.poll(async () => (await renderedItems(page)).some((f: any) => f.fill === "#1971c2" && f.fillOpacity === 0.15)).toBe(true);
-  // 6b. Export through the "Mer" menu produces a geographic object exchange file (not a workspace backup)
+  // 6b. Export through the "Arbeidsområde og filer" menu produces a geographic object exchange file (not a workspace backup)
   const dl = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Mer" }).click();
-  await page.getByRole("menuitem", { name: "Eksporter objekter", exact: true }).click();
-  const format = page.getByRole("dialog", { name: "Eksporter objekter", exact: true });
+  await page.getByRole("button", { name: "Arbeidsområde og filer" }).click();
+  await page.getByRole("menuitem", { name: "Eksporter elementer", exact: true }).click();
+  const format = page.getByRole("dialog", { name: "Eksporter elementer", exact: true });
   await expect(format.getByText(/ukryptert fil/).first()).toBeVisible();
   await format.getByRole("button", { name: "GeoJSON", exact: true }).click();
   const file = await (await dl).path();

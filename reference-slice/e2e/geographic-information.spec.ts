@@ -2,7 +2,7 @@ import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
 test("geographic notes and resources use one model, recover completed drawings and render distinct labels",async({page,isMobile})=>{
  await page.goto("/");await page.waitForFunction(()=>(window as any).__gc?.ready===true);
- const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+ const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  const canvas=page.locator(".maplibregl-canvas");
  const tap=async(fx:number,fy:number)=>{const b=(await canvas.boundingBox())!;if(isMobile)await page.touchscreen.tap(b.x+b.width*fx,b.y+b.height*fy);else await page.mouse.click(b.x+b.width*fx,b.y+b.height*fy);};
  const start=async(name:string)=>{await page.getByRole("button",{name:"Legg til",exact:true}).click();await page.getByRole("menuitem",{name,exact:true}).click();};

@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("coordinate-only creation and correction without map input, cancellation and reload", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
   const read = () => page.evaluate(async () => ({
     items: await (window as any).__gcWorkspace.db.items.toArray(),

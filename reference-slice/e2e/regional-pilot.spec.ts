@@ -47,7 +47,7 @@ test("explicit verified second region survives offline restart and rejects missi
       return !!await (await caches.open(key)).match(location.origin+"/basemap/lillestrom.pmtiles");
     });
     // Preserve an actual committed item and outbox entry, not an empty workspace.
-    const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+    const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
     await nav.getByRole("button",{name:"Liste",exact:true}).click();
     await page.getByText("Legg til med koordinater",{exact:true}).click();
     await page.getByRole("button",{name:"Legg til punkt med koordinater"}).click();

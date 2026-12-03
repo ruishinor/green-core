@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 test("printable brief downloads committed records offline without interpreting user markup", async ({ page, context }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  const nav = page.getByRole("navigation", { name: "Arbeidsflatevisninger" });
+  const nav = page.getByRole("navigation", { name: "Visninger i arbeidsområdet" });
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
   const editor = page.getByRole("region", { name: "Valgt objekt" });

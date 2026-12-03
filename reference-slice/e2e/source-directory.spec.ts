@@ -10,8 +10,9 @@ test("manual directory switches municipality without transmitting workspace data
     } else await route.continue();
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Mer", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Offisielle kilder" }).click();
+  await page.getByRole("button", { name: "Innstillinger", exact: true }).click();
+  await page.getByText("Om Green Core", { exact: true }).click();
+  await page.getByRole("button", { name: "Offisielle kilder", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Offisielle kilder" });
   await expect(dialog.getByRole("tooltip")).toHaveCount(0);
   await dialog.getByRole("button",{name:"Om Offisielle kilder",exact:true}).click();
@@ -38,8 +39,9 @@ test("manual directory switches municipality without transmitting workspace data
 test("source note requires explicit save, survives failure and is usable offline", async ({ page, context }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await page.getByRole("button", { name: "Mer", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Offisielle kilder" }).click();
+  await page.getByRole("button", { name: "Innstillinger", exact: true }).click();
+  await page.getByText("Om Green Core", { exact: true }).click();
+  await page.getByRole("button", { name: "Offisielle kilder", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Offisielle kilder" });
   await dialog.getByText("Lagre et notat fra en kilde", { exact: true }).click();
   await dialog.getByLabel("Velg kilde").selectOption("met");
@@ -63,7 +65,7 @@ test("source note requires explicit save, survives failure and is usable offline
   expect(saved[0].note).toContain("https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler");
   expect(saved[0].note).toContain("Fiktiv melding for øvelse.");
   await dialog.getByRole("button", { name: "Lukk", exact: true }).click();
-  await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
   await expect(page.getByRole("region", { name: "Liste" }).getByRole("button", { name: /Øvelse – kildenotat/ })).toBeVisible();
   await context.setOffline(false);
   await page.reload();

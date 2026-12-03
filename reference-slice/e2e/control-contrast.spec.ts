@@ -2,7 +2,7 @@ import {test,expect} from "@playwright/test";
 test("interactive control boundaries, text and keyboard focus meet contrast targets in both themes",async({page})=>{
  await page.emulateMedia({colorScheme:"light"});await page.goto("/");
  await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
- const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+ const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  await nav.getByRole("button",{name:"Liste",exact:true}).click();
  await page.getByRole("button",{name:"Legg til notat",exact:true}).click();
  const editor=page.getByRole("region",{name:"Valgt objekt"});

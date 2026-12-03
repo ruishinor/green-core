@@ -2,7 +2,7 @@ import {test,expect} from "@playwright/test";
 test("direct map shortcuts focus the intended point, reset and transient deletion preserve records",async({page})=>{
   await page.goto("/");
   await page.waitForFunction(()=>(window as any).__gc?.ready===true);
-  const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
   const rows=()=>page.evaluate(async()=> (window as any).__gc.db.items.toArray());
   await nav.getByRole("button",{name:"Liste",exact:true}).click();
   await page.getByText("Legg til med koordinater",{exact:true}).click();
@@ -43,7 +43,7 @@ test("direct map shortcuts focus the intended point, reset and transient deletio
   await expect.poll(async()=> (await rows())[0]?.deleted).toBe(true);
   await nav.getByRole("button",{name:"Plan",exact:true}).click();
   await expect(notice).toHaveCount(0);
-  await page.getByRole("button",{name:"Mer",exact:true}).click();
-  await page.getByRole("menuitem",{name:"Slettede objekter"}).click();
+  await page.getByRole("button",{name:"Arbeidsområde og filer",exact:true}).click();
+  await page.getByRole("menuitem",{name:"Slettede elementer"}).click();
   await expect(page.getByRole("button",{name:"Gjenopprett: Testmål"})).toBeVisible();
 });

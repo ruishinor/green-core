@@ -326,3 +326,6 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
 .status-chip.normal-status { border-color:transparent; width:44px; height:44px; padding:0; display:grid; place-items:center; }
 .status-chip.normal-status span { display:grid; place-items:center; }
 .map .maplibregl-ctrl-group button .maplibregl-ctrl-icon { background-size:20px 20px; }
+
+.topbar .more-menu {width:44px;height:44px;padding:0;display:grid;place-items:center;}
+@media (max-width:480px){.topbar{grid-template-columns:minmax(0,1fr) 44px 44px 44px 44px;}}

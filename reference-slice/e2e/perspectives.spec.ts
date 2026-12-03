@@ -81,7 +81,7 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
     await button.press("Enter");
   };
   await fits(".topbar");
-  await expect(page.getByRole("button", { name: "Mer", exact: true })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Arbeidsområde og filer", exact: true })).toBeInViewport();
   await keyboard(page.getByRole("button", { name: "Plan", exact: true }));
   await keyboard(page.getByRole("button", { name: "Legg til oppgave" }));
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
@@ -114,20 +114,20 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
   await settings.getByRole("button", { name: "Lukk", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.screenshot({ path: `e2e-artifacts/brief-320-dark-${info.project.name}.png` });
-  await keyboard(page.getByRole("button", { name: "Mer", exact: true }));
-  const menu = page.getByRole("menu", { name: "Mer", exact: true });
+  await keyboard(page.getByRole("button", { name: "Arbeidsområde og filer", exact: true }));
+  const menu = page.getByRole("menu", { name: "Arbeidsområde og filer", exact: true });
   await expect(menu.getByRole("menuitem")).toHaveCount(6);
-  await expect(menu.getByRole("menuitem", { name: "Eksporter objekter", exact: true })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Eksporter elementer", exact: true })).toBeVisible();
   await fits(".react-aria-Menu");
   await page.screenshot({ path: `e2e-artifacts/more-320-dark-${info.project.name}.png` });
-  await menu.getByRole("menuitem", { name: "Eksporter objekter", exact: true }).click();
-  const transfer = page.getByRole("dialog", { name: "Eksporter objekter", exact: true });
+  await menu.getByRole("menuitem", { name: "Eksporter elementer", exact: true }).click();
+  const transfer = page.getByRole("dialog", { name: "Eksporter elementer", exact: true });
   await expect(transfer.getByRole("button",{name:"GeoJSON",exact:true})).toBeVisible();
   await expect(transfer.getByRole("button",{name:"KML / GPX",exact:true})).toBeVisible();
   await fits(".transfer-choice");
   await transfer.getByRole("button",{name:"Avbryt",exact:true}).click();
   await expect(transfer).toHaveCount(0);
-  await expect(page.getByRole("button",{name:"Mer",exact:true})).toBeFocused();
+  await expect(page.getByRole("button",{name:"Arbeidsområde og filer",exact:true})).toBeFocused();
   await page.setViewportSize({ width: 640, height: 320 });
   await fits(".perspective-panel");
   await fits(".app");
@@ -137,7 +137,7 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
 test("explicit save confirms committed fields, refuses false success and permits retry", async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
   await list.getByRole("button", { name: "Gå til plan" }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
@@ -165,7 +165,7 @@ test("explicit save confirms committed fields, refuses false success and permits
   })).toEqual(["Bekreftet lagring", "Behold teksten"]);
   await saved.getByRole("button", { name: "OK", exact: true }).click();
   await sheet.getByRole("button", { name: "Lukk", exact: true }).click();
-  await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
   await list.getByRole("button", { name: /Bekreftet lagring/ }).click();
   await expect(list).toBeVisible();
   await expect(sheet.getByRole("textbox", { name: "Notat" })).toHaveValue("Behold teksten");
@@ -209,7 +209,7 @@ test.describe("map readiness and empty-list navigation", () => {
     try {
       await page.goto("/");
       await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-      await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Liste", exact: true }).click();
+      await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
       const list = page.getByRole("region", { name: "Liste" });
       const map = list.getByRole("button", { name: "Gå til kartet", exact: true });
       const plan = list.getByRole("button", { name: "Gå til plan", exact: true });

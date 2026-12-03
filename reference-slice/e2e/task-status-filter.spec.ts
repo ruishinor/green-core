@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("status filters preserve tasks and portable brief across perspectives", async ({page}) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
   await nav.getByRole("button",{name:"Plan",exact:true}).click();
   const plan=page.getByRole("region",{name:"Plan"});
   await plan.getByRole("button",{name:"Legg til oppgave"}).click();

@@ -20,10 +20,10 @@ test("stored point readback, explicit copy, fallback and unchanged local rows", 
   await context.route("https://cache.kartverket.no/**", route => route.abort());
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await page.getByRole("button", { name: "Mer", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Importer objekter", exact: true }).click();
-  await page.getByRole("dialog",{name:"Importer objekter",exact:true}).getByRole("button",{name:"GeoJSON",exact:true}).click();
-  const dialog = page.getByRole("dialog", { name: "Importer objekter (GeoJSON)" });
+  await page.getByRole("button", { name: "Arbeidsområde og filer", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Importer elementer", exact: true }).click();
+  await page.getByRole("dialog",{name:"Importer elementer",exact:true}).getByRole("button",{name:"GeoJSON",exact:true}).click();
+  const dialog = page.getByRole("dialog", { name: "Importer elementer (GeoJSON)" });
   await dialog.getByLabel("Velg GeoJSON-fil").setInputFiles({
     name: "readback.geojson", mimeType: "application/geo+json",
     buffer: Buffer.from(JSON.stringify({ type: "FeatureCollection", features: [
@@ -32,15 +32,15 @@ test("stored point readback, explicit copy, fallback and unchanged local rows", 
     ] })),
   });
   await expect(dialog.getByText("2 kan importeres · 0 hoppes over")).toBeVisible();
-  await dialog.getByRole("button", { name: "Importer viste objekter" }).click();
-  await expect(dialog.getByRole("status")).toContainText("2 objekter importert");
+  await dialog.getByRole("button", { name: "Importer viste elementer" }).click();
+  await expect(dialog.getByRole("status")).toContainText("2 elementer importert");
   await dialog.getByRole("button", { name: "Lukk", exact: true }).click();
   const rows = () => page.evaluate(async () => ({
     items: await (window as any).__gcWorkspace.db.items.toArray(),
     outbox: await (window as any).__gcWorkspace.db.outbox.toArray(),
   }));
   const before = await rows();
-  await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
   await list.getByRole("button", { name: /Testpunkt/ }).click();
   const sheet = page.getByRole("region", { name: "Valgt objekt" });

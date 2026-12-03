@@ -3,7 +3,7 @@ test("observation and validity times are explicit UTC drafts with committed ackn
   await page.clock.setFixedTime(new Date("2026-12-03T00:00:00Z"));
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
   await nav.getByRole("button",{name:"Liste",exact:true}).click();
   await page.getByRole("button",{name:"Legg til notat"}).click();
   const editor=page.getByRole("region",{name:"Valgt objekt"});
