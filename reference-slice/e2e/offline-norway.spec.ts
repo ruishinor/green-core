@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 
 const norway = JSON.parse(readFileSync(new URL("../apps/web/src/reference-data/norge-topo.json", import.meta.url), "utf8"));
 
@@ -59,6 +60,29 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
       return Math.abs(center.lat - 59.42) < 0.1 &&
         map.queryRenderedFeatures({ layers: ["gc-shelter-reference"] }).length > 0;
     })).toBe(true);
+
+    // The combined UX candidate exports the selected verified raster map, not a vector fixture.
+    await page.getByRole("button",{name:"Arbeidsområde og filer",exact:true}).click();
+    await page.getByRole("menuitem",{name:"Importer elementer",exact:true}).click();
+    await page.getByRole("dialog",{name:"Importer elementer",exact:true}).getByRole("button",{name:"GeoJSON",exact:true}).click();
+    const importer=page.getByRole("dialog",{name:"Importer elementer (GeoJSON)"});
+    await importer.getByLabel("Velg GeoJSON-fil").setInputFiles({name:"overview.geojson",mimeType:"application/geo+json",buffer:Buffer.from(JSON.stringify({type:"FeatureCollection",features:[{type:"Feature",geometry:{type:"Point",coordinates:[11.05,59.95]},properties:{name:"Testpunkt"}}]}))});
+    await importer.getByRole("button",{name:"Importer viste elementer"}).click();
+    await expect(importer.getByRole("status")).toContainText("1 element importert");
+    await importer.getByRole("button",{name:"Lukk",exact:true}).click();
+    const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
+    await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
+    const downloading=page.waitForEvent("download",{timeout:30_000});
+    await page.getByRole("button",{name:"Last ned utskriftsvennlig oversikt med lokalt kart (HTML)",exact:true}).click();
+    const download=await downloading;
+    const path=await download.path();expect(path).not.toBeNull();
+    const rendered=await context.newPage();
+    await rendered.setContent(await readFile(path!,"utf8"));
+    const image=rendered.locator("img.brief-basemap");
+    await expect(image).toBeVisible();
+    expect(await image.evaluate(async(el:HTMLImageElement)=>{await el.decode();return [el.naturalWidth,el.naturalHeight];})).toEqual([800,500]);
+    await expect(rendered.locator(".map-credit")).toContainText("© Kartverket");
+    await rendered.close();
 
     // Lost storage is disclosed and the existing local map still opens.
     await page.evaluate(key => caches.delete(key), cacheName);
