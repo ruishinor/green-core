@@ -64,7 +64,46 @@ test("explicit location search distinguishes names, focuses map and handles prov
   await dialog.getByRole("button",{name:"Vis på kart",exact:true}).click();
   await expect(dialog).not.toBeVisible();
   expect(requests).toHaveLength(3);
+  await expect.poll(()=>page.evaluate(()=>(window as any).__gc.core.map.getCenter().toArray())).toEqual([11.05,59.95]);
   await context.setOffline(false);
   expect(requests.every(u=>u.searchParams.get("treffPerSide")==="10"&&u.searchParams.get("utkoordsys")==="4326")).toBe(true);
   expect(await page.evaluate(()=>(window as any).__gc.db.items.count())).toBe(0);
+});
+
+test("debounced address suggestions never replace a newer search with a stale response",async({page,context})=>{
+  const requests:string[]=[];
+  let releaseFirst!:()=>void;
+  const held=new Promise<void>(resolve=>{releaseFirst=resolve;});
+  let firstFinished!:()=>void;
+  const finished=new Promise<void>(resolve=>{firstFinished=resolve;});
+  await context.route("https://ws.geonorge.no/adresser/v1/**",async route=>{
+    const phrase=new URL(route.request().url()).searchParams.get("sok")??"";
+    requests.push(phrase);
+    const first=phrase==="Gamle*";
+    if(first)await held;
+    try {
+      await route.fulfill({status:200,headers:{"Access-Control-Allow-Origin":"*"},json:{adresser:[{
+        adressetekst:first?"Gamlegata 1":"Nygata 1",kommunenavn:"Testkommune",
+        representasjonspunkt:{epsg:4326,lon:11.05,lat:59.95}
+      }]}});
+    }catch(error){if(!first)throw error;}
+    finally{if(first)firstFinished();}
+  });
+  try{
+    await page.goto("/");
+    await page.waitForFunction(()=>(window as any).__gc?.ready===true);
+    await page.getByRole("button",{name:"Søk sted eller adresse"}).click();
+    const dialog=page.getByRole("dialog",{name:"Søk sted eller adresse"});
+    const field=dialog.getByRole("searchbox");
+    await field.fill("Gamle");
+    await expect.poll(()=>requests.slice()).toEqual(["Gamle*"]);
+    await field.fill("Nyga");
+    await expect(dialog.getByRole("button",{name:"Vis på Norgeskart: Nygata 1 · Testkommune"})).toBeVisible();
+    releaseFirst();
+    await finished;
+    await expect(dialog.getByRole("button",{name:/Gamlegata/})).toHaveCount(0);
+    await expect(dialog.getByRole("button",{name:/Nygata/})).toBeVisible();
+    expect(requests).toEqual(["Gamle*","Nyga*"]);
+    expect(await page.evaluate(()=>(window as any).__gc.db.items.count())).toBe(0);
+  }finally{releaseFirst();}
 });

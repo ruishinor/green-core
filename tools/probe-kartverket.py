@@ -71,24 +71,28 @@ def tile(lon, lat, z, layer, label):
 
 def query():
     from urllib.parse import urlencode
-    for kind, endpoint, q, key, side in (
-        ("address", ADDR, "Munkegata 1 Trondheim", "adresser", "0"),
-        ("place", PLACE, "Tromsø", "navn", "1"),
+    for kind, endpoint, q, key, side, limit in (
+        ("address", ADDR, "Munkegata 1 Trondheim", "adresser", "0", 2),
+        ("place", PLACE, "Tromsø", "navn", "1", 2),
+        # One fixed public prefix, not a captured user query or load test.
+        ("address_suggestion", ADDR, "Munkegat*", "adresser", "0", 10),
     ):
-        data, mime = fetch(endpoint + "?" + urlencode({"sok":q,"treffPerSide":2,"side":side,"utkoordsys":4326}), cors=True)
+        data, mime = fetch(endpoint + "?" + urlencode({"sok":q,"treffPerSide":limit,"side":side,"utkoordsys":4326}), cors=True)
+        if mime != "application/json" or len(data) > 256 * 1024:
+            raise ValueError("unexpected search response type or size")
         doc = json.loads(data)
         rows = doc.get(key)
-        if not isinstance(rows, list) or not 1 <= len(rows) <= 2:
+        if not isinstance(rows, list) or not 1 <= len(rows) <= limit:
             raise ValueError("unexpected bounded search response")
         for row in rows:
             point = row.get("representasjonspunkt", {})
-            if kind == "address":
+            if key == "adresser":
                 lon, lat, epsg = point.get("lon"), point.get("lat"), point.get("epsg")
             else:
                 lon, lat, epsg = point.get("øst"), point.get("nord"), point.get("koordsys")
             if str(epsg).removeprefix("EPSG:") != "4326":
                 raise ValueError("unexpected coordinate reference")
-            if not all(isinstance(x, (float, int)) and math.isfinite(x) for x in (lon,lat)) or not (-180 <= lon <= 180 and -90 <= lat <= 90):
+            if not all(isinstance(x, (float, int)) and math.isfinite(x) for x in (lon,lat)) or not (-180 <= lon <= 180 and -85.051129 <= lat <= 85.051129):
                 raise ValueError("invalid geographic coordinate")
         print(json.dumps({"check":kind,"mime":mime,"rows":len(rows),"epsg":4326,"cors":True}))
 
