@@ -4,9 +4,10 @@ import {PreparednessDB,readPreparedness,savePreparedness,removePreparedness,type
 import type {WorkspaceMode} from "./workspace-mode.ts";
 import {t} from "./i18n.ts";
 import {HelpHint} from "./HelpHint.tsx";
+import {CopyContent} from "./CopyContent.tsx";
 import {LocationSearch} from "./LocationSearch.tsx";
 
-export function PreparednessPanel({mode,online,onBusy,canFocus,onFocus}:{mode:WorkspaceMode;online:boolean;onBusy?:(busy:boolean)=>void;canFocus:boolean;onFocus:(place:Extract<PreparednessRecord,{kind:"place"}>)=>void}){
+export function PreparednessPanel({mode,online,onBusy,canFocus,onFocus,libraryMode=false,libraryQuery=""}:{mode:WorkspaceMode;online:boolean;libraryMode?:boolean;libraryQuery?:string;onBusy?:(busy:boolean)=>void;canFocus:boolean;onFocus:(place:Extract<PreparednessRecord,{kind:"place"}>)=>void}){
  const [db]=useState(()=>new PreparednessDB(mode));
  const [records,setRecords]=useState<PreparednessRecord[]>([]),[ready,setReady]=useState(false);
  const [kind,setKind]=useState<"place"|"contact">("place"),[editing,setEditing]=useState<PreparednessRecord>();
@@ -34,7 +35,7 @@ export function PreparednessPanel({mode,online,onBusy,canFocus,onFocus}:{mode:Wo
   catch{setFailed(true);setMessage(t.preparednessFailed);}
   finally{lock.current=false;onBusy?.(false);setBusy(false);}
  }
- return <details className="preparedness-panel"><summary>{t.preparedness}</summary>
+ return <details className="preparedness-panel" open={libraryMode||undefined}><summary>{t.preparedness}</summary>
   <p>{mode==="exercise"?t.preparednessExercise:t.preparednessPrivate}</p>
   <HelpHint label={t.preparedness} text={t.preparednessBackupDisclosure}/>
   <fieldset disabled={!ready||busy}><legend>{editing?t.preparednessEdit:t.preparednessAdd}</legend>
@@ -50,7 +51,7 @@ export function PreparednessPanel({mode,online,onBusy,canFocus,onFocus}:{mode:Wo
    </>:<label>{t.preparednessMethod}<input maxLength={160} value={method} onChange={e=>setMethod(e.target.value)}/></label>}
    <button onClick={()=>void save()}>{t.save}</button>{editing&&<button onClick={reset}>{t.cancel}</button>}
   </fieldset>
-  <ul>{records.map(row=><li key={row.id}><strong>{row.label}</strong><p>{row.kind==="place"?t.preparednessPlace:t.preparednessContact+(row.method?": "+row.method:"")}</p>
+  <ul>{records.filter(row=>!libraryQuery.trim()||`${row.label} ${row.kind==="contact"?row.method:""}`.toLocaleLowerCase().includes(libraryQuery.trim().toLocaleLowerCase())).map(row=><li key={row.id}><div className="copy-row">{libraryMode?<button type="button" className="row" disabled={busy} onClick={()=>edit(row)}>{row.label}</button>:<strong>{row.label}</strong>}{row.kind==="contact"&&<CopyContent value={[row.label,row.method].filter(Boolean).join("\n")} label={t.contactDetails}/>}</div><div className="copy-row"><p>{row.kind==="place"?t.preparednessPlace:t.preparednessContact+(row.method?": "+row.method:"")}</p>{row.kind==="contact"&&<CopyContent value={row.method} label={t.contactMethod}/>}</div>
    <div className="row-buttons">{row.kind==="place"&&<button disabled={!canFocus||busy||!!editing||!!label||!!longitude||!!latitude||!!method||!!removeId} onClick={()=>onFocus(row)}>{t.showOnMap}</button>}<button disabled={busy} onClick={()=>edit(row)}>{t.edit}</button><button disabled={busy} onClick={()=>setRemoveId(row.id)}>{t.delete}</button>
    {removeId===row.id&&<><button className="danger" disabled={busy} onClick={()=>void remove(row)}>{t.preparednessConfirmDelete}</button><button disabled={busy} onClick={()=>setRemoveId(undefined)}>{t.cancel}</button></>}</div></li>)}</ul>
   {message&&<p role={failed?"alert":"status"}>{message}</p>}

@@ -21,10 +21,11 @@ function positionSummary(g: Geometry | null): string {
   }
   return t.boundsPosition + [west, south, east, north].join(", ");
 }
-export function toBriefText(items: Item[], exportedAt: string): string {
+export function toBriefText(items: Item[], exportedAt: string, workspaceName=t.workspacePersonal): string {
   const live = items.filter(item => !item.deleted);
   const header = [
     t.briefHeading,
+    t.workspaceName+": "+workspaceName,
     t.exportedAt + exportedAt,
     t.briefUnverified,
     t.briefExclusions,
@@ -94,8 +95,8 @@ function handoverSummary(items: Item[], exportedAt: string): string {
     "<h2>"+e(t.handoverNext)+"</h2><p>"+e(t.handoverNextNotice)+"</p>"+list(activeLines)+"</section>";
 }
 
-export function toBriefHtml(items: Item[], exportedAt: string, snapshot?: BriefMapSnapshot): string {
-  const content = escapeHtml(toBriefText(items, exportedAt));
+export function toBriefHtml(items: Item[], exportedAt: string, snapshot?: BriefMapSnapshot, workspaceName=t.workspacePersonal): string {
+  const content = escapeHtml(toBriefText(items, exportedAt,workspaceName));
   const heading = escapeHtml(t.briefHeading);
   const hint = escapeHtml(t.briefPrintHint);
   const diagram = buildBriefDiagram(items);
@@ -113,7 +114,7 @@ export function toBriefHtml(items: Item[], exportedAt: string, snapshot?: BriefM
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>${heading}</title>
+<title>${heading} — ${escapeHtml(workspaceName)}</title>
 <style>
 body { font: 16px/1.5 system-ui, sans-serif; color: #171717; background: #fff; margin: 2rem auto; padding: 0 1rem; max-width: 75ch; }
 pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -124,6 +125,6 @@ figure { margin: 1rem 0; break-inside: avoid; }
 @media print { body { font-size: 11pt; margin: 0; padding: 0; max-width: none; } .print-hint { display: none; } }
 </style>
 </head>
-<body><main><h1>${heading}</h1><p>${escapeHtml(t.exportedAt + exportedAt)}</p><p>${escapeHtml(t.briefUnverified)}</p><p>${escapeHtml(t.briefPrivacy)}</p><p class="print-hint">${hint}</p>${handoverSummary(items, exportedAt)}${printableMap}${map}<h2>${escapeHtml(t.handoverDetails)}</h2><pre>${content}</pre></main></body>
+<body><main><h1>${heading}</h1><p>${escapeHtml(workspaceName)}</p><p>${escapeHtml(t.exportedAt + exportedAt)}</p><p>${escapeHtml(t.briefUnverified)}</p><p>${escapeHtml(t.briefPrivacy)}</p><p class="print-hint">${hint}</p>${handoverSummary(items, exportedAt)}${printableMap}${map}<h2>${escapeHtml(t.handoverDetails)}</h2><pre>${content}</pre></main></body>
 </html>`;
 }

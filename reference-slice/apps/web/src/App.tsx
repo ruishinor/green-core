@@ -25,6 +25,9 @@ import { applyActivityTemplate, type TemplateId } from "./activity-templates.ts"
 import { CoordinationOverview } from "./CoordinationOverview.tsx";
 import { HouseholdPlaces } from "./HouseholdPlaces.tsx";
 import { linkHouseholdPlace } from "./household-places.ts";
+import { CopyContent } from "./CopyContent.tsx";
+import { WorkspaceName } from "./WorkspaceName.tsx";
+import { readWorkspaceName,saveWorkspaceName } from "./workspace-name.ts";
 import { SourceDirectory } from "./SourceDirectory.tsx";
 import { ArchiveDialog } from "./ArchiveDialog.tsx";
 import { DeletedItemsDialog } from "./DeletedItemsDialog.tsx";
@@ -142,7 +145,10 @@ export function App() {
   const [showPlaces,setShowPlaces]=useState(false);
   const [showExercise,setShowExercise]=useState(false);
   const overlayFailed=usePreparednessOverlay(core.current,mapState==="ready",MODE,showPlaces,showExercise);
-  const [view, setView] = useState<"map" | "list" | "plan" | "brief">("map");
+  const [view, setView] = useState<"map" | "list" | "plan" | "brief" | "library">("map");
+  const [workspaceName,setWorkspaceName]=useState("");
+  const [libraryQuery,setLibraryQuery]=useState("");
+  const displayWorkspaceName=workspaceName||t.workspacePersonal;
   const [overviewNow, setOverviewNow] = useState(Date.now);
   useEffect(() => {
     if (view !== "brief") return;
@@ -252,7 +258,9 @@ export function App() {
       try {
         const style = (await db.meta.get("lastStyle"))?.value as Style | undefined;
         const stored = await liveItems(db, PERSONAL_WS);
+        const name=EXERCISE?"":await readWorkspaceName(db);
         if (!active) return;
+        setWorkspaceName(name);
         if (style) setLastStyle(style);
         setItems(stored);
         try {
@@ -627,7 +635,7 @@ export function App() {
   };
   const download = async () => {
     if (EXERCISE) return;
-    const blob = new Blob([JSON.stringify(toGeoJSON(items, { workspaceName: t.workspacePersonal, exportedAt: new Date().toISOString() }), null, 2)], { type: "application/geo+json" });
+    const blob = new Blob([JSON.stringify(toGeoJSON(items, { workspaceName: (await readWorkspaceName(db))||t.workspacePersonal, exportedAt: new Date().toISOString() }), null, 2)], { type: "application/geo+json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "green-core.geojson"; a.click();
   };
 
@@ -641,7 +649,8 @@ export function App() {
       const committed = await liveItems(db, PERSONAL_WS);
       const stamp=new Date().toISOString();
       const snapshot = format === "html" && includeMap ? await renderBriefMap(committed, db.name,activeRegion.id) : undefined;
-      const body=format==="html"?toBriefHtml(committed,stamp,snapshot):toBriefText(committed,stamp);
+      const name=(await readWorkspaceName(db))||t.workspacePersonal;
+      const body=format==="html"?toBriefHtml(committed,stamp,snapshot,name):toBriefText(committed,stamp,name);
       const url=URL.createObjectURL(new Blob([body],{type:format==="html"?"text/html;charset=utf-8":"text/plain;charset=utf-8"}));
       const link = document.createElement("a");
       link.href = url; link.download = format==="html"?t.briefHtmlFilename:t.briefFilename;
@@ -658,7 +667,7 @@ export function App() {
   return (
     <I18nProvider locale={language === "en" ? "en-GB" : "nb-NO"}><div className="app">
       <header className="topbar">
-        <strong className="ws-name">{EXERCISE ? t.workspaceExercise : t.workspacePersonal}</strong>
+        {EXERCISE?<strong className="ws-name">{t.workspaceExercise}</strong>:<WorkspaceName name={workspaceName} disabled={workspaceState!=="ready"||!!selected||!!drawing||!!graphicalEdit} onSave={async value=>setWorkspaceName(await saveWorkspaceName(db,value))}/> }
         <DialogTrigger>
           <Button className={`status-chip ${statusMessages.length ? "has-status" : "normal-status"} ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`} aria-label={t.statusDetails}>
             <span role="status" aria-live="polite" data-basemap={basemap}>
@@ -714,7 +723,7 @@ export function App() {
       </header>
       {EXERCISE && <p className="exercise-banner">{t.exerciseDisclosure}</p>}
       <nav className="perspectives" aria-label={t.perspectives}>
-        {(["map", "list", "plan", "brief"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || !!graphicalEdit || regionChecking || taskBusy || preparednessBusy} onPress={() => { setMapFocus(null); setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
+        {(["map", "list", "plan", "brief", "library"] as const).map(v => <Button key={v} aria-pressed={v === view} isDisabled={!!drawing || !!pendingDrawing || !!graphicalEdit || regionChecking || taskBusy || preparednessBusy} onPress={() => { setMapFocus(null); setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); }}>{t[v]}</Button>)}
       </nav>
       {view!=="map"&&!selected&&!overlapIds.length&&feedbackNotice&&<div className="notice-band">{feedbackNotice}</div>}
       <main className="stage">
@@ -838,6 +847,14 @@ export function App() {
             onFocus={showItemOnMap}/> }
           </div>
         </section>}
+        {workspaceState==="ready"&&view==="library"&&<section className="list perspective-panel library-panel" aria-label={t.library}>
+          <h2>{t.library}</h2>
+          <label>{t.librarySearch}<input type="search" value={libraryQuery} onChange={e=>setLibraryQuery(e.target.value)}/></label>
+          <div className="row-buttons"><Button className="primary" isDisabled={taskBusy||!!selected} onPress={()=>void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button></div>
+          <h3>{t.libraryResources}</h3>
+          <ul>{items.filter(i=>i.kind==="resource"&&(!libraryQuery.trim()||`${i.title} ${i.note}`.toLocaleLowerCase(language).includes(libraryQuery.trim().toLocaleLowerCase(language)))).map(i=><li key={i.id} className="library-resource-row"><Button className="row" onPress={()=>{setPreview(false);setSelectedId(i.id);}}><KindIcon kind="resource"/><span className="row-title">{i.title||t.untitled(i.kind)}</span></Button><CopyContent value={[i.title,i.note].filter(Boolean).join("\n")} label={t.libraryResources}/>{i.geometry&&mapState==="ready"&&<Button onPress={()=>showItemOnMap(i)}>{t.showOnMap}</Button>}</li>)}</ul>
+          <PreparednessPanel key={`library-${exerciseDataEpoch}`} mode={MODE} online={online} onBusy={setPreparednessBusy} libraryQuery={libraryQuery} libraryMode canFocus={mapState==="ready"&&!selected&&!taskBusy&&!preparednessBusy&&!regionChecking&&!deleting&&!drawing&&!pendingDrawing&&!graphicalEdit} onFocus={showPreparednessOnMap}/>
+        </section>}
         {workspaceState === "ready" && view === "brief" && <section className="list perspective-panel overview-panel" aria-label={t.brief}>
           <h2>{t.brief}</h2>
           {!EXERCISE && <p className="overview-intro">{t.briefDisclosure}</p>}
@@ -936,7 +953,8 @@ export function App() {
               </div>
               {(selected.verification==="disputed"||selected.verification==="retracted")&&<div className="row-kind">{catalogLabel(t.verifications,selected.verification)}</div>}
               {selected.kind === "task" && selected.relatedItemId && <p>{t.relatedObject}: {linkLabel(selected)}</p>}
-              {selected.note && <p className="card-note">{selected.note.slice(0, 240)}{selected.note.length > 240 ? "…" : ""}</p>}
+              {selected.note && <div className="copy-row"><p className="card-note">{selected.note.slice(0, 240)}{selected.note.length > 240 ? "…" : ""}</p><CopyContent value={selected.note} label={t.note}/></div>}
+              <CopyContent value={[selected.title,selected.note].filter(Boolean).join("\n")} label={t.itemContent}/>
               <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE}/>
               {selected.kind === "task" && <label>{t.workStatus}<select aria-label={t.workStatus} className="quick-status" value={selected.workStatus} disabled={statusBusy.includes(selected.id)}
                 onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"], selected.id)}>
@@ -956,9 +974,9 @@ export function App() {
             </div>
             <div className="sheet-body">
             {view !== "map" && mapState === "ready" && selected.geometry && <Button onPress={() => showItemOnMap(selected)}>{t.showOnMap}</Button>}
-            <DraftField saveRef={titleSave} key={`title-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
+            <DraftField copyable saveRef={titleSave} key={`title-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:title`} label={t.title} value={selected.title} placeholder={t.untitled(selected.kind)}
               onCommit={((id) => (v: string) => updateById(id, { title: v }))(selected.id)} />
-            <DraftField saveRef={noteSave} key={`note-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
+            <DraftField copyable saveRef={noteSave} key={`note-${selected.id}`} journalScope={`${JOURNAL_WS}:${selected.id}:note`} label={t.note} value={selected.note} multiline
               onCommit={((id) => (v: string) => updateById(id, { note: v }))(selected.id)} />
             <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE}/>
             {selected.geometry && graphicalGeometrySupported(selected.geometry) && mapState === "ready" && <Button ref={editMapButton} isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={() => {
@@ -1154,12 +1172,12 @@ export function App() {
           setLastStyle(style ?? DEFAULT_STYLE);
         } catch (error) { setWorkspaceState("failed"); throw error; }
       }}/>}
-      {!EXERCISE && exportXmlOpen && <ExportXmlDialog items={items} onClose={() => setExportXmlOpen(false)} />}
+      {!EXERCISE && exportXmlOpen && <ExportXmlDialog items={items} workspaceName={displayWorkspaceName} onClose={() => setExportXmlOpen(false)} />}
       {!EXERCISE && importOpen && <ImportDialog db={db} format={importOpen} onClose={() => setImportOpen(null)} onImported={rows => setItems(xs => [...xs, ...rows.filter(row => !xs.some(x => x.id === row.id))])} />}
       {deletedItemsOpen && <DeletedItemsDialog db={db} onClose={() => setDeletedItemsOpen(false)} onRestored={item => {
         setItems(xs => [...xs.filter(x => x.id !== item.id), item]); setToast(null);
       }} />}
-      {!EXERCISE && archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); }} />}
+      {!EXERCISE && archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); setWorkspaceName(await readWorkspaceName(db)); }} />}
     </div></I18nProvider>
   );
 }
