@@ -3,7 +3,7 @@ import { Button, Menu, MenuItem, MenuSection, Header, MenuTrigger, Popover, Labe
 import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry } from "@gc/domain";
 import { MapCore, type DrawKind } from "./map-core.ts";
 import { LOCAL_REGION, type MapMode } from "./map-sources.ts";
-import { EXTRA_OFFLINE_REGIONS, type OfflineRegion } from "./region-catalog.ts";
+import { EXTRA_OFFLINE_REGIONS, NORWAY_REGION, type OfflineRegion } from "./region-catalog.ts";
 import { LocationSearch } from "./LocationSearch.tsx";
 import type { SearchResult } from "./location-search.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
@@ -40,7 +40,8 @@ import { utcMinuteField, parseUtcMinute } from "./item-time.ts";
 import { KindIcon } from "./KindIcon.tsx";
 import { HelpHint } from "./HelpHint.tsx";
 import { LocationReadback } from "./LocationReadback.tsx";
-import { qualifiedShelterReference, parseShelterReference, type ShelterReferenceSnapshot } from "./shelter-reference.ts";
+import { qualifiedShelterReference, parseShelterReference, type ShelterReferenceRow, type ShelterReferenceSnapshot } from "./shelter-reference.ts";
+import { ShelterSearch } from "./ShelterSearch.tsx";
 import { StorageStatus } from "./StorageStatus.tsx";
 import { CoordinateDialog } from "./CoordinateDialog.tsx";
 import { GraphicalGeometryEditor } from "./GraphicalGeometryEditor.tsx";
@@ -59,6 +60,12 @@ const ACTOR = "local-user"; // replaced by the signed-in user id once accounts e
 const PERSONAL_WS = PERSONAL_WORKSPACE_ID;
 const JOURNAL_WS = journalNamespace(MODE, PERSONAL_WS);
 const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
+const OFFLINE_MAP_PREFERENCE = "gc-offline-basemap";
+function centerOfflineMap(core: MapCore, region: OfflineRegion) {
+  const reset = {bearing:0,pitch:0,padding:{top:0,bottom:0,left:0,right:0}};
+  core.map.jumpTo({...reset,center:region.center,zoom:region.zoom});
+  if(region===NORWAY_REGION){const [west,south,east,north]=region.bounds;core.map.fitBounds([[west,south],[east,north]],{duration:0,padding:24});}
+}
 
 
 function DownloadIcon(){return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>;}
@@ -91,7 +98,7 @@ export function App() {
   const [visibilityOpen, setVisibilityOpen] = useState(false);
   const visibilityDialog = useRef<HTMLDialogElement>(null);
   const visibilityTrigger = useRef<HTMLButtonElement>(null);
-  const [shelterSnapshot, setShelterSnapshot] = useState<ShelterReferenceSnapshot | null>(qualifiedShelterReference);
+  const [shelterSnapshot, setShelterSnapshot] = useState<ShelterReferenceSnapshot | null>(EXERCISE ? null : qualifiedShelterReference);
   const [sheltersVisible, setSheltersVisible] = useState(false);
   const [outsideCoverage, setOutsideCoverage] = useState(false);
   const [mapMode, setMapMode] = useState<MapMode>("local");
@@ -99,10 +106,14 @@ export function App() {
   const regionCheckLock=useRef(false);
   const [activeRegion,setActiveRegion]=useState<OfflineRegion>(LOCAL_REGION);
   const [regionalState,setRegionalState]=useState<BasemapState|null>(null);
+  const [offlineRestoreFailed,setOfflineRestoreFailed]=useState(false);
+  const triedOfflineRestore=useRef(false);
   const [onlineMapFailed, setOnlineMapFailed] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [settingsOpen,setSettingsOpen]=useState(false);
   const sourcesDialog = useRef<HTMLDialogElement>(null);
+  const sourceReturnToSettings=useRef(false);
+  const sourceBackdropDown=useRef(false);
   const sourceRecordLock = useRef(false);
   const [sourceRecordBusy, setSourceRecordBusy] = useState(false);
   const recordSourceNote = async (fields: ItemFields) => {
@@ -386,28 +397,33 @@ export function App() {
       if(core.current!==map)return false;
       map.setBasemap("local");map.setOfflineRegion(LOCAL_REGION);setActiveRegion(LOCAL_REGION);setMapMode("local");setOnlineMapFailed(false);setBasemap("ready");
       setMapFocus(null);setSelectedId(null);setPreview(false);setOverlapIds([]);
-      map.map.jumpTo({center:LOCAL_REGION.center,zoom:LOCAL_REGION.zoom,bearing:0,pitch:0,padding:{top:0,bottom:0,left:0,right:0}});
+      try{localStorage.removeItem(OFFLINE_MAP_PREFERENCE);}catch{/* current session still works */}
+      setOfflineRestoreFailed(false);
+      centerOfflineMap(map,LOCAL_REGION);
       return true;
     }catch{setBasemap("failed");return false;}
     finally{regionCheckLock.current=false;setRegionChecking(false);}
   };
-  const focusExtraRegion=async(region:OfflineRegion)=>{
+  const focusExtraRegion=useCallback(async(region:OfflineRegion,allowDownload:boolean)=>{
     const map=core.current;
     if(EXERCISE||!map||mapState!=="ready"||regionCheckLock.current||!EXTRA_OFFLINE_REGIONS.includes(region))return false;
     // A controlling worker is needed for the verified cache-only range path.
     if(!navigator.serviceWorker?.controller){setRegionalState("unsupported");return false;}
     regionCheckLock.current=true;setRegionChecking(true);
     try{
-      const ready=await ensureRegionalPack(region,online,setRegionalState);
+      const ready=await ensureRegionalPack(region,allowDownload,setRegionalState);
       if(ready!=="ready"||core.current!==map)return false;
       map.setBasemap("local");setMapMode("local");setOnlineMapFailed(false);
       map.setOfflineRegion(region);setActiveRegion(region);
       setMapFocus(null);setSelectedId(null);setPreview(false);setOverlapIds([]);
-      map.map.jumpTo({center:region.center,zoom:region.zoom,bearing:0,pitch:0,padding:{top:0,bottom:0,left:0,right:0}});
+      centerOfflineMap(map,region);
+      if(region===NORWAY_REGION){try{localStorage.setItem(OFFLINE_MAP_PREFERENCE,region.id);}catch{/* current session still works */}setOfflineRestoreFailed(false);}
       return true;
     }catch{setRegionalState("failed");return false;}
     finally{regionCheckLock.current=false;setRegionChecking(false);}
-  };
+  },[mapState]);
+  useEffect(()=>{if(EXERCISE||mapState!=="ready"||triedOfflineRestore.current)return;triedOfflineRestore.current=true;let restore=false;try{restore=localStorage.getItem(OFFLINE_MAP_PREFERENCE)===NORWAY_REGION.id;}catch{/* storage unavailable */}if(restore)void focusExtraRegion(NORWAY_REGION,false).then(ready=>setOfflineRestoreFailed(!ready));},[focusExtraRegion,mapState]);
+  const showShelter=(shelter:ShelterReferenceRow)=>{if(!core.current||mapState!=="ready")return;visibilityDialog.current?.close();core.current.map.jumpTo({center:[shelter.lon,shelter.lat],zoom:12,bearing:0,pitch:0,padding:{top:0,bottom:0,left:0,right:0}});};
   const revealMapItem = (item: Pick<LocalItem,"id"|"kind">) => {
     setHiddenIds(xs => xs.filter(id => id !== item.id));
     if (hiddenKinds.includes(item.kind)) {
@@ -443,7 +459,7 @@ export function App() {
   const resetMapView=()=>{
     if(!core.current||mapState!=="ready"||drawing||pendingDrawing||graphicalEdit||regionChecking)return;
     setMapFocus(null);setSelectedId(null);setPreview(false);setOverlapIds([]);
-    core.current.map.jumpTo({center:activeRegion.center,zoom:activeRegion.zoom,bearing:0,pitch:0,padding:{top:0,bottom:0,left:0,right:0}});
+    centerOfflineMap(core.current,activeRegion);
   };
   const showLocation = (result: SearchResult) => {
     if (!online || EXERCISE || !core.current || mapState !== "ready") return;
@@ -713,7 +729,7 @@ export function App() {
             {!EXERCISE && <><DialogTrigger>
               <Button className="map-switch-button" aria-label={t.mapLayers}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></svg>
-                {mapMode === "local" ? (activeRegion.id==="lillestrom"?t.localMap:t.regionalPilotName) : mapMode === "topo" ? t.onlineTopo : t.onlineGray}
+                {mapMode === "local" ? (activeRegion===NORWAY_REGION?t.norwayOfflineName:activeRegion===LOCAL_REGION?t.localMap:t.regionalPilotName) : mapMode === "topo" ? t.onlineTopo : t.onlineGray}
               </Button>
               <Popover placement="bottom start"><Dialog className="details map-choices" aria-label={t.mapLayers}>{({close}) => <>
                 <p>{t.mapNetworkDisclosure}</p>
@@ -722,18 +738,18 @@ export function App() {
                 <Button aria-pressed={mapMode === "local"} isDisabled={regionChecking} onPress={() => {chooseMap("local"); close();}}>{t.localMap}</Button>
                 <p role="status">{regionChecking?t.basemap.checking:t.basemap[basemap]}</p>
                 <Button isDisabled={regionChecking || basemap==="checking" || basemap==="downloading"} onPress={()=>{void focusOfflineRegion().then(ok=>{if(ok)close();});}}>{t.focusOfflineRegion}</Button>
-                {EXTRA_OFFLINE_REGIONS.length>0&&<>
-                  {EXTRA_OFFLINE_REGIONS.map(region=><Button key={region.id} isDisabled={regionChecking} onPress={()=>{void focusExtraRegion(region).then(ok=>{if(ok)close();});}}>{t.regionalPilotAction}</Button>)}
-                  <HelpHint label={t.regionalPilotName} text={t.regionalPilotDisclosure}/>
-                  {regionalState!==null&&<p role="status" data-regional-state={regionalState}>{t.basemap[regionalState]}</p>}
-                </>}
-                <HelpHint label={t.localMap} text={activeRegion.id==="lillestrom"?t.localMapDetails:t.regionalPilotDetails}/>
+                {EXTRA_OFFLINE_REGIONS.map(region=><Button key={region.id} isDisabled={regionChecking} onPress={()=>{void focusExtraRegion(region,online).then(ok=>{if(ok)close();});}}>{region===NORWAY_REGION?t.norwayOfflineAction:t.regionalPilotAction}</Button>)}
+                {EXTRA_OFFLINE_REGIONS.length>1&&<HelpHint label={t.regionalPilotName} text={t.regionalPilotDisclosure}/>}
+                {regionalState!==null&&<p role="status" data-regional-state={regionalState}>{t.basemap[regionalState]}</p>}
+                <HelpHint label={t.norwayOfflineName} text={t.norwayOfflineDetails}/>
+                {activeRegion!==NORWAY_REGION&&<HelpHint label={t.localMap} text={activeRegion===LOCAL_REGION?t.localMapDetails:t.regionalPilotDetails}/>}
               </>}</Dialog></Popover>
             </DialogTrigger>
             <LocationSearch online={online} disabled={regionChecking} onSelect={showLocation} onCoordinate={point=>{if(!core.current||regionChecking||EXERCISE||mapState!=="ready")return;core.current.map.jumpTo({center:point,zoom:mapMode==="local"?Math.min(16,activeRegion.maxZoom):16});}}/></>}
             <Button ref={visibilityTrigger} className="map-visibility-trigger" aria-label={t.mapVisibilityTitle} isDisabled={regionChecking} onPress={()=>setVisibilityOpen(true)}>{t.mapVisibilityShort}</Button>
           </div>
           {!EXERCISE && mapMode === "local" && outsideCoverage && <p className="map-coverage-warning">{t.localOutside}</p>}
+          {!EXERCISE && mapMode==="local"&&offlineRestoreFailed&&<p className="map-coverage-warning" role="status">{t.norwayOfflineMissing}</p>}
           {!EXERCISE && onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
         </div>}
         {view==="map"&&mapState==="ready"&&(showPlaces||showExercise)&&<div className="preview-legend" role="status">
@@ -1052,7 +1068,7 @@ export function App() {
         </div>
       </main>
       <footer className="map-attribution" aria-label={t.mapAttribution}>
-        {t.mapAttribution}: {mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a></> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
+        {t.mapAttribution}: {mapMode === "local" && activeRegion!==NORWAY_REGION ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a></> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
       </footer>
       {!EXERCISE && transferChoice && <dialog ref={transferDialog} className="save-dialog transfer-choice" aria-labelledby="transfer-choice-title"
         onClose={() => { setTransferChoice(null); moreTrigger.current?.focus(); }}>
@@ -1094,6 +1110,7 @@ export function App() {
           {!EXERCISE && <label><input type="checkbox" checked={showExercise} onChange={e=>setShowExercise(e.target.checked)}/><KindIcon kind="area"/>{t.exerciseGeometryLayer}</label>}
           <label><input type="checkbox" disabled={!shelterSnapshot} checked={sheltersVisible && !!shelterSnapshot} onChange={e => setSheltersVisible(e.target.checked)}/>{t.publicShelters}</label>
           {shelterSnapshot ? <p>{shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : t.shelterSnapshot(shelterSnapshot.sourceDate, shelterSnapshot.rows.length)}</p> : <p>{t.shelterUnavailable}</p>}
+          {sheltersVisible&&shelterSnapshot?.source==="dsb-public-shelters-geonorge"&&<ShelterSearch rows={shelterSnapshot.rows} language={language} onSelect={showShelter}/>}
           <HelpHint label={t.publicShelters} text={t.shelterMeaning}/>
           <a href="https://www.dsb.no/sikkerhverdag/egenberedskap/verdt-a-vite-om-tilfluktsrom/" target="_blank" rel="noopener noreferrer">{t.shelterOfficial}</a>
         </fieldset>
@@ -1101,13 +1118,15 @@ export function App() {
         <div className="row-buttons visibility-actions"><Button onPress={() => {setHiddenKinds([]);setHiddenIds([]);setRevealedItems([]);}}>{t.showAllMapItems}</Button><Button className="primary" onPress={() => visibilityDialog.current?.close()}>{t.close}</Button></div>
       </dialog>}
       {!EXERCISE && sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
-        onCancel={e => { if (sourceRecordLock.current) e.preventDefault(); }}
-        onClose={() => { setSourcesOpen(false); setSettingsOpen(true); }}>
+        onCancel={e=>{if(sourceRecordLock.current)e.preventDefault();else sourceReturnToSettings.current=false;}}
+        onPointerDown={e=>{const b=e.currentTarget.getBoundingClientRect();sourceBackdropDown.current=e.target===e.currentTarget&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom);}}
+        onClick={e=>{const b=e.currentTarget.getBoundingClientRect();const outside=e.target===e.currentTarget&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom);if(sourceBackdropDown.current&&outside&&!sourceRecordLock.current){sourceReturnToSettings.current=false;e.currentTarget.close();}sourceBackdropDown.current=false;}}
+        onClose={()=>{setSourcesOpen(false);setSettingsOpen(sourceReturnToSettings.current);if(!sourceReturnToSettings.current)settingsTrigger.current?.focus();sourceReturnToSettings.current=false;}}>
         <HelpHint label={t.officialSources} text={t.sourcesNotFetched}>
           <h2 id="official-source-title" tabIndex={-1}>{t.officialSources}</h2>
         </HelpHint>
         <SourceDirectory busy={sourceRecordBusy} onRecord={recordSourceNote} />
-        <Button isDisabled={sourceRecordBusy} onPress={() => { if (!sourceRecordLock.current) sourcesDialog.current?.close(); }}>{t.close}</Button>
+        <Button isDisabled={sourceRecordBusy} onPress={() => { if (!sourceRecordLock.current){sourceReturnToSettings.current=true;sourcesDialog.current?.close();} }}>{t.close}</Button>
       </dialog>}
       {shapeCoordinates && <CoordinateDialog geometry={shapeCoordinates==="create"?undefined:shapeCoordinates.geometry!} onClose={()=>setShapeCoordinates(null)} onCommit={async geometry=>{
         if(shapeCoordinates==="create"){

@@ -22,12 +22,15 @@ test("manual directory switches municipality without transmitting workspace data
   const select = dialog.getByLabel("Velg kommune");
   await expect(select).toHaveValue("");
   await expect(dialog.getByRole("link", { name: "Vann og avløp", exact: true })).toHaveCount(0);
-  await select.selectOption("lillestrom");
+  await select.fill("Lillestrom");
+  await dialog.getByRole("button",{name:"Lillestrøm",exact:true}).click();
   await expect(dialog.getByRole("link", { name: "Vann og avløp" })).toHaveAttribute("href", "https://www.lillestrom.kommune.no/vann-og-avlop/");
-  await select.selectOption("bergen");
+  await select.fill("Berg");
+  await dialog.getByRole("button",{name:"Bergen",exact:true}).click();
   await expect(dialog.getByRole("link", { name: "Vann og avløp" })).toHaveAttribute("href", "https://www.bergen.kommune.no/hvaskjer/tema/meldinger-fra-vaktsentralen");
   await expect(dialog.getByRole("link", { name: "Bergen", exact: true })).toHaveAttribute("rel", "noopener noreferrer");
-  await select.selectOption("");
+  await select.fill("zzzzzzz");
+  await expect(dialog.locator(".municipality-results")).toHaveCount(0);
   await expect(dialog.getByRole("link", { name: "Vann og avløp", exact: true })).toHaveCount(0);
   await dialog.getByText("Strøm og mobilnett", { exact: true }).click();
   await expect(dialog.getByRole("link", { name: "Driftsmeldinger – ice" })).toHaveAttribute("href", "https://www.ice.no/driftsmeldinger/");
@@ -78,3 +81,5 @@ test("source note requires explicit save, survives failure and is usable offline
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   expect(await rows()).toEqual(saved);
 });
+
+test("source backdrop and Escape leave the settings stack; explicit Close returns to Settings",async({page,hasTouch})=>{await page.goto("/");const gear=page.getByRole("button",{name:"Innstillinger",exact:true});const settings=page.getByRole("dialog",{name:"Innstillinger"});const dialog=page.getByRole("dialog",{name:"Offisielle kilder"});const open=async()=>{await gear.click();const button=settings.getByRole("button",{name:"Offisielle kilder",exact:true});if(!await button.isVisible())await settings.getByText("Om Green Core",{exact:true}).click();await button.click();await expect(dialog).toBeVisible();};await open();if(hasTouch)await page.touchscreen.tap(2,2);else await page.mouse.click(2,2);await expect(dialog).not.toBeVisible();await expect(settings).not.toBeVisible();await open();await page.keyboard.press("Escape");await expect(dialog).not.toBeVisible();await expect(settings).not.toBeVisible();await open();await dialog.getByRole("button",{name:"Lukk",exact:true}).click();await expect(settings).toBeVisible();});

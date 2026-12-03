@@ -1,0 +1,20 @@
+[
+  {
+    "id": "lillestrom",
+    "name": "Lillestrøm",
+    "website": "https://www.lillestrom.kommune.no/",
+    "water": "https://www.lillestrom.kommune.no/vann-og-avlop/"
+  },
+  {
+    "id": "oslo",
+    "name": "Oslo",
+    "website": "https://www.oslo.kommune.no/",
+    "water": "https://www.oslo.kommune.no/vann-og-avlop/"
+  },
+  {
+    "id": "bergen",
+    "name": "Bergen",
+    "website": "https://www.bergen.kommune.no/",
+    "water": "https://www.bergen.kommune.no/hvaskjer/tema/meldinger-fra-vaktsentralen"
+  }
+]

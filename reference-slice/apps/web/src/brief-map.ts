@@ -2,7 +2,7 @@ import { Map as MlMap, addProtocol, removeProtocol, type LayerSpecification, typ
 import { FileSource, PMTiles } from "pmtiles";
 import { PERSONAL_WORKSPACE_ID, type Item } from "@gc/domain";
 import type { FeatureCollection } from "geojson";
-import { regionCacheName, trustedOfflineRegion, type OfflineRegion } from "./region-catalog.ts";
+import { regionCacheName, trustedOfflineRegion, NORWAY_REGION, type OfflineRegion } from "./region-catalog.ts";
 import { verifiedPackBytes } from "./offline-pack.ts";
 import { basemapStyle } from "./map-core.ts";
 import { buildBriefDiagram } from "./brief-diagram.ts";
@@ -37,7 +37,9 @@ export async function renderBriefMap(items: Item[], dbName: string, regionId:Off
     if(!bytes)return {reason:"missing"};
     const archive = new PMTiles(new FileSource(new File([bytes], region.id+".pmtiles")));
     const header = await archive.getHeader();
-    if (header.minZoom !== 0 || header.maxZoom !== region.maxZoom) return { reason: "missing" };
+    const raster=region===NORWAY_REGION;
+    if (header.minZoom !== (raster?3:0) || header.maxZoom !== region.maxZoom) return { reason: "missing" };
+    let loadedTiles=0;
     addProtocol(scheme, async (request, controller) => {
       const match = /^gcbrief:\/\/local\/(\d+)\/(\d+)\/(\d+)$/.exec(request.url);
       if (!match) throw Error("Unexpected print tile URL");
@@ -45,12 +47,13 @@ export async function renderBriefMap(items: Item[], dbName: string, regionId:Off
       if (z > region.maxZoom || x >= 2**z || y >= 2**z || controller.signal.aborted) throw Error("Invalid print tile");
       const tile = await archive.getZxy(z,x,y,controller.signal);
       if (!tile) throw Error("Print tile unavailable");
+      loadedTiles++;
       return {data: tile.data};
     });
     protocolRegistered = true;
     const features: FeatureCollection = {type:"FeatureCollection",features:items.filter(i=>!i.deleted).flatMap((item,index)=>item.geometry
       ? [{type:"Feature" as const,geometry:item.geometry,properties:{number:String(index+1)}}] : [])};
-    const base = basemapStyle(region.path);
+    const baseLayers:LayerSpecification[]=raster?[{id:"brief-raster",type:"raster",source:"protomaps",paint:{"raster-fade-duration":0}}]:basemapStyle(region.path).layers;
     const authored: LayerSpecification[] = [
       {id:"brief-fill",type:"fill",source:"brief-items",filter:["==",["geometry-type"],"Polygon"],paint:{"fill-color":"#1d4ed8","fill-opacity":0.20}},
       {id:"brief-outline",type:"line",source:"brief-items",filter:["!=",["geometry-type"],"Point"],paint:{"line-color":"#1e3a8a","line-width":3}},
@@ -59,9 +62,9 @@ export async function renderBriefMap(items: Item[], dbName: string, regionId:Off
     ];
     // Only explicit local sources/layers; never inherit glyph or sprite URLs.
     const style: StyleSpecification = {version:8,sources:{
-      protomaps:{type:"vector",tiles:[tilePrefix+"{z}/{x}/{y}"],minzoom:0,maxzoom:region.maxZoom,bounds:[...region.bounds]},
+      protomaps:raster?{type:"raster",tileSize:256,tiles:[tilePrefix+"{z}/{x}/{y}"],minzoom:3,maxzoom:region.maxZoom,bounds:[...region.bounds]}:{type:"vector",tiles:[tilePrefix+"{z}/{x}/{y}"],minzoom:0,maxzoom:region.maxZoom,bounds:[...region.bounds]},
       "brief-items":{type:"geojson",data:features},
-    },layers:[...base.layers,...authored]};
+    },layers:[...baseLayers,...authored]};
     const [w,s,e,n] = diagram.bounds;
     const cx = (w+e)/2, cy = (s+n)/2;
     const lonHalf = Math.max((e-w)/2,0.0005), latHalf = Math.max((n-s)/2,0.0005);
@@ -84,7 +87,7 @@ export async function renderBriefMap(items: Item[], dbName: string, regionId:Off
     const viewport: SnapshotBounds=[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()];
     if (!snapshotCoversRecords(viewport, diagram.bounds,region.bounds))
       return {reason:"outside"};
-    if (!current.areTilesLoaded() || !current.queryRenderedFeatures().some(feature=>feature.source==="protomaps"))
+    if (!current.areTilesLoaded() || (raster?loadedTiles===0||!current.isSourceLoaded("protomaps"):!current.queryRenderedFeatures().some(feature=>feature.source==="protomaps")))
       return {reason:"render"};
     const image=current.getCanvas().toDataURL("image/png");
     return validBriefPng(image)?{image,bounds:viewport,regionId:region.id}:{reason:"render"};

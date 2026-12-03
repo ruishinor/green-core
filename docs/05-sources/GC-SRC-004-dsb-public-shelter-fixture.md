@@ -2,6 +2,8 @@
 
 Reviewed 2 December 2026; existing research sample only. No new location data acquired or published.
 
+The app’s separate [offline snapshot](GC-SRC-008-offline-norway.md) uses the licensed nationwide Geonorge ZIP.
+
 ## Identity and rights
 
 The recorded source is DSB's MapServer WFS 2.0 layer_340 (see [fixture provenance](../../reference-slice/tests/fixtures/README.md)). The [retained three-feature sample](../../reference-slice/tests/fixtures/dsb_shelters_sample.xml), recorded as acquired 1 December 2026, has Git blob identity 21e84336f1e58bb97e05b9c81cac2e72603c2fbc. Readback reports numberReturned 3, numberMatched unknown and EPSG:32633. The sample is a query page, not a national inventory or proof of service completeness.

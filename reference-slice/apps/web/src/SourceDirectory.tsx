@@ -4,20 +4,18 @@ import { t } from "./i18n.ts";
 import {HelpHint} from "./HelpHint.tsx";
 import { manualSourceNote, type ManualSource } from "./manual-source-note.ts";
 
-// Reviewed destinations only. Selection is transient; no workspace transmission.
-const municipalities = {
-  lillestrom: { name: "Lillestrøm", website: "https://www.lillestrom.kommune.no/", water: "https://www.lillestrom.kommune.no/vann-og-avlop/" },
-  oslo: { name: "Oslo", website: "https://www.oslo.kommune.no/", water: "https://www.oslo.kommune.no/vann-og-avlop/" },
-  bergen: { name: "Bergen", website: "https://www.bergen.kommune.no/", water: "https://www.bergen.kommune.no/hvaskjer/tema/meldinger-fra-vaktsentralen" },
-} as const;
-type Municipality = keyof typeof municipalities;
+import municipalities from "./reference-data/municipal-sources.json";
+// Locally bundled reviewed destinations. The catalogue can grow independently of the UI.
+const normalize=(value:string)=>value.trim().toLocaleLowerCase("nb-NO").normalize("NFD").replace(/\p{M}/gu,"").replace(/ø/g,"o");
 type DirectoryEntry = ManualSource & { id: string };
 function SourceLink({ href, children }: { href: string; children: string }) {
   return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
 }
 export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (fields: ItemFields) => Promise<void> }) {
-  const [selected, setSelected] = useState<Municipality | "">("");
-  const municipality = selected ? municipalities[selected] : null;
+  const [selected,setSelected]=useState("");
+  const [query,setQuery]=useState("");
+  const municipality=municipalities.find(row=>row.id===selected);
+  const matches=normalize(query)?municipalities.filter(row=>normalize(row.name).includes(normalize(query))).slice(0,20):[];
   const [sourceId, setSourceId] = useState("");
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
@@ -59,13 +57,8 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
       <HelpHint label={t.municipalitySources} text={t.municipalityDirectoryDisclosure}>
         <label htmlFor="source-municipality">{t.chooseMunicipality}</label>
       </HelpHint>
-      <select className="source-municipality-select" id="source-municipality" value={selected} disabled={busy} onChange={e => {
-        const next = e.target.value;
-        setSelected(Object.prototype.hasOwnProperty.call(municipalities, next) ? next as Municipality : "");
-      }}>
-        <option value="">{t.noMunicipality}</option>
-        {Object.entries(municipalities).map(([id, entry]) => <option key={id} value={id}>{entry.name}</option>)}
-      </select>
+      <input type="search" className="source-municipality-search" id="source-municipality" value={query} disabled={busy} autoComplete="off" maxLength={100} onChange={e=>{setQuery(e.target.value);setSelected("");}}/>
+      {!municipality&&matches.length>0&&<ul className="municipality-results">{matches.map(row=><li key={row.id}><button type="button" disabled={busy} onClick={()=>{setSelected(row.id);setQuery(row.name);}}>{row.name}</button></li>)}</ul>}
       {local.map(entry => <SourceLink key={entry.id} href={entry.href}>{entry.label}</SourceLink>)}
     </details>
     <details className="source-record">

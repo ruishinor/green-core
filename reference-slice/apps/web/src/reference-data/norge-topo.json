@@ -1,0 +1,9 @@
+{
+  "filename": "norge-topo.pmtiles",
+  "size": 9208660,
+  "sha256": "f809e7205b468135b94887d3dbaa0d2a491157a5ef6bd1b7e9595195c7fad8b8",
+  "bounds": [3.9990234, 57.8418273, 32.0004272, 71.3131167],
+  "minZoom": 3,
+  "maxZoom": 9,
+  "sourceDate": "2026-12-03"
+}

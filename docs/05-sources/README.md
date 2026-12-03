@@ -1,6 +1,6 @@
 # Source qualification
 
-The existing bundled basemap is qualified for bounded reference-fixture use, including the documented web reference deployment. No new live external-source integration or operational publication is approved by this index.
+The existing Protomaps basemap is qualified for bounded reference-fixture use, including the documented web reference deployment. The [offline mainland map and public shelters](GC-SRC-008-offline-norway.md) use two dated, licensed sources. Operational publication follows the [release policy](../09-operations/release-policy.md).
 
 - [GC-SRC-001: bundled Protomaps basemap](GC-SRC-001-protomaps-basemap.md) — bounded reference-fixture source record.
 - [GC-SRC-002: MET MetAlerts](GC-SRC-002-metalerts.md) — fixture, rights and live-feed boundary.
@@ -11,6 +11,8 @@ The existing bundled basemap is qualified for bounded reference-fixture use, inc
 - [GC-SRC-006: Kartverket address and place lookup](GC-SRC-006-kartverket-place-address.md) — documented interactive search candidate; live sample and browser acceptance outstanding.
 
 - [GC-SRC-007: manual contextual source directory](GC-SRC-007-manual-contextual-directory.md) — bounded links, independent feed gates; no live ingestion.
+
+- [GC-SRC-008: offline mainland map and public shelters](GC-SRC-008-offline-norway.md) — Kartverket overview pack and DSB public-register snapshot.
 
 - [Source readback contract](source-readback-contract.md) — freshness and retrieval states.
 - [Polling policy and snapshot guard](poll-contract-guard.md) — reference policy and synthetic session; no live polling.

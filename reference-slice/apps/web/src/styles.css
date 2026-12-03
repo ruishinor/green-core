@@ -380,3 +380,6 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
 .task-edit-meta div{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;}
 .task-edit-meta dd{margin:0;overflow-wrap:anywhere;}
 .advanced-task-trigger{justify-self:end;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;}
+
+.source-municipality-search{width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--control-border);border-radius:8px;font:inherit;background:var(--bg);color:var(--fg);}
+.municipality-results{list-style:none;padding:0;margin:0;display:grid;gap:4px;}.municipality-results button{width:100%;text-align:left;margin:0;}
