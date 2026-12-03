@@ -16,6 +16,7 @@ test("Plan changes status without opening editor and retains state on failed wri
   await expect(status).toHaveText("Ikke gjort");
   await status.click();
   await expect(row).toHaveAttribute("data-task-status","done");
+  const doneColor=await row.evaluate(el=>getComputedStyle(el).backgroundColor);
   await expect(sheet).toHaveCount(0);
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.workStatus)).toBe("done");
   await page.evaluate(() => { const db = (window as any).__gcWorkspace.db; (window as any).__gcOriginalTransaction = db.transaction; db.transaction = () => Promise.reject(new Error("synthetic write failure")); });
@@ -26,6 +27,7 @@ test("Plan changes status without opening editor and retains state on failed wri
   await status.click();
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.workStatus)).toBe("cancelled");
   await expect(row).toHaveAttribute("data-task-status","cancelled");
+  expect(await row.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe(doneColor);
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("button", { name: "Plan", exact: true }).click();

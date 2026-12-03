@@ -374,3 +374,9 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
 [data-task-status="in_progress"] .task-status-mark {border-color:var(--task-progress-border);}
 .task-status-text {font-size:.8125rem;line-height:1.2;max-width:7ch;overflow-wrap:normal;}
 @media(max-width:480px){.task-status-toggle {flex-direction:column;gap:4px;padding:4px;}.task-row > .row {padding:8px;}}
+
+.sheet-body [hidden]{display:none!important;}
+.task-edit-meta{display:grid;gap:8px;margin:0;color:var(--muted);font-size:var(--type-meta);border-top:1px solid var(--line);padding-top:10px;}
+.task-edit-meta div{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;}
+.task-edit-meta dd{margin:0;overflow-wrap:anywhere;}
+.advanced-task-trigger{justify-self:end;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;}

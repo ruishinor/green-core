@@ -33,6 +33,7 @@ test("import, link, plan, save, brief and preference persistence work across an 
     await editor.getByRole("button",{name:"Lukk",exact:true}).click();
     await page.getByRole("button",{name:"Legg til oppgave"}).click();
     await editor.getByRole("textbox",{name:"Tittel"}).fill("Kontroller testpunkt");
+    await editor.getByRole("button",{name:"Planlegging og kilder",exact:true}).click();
     await editor.getByLabel("Tilknyttet kartobjekt",{exact:true}).selectOption(target);
     await editor.getByText("Oppgaveplanlegging",{exact:true}).click();
     await editor.getByLabel("Prioritet",{exact:true}).selectOption("high");

@@ -75,6 +75,8 @@ export function App() {
   const core = useRef<MapCore | null>(null);
   const [items, setItems] = useState<LocalItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [advancedTaskId,setAdvancedTaskId]=useState<string|null>(null);
+  useEffect(()=>setAdvancedTaskId(null),[selectedId]);
   const [preview, setPreview] = useState(false);
   const selectionPanel = useRef<HTMLElement>(null);
   const editorPanel = useRef<HTMLElement>(null);
@@ -955,7 +957,11 @@ export function App() {
             {selected.kind === "task" && <label>{t.workStatus}<select value={selected.workStatus} disabled={statusBusy.includes(selected.id)} onChange={e => void setTaskStatus(e.target.value as ItemFields["workStatus"])}>
               {(["open", "in_progress", "done", "cancelled"] as const).map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
             </select></label>}
-            {selected.kind==="task"&&<details className="task-planning">
+            {selected.kind==="task"&&<>
+              <dl className="task-edit-meta"><div><dt>{t.lastUpdated}</dt><dd><time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString(language==="en"?"en-GB":"nb-NO")}</time></dd></div><div><dt>{t.editedBy}</dt><dd>{selected.updatedBy===ACTOR?t.localEditor:t.unknownEditor}</dd></div></dl>
+              <Button className="advanced-task-trigger ghost" aria-label={t.taskAdvanced} aria-expanded={advancedTaskId===selected.id} onPress={()=>setAdvancedTaskId(old=>old===selected.id?null:selected.id)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--bg)"/><circle cx="15" cy="12" r="2" fill="var(--bg)"/><circle cx="10" cy="18" r="2" fill="var(--bg)"/></svg></Button>
+            </>}
+            {selected.kind==="task"&&<details className="task-planning" hidden={advancedTaskId!==selected.id}>
               <summary>{t.taskPlanning}</summary>
               <label>{t.priority}<select aria-label={t.priority} value={selected.priority??""} onChange={e=>void updateSetting(selected.id,{priority:(e.target.value||null) as ItemFields["priority"]}).catch(()=>setToast({key: "actionFailed"}))}>
                 <option value="">{t.notRecorded}</option>
@@ -973,7 +979,7 @@ export function App() {
               {(selected.prerequisiteTaskIds??[]).map(id=><div className="row-buttons" key={id}><span>{dependencyLabel(selected,id)}</span>
                 <Button isDisabled={dependencyBusy} onPress={()=>void changePrerequisites(selected.id,(selected.prerequisiteTaskIds??[]).filter(x=>x!==id))}>{t.removePrerequisite}</Button></div>)}
             </details>}
-            {selected.kind === "task" && <div className="task-link">
+            {selected.kind === "task" && <div className="task-link" hidden={advancedTaskId!==selected.id}>
               <label>{t.relatedObject}<select aria-label={t.relatedObject} value={selected.relatedItemId ?? ""}
                 onChange={e => void updateSetting(selected.id, { relatedItemId: e.target.value || null }).catch(() => setToast({ key: "actionFailed" }))}>
                 <option value="">{t.noRelatedObject}</option>
@@ -1008,7 +1014,7 @@ export function App() {
                 <Label className="group-label">{t.opacity}</Label>
                 {t.opacities.map(([v, name]) => <Radio key={v} value={String(v)}>{name}</Radio>)}
               </RadioGroup>)}
-            <details className="item-provenance">
+            <details className="item-provenance" hidden={selected.kind==="task"&&advancedTaskId!==selected.id}>
               <summary>{t.itemDetails}</summary>
               <label>{t.sourceType}<select aria-label={t.sourceType} value={selected.sourceType} onChange={e => {
                 const value = e.target.value as ItemFields["sourceType"];
@@ -1023,8 +1029,8 @@ export function App() {
                 {(["unverified", "confirmed", "disputed", "retracted"] as const).map(value =>
                   <option key={value} value={value}>{t.verifications[value]}</option>)}
               </select></label>
-              <p>{t.createdAt}: <time dateTime={selected.createdAt}>{new Date(selected.createdAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></p>
-              <p>{t.updatedAt}: <time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></p>
+              {selected.kind!=="task"&&<p>{t.createdAt}: <time dateTime={selected.createdAt}>{new Date(selected.createdAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></p>}
+              {selected.kind!=="task"&&<p>{t.updatedAt}: <time dateTime={selected.updatedAt}>{new Date(selected.updatedAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></p>}
               <HelpHint label={t.provenance} text={t.timeEditingDisclosure}/>
               <DraftField key={`observed-${selected.id}`} saveRef={observedSave} journalScope={`${JOURNAL_WS}:${selected.id}:observedAt`}
                 label={t.observedAtUtc} value={utcMinuteField(selected.observedAt)} inputType="datetime-local" manualSave

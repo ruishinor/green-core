@@ -13,11 +13,12 @@ export function PreparednessPanel({mode,online,onBusy,canFocus,onFocus}:{mode:Wo
  const [label,setLabel]=useState(""),[longitude,setLon]=useState(""),[latitude,setLat]=useState(""),[method,setMethod]=useState("");
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[failed,setFailed]=useState(false),[removeId,setRemoveId]=useState<string>();
  const [placeText,setPlaceText]=useState("");
+ const [coordsOpen,setCoordsOpen]=useState(false);
  const lock=useRef(false);
  useEffect(()=>{const sub=liveQuery(()=>readPreparedness(db)).subscribe({next:rows=>{setRecords(rows);setReady(true);},error:()=>{setReady(false);setFailed(true);setMessage(t.preparednessFailed);}});
  return()=>{sub.unsubscribe();db.close();};},[db]);
- function reset(){setPlaceText("");setEditing(undefined);setLabel("");setLon("");setLat("");setMethod("");setRemoveId(undefined);}
- function edit(row:PreparednessRecord){setPlaceText("");setEditing(row);setKind(row.kind);setLabel(row.label);setRemoveId(undefined);if(row.kind==="place"){setLon(String(row.longitude));setLat(String(row.latitude));setMethod("");}else{setMethod(row.method);setLon("");setLat("");}}
+ function reset(){setCoordsOpen(false);setPlaceText("");setEditing(undefined);setLabel("");setLon("");setLat("");setMethod("");setRemoveId(undefined);}
+ function edit(row:PreparednessRecord){setCoordsOpen(false);setPlaceText("");setEditing(row);setKind(row.kind);setLabel(row.label);setRemoveId(undefined);if(row.kind==="place"){setLon(String(row.longitude));setLat(String(row.latitude));setMethod("");}else{setMethod(row.method);setLon("");setLat("");}}
  async function save(){
   if(lock.current||!ready)return;lock.current=true;onBusy?.(true);setBusy(true);setFailed(false);setMessage("");
   try{
@@ -42,7 +43,7 @@ export function PreparednessPanel({mode,online,onBusy,canFocus,onFocus}:{mode:Wo
    {kind==="place"?<>
      {mode!=="exercise"&&<LocationSearch online={online} disabled={busy||!ready} pick onSelect={result=>{setLon(String(result.lon));setLat(String(result.lat));setPlaceText([result.title,result.detail].filter(Boolean).join(" · "));}} onCoordinate={point=>{setLon(String(point[0]));setLat(String(point[1]));setPlaceText("");}}/>}
      {longitude.trim()&&latitude.trim()&&<p className="location-chosen" role="status">{placeText||t.locationChosen}</p>}
-     <details className="preparedness-coordinates"><summary>{t.locationCoordinatesOption}</summary>
+     <details className="preparedness-coordinates" open={coordsOpen} onToggle={e=>setCoordsOpen(e.currentTarget.open)}><summary>{t.locationCoordinatesOption}</summary>
        <label>{t.preparednessLongitude}<input inputMode="decimal" value={longitude} onChange={e=>{setPlaceText("");setLon(e.target.value);}}/></label>
        <label>{t.preparednessLatitude}<input inputMode="decimal" value={latitude} onChange={e=>{setPlaceText("");setLat(e.target.value);}}/></label>
      </details>

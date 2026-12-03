@@ -21,6 +21,8 @@ test("a personal task links to an existing point without duplicating it",async({
  await nav.getByRole("button",{name:"Plan",exact:true}).click();
  await page.getByRole("button",{name:"Legg til oppgave"}).click();
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Kontroller adkomst");
+ await expect(editor.getByLabel("Tilknyttet kartobjekt",{exact:true})).not.toBeVisible();
+ await editor.getByRole("button",{name:"Planlegging og kilder",exact:true}).click();
  await editor.getByLabel("Tilknyttet kartobjekt",{exact:true}).selectOption(target);
  await expect.poll(async()=> (await rows()).find((i:any)=>i.kind==="task")?.relatedItemId).toBe(target);
  expect((await rows()).find((i:any)=>i.kind==="task")?.geometry).toBeNull();

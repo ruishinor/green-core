@@ -62,3 +62,30 @@ test("private places and contacts are editable, exercise records stay separate a
  await updated.getByRole("button",{name:"Bekreft sletting",exact:true}).click();
  await expect(plan.getByText("Nytt møtested",{exact:true})).toHaveCount(0);
 });
+
+test("preparedness address choice remains a local unsaved draft until Save",async({page,context})=>{
+ const queries:string[]=[];
+ await context.route("https://ws.geonorge.no/adresser/v1/**",async route=>{
+  queries.push(new URL(route.request().url()).searchParams.get("sok")??"");
+  await route.fulfill({status:200,headers:{"Access-Control-Allow-Origin":"*"},json:{adresser:[{adressetekst:"Testgata 1",kommunenavn:"Testkommune",representasjonspunkt:{epsg:4326,lon:11.05,lat:59.95}}]}});
+ });
+ await page.goto("/");await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
+ await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("button",{name:"Plan",exact:true}).click();
+ const panel=page.locator(".preparedness-panel");
+ await panel.getByText("Beredskapssteder og kontaktpersoner",{exact:true}).click();
+ await panel.getByLabel("Kort navn").fill("Møteplass");
+ await expect(panel.getByLabel("Lengdegrad (WGS84)")).not.toBeVisible();
+ await panel.getByRole("button",{name:"Søk sted eller adresse"}).click();
+ const picker=page.getByRole("dialog",{name:"Søk sted eller adresse"});
+ await picker.getByRole("searchbox").fill("Testgata 1");
+ await picker.getByRole("button",{name:"Velg Testgata 1 · Testkommune",exact:true}).click();
+ await expect(picker).not.toBeVisible();
+ await expect(panel.getByText("Testgata 1 · Testkommune",{exact:true})).toBeVisible();
+ await expect(panel.locator("li").filter({hasText:"Møteplass"})).toHaveCount(0);
+ expect(queries).toEqual(["Testgata 1"]);
+ await panel.getByRole("button",{name:"Lagre",exact:true}).click();
+ await expect(panel.locator("li").filter({hasText:"Møteplass"})).toHaveCount(1);
+ await expect(panel.getByLabel("Lengdegrad (WGS84)")).not.toBeVisible();
+ await expect(panel.locator("li").filter({hasText:"Møteplass"})).not.toContainText("11.05");
+ expect(await page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.count())).toBe(0);
+});

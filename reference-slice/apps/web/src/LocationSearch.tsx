@@ -57,14 +57,14 @@ function SearchPanel({ online, onSelect, onCoordinate, pick }: { online:boolean;
       <li key={i}><Button className="row" aria-label={pick?t.pickSearchResult(result.title,result.detail):t.showSearchResult(result.title,result.detail)} onPress={()=>onSelect(result)}>
         <span className="row-title"><strong>{result.title}</strong><span className="row-kind">{result.detail}</span></span>
       </Button></li>)}</ul></>}
-    <details className="coordinate-search"><summary>{t.locationCoordinatesOption}</summary>
+    {!pick&&<details className="coordinate-search"><summary>{t.locationCoordinatesOption}</summary>
       <form className="location-search-form" onSubmit={e=>{e.preventDefault();const point=parsePointCoordinates(latitude,longitude);if(!point||Math.abs(point[1])>85.051129){setCoordinateError(true);return;}onCoordinate(point);}}>
         <label>{t.latitude}<input inputMode="decimal" value={latitude} onChange={e=>{setLatitude(e.target.value);setCoordinateError(false);}}/></label>
         <label>{t.longitude}<input inputMode="decimal" value={longitude} onChange={e=>{setLongitude(e.target.value);setCoordinateError(false);}}/></label>
         {coordinateError&&<p role="alert">{t.locationCoordinateInvalid}</p>}
         <button type="submit" className="primary">{pick?t.chooseLocation:t.showOnMap}</button>
       </form>
-    </details>
+    </details>}
     <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>
   </>;
 }
