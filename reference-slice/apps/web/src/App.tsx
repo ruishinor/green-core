@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { Button, Menu, MenuItem, MenuSection, Header, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider } from "react-aria-components";
+import { Button, Menu, MenuItem, MenuSection, Header, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider, GridList, GridListItem, DropIndicator, useDragAndDrop } from "react-aria-components";
 import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry, newItemFields, ItemFields as ItemFieldsSchema } from "@gc/domain";
 import { type Coverage, MapCore, type DrawKind } from "./map-core.ts";
 import { LOCAL_REGION, type MapMode } from "./map-sources.ts";
@@ -635,6 +635,22 @@ export function App() {
     setToast(entry);
   };
   const tasks = items.filter(i => i.kind === "task");
+  // C-06: drag by the handle (mouse, touch, keyboard Enter → arrows → Enter) with Move up/down as the
+  // single-pointer alternative (SC 2.5.7). Only for the whole list; a filtered list cannot be reordered.
+  // GridList reads the drag hooks conditionally, so switching them on or off remounts the list (key below).
+  const canDragTasks = planStatusFilter === "all" && tasks.length > 1;
+  const { dragAndDropHooks } = useDragAndDrop({
+    getItems: keys => [...keys].map(key => ({ "text/plain": tasks.find(task => task.id === key)?.title ?? "" })),
+    renderDropIndicator: target => <DropIndicator target={target} className="task-drop-indicator"/>,
+    onReorder: event => {
+      const task = tasks.find(x => x.id === [...event.keys][0]);
+      const target = tasks.findIndex(x => x.id === event.target.key);
+      if (!task || target < 0) return;
+      const from = tasks.indexOf(task);
+      const to = event.target.dropPosition === "before" ? (target > from ? target - 1 : target) : (target > from ? target : target + 1);
+      if (to !== from) void moveTask(task, to);
+    },
+  });
   const taskCounts = statusCounts(tasks);
   const outstandingTasks = tasks.filter(i => i.workStatus === "open" || i.workStatus === "in_progress");
   const otherBriefItems = items.filter(i => i.kind !== "task" || (i.workStatus !== "open" && i.workStatus !== "in_progress"));
@@ -941,8 +957,10 @@ export function App() {
             <option value="all">{t.allKinds}</option>
             {STATUS_FILTERS.map(status => <option key={status} value={status}>{t.workStatuses[status]}</option>)}
           </select></label></div>}
-          {tasks.length === 0 ? <p>{t.noTasks}</p> : visibleTasks.length === 0 ? <p role="status">{t.noMatches}</p> : <ul>{visibleTasks.map(i =>
-            <li key={i.id} className="task-row" data-task-status={i.workStatus}>
+          {tasks.length === 0 ? <p>{t.noTasks}</p> : visibleTasks.length === 0 ? <p role="status">{t.noMatches}</p> : <GridList key={canDragTasks ? "sortable" : "fixed"} aria-label={t.plan} className="task-list" layout="stack" keyboardNavigationBehavior="tab"
+            dragAndDropHooks={canDragTasks ? dragAndDropHooks : undefined}>{visibleTasks.map(i =>
+            <GridListItem key={i.id} id={i.id} textValue={i.title || t.untitled(i.kind)} className="task-row" data-task-status={i.workStatus}>
+              {canDragTasks && <Button slot="drag" className="drag-handle" aria-label={t.reorderHandle(i.title || t.untitled(i.kind))}><span aria-hidden="true">⠿</span></Button>}
               <TaskStatusToggle status={i.workStatus} title={i.title || t.untitled(i.kind)} busy={statusBusy.includes(i.id)} onToggle={() => void changeTaskStatus(i, toggledStatus(i.workStatus))}/>
               <Button className="row" data-item-row={i.id} onPress={() => { setPreview(false); setSelectedId(i.id); }}>
                 <span className="row-title"><span id={`task-title-${i.id}`}>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}{scheduleSummary(i)}{draftIds.has(i.id) && <span className="row-kind unsaved-tag">{t.unsavedChanges}</span>}</span>
@@ -964,7 +982,7 @@ export function App() {
                   {planStatusFilter === "all" && tasks.indexOf(i) > 1 && <MenuItem id="top">{t.moveToTop}</MenuItem>}
                   {i.workStatus === "cancelled" ? <MenuItem id="reopen">{t.reopenTask}</MenuItem> : <MenuItem id="cancel" isDisabled={statusBusy.includes(i.id)}>{t.markCancelled}</MenuItem>}
                 </Menu></Popover>
-              </MenuTrigger></li>)}</ul>}
+              </MenuTrigger></GridListItem>)}</GridList>}
           {unsavedNew("task")}
           <div className="plan-tools">
           <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>

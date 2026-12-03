@@ -363,7 +363,7 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
 .perspective-panel .task-row[data-task-status="done"] {background:var(--task-done);border-color:var(--task-done-border);}
 .perspective-panel .task-row[data-task-status="cancelled"] {background:var(--task-cancel);border-color:var(--task-cancel-border);}
 .perspective-panel .task-row[data-task-status="in_progress"] {background:var(--task-progress);border-color:var(--task-progress-border);}
-.task-row > .row {background:transparent;min-width:0;min-height:52px;align-self:stretch;}
+.task-row .row {background:transparent;min-width:0;min-height:52px;align-self:stretch;}
 .task-row .task-map-action {grid-column:2;justify-self:start;max-width:100%;white-space:normal;}
 .task-status {display:flex;align-items:center;gap:2px;justify-self:start;}
 .task-status-toggle {display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;border-color:transparent;background:transparent;}
@@ -372,7 +372,7 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
 [data-task-status="cancelled"] .task-status-mark {border-color:var(--task-cancel-mark);color:var(--task-cancel-mark);}
 [data-task-status="in_progress"] .task-status-mark {border-color:var(--task-progress-border);}
 .task-status-text {font-size:.8125rem;line-height:1.2;max-width:7ch;overflow-wrap:normal;}
-@media(max-width:480px){.task-status {flex-direction:column;gap:0;}.task-row > .row {padding:8px;}}
+@media(max-width:480px){.task-status {flex-direction:column;gap:0;}.task-row .row {padding:8px;}}
 
 .sheet-body [hidden]{display:none!important;}
 .task-edit-meta{display:grid;gap:8px;margin:0;color:var(--muted);font-size:var(--type-meta);border-top:1px solid var(--line);padding-top:10px;}
@@ -447,3 +447,13 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
 .combobox-options [role=option][data-active], .location-results [role=option][data-active], .combobox-options [role=option]:hover, .location-results [role=option]:hover { background: var(--hover); outline: 2px solid var(--focus); outline-offset: -2px; }
 .search-combobox input { inline-size: 100%; min-height: 44px; font: inherit; }
 .templates-dialog details > summary, .private-group details > summary { min-height: 44px; display: list-item; padding: 10px 0; cursor: pointer; }
+/* C-06 SortableList: the Plan task list is a GridList; a handle column appears only when the whole list can be reordered. */
+.task-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; outline: none; }
+.perspective-panel .task-row:has(.drag-handle) { grid-template-columns: 44px minmax(44px,auto) minmax(0,1fr) 44px; }
+.task-row:has(.drag-handle) .task-map-action { grid-column: 3; }
+.task-row[data-focus-visible] { outline: 3px solid var(--focus, #1f6feb); outline-offset: 2px; }
+.task-row[data-dragging] { opacity: .5; }
+.drag-handle { cursor: grab; touch-action: none; font-size: 20px; padding: 0; border-color: transparent; background: transparent; }
+.task-drop-indicator { outline: 1px solid transparent; }
+.task-drop-indicator[data-drop-target] { outline: 2px solid var(--focus, #1f6feb); }
+.task-row:has(.drag-handle) .row-menu-trigger { grid-column: 4; }
