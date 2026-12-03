@@ -41,7 +41,7 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   expect((await rows())[0]).toMatchObject({kind:"task",workStatus:"open",geometry:{type:"Point"}});
 });
 
-test("reference visibility is independent, unavailable without a snapshot and does not write workspace records", async ({page}) => {
+test("reference visibility is opt-in, independent and does not write workspace records", async ({page}) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   const open=async()=>{await page.getByRole("button",{name:"Mer",exact:true}).click();await page.getByRole("menuitem",{name:"Vis objekttyper på kartet"}).click();};
@@ -51,7 +51,8 @@ test("reference visibility is independent, unavailable without a snapshot and do
   const visible=()=>page.evaluate(()=>(window as any).__gc.core.map.getLayoutProperty("gc-shelter-reference","visibility"));
   const rendered=()=>page.evaluate(()=>(window as any).__gc.core.map.queryRenderedFeatures({layers:["gc-shelter-reference"]}).length);
   const before=await rows();
-  await open();await expect(shelter).toBeDisabled();await expect(shelter).not.toBeChecked();
+  await open();await expect(shelter).toBeEnabled();await expect(shelter).not.toBeChecked();
+  await expect(dialog.getByText(/555 registrerte steder/)).toBeVisible();
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
   await page.evaluate(()=> (window as any).__gcWorkspace.setSyntheticShelters({source:"synthetic-test",sourceDate:"2026-12-02",sha256:"a".repeat(64),rows:[{id:"synthetic-1",lon:11.0496,lat:59.9556,places:null}]}));
   await open();await expect(shelter).toBeEnabled();await expect(shelter).not.toBeChecked();

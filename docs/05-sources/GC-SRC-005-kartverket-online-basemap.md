@@ -1,5 +1,7 @@
 # GC-SRC-005 — Kartverket online topographic background
 
+The [offline mainland map](GC-SRC-008-offline-norway.md) uses a separate, licensed overview export from the WMS service.
+
 Reviewed 2 December 2026. Publisher Kartverket. Official WMTS colour
 `topo` and grey `topograatone`, PNG, EPSG:3857, tile matrix webmercator,
 fixed REST template

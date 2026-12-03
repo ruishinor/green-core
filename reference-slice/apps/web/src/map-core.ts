@@ -16,7 +16,9 @@ import type { Geometry, Item, Style } from "@gc/domain";
 import type { ShelterReferenceSnapshot } from "./shelter-reference.ts";
 import { GeometryPointerHandles } from "./geometry-pointer-handles.ts";
 import { KARTVERKET_LAYER, KARTVERKET_SOURCE, kartverketTiles, outsideLocalCoverage, type MapMode } from "./map-sources.ts";
-import { FIXTURE_REGION, EXTRA_OFFLINE_REGIONS, type OfflineRegion } from "./region-catalog.ts";
+import { FIXTURE_REGION, EXTRA_OFFLINE_REGIONS, NORWAY_REGION, type OfflineRegion } from "./region-catalog.ts";
+
+const NORWAY_RASTER = "gc-norway-offline";
 
 export type DrawKind = "area" | "line" | "point" | "task" | "note" | "resource";
 const MODE: Record<DrawKind, string> = { area: "polygon", line: "linestring", point: "point", task: "point", note: "point", resource: "point" };
@@ -121,15 +123,21 @@ export class MapCore {
         m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: [kartverketTiles(mode)], tileSize: 256, maxzoom: 18, attribution: "© Kartverket" });
         m.addLayer({ id: KARTVERKET_LAYER, type: "raster", source: KARTVERKET_SOURCE, paint: { "raster-fade-duration": 0 } }, m.getLayer("gc-shelter-reference") ? "gc-shelter-reference" : "gc-fill");
       }
-      for (const layer of this.localLayers) m.setLayoutProperty(layer.id, "visibility", mode === "local" ? layer.visibility : "none");
+      this.setOfflineVisibility(mode === "local");
       this.basemapMode = mode;
     } catch (error) {
       if (m.getLayer(KARTVERKET_LAYER)) m.removeLayer(KARTVERKET_LAYER);
       if (m.getSource(KARTVERKET_SOURCE)) m.removeSource(KARTVERKET_SOURCE);
-      for (const layer of this.localLayers) m.setLayoutProperty(layer.id, "visibility", layer.visibility);
+      this.setOfflineVisibility(true);
       this.basemapMode = "local";
       throw error;
     }
+  }
+
+  private setOfflineVisibility(visible: boolean) {
+    const raster = this.localRegion === NORWAY_REGION;
+    for (const layer of this.localLayers) this.map.setLayoutProperty(layer.id, "visibility", visible && !raster ? layer.visibility : "none");
+    if (this.map.getLayer(NORWAY_RASTER)) this.map.setLayoutProperty(NORWAY_RASTER, "visibility", visible && raster ? "visible" : "none");
   }
 
   // Only select a trusted, already verified local package. The caller must
@@ -137,18 +145,37 @@ export class MapCore {
   setOfflineRegion(region:OfflineRegion){
     if(region!==FIXTURE_REGION&&!EXTRA_OFFLINE_REGIONS.includes(region))throw Error("Unknown offline region");
     if(region===this.localRegion)return;
-    const source=this.map.getSource("protomaps") as VectorTileSource|undefined;
-    if(!source)throw Error("Missing local vector source");
-    const old=this.localRegion;
-    try{
-      source.setUrl(`pmtiles://${location.origin}${region.path}`);
-      this.localRegion=region;
-      const c=this.map.getCenter();
-      this.handlers.outsideCoverage?.(outsideLocalCoverage(c.lng,c.lat,region));
-    }catch(error){
-      try{source.setUrl(`pmtiles://${location.origin}${old.path}`);}catch{/* failure stays visible */}
-      throw error;
+    const map = this.map;
+    const url = `pmtiles://${location.origin}${region.path}`;
+    if (region === NORWAY_REGION) {
+      map.addSource(NORWAY_RASTER, {
+        type: "raster", url, tileSize: 256, maxzoom: region.maxZoom, attribution: "© Kartverket",
+      });
+      try {
+        map.addLayer({ id: NORWAY_RASTER, type: "raster", source: NORWAY_RASTER,
+          layout: { visibility: "none" }, paint: { "raster-fade-duration": 0 } }, "gc-shelter-reference");
+      } catch (error) {
+        map.removeSource(NORWAY_RASTER);
+        throw error;
+      }
+    } else {
+      const source = map.getSource("protomaps") as VectorTileSource | undefined;
+      if (!source) throw Error("Missing local vector source");
+      const previousUrl = source.serialize().url;
+      try { source.setUrl(url); }
+      catch (error) {
+        if (previousUrl) {
+          try { source.setUrl(previousUrl); } catch { /* the caller reports the failure */ }
+        }
+        throw error;
+      }
+      if (map.getLayer(NORWAY_RASTER)) map.removeLayer(NORWAY_RASTER);
+      if (map.getSource(NORWAY_RASTER)) map.removeSource(NORWAY_RASTER);
     }
+    this.localRegion = region;
+    this.setOfflineVisibility(this.basemapMode === "local");
+    const center = map.getCenter();
+    this.handlers.outsideCoverage?.(outsideLocalCoverage(center.lng, center.lat, region));
   }
 
   private setupLayers() {

@@ -17,7 +17,7 @@ Deferred pending evidence: native/mesh, continuous tracking, automated safety de
 ## Core product milestone — 2 December 2026
 
 Nationwide Norwegian mapping is an immediate product requirement. The
-current local extract is an offline test fixture, not the intended
-geographic boundary. Distinguish nationwide online coverage from explicitly
-managed licensed offline regions. Follow the [P0–P4 roadmap](../10-roadmap/product-milestones.md);
+local Lillestrøm extract is a detail fixture. A [licensed offline overview](../05-sources/GC-SRC-008-offline-norway.md)
+covers mainland Norway, with the DSB public shelter snapshot available for local lookup.
+Follow the [P0–P4 roadmap](../10-roadmap/product-milestones.md) and
 retain the private workspace, accessible alternatives and source rights.
