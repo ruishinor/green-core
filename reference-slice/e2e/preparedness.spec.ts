@@ -63,7 +63,10 @@ test("private places and contacts are editable, exercise records stay separate a
  await expect(plan.getByText("Nytt møtested",{exact:true})).toHaveCount(0);
 });
 
-test("preparedness address choice remains a local unsaved draft until Save",async({page,context})=>{
+// Provider interception only: the existing map/cache tests retain real workers.
+test.describe("preparedness address provider fixture",()=>{
+ test.use({serviceWorkers:"block"});
+ test("preparedness address choice remains a local unsaved draft until Save",async({page,context})=>{
  const queries:string[]=[];
  await context.route("https://ws.geonorge.no/adresser/v1/**",async route=>{
   queries.push(new URL(route.request().url()).searchParams.get("sok")??"");
@@ -88,4 +91,6 @@ test("preparedness address choice remains a local unsaved draft until Save",asyn
  await expect(panel.getByLabel("Lengdegrad (WGS84)")).not.toBeVisible();
  await expect(panel.locator("li").filter({hasText:"Møteplass"})).not.toContainText("11.05");
  expect(await page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.count())).toBe(0);
+});
+
 });
