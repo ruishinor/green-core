@@ -11,7 +11,7 @@ test("import preview does not write; cancel, retry after atomic failure, reload"
  await open();await dialog.getByLabel("Velg GeoJSON-fil").setInputFiles(file);
  await page.evaluate(()=>{const db=(window as any).__gcWorkspace.db;(window as any).__gcImportBulk=db.outbox.bulkAdd;db.outbox.bulkAdd=()=>Promise.reject(new Error("fixture"));});
  await dialog.getByRole("button",{name:"Importer viste elementer"}).click();
- await expect(dialog.getByRole("alert")).toContainText("Ingen objekter ble importert");expect(await rows()).toHaveLength(0);
+ await expect(dialog.getByRole("alert")).toHaveText("Ingen elementer ble importert. Prøv igjen.");expect(await rows()).toHaveLength(0);
  await page.evaluate(()=>{const db=(window as any).__gcWorkspace.db;db.outbox.bulkAdd=(window as any).__gcImportBulk;});
  await dialog.getByRole("button",{name:"Importer viste elementer"}).click();
  await expect(dialog.getByRole("status")).toContainText("1 element importert");
