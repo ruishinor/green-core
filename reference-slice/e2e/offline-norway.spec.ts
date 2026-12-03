@@ -17,11 +17,11 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
   }, { file, cacheName });
   expect(await cacheHasMap()).toBe(false);
 
-  const basemap = page.getByRole("button", { name: /: Velg kartgrunnlag$/ });
-  const choices = page.getByRole("dialog", { name: "Velg kartgrunnlag" });
+  const basemap = page.locator(".map-switch").getByRole("button", { name: /^Kart/ });
+  const choices = page.getByRole("dialog",{name:"Kart",exact:true});
   await basemap.click();
-  await choices.getByRole("button", { name: "Last ned eller vis Fastlands-Norge" }).click();
-  await expect(basemap).toContainText("Fastlands-Norge (offline)");
+  await choices.getByRole("button", { name: "Last ned eller vis Norgeskart, enkelt" }).click();
+  await expect(basemap).toContainText("Norgeskart, enkelt (uten nett)");
   expect(await cacheHasMap()).toBe(true);
 
   const packages = new Set<string>();
@@ -33,7 +33,7 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
   try {
     // Keep both sources usable across a fresh page, without fetching a new pack.
     await page.reload();
-    await expect(basemap).toContainText("Fastlands-Norge (offline)");
+    await expect(basemap).toContainText("Norgeskart, enkelt (uten nett)");
     await expect.poll(() => packages.size).toBeGreaterThan(1);
     await expect.poll(() => page.evaluate(() => {
       const map = (window as any).__gc.core.map;
@@ -49,8 +49,8 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
         rasterVisible: map.getLayoutProperty("gc-norway-offline", "visibility") === "visible" };
     })).toEqual({ below: true, detailVisible: true, rasterVisible: true });
 
-    await page.getByRole("button", { name: "Kartlag og synlighet", exact: true }).click();
-    const layers = page.getByRole("dialog", { name: "Kartlag og synlighet" });
+    await page.locator(".map-switch").getByRole("button",{name:/^Kart/}).click();
+    const layers = page.getByRole("dialog",{name:"Kart",exact:true});
     const shelters = layers.getByRole("checkbox", { name: "Offentlige tilfluktsrom" });
     await expect(shelters).not.toBeChecked();
     await shelters.check();
@@ -96,7 +96,7 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
     await page.evaluate(key => caches.delete(key), cacheName);
     await page.reload();
     await expect(page.getByText(/Det lagrede kartet over Fastlands-Norge mangler/)).toBeVisible();
-    await expect(basemap).toContainText("Lokalt kart");
+    await expect(basemap).toContainText("Detaljkart Lillestrøm (uten nett)");
   } finally {
     await context.setOffline(false);
   }

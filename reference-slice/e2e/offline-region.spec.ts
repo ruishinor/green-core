@@ -10,8 +10,8 @@ test("explicit offline region selection rechecks cache and returns from outside 
  try{
   await page.evaluate(()=> (window as any).__gc.core.map.jumpTo({center:[5.3221,60.393],zoom:13}));
   await expect(page.getByText("Utenfor det lokale kartutsnittet.",{exact:true})).toBeVisible();
-  const trigger=page.getByRole("button",{name:/: Velg kartgrunnlag$/});await trigger.click();
-  const dialog=page.getByRole("dialog",{name:"Velg kartgrunnlag", exact:true});
+  const trigger=page.locator(".map-switch").getByRole("button",{name:/^Kart/});await trigger.click();
+  const dialog=page.getByRole("dialog",{name:"Kart",exact:true});
   await dialog.getByRole("button",{name:"Vis Lillestrøm uten nett"}).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.getCenter().lng)).toBeCloseTo(11.0496,3);

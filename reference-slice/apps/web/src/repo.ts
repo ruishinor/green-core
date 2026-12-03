@@ -132,6 +132,14 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
     // after its delete. Keep empty patches as harmless no-ops (F-W13).
     if (cur.deleted && Object.keys(patch).length !== 0)
       throw new Error("Restore the deleted item before editing");
+    // WP-D2: a location label belongs to a personal map item. Moving a point elsewhere clears its label,
+    // so it never keeps naming a place the point no longer marks.
+    if (Object.hasOwn(patch, "locationLabel") && patch.locationLabel != null &&
+        (cur.workspaceId !== PERSONAL_WORKSPACE_ID || !(Object.hasOwn(patch, "geometry") ? patch.geometry : cur.geometry)))
+      throw new Error("Location label requires a personal map item");
+    if (Object.hasOwn(patch, "geometry") && !Object.hasOwn(patch, "locationLabel") && cur.locationLabel &&
+        cur.geometry?.type === "Point" && JSON.stringify(patch.geometry) !== JSON.stringify(cur.geometry))
+      patch = { ...patch, locationLabel: null };
     if (Object.hasOwn(patch, "relatedItemId")) {
       if (cur.deleted || cur.workspaceId !== PERSONAL_WORKSPACE_ID || (patch.kind ?? cur.kind) !== "task")
         throw new Error("Task links require a live personal task");

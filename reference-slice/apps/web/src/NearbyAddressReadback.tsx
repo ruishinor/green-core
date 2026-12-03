@@ -4,7 +4,7 @@ import { ADDRESS_RADIUS_METRES, lookupNearbyAddresses, type NearbyAddress } from
 import { CopyContent } from "./CopyContent.tsx";
 import { t } from "./i18n.ts";
 
-export function NearbyAddressReadback({ lon, lat }: { lon: number; lat: number }) {
+export function NearbyAddressReadback({ lon, lat, onUse }: { lon: number; lat: number; onUse?: (label: string) => void }) {
   const request = useRef<AbortController | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "failed" | "offline" | "done">("idle");
   const [rows, setRows] = useState<NearbyAddress[]>([]);
@@ -42,7 +42,7 @@ export function NearbyAddressReadback({ lon, lat }: { lon: number; lat: number }
     {state === "failed" && <p role="alert">{t.nearbyAddressFailed}</p>}
     {state === "done" && <div>
       <p role="status">{rows.length ? t.nearbyAddressResult(ADDRESS_RADIUS_METRES) : t.nearbyAddressEmpty(ADDRESS_RADIUS_METRES)}</p>
-      {rows.length > 0 && <ul>{rows.map((row, i) => <li key={i} className="copy-row"><span>{row.address} · {row.municipality} · {Math.round(row.distance)} m</span><CopyContent value={[row.address,row.municipality].filter(Boolean).join(", ")} label={t.locationQuery}/></li>)}</ul>}
+      {rows.length > 0 && <ul>{rows.map((row, i) => <li key={i} className="copy-row"><span>{row.address} · {row.municipality} · {Math.round(row.distance)} m</span><CopyContent value={[row.address,row.municipality].filter(Boolean).join(", ")} label={t.locationQuery}/>{onUse && <Button onPress={() => onUse(t.nearAddress(row.address))}>{t.useAsLocationLabel}</Button>}</li>)}</ul>}
       <p>{t.nearbyAddressMeaning} <a href="https://www.kartverket.no/" target="_blank" rel="noreferrer">© Kartverket</a></p>
       <Button onPress={cancel}>{t.close}</Button>
     </div>}

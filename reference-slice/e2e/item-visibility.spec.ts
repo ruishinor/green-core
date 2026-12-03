@@ -21,12 +21,12 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   const rendered=()=>page.evaluate(()=> (window as any).__gc.core.map.queryRenderedFeatures({layers:["gc-task-markers"]}).length);
   await expect.poll(rendered).toBeGreaterThan(0);
   await page.getByRole("button",{name:"Arbeidsområde og filer",exact:true}).click();
-  await expect(page.getByRole("menuitem",{name:"Kartlag og synlighet"})).toHaveCount(0);
+  await expect(page.getByRole("menuitem",{name:"Kart"})).toHaveCount(0);
   await expect(page.getByRole("menuitem",{name:"Vis objekttyper på kartet"})).toHaveCount(0);
   await page.keyboard.press("Escape");
-  const trigger = page.getByRole("button",{name:"Kartlag og synlighet",exact:true});
+  const trigger = page.locator(".map-switch").getByRole("button",{name:/^Kart/});
   await trigger.click();
-  const dialog=page.getByRole("dialog",{name:"Kartlag og synlighet"});
+  const dialog=page.getByRole("dialog",{name:"Kart",exact:true});
   await expect(dialog.getByRole("button",{name:"Lukk",exact:true})).toBeInViewport();
   await expect(dialog.getByRole("button",{name:"Vis alle markeringer",exact:true})).toBeInViewport();
   await dialog.getByRole("checkbox",{name:"Oppgave",exact:true}).uncheck();
@@ -55,8 +55,8 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
 test("reference visibility is opt-in, independent and does not write workspace records", async ({page}) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  const open=async()=>{await page.getByRole("button",{name:"Kartlag og synlighet",exact:true}).click();};
-  const dialog=page.getByRole("dialog",{name:"Kartlag og synlighet"});
+  const open=async()=>{await page.locator(".map-switch").getByRole("button",{name:/^Kart/}).click();};
+  const dialog=page.getByRole("dialog",{name:"Kart",exact:true});
   const shelter=dialog.getByRole("checkbox",{name:"Offentlige tilfluktsrom"});
   const rows=()=>page.evaluate(async()=>{const db=(window as any).__gcWorkspace.db;return {items:await db.items.toArray(),outbox:await db.outbox.toArray()};});
   const visible=()=>page.evaluate(()=>(window as any).__gc.core.map.getLayoutProperty("gc-shelter-reference","visibility"));
@@ -112,8 +112,8 @@ test("hide a selected marking without deleting it or hiding its type", async ({p
   await expect(card).toHaveCount(0);
   await expect.poll(ids).toEqual([firstId]);
   expect(await rows()).toEqual(before);
-  await page.getByRole("button",{name:"Kartlag og synlighet",exact:true}).click();
-  const dialog=page.getByRole("dialog",{name:"Kartlag og synlighet"});
+  await page.locator(".map-switch").getByRole("button",{name:/^Kart/}).click();
+  const dialog=page.getByRole("dialog",{name:"Kart",exact:true});
   await expect(dialog.getByRole("tooltip")).toHaveCount(0);
   await dialog.getByRole("button",{name:"Om Offentlige tilfluktsrom",exact:true}).click();
   await expect(dialog.getByRole("tooltip")).toBeVisible();
@@ -131,7 +131,7 @@ test("hide a selected marking without deleting it or hiding its type", async ({p
   await expect.poll(ids).toEqual([secondId]);
   await card.getByRole("button",{name:"Lukk",exact:true}).click();
   await expect(page.locator(".maplibregl-canvas")).toBeFocused();
-  await page.getByRole("button",{name:"Kartlag og synlighet",exact:true}).click();
+  await page.locator(".map-switch").getByRole("button",{name:/^Kart/}).click();
   await dialog.getByRole("button",{name:"Vis alle markeringer",exact:true}).click();
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
   await expect.poll(async()=> (await ids()).length).toBe(2);
@@ -141,15 +141,15 @@ test("hide a selected marking without deleting it or hiding its type", async ({p
 test("contextual help stays in the viewport and can be dismissed without closing the dialog", async ({page,hasTouch}, info) => {
   await page.setViewportSize({ width: 320, height: 480 });
   await page.goto("/");
-  const trigger = page.getByRole("button",{name:"Kartlag og synlighet",exact:true});
+  const trigger = page.locator(".map-switch").getByRole("button",{name:/^Kart/});
   await trigger.focus();
   await trigger.press("Enter");
-  const dialog = page.getByRole("dialog",{name:"Kartlag og synlighet"});
+  const dialog = page.getByRole("dialog",{name:"Kart",exact:true});
   const help = dialog.getByRole("button",{name:"Om Offentlige tilfluktsrom",exact:true});
   const tooltip = dialog.getByRole("tooltip");
-  await expect(dialog.getByRole("heading",{name:"Kartlag og synlighet",exact:true})).toBeFocused();
+  await expect(dialog.getByRole("heading",{name:"Kart",exact:true})).toBeFocused();
   await expect(tooltip).toHaveCount(0);
-  await expect(dialog.getByRole("button",{name:"Om Kartlag og synlighet",exact:true})).toHaveCount(0);
+  await expect(dialog.getByRole("button",{name:"Om Kart",exact:true})).toHaveCount(0);
   await help.focus();
   await expect(help).toBeFocused();
   await expect(tooltip).toBeVisible();
@@ -173,7 +173,7 @@ test("contextual help stays in the viewport and can be dismissed without closing
     await help.click();
   }
   await page.screenshot({path:`e2e-artifacts/layers-help-320-${info.project.name}.png`});
-  await dialog.getByRole("heading").click();
+  await dialog.getByRole("heading",{name:"Kart",exact:true}).click();
   await expect(tooltip).toHaveCount(0);
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");

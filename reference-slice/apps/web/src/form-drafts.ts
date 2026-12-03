@@ -9,7 +9,7 @@ import { parseUtcMinute } from "./item-time.ts";
 
 export type { DraftFields, FormDraft };
 export const EDITABLE_FIELDS = ["title", "note", "workStatus", "referenceName", "priority", "dueAt", "prerequisiteTaskIds",
-  "relatedItemId", "sourceType", "verification", "observedAt", "validUntil"] as const satisfies readonly (keyof ItemFields)[];
+  "relatedItemId", "sourceType", "verification", "observedAt", "validUntil", "locationLabel"] as const satisfies readonly (keyof ItemFields)[];
 export type EditableField = typeof EDITABLE_FIELDS[number];
 
 export const draftKey = (workspaceId: string, recordId: string) => `${workspaceId}:${recordId}`;

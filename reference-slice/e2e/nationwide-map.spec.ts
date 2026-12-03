@@ -26,13 +26,24 @@ test("explicit nationwide map switch preserves local objects and returns offline
   await page.getByRole("tab",{name:"Kart",exact:true}).click();
   await page.evaluate(() => (window as any).__gc.core.map.jumpTo({center:[5.3221,60.393],zoom:13}));
   await expect(page.getByText("Utenfor det lokale kartutsnittet.",{exact:true})).toBeVisible();
-  const open = page.getByRole("button",{name:/: Velg kartgrunnlag$/});
+  const open = page.locator(".map-switch").getByRole("button",{name:/^Kart/});
+  // WP-E3: one Map button; its name starts with its visible text (2.5.3). The pill opens the sheet at Online, never switching by itself.
+  expect((await open.getAttribute("aria-label"))).toBeNull();
+  await page.locator(".map-coverage-pill").getByRole("button",{name:"Bruk nettkart"}).click();
+  const sheet = page.getByRole("dialog",{name:"Kart",exact:true});
+  await expect(sheet.getByRole("heading",{name:"På nett"})).toBeFocused();
+  await expect(sheet.getByRole("heading",{name:"Bakgrunnskart"})).toBeVisible();
+  await expect(sheet.getByRole("heading",{name:"Vis i kartet"})).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await page.screenshot({ path: "e2e-artifacts/map-sheet-online-focus.png" });
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
   await open.click();
   await expect(page.getByText("Nettkart sender IP-adressen din og kartutsnittet til Kartverket.",{exact:true})).toBeVisible();
   expect(requests).toHaveLength(0);
-  await page.getByRole("button",{name:"Norgeskart (nett)",exact:true}).click();
+  await page.getByRole("button",{name:"Norgeskart (på nett)",exact:true}).click();
   await expect(page.getByRole("link",{name:"© Kartverket",exact:true})).toBeVisible();
-  await expect(open).toContainText("Norgeskart (nett)");
+  await expect(open).toContainText("Norgeskart (på nett)");
   await expect.poll(() => requests.filter(x=>x.includes("/topo/")).length,{timeout:15000,message:"Selected online source must request topographic tiles"}).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(() => {
     const m=(window as any).__gc.core.map;
@@ -41,14 +52,14 @@ test("explicit nationwide map switch preserves local objects and returns offline
   expect(await page.evaluate(() => (window as any).__gc.core.map.getCenter().lng)).toBeCloseTo(5.3221,3);
   // The provider request contains only the fixed tile template and integer tile coordinates.
   expect(requests.every(u=>/^https:\/\/cache\.kartverket\.no\/v1\/wmts\/1\.0\.0\/(topo|topograatone)\/default\/webmercator\/\d+\/\d+\/\d+\.png$/.test(u))).toBe(true);
-  const dialog=page.getByRole("dialog",{name:"Velg kartgrunnlag", exact:true});
+  const dialog=page.getByRole("dialog",{name:"Kart",exact:true});
   if (!(await dialog.isVisible())) await open.click();
-  await dialog.getByRole("button",{name:"Gråtonekart (nett)",exact:true}).click();
-  await expect(open).toContainText("Gråtonekart (nett)");
+  await dialog.getByRole("button",{name:"Gråtonekart (på nett)",exact:true}).click();
+  await expect(open).toContainText("Gråtonekart (på nett)");
   await expect.poll(() => requests.filter(x=>x.includes("/topograatone/")).length,{timeout:15000,message:"Selected greyscale source must request tiles"}).toBeGreaterThan(0);
   if (await dialog.isVisible()) await page.keyboard.press("Escape");
   await context.setOffline(true);
-  await expect(open).toContainText("Lokalt kart");
+  await expect(open).toContainText("Detaljkart Lillestrøm (uten nett)");
   await expect(page.getByText("Utenfor det lokale kartutsnittet.",{exact:true})).toBeVisible();
   await expect(page.getByRole("link",{name:"© OpenStreetMap",exact:true})).toBeVisible();
   await expect.poll(() => page.evaluate(() => !(window as any).__gc.core.map.getSource("gc-kartverket"))).toBe(true);

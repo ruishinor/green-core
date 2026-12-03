@@ -16,7 +16,7 @@ export type MetaEntry = { key: string; value: unknown };
 // v4: one uncommitted form draft per record being edited (handbook Part 4, WP-B1).
 // Local only: never exported, archived or synced. Exports read `items` only.
 export type DraftFields = Partial<Pick<Item, "title" | "note" | "workStatus" | "referenceName" | "priority" | "dueAt" |
-  "prerequisiteTaskIds" | "relatedItemId" | "sourceType" | "verification" | "observedAt" | "validUntil">>;
+  "prerequisiteTaskIds" | "relatedItemId" | "sourceType" | "verification" | "observedAt" | "validUntil" | "locationLabel">>;
 export type FormDraft = {
   key: string;                  // `${workspaceId}:${recordId}`
   workspaceId: string;
