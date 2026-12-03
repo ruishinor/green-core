@@ -1,7 +1,9 @@
+import { closeCardIfOpen } from "./editor-save";
+import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
 test("geographic notes and resources use one model, recover completed drawings and render distinct labels",async({page,isMobile})=>{
  await page.goto("/");await page.waitForFunction(()=>(window as any).__gc?.ready===true);
- const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
+ const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  const canvas=page.locator(".maplibregl-canvas");
  const tap=async(fx:number,fy:number)=>{const b=(await canvas.boundingBox())!;if(isMobile)await page.touchscreen.tap(b.x+b.width*fx,b.y+b.height*fy);else await page.mouse.click(b.x+b.width*fx,b.y+b.height*fy);};
  const start=async(name:string)=>{await page.getByRole("button",{name:"Legg til",exact:true}).click();await page.getByRole("menuitem",{name,exact:true}).click();};
@@ -15,18 +17,21 @@ test("geographic notes and resources use one model, recover completed drawings a
  const pending=page.getByRole("region",{name:"Ulagret tegning"});
  await pending.getByRole("button",{name:"Prøv igjen"}).click();await expect(editor).toBeVisible();
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Kontrollert merknad");
+ await editor.getByRole("button",{name:"Lagre", exact: true}).click();
  await expect.poll(async()=> (await rows())[0]?.title).toBe("Kontrollert merknad");
- await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+ await closeCardIfOpen(page);
  await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.queryRenderedFeatures({layers:["gc-note-labels"]}).some((f:any)=>f.properties.label==="Kontrollert merknad"))).toBe(true);
  await tap(.38,.40);await expect(page.getByRole("region",{name:"Objektinformasjon"}).getByText("Kontrollert merknad",{exact:true})).toBeVisible();
  await page.getByRole("region",{name:"Objektinformasjon"}).getByRole("button",{name:"Lukk",exact:true}).click();
  await start("Ressurs på kartet");await tap(.62,.40);
+  await selectPlacedMarking(page, "resource", isMobile);
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Førstehjelpsutstyr");
+ await editor.getByRole("button",{name:"Lagre", exact: true}).click();
  await expect.poll(async()=> (await rows()).find((i:any)=>i.kind==="resource")?.title).toBe("Førstehjelpsutstyr");
- await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+ await closeCardIfOpen(page);
  await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.queryRenderedFeatures({layers:["gc-resource-markers"]}).length)).toBeGreaterThan(0);
  expect((await rows()).map((i:any)=>[i.kind,i.geometry.type]).sort()).toEqual([["note","Point"],["resource","Point"]]);
- await nav.getByRole("button",{name:"Liste",exact:true}).click();
+ await nav.getByRole("tab",{name:"Liste",exact:true}).click();
  const list=page.getByRole("region",{name:"Liste"});
  await expect(list.getByRole("button",{name:/Kontrollert merknad/})).toBeVisible();
  await expect(list.getByRole("button",{name:/Førstehjelpsutstyr/})).toBeVisible();

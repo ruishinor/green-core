@@ -1,5 +1,17 @@
 # Consolidated Green Core development roadmap — P0–P4 and M0–M5
 
+## Owner review continuation — 3 December 2026
+
+See GC-UX-201–210 in [coordinated UX milestone](../07-design/coordinated-ux-milestone.md). Prioritize explicit form draft/commit and recovery, ordinary task interaction, consistent address-first capture, stable accessible task/list ordering, personal templates with content and identity semantics, nationwide municipality search, continuous offline map coverage, and actual rendered responsive acceptance. Preserve working capabilities and reconcile parallel #149 before merging map changes. Existing autosave and title-only templates are not accepted against these new criteria.
+
+### Implementation update — 3 December 2026
+
+PR #148 now contains candidate implementations for selected-region HTML map export, bounded address suggestions and collapsed coordinate navigation, separate overview statistics and contextual metadata. Staged Bergen remains test-only. Resolve current exact-head CI, inspect new rendered evidence, qualify positive/offline export and provider behavior; no acceptance or deployment inferred from source changes. See checkpoint and coordinated UX milestone.
+
+## Latest owner UX direction — 3 December 2026
+
+[Coordinated UX milestone](../07-design/coordinated-ux-milestone.md) owns the detailed acceptance criteria and [checkpoint](checkpoint.md) the revision-bound status. UX-03 now means title/function before note, overriding historical note-first descriptions. Primary UI actions are blue, not green. Routine status and obvious explanations are removed; actionable limitations, source rights and recovery remain. P1.3 now requires address-first location suggestions with a collapsed coordinate alternative, subject to bounded provider qualification, privacy, offline and error behavior. P1.4 and printable HTML map export must reconcile the selected qualified saved region rather than hardcode Lillestrøm; current fixture-only exporter is not nationwide. Menu, language, contextual provenance, compact exports and separate open/in-progress counts belong to the same coordinated milestone. Implementation is not acceptance; no new deployment clearance.
+
 Owner direction accepted 2 December 2026: nationwide mapping is an
 immediate core product milestone, not a later source experiment. The
 P0–P4 priorities and UX-13–18 addenda remain additive. The Lillestrøm
@@ -19,7 +31,7 @@ research recipes. The original P1.1–P1.5 identifiers remain stable.
 - Accept: one intended input creates one valid geometry, line progress
   and finish work, Save confirms only committed writes, negative write
   tests retain recoverable data. Inspect actual device interactions.
-- Finish accessible note-first editing, invalid-shape feedback, deletion
+- Finish accessible title-first editing, invalid-shape feedback, deletion
   recovery and map control targets. Do not regress the working polygon.
 
 ## P1 — nationwide mapping (immediate, in parallel with P0 correction)
@@ -225,7 +237,7 @@ preserves all 18 IDs without duplicating acceptance criteria.
 | --- | --- | --- | --- |
 | UX-01 | Reachable List creation | WP-1.6 | Merged #65; parity still verify |
 | UX-02 | Save confirmation | WP-1.3, WP-1.11 | Merged #65; negative writes |
-| UX-03 | Note-first editor | WP-1.3 | Open |
+| UX-03 | Title-first editor | WP-1.3 | Open |
 | UX-04 | Map labels | WP-1.7 | Merged #69; national map separate |
 | UX-05 | Perspective and explicit map focus | WP-1.6, WP-2.10 | Partial #65/#68 |
 | UX-06 | Distinct Plan/Brief | WP-3.10, WP-4.1, WP-4.5 | Partial #77 |

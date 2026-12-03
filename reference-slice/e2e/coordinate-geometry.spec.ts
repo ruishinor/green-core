@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+import {saveEditor,reopenRow} from "./editor-save";
 test("keyboard area creation, correction and cancellation preserve one object offline",async({page,context})=>{
  await page.goto("/");
  await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
@@ -6,7 +7,8 @@ test("keyboard area creation, correction and cancellation preserve one object of
  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30000});
  await context.setOffline(true);
  try{
-  await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Liste",exact:true}).click();
+  await page.getByText("Legg til med koordinater",{exact:true}).press("Enter");
   const add=page.getByRole("button",{name:"Legg til linje eller område med koordinater"});
   await add.focus();await add.press("Enter");
   const dialog=page.getByRole("dialog",{name:"Legg til linje eller område med koordinater"});
@@ -22,7 +24,9 @@ test("keyboard area creation, correction and cancellation preserve one object of
   const original=(await rows())[0];
   expect(original.geometry).toEqual({type:"Polygon",coordinates:[[[11.05,59.95],[11.06,59.95],[11.06,59.96],[11.05,59.95]]]});
   await sheet.getByRole("textbox",{name:"Tittel"}).fill("Testområde");
+  await saveEditor(page);
   await expect.poll(async()=> (await rows())[0].title).toBe("Testområde");
+  await reopenRow(page,"Testområde");
   const correction="11.05 59.95\n11.07 59.95\n11.06 59.96\n11.05 59.96";
   await sheet.getByRole("button",{name:"Rediger formens koordinater"}).click();
   const edit=page.getByRole("dialog",{name:"Rediger formens koordinater"});
@@ -43,7 +47,7 @@ test("keyboard area creation, correction and cancellation preserve one object of
   expect(await rows()).toMatchObject([{id:original.id,title:"Testområde",geometry:expected}]);
   await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
   expect(await rows()).toMatchObject([{id:original.id,title:"Testområde",geometry:expected}]);
-  await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();await add.click();
+  await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Liste",exact:true}).click();await page.getByText("Legg til med koordinater",{exact:true}).click();await add.click();
   await dialog.getByRole("combobox",{name:"Type"}).selectOption("LineString");
   await text.fill("11.05 59.95\n11.06 59.96");await dialog.getByRole("button",{name:"Lagre koordinater"}).click();
   await expect(sheet).toBeVisible();
@@ -58,7 +62,8 @@ test("coordinate area survives a failed creation and reload, then accepts vertex
  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30000});
  await context.setOffline(true);
  try{
-  await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Liste",exact:true}).click();
+  await page.getByText("Legg til med koordinater",{exact:true}).press("Enter");
   const add=page.getByRole("button",{name:"Legg til linje eller område med koordinater"});
   await add.focus();await add.press("Enter");
   const dialog=page.getByRole("dialog",{name:"Legg til linje eller område med koordinater"});

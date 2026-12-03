@@ -1,19 +1,21 @@
-// Only the identified existing local fixture is eligible for a printed map.
+// Only a trusted, build-eligible regional identity can supply a printed map.
+import { FIXTURE_REGION, type OfflineRegion } from "./region-catalog.ts";
 export type SnapshotBounds = [number, number, number, number];
-export const BRIEF_FIXTURE_BOUNDS: SnapshotBounds = [10.98, 59.93, 11.12, 59.99];
-export const BRIEF_FIXTURE_CREDIT = "Data © OpenStreetMap contributors — https://www.openstreetmap.org/copyright — ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Protomaps Basemap v4.15.2, build 20261130; Natural Earth (public domain).";
-export type BriefMapSnapshot = {image: string; bounds: SnapshotBounds} | {reason: "empty" | "outside" | "missing" | "render"};
+export const BRIEF_FIXTURE_BOUNDS: SnapshotBounds = [...FIXTURE_REGION.bounds];
+export const BRIEF_FIXTURE_CREDIT = FIXTURE_REGION.credit;
+export type BriefMapSnapshot = {image: string; bounds: SnapshotBounds; regionId: OfflineRegion["id"]} | {reason: "empty" | "outside" | "missing" | "render"};
 
-export function insideBriefFixture(bounds: SnapshotBounds): boolean {
+export function insideBriefCoverage(bounds: SnapshotBounds, coverage: readonly [number,number,number,number]): boolean {
   const [w,s,e,n] = bounds;
-  const [fw,fs,fe,fn] = BRIEF_FIXTURE_BOUNDS;
+  const [fw,fs,fe,fn] = coverage;
   return bounds.every(Number.isFinite) && w <= e && s <= n && w >= fw && s >= fs && e <= fe && n <= fn;
 }
+export function insideBriefFixture(bounds:SnapshotBounds):boolean { return insideBriefCoverage(bounds,FIXTURE_REGION.bounds); }
 export const BRIEF_MAP_WIDTH = 800;
 export const BRIEF_MAP_HEIGHT = 500;
 
-export function snapshotCoversRecords(viewport: SnapshotBounds, records: SnapshotBounds): boolean {
-  return insideBriefFixture(viewport) && insideBriefFixture(records) &&
+export function snapshotCoversRecords(viewport: SnapshotBounds, records: SnapshotBounds, coverage: readonly [number,number,number,number] = FIXTURE_REGION.bounds): boolean {
+  return insideBriefCoverage(viewport,coverage) && insideBriefCoverage(records,coverage) &&
     viewport[0] < viewport[2] && viewport[1] < viewport[3] &&
     viewport[0] <= records[0] && viewport[1] <= records[1] &&
     viewport[2] >= records[2] && viewport[3] >= records[3];

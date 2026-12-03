@@ -1,0 +1,37 @@
+concept,nb_approved,en_approved,rejected,note
+The user's data space,arbeidsområde,workspace,arbeidsflate,Owner decision [DOC]
+Mixed records,elementer,items,objekter,Owner decision
+Map geometry export,kartdata,map data,—,KML/GPX
+Task not done,Ikke gjort,Not done,"Åpen, Open",One vocabulary (306)
+Task done,Gjort,Done,Ferdig,Owner's word on the square
+Task cancelled,Avbrutt,Cancelled,Kansellert,
+Task started,Påbegynt,Started,"Pågår, In progress",Shorter tag; maps to `in_progress`
+Save,Lagre,Save,Bekreft,
+Unsaved changes,Ulagrede endringer,Unsaved changes,Utkast (alone),
+Discard changes,Forkast endringer,Discard changes,Slett utkast,
+Keep editing,Fortsett å redigere,Keep editing,Avbryt (ambiguous),
+Last changed,Sist endret,Last changed,Sist oppdatert,"""endret"" pairs with ""Endret av"""
+Changed by,Endret av,Changed by,Edited by,
+Me,meg,me,"lokal bruker, local user",
+More details,Flere detaljer,More details,"Planlegging og kilder, Avansert",
+Location,Sted,Location,"Posisjon, Koordinater",
+Search address or place,Søk etter adresse eller sted,Search address or place,—,
+Pick on map,Velg i kartet,Pick on map,—,
+Enter coordinates,Skriv inn koordinater,Enter coordinates,Søk med koordinater,
+Map (layers sheet),Kart,Map,"Kartlag, Velg kartgrunnlag",One button (309)
+Background map,Bakgrunnskart,Background map,Kartgrunnlag,
+Show on map,Vis i kartet,Show on map,Vis på kart,Norwegian preposition
+Offline,uten nett,offline,offline (in nb),318
+Online,på nett,online,(nett),
+Basic map of Norway,"Norgeskart, enkelt",Basic map of Norway,Fastlands-Norge (offline),
+Less detail here offline,Mindre detaljer her uten nett,Less detail here offline,Utenfor det lokale kartutsnittet,
+Useful sources,Nyttige kilder,Useful sources,Offisielle kilder (in Overview),"Keep ""Offisielle kilder"" in Settings › About"
+Your municipality,Din kommune,Your municipality,Velg kommune,
+Resources,Ressurser,Resources,Bibliotek,
+Preparedness place,Beredskapssted,Preparedness place,Mine steder – egenberedskap,
+Contact,Kontakt,Contact,Kontaktperson,
+Download,Last ned,Download,Eksporter (for overview),
+Files menu,Filer,Files,"Arbeidsområde og filer, Mer",
+Deleted items,Slettede elementer,Deleted items,Papirkurv,
+Template,Mal,Template,Aktivitetsmal (generic),
+Exercise workspace,Øvingsområde,Exercise workspace,Øvingsarbeidsflate,

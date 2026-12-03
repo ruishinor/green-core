@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { newItemFields, type Item } from "@gc/domain";
-import { toBriefText } from "../apps/web/src/brief-export.ts";
+import { toBriefText,toBriefHtml } from "../apps/web/src/brief-export.ts";
 
 const stamp = "2026-12-02T10:00:00.000Z";
 const record = (fields: Partial<Item> = {}): Item => ({
@@ -20,8 +20,8 @@ describe("portable brief", () => {
       }, observedAt: stamp }),
       record({ title: "SKAL IKKE EKSPORTERES", deleted: true }),
     ], stamp);
-    expect(out).toContain("2 objekter · 1 åpen eller pågående oppgave");
-    expect(out).toContain("Oppgavestatus: Pågår");
+    expect(out).toContain("2 elementer · Oppgaver: 1 ikke gjort, 1 påbegynt");
+    expect(out).toContain("Oppgavestatus: Påbegynt");
     expect(out).toContain("Observert: Ikke registrert");
     expect(out).toContain("Observert: " + stamp);
     expect(out).toContain("Punkt (lengdegrad, breddegrad; WGS84): 11.05, 59.95");
@@ -31,7 +31,9 @@ describe("portable brief", () => {
   });
   it("reports an empty workspace without inventing observations", () => {
     const out = toBriefText([], stamp);
-    expect(out).toContain("0 objekter · 0 åpne eller pågående oppgaver");
+    expect(out).toContain("0 elementer · Oppgaver: 0 ikke gjort");
     expect(out).not.toContain("1. ");
   });
 });
+
+it("includes the custom workspace name in text and escapes it in printable HTML",()=>{const name="Hytta <script>test</script>";expect(toBriefText([],stamp,name)).toContain(name);const html=toBriefHtml([],stamp,undefined,name);expect(html).toContain("Hytta &lt;script&gt;test&lt;/script&gt;");expect(html).not.toContain("<script>");});

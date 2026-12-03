@@ -15,8 +15,8 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { Geometry, Item, Style } from "@gc/domain";
 import type { ShelterReferenceSnapshot } from "./shelter-reference.ts";
 import { GeometryPointerHandles } from "./geometry-pointer-handles.ts";
-import { KARTVERKET_LAYER, KARTVERKET_SOURCE, kartverketTiles, outsideLocalCoverage, type MapMode } from "./map-sources.ts";
-import { FIXTURE_REGION, EXTRA_OFFLINE_REGIONS, NORWAY_REGION, type OfflineRegion } from "./region-catalog.ts";
+import { KARTVERKET_LAYER, KARTVERKET_SOURCE, kartverketTiles, type MapMode } from "./map-sources.ts";
+import { FIXTURE_REGION, EXTRA_OFFLINE_REGIONS, NORWAY_REGION, coverageFor, type Coverage, type OfflineRegion } from "./region-catalog.ts";
 
 const NORWAY_RASTER = "gc-norway-offline";
 
@@ -37,13 +37,16 @@ export function basemapStyle(pmtilesUrl: string, theme: "light" | "dark" = "ligh
   } as StyleSpecification;
 }
 
+export type { Coverage } from "./region-catalog.ts";
 export interface MapCoreEvents {
   drawn: (kind: DrawKind, geometry: Geometry) => void;
   select: (id: string | null) => void;
   selectOverlaps: (ids: string[]) => void;
   drawingProgress: (committedPoints: number) => void;
   drawingValidity: (valid: boolean) => void;
-  outsideCoverage: (outside: boolean) => void;
+  // WP-E1: where the offline map has street-level detail ("detail"), only the basic
+  // Norway map ("overview-only"), or nothing ("none").
+  coverage: (coverage: Coverage) => void;
   onlineMapError: () => void;
 }
 
@@ -60,16 +63,17 @@ export class MapCore {
   private basemapTheme: "light" | "dark" = "light";
   private basemapMode: MapMode = "local";
   private localRegion:OfflineRegion=FIXTURE_REGION;
+  // Layer stack (handbook Part 7, WP-E1): the Norway overview, once loaded, stays underneath;
+  // one detailed vector package draws on top. Where the detail ends, the overview shows through.
+  private overview=false;
+  private detail:OfflineRegion=FIXTURE_REGION;
   private localLayers: {id: string; visibility: "visible" | "none"}[] = [];
 
   constructor(container: HTMLElement, opts: { pmtilesUrl: string; center: [number, number]; zoom: number }) {
     this.map = new MlMap({ container, style: basemapStyle(opts.pmtilesUrl), center: opts.center, zoom: opts.zoom, maxZoom: 18, attributionControl: false });
     this.map.addControl(new NavigationControl({ showCompass: false }), "top-right");
     // Recorded reference-fixture extraction bounds, not a surveyed coverage polygon.
-    this.map.on("moveend", () => {
-      const c = this.map.getCenter();
-      this.handlers.outsideCoverage?.(outsideLocalCoverage(c.lng,c.lat,this.localRegion));
-    });
+    this.map.on("moveend", () => this.emitCoverage());
     this.map.on("error", event => {
       const e = event as typeof event & {sourceId?: string; error: Error & {url?: string}};
       if (this.basemapMode !== "local" && (e.sourceId === KARTVERKET_SOURCE || e.error?.url?.startsWith("https://cache.kartverket.no/"))) this.handlers.onlineMapError?.();
@@ -102,6 +106,7 @@ export class MapCore {
         setPaint(edit.id, edit.key, edit.next);
       }
       this.basemapTheme = theme;
+      this.rasterPaint();
       return true;
     } catch {
       for (const edit of applied.reverse()) {
@@ -135,9 +140,22 @@ export class MapCore {
   }
 
   private setOfflineVisibility(visible: boolean) {
-    const raster = this.localRegion === NORWAY_REGION;
-    for (const layer of this.localLayers) this.map.setLayoutProperty(layer.id, "visibility", visible && !raster ? layer.visibility : "none");
-    if (this.map.getLayer(NORWAY_RASTER)) this.map.setLayoutProperty(NORWAY_RASTER, "visibility", visible && raster ? "visible" : "none");
+    for (const layer of this.localLayers) this.map.setLayoutProperty(layer.id, "visibility", visible ? layer.visibility : "none");
+    if (this.map.getLayer(NORWAY_RASTER)) this.map.setLayoutProperty(NORWAY_RASTER, "visibility", visible && this.overview ? "visible" : "none");
+  }
+
+  /** Coverage at the current view. Over-zooming the overview past z12 is allowed but reported. */
+  coverageAt(lng: number, lat: number, zoom: number): Coverage { return coverageFor(this.detail, this.overview, lng, lat, zoom); }
+  private emitCoverage() {
+    const c = this.map.getCenter();
+    this.handlers.coverage?.(this.coverageAt(c.lng, c.lat, this.map.getZoom()));
+  }
+  private rasterPaint() {
+    if (!this.map.getLayer(NORWAY_RASTER)) return;
+    // The Kartverket raster cannot be re-themed; dim it in dark mode so it does not glare.
+    const dark = this.basemapTheme === "dark";
+    this.map.setPaintProperty(NORWAY_RASTER, "raster-brightness-max", dark ? 0.75 : 1);
+    this.map.setPaintProperty(NORWAY_RASTER, "raster-saturation", dark ? -0.3 : 0);
   }
 
   // Only select a trusted, already verified local package. The caller must
@@ -148,16 +166,22 @@ export class MapCore {
     const map = this.map;
     const url = `pmtiles://${location.origin}${region.path}`;
     if (region === NORWAY_REGION) {
-      map.addSource(NORWAY_RASTER, {
-        type: "raster", url, tileSize: 256, maxzoom: region.maxZoom, attribution: "© Kartverket",
-      });
-      try {
-        map.addLayer({ id: NORWAY_RASTER, type: "raster", source: NORWAY_RASTER,
-          layout: { visibility: "none" }, paint: { "raster-fade-duration": 0 } }, "gc-shelter-reference");
-      } catch (error) {
-        map.removeSource(NORWAY_RASTER);
-        throw error;
+      if (!map.getSource(NORWAY_RASTER)) {
+        map.addSource(NORWAY_RASTER, {
+          type: "raster", url, tileSize: 256, maxzoom: region.maxZoom, attribution: "© Kartverket",
+        });
+        try {
+          // Directly above the background, below every detail layer (earth, water, roads, labels).
+          const above = this.localLayers.find(l => map.getLayer(l.id)?.type !== "background")?.id ?? "gc-shelter-reference";
+          map.addLayer({ id: NORWAY_RASTER, type: "raster", source: NORWAY_RASTER,
+            layout: { visibility: "none" }, paint: { "raster-fade-duration": 0 } }, above);
+        } catch (error) {
+          map.removeSource(NORWAY_RASTER);
+          throw error;
+        }
       }
+      this.overview = true;
+      this.rasterPaint();
     } else {
       const source = map.getSource("protomaps") as VectorTileSource | undefined;
       if (!source) throw Error("Missing local vector source");
@@ -169,13 +193,11 @@ export class MapCore {
         }
         throw error;
       }
-      if (map.getLayer(NORWAY_RASTER)) map.removeLayer(NORWAY_RASTER);
-      if (map.getSource(NORWAY_RASTER)) map.removeSource(NORWAY_RASTER);
+      this.detail = region;
     }
     this.localRegion = region;
     this.setOfflineVisibility(this.basemapMode === "local");
-    const center = map.getCenter();
-    this.handlers.outsideCoverage?.(outsideLocalCoverage(center.lng, center.lat, region));
+    this.emitCoverage();
   }
 
   private setupLayers() {

@@ -1,3 +1,4 @@
+import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
 test("link a private map point to a household task without creating another location",async({page,isMobile})=>{
  await page.goto("/");await page.waitForFunction(()=> (window as any).__gc?.ready===true);
@@ -7,14 +8,16 @@ test("link a private map point to a household task without creating another loca
  const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
  const x=box.x+box.width*.45,y=box.y+box.height*.4;
  if(isMobile)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
+  await selectPlacedMarking(page, "point", isMobile);
  const editor=page.getByRole("region",{name:"Valgt objekt"});
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Avtalt møtested");
  const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
+ await editor.getByRole("button",{name:"Lagre",exact:true}).click();
  await expect.poll(async()=>(await rows())[0]?.title).toBe("Avtalt møtested");
  const pointId=(await rows())[0].id;
- await editor.getByRole("button",{name:"Lukk",exact:true}).click();
- const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
- await nav.getByRole("button",{name:"Plan",exact:true}).click();
+ await page.getByRole("region",{name:"Objektinformasjon"}).getByRole("button",{name:"Lukk",exact:true}).click();
+ const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
+ await nav.getByRole("tab",{name:"Plan",exact:true}).click();
  const plan=page.getByRole("region",{name:"Plan"});
  await plan.getByText("Aktivitetsmaler",{exact:true}).click();
  await plan.getByLabel("Velg mal",{exact:true}).selectOption("household");
@@ -26,7 +29,7 @@ test("link a private map point to a household task without creating another loca
  await expect(plan.getByText("Tilknytningen er lagret",{exact:true})).toBeVisible();
  expect((await rows()).filter((row:any)=>row.geometry?.type==="Point")).toHaveLength(1);
  await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
- await nav.getByRole("button",{name:"Plan",exact:true}).click();
+ await nav.getByRole("tab",{name:"Plan",exact:true}).click();
  await plan.getByText("Mine steder – egenberedskap",{exact:true}).click();
  await expect(select).toHaveValue(pointId);
 });

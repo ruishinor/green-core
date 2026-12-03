@@ -1,5 +1,6 @@
 import { PERSONAL_WORKSPACE_ID, type Item, type Geometry } from "@gc/domain";
-import { BRIEF_FIXTURE_CREDIT, snapshotCoversRecords, validBriefPng, type BriefMapSnapshot } from "./brief-map-contract.ts";
+import { trustedOfflineRegion } from "./region-catalog.ts";
+import { snapshotCoversRecords, validBriefPng, type BriefMapSnapshot } from "./brief-map-contract.ts";
 import { t, catalogLabel, getLanguage } from "./i18n.ts";
 import { buildBriefDiagram } from "./brief-diagram.ts";
 import {orderedWaypointLines} from "./route-waypoints.ts";
@@ -20,15 +21,16 @@ function positionSummary(g: Geometry | null): string {
   }
   return t.boundsPosition + [west, south, east, north].join(", ");
 }
-export function toBriefText(items: Item[], exportedAt: string): string {
+export function toBriefText(items: Item[], exportedAt: string, workspaceName=t.workspacePersonal): string {
   const live = items.filter(item => !item.deleted);
   const header = [
     t.briefHeading,
+    t.workspaceName+": "+workspaceName,
     t.exportedAt + exportedAt,
     t.briefUnverified,
     t.briefExclusions,
     t.briefPrivacy,
-    t.briefCounts(live.length, live.filter(i => i.kind === "task" && (i.workStatus === "open" || i.workStatus === "in_progress")).length),
+    t.briefCounts(live.length, live.filter(i => i.kind === "task" && (i.workStatus === "open" || i.workStatus === "in_progress")).length, live.filter(i => i.kind === "task" && i.workStatus === "in_progress").length),
   ];
   const entries = live.map((item, index) => {
     const linked = linkTarget(item, live);
@@ -39,7 +41,8 @@ export function toBriefText(items: Item[], exportedAt: string): string {
     indented(item.title || t.untitled(item.kind)),
     t.sourceType+": " + catalogLabel(t.sources,item.sourceType),
     t.verification+": " + catalogLabel(t.verifications,item.verification),
-    t.author+": " + t.authorUnidentified,
+    t.editedBy+": "+t.localEditor,
+    ...(item.referenceName?[t.referenceName+": "+item.referenceName]:[]),
     ...(item.kind === "task" ? [t.workStatus+": " + t.workStatuses[item.workStatus],
       t.priority+": "+(item.priority?t.priorities[item.priority]:t.notRecorded),t.deadline+" (UTC): "+(item.dueAt??t.notRecorded),
       ...((item.prerequisiteTaskIds??[]).map(id=>{const target=prerequisiteTarget(item,id,live);return t.prerequisite+":\n"+indented(target?(target.title||t.untitled("task"))+" · "+t.workStatuses[target.workStatus]:t.prerequisiteUnavailable);})),
@@ -88,22 +91,23 @@ function handoverSummary(items: Item[], exportedAt: string): string {
       (row.item.dueAt ? " · " + e(t.deadline + " (UTC): " + row.item.dueAt) : "") +
       (pending ? " · " + e(t.pendingPrerequisites(pending)) : "");
   });
-  return "<section><h2>"+e(t.handoverWhat)+"</h2><p>"+e(t.briefCounts(rows.length,open.length))+"</p>"+
+  return "<section><h2>"+e(t.handoverWhat)+"</h2><p>"+e(t.briefCounts(rows.length,open.filter(({item})=>item.workStatus==="open"||item.workStatus==="in_progress").length,open.filter(({item})=>item.workStatus==="in_progress").length))+"</p>"+
     "<h2>"+e(t.handoverReview)+"</h2><p>"+e(t.handoverReviewNotice)+"</p>"+list(reviewLines)+
     "<h2>"+e(t.handoverNext)+"</h2><p>"+e(t.handoverNextNotice)+"</p>"+list(activeLines)+"</section>";
 }
 
-export function toBriefHtml(items: Item[], exportedAt: string, snapshot?: BriefMapSnapshot): string {
-  const content = escapeHtml(toBriefText(items, exportedAt));
+export function toBriefHtml(items: Item[], exportedAt: string, snapshot?: BriefMapSnapshot, workspaceName=t.workspacePersonal): string {
+  const content = escapeHtml(toBriefText(items, exportedAt,workspaceName));
   const heading = escapeHtml(t.briefHeading);
   const hint = escapeHtml(t.briefPrintHint);
   const diagram = buildBriefDiagram(items);
   const map = "svg" in diagram
     ? `<figure><figcaption>${escapeHtml(t.briefDiagramTitle)} — ${escapeHtml(t.briefDiagramNotice)}</figcaption>${diagram.svg}<p>${escapeHtml(t.boundsPosition)}${diagram.bounds.join(", ")}</p></figure>`
     : `<p>${escapeHtml(diagram.reason === "empty" ? t.briefDiagramEmpty : t.briefDiagramUnsupported)}</p>`;
+  const region=snapshot && "image" in snapshot ? trustedOfflineRegion(snapshot.regionId) : undefined;
   const printableMap = snapshot === undefined ? "" : "image" in snapshot && validBriefPng(snapshot.image) && "bounds" in diagram &&
-    items.every(i=>i.deleted || i.workspaceId===PERSONAL_WORKSPACE_ID) && snapshotCoversRecords(snapshot.bounds, diagram.bounds)
-    ? `<figure><figcaption>${escapeHtml(t.briefMapTitle)} — ${escapeHtml(t.briefMapNotice)}</figcaption><img class="brief-basemap" alt="${escapeHtml(t.briefMapTitle)}" src="${escapeHtml(snapshot.image)}"><p>${escapeHtml(t.boundsPosition)}${snapshot.bounds.join(", ")}</p><p class="map-credit">${escapeHtml(BRIEF_FIXTURE_CREDIT)}</p></figure>`
+    items.every(i=>i.deleted || i.workspaceId===PERSONAL_WORKSPACE_ID) && region && snapshotCoversRecords(snapshot.bounds, diagram.bounds,region.bounds)
+    ? `<figure><figcaption>${escapeHtml(t.briefMapTitle)} — ${escapeHtml(t.briefMapNotice(new Date(region.sourceDate+"T00:00:00Z").toLocaleDateString(getLanguage()==="nb"?"nb-NO":"en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})))}</figcaption><img class="brief-basemap" alt="${escapeHtml(t.briefMapTitle)}" src="${escapeHtml(snapshot.image)}"><p>${escapeHtml(t.boundsPosition)}${snapshot.bounds.join(", ")}</p><p class="map-credit">${escapeHtml(region.credit)}</p></figure>`
     : `<p>${escapeHtml(t.briefMapUnavailable)}</p>`;
   return `<!doctype html>
 <html lang="${getLanguage()}">
@@ -111,7 +115,7 @@ export function toBriefHtml(items: Item[], exportedAt: string, snapshot?: BriefM
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>${heading}</title>
+<title>${heading} — ${escapeHtml(workspaceName)}</title>
 <style>
 body { font: 16px/1.5 system-ui, sans-serif; color: #171717; background: #fff; margin: 2rem auto; padding: 0 1rem; max-width: 75ch; }
 pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -122,6 +126,6 @@ figure { margin: 1rem 0; break-inside: avoid; }
 @media print { body { font-size: 11pt; margin: 0; padding: 0; max-width: none; } .print-hint { display: none; } }
 </style>
 </head>
-<body><main><h1>${heading}</h1><p>${escapeHtml(t.exportedAt + exportedAt)}</p><p>${escapeHtml(t.briefUnverified)}</p><p>${escapeHtml(t.briefPrivacy)}</p><p class="print-hint">${hint}</p>${handoverSummary(items, exportedAt)}${printableMap}${map}<h2>${escapeHtml(t.handoverDetails)}</h2><pre>${content}</pre></main></body>
+<body><main><h1>${heading}</h1><p>${escapeHtml(workspaceName)}</p><p>${escapeHtml(t.exportedAt + exportedAt)}</p><p>${escapeHtml(t.briefUnverified)}</p><p>${escapeHtml(t.briefPrivacy)}</p><p class="print-hint">${hint}</p>${handoverSummary(items, exportedAt)}${printableMap}${map}<h2>${escapeHtml(t.handoverDetails)}</h2><pre>${content}</pre></main></body>
 </html>`;
 }

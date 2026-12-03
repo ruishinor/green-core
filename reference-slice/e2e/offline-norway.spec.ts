@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 
 const norway = JSON.parse(readFileSync(new URL("../apps/web/src/reference-data/norge-topo.json", import.meta.url), "utf8"));
 
@@ -16,7 +17,7 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
   }, { file, cacheName });
   expect(await cacheHasMap()).toBe(false);
 
-  const basemap = page.getByRole("button", { name: "Velg kartgrunnlag" });
+  const basemap = page.getByRole("button", { name: /: Velg kartgrunnlag$/ });
   const choices = page.getByRole("dialog", { name: "Velg kartgrunnlag" });
   await basemap.click();
   await choices.getByRole("button", { name: "Last ned eller vis Fastlands-Norge" }).click();
@@ -39,10 +40,17 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
       return map.getLayer("gc-norway-offline")?.type === "raster" && map.isSourceLoaded("gc-norway-offline");
     })).toBe(true);
     await expect(page.getByRole("contentinfo", { name: "Kartgrunnlag" }).getByText("© Kartverket")).toBeVisible();
+    // WP-E1 layer stack: the overview sits directly above the background and below the
+    // detailed vector layers, which stay visible on top (no either/or switch).
+    expect(await page.evaluate(() => {
+      const map = (window as any).__gc.core.map, layers = map.getStyle().layers as { id: string; type: string; source?: string }[];
+      const raster = layers.findIndex(l => l.id === "gc-norway-offline"), detail = layers.findIndex(l => l.source === "protomaps");
+      return { below: raster >= 0 && detail > raster, detailVisible: map.getLayoutProperty(layers[detail]!.id, "visibility") !== "none",
+        rasterVisible: map.getLayoutProperty("gc-norway-offline", "visibility") === "visible" };
+    })).toEqual({ below: true, detailVisible: true, rasterVisible: true });
 
-    await page.getByRole("button", { name: "Mer", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Vis objekttyper på kartet" }).click();
-    const layers = page.getByRole("dialog", { name: "Vis objekttyper på kartet" });
+    await page.getByRole("button", { name: "Kartlag og synlighet", exact: true }).click();
+    const layers = page.getByRole("dialog", { name: "Kartlag og synlighet" });
     const shelters = layers.getByRole("checkbox", { name: "Offentlige tilfluktsrom" });
     await expect(shelters).not.toBeChecked();
     await shelters.check();
@@ -60,6 +68,29 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
       return Math.abs(center.lat - 59.42) < 0.1 &&
         map.queryRenderedFeatures({ layers: ["gc-shelter-reference"] }).length > 0;
     })).toBe(true);
+
+    // The combined UX candidate exports the selected verified raster map, not a vector fixture.
+    await page.getByRole("button",{name:"Arbeidsområde og filer",exact:true}).click();
+    await page.getByRole("menuitem",{name:"Importer elementer",exact:true}).click();
+    await page.getByRole("dialog",{name:"Importer elementer",exact:true}).getByRole("button",{name:"GeoJSON",exact:true}).click();
+    const importer=page.getByRole("dialog",{name:"Importer elementer (GeoJSON)"});
+    await importer.getByLabel("Velg GeoJSON-fil").setInputFiles({name:"overview.geojson",mimeType:"application/geo+json",buffer:Buffer.from(JSON.stringify({type:"FeatureCollection",features:[{type:"Feature",geometry:{type:"Point",coordinates:[11.05,59.95]},properties:{name:"Testpunkt"}}]}))});
+    await importer.getByRole("button",{name:"Importer viste elementer"}).click();
+    await expect(importer.getByRole("status")).toContainText("1 element importert");
+    await importer.getByRole("button",{name:"Lukk",exact:true}).click();
+    const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
+    await nav.getByRole("tab",{name:"Oversikt",exact:true}).click();
+    const downloading=page.waitForEvent("download",{timeout:30_000});
+    await page.getByRole("button",{name:"Last ned",exact:true}).click();await page.getByRole("menuitem",{name:"Oversikt med kart (.html)"}).click();
+    const download=await downloading;
+    const path=await download.path();expect(path).not.toBeNull();
+    const rendered=await context.newPage();
+    await rendered.setContent(await readFile(path!,"utf8"));
+    const image=rendered.locator("img.brief-basemap");
+    await expect(image).toBeVisible();
+    expect(await image.evaluate(async(el:HTMLImageElement)=>{await el.decode();return [el.naturalWidth,el.naturalHeight];})).toEqual([800,500]);
+    await expect(rendered.locator(".map-credit")).toContainText("© Kartverket");
+    await rendered.close();
 
     // Lost storage is disclosed and the existing local map still opens.
     await page.evaluate(key => caches.delete(key), cacheName);

@@ -6,7 +6,8 @@ test("graphical point correction stages, cancels, saves and survives offline rel
  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30000});
  await context.setOffline(true);
  try{
-  await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Liste",exact:true}).click();
+  await page.getByText("Legg til med koordinater",{exact:true}).click();
   await page.getByRole("button",{name:"Legg til punkt med koordinater"}).click();
   const d=page.getByRole("dialog",{name:"Legg til punkt med koordinater"});
   await d.getByLabel("Breddegrad (WGS84)").fill("59.95");
@@ -61,7 +62,8 @@ test("line vertex insertion, removal, undo and failed save keep committed data u
  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30000});
  await context.setOffline(true);
  try {
-  await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Liste",exact:true}).click();
+  await page.getByText("Legg til med koordinater",{exact:true}).click();
   await page.getByRole("button",{name:"Legg til linje eller område med koordinater"}).click();
   const d=page.getByRole("dialog",{name:"Legg til linje eller område med koordinater"});
   await d.getByRole("combobox").selectOption("LineString");
@@ -113,7 +115,8 @@ test("line vertex insertion, removal, undo and failed save keep committed data u
 test("graphical area removal and keyboard cancellation preserve the original ring",async({page})=>{
  await page.goto("/");
  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
- await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();
+ await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Liste",exact:true}).click();
+ await page.getByText("Legg til med koordinater",{exact:true}).click();
  await page.getByRole("button",{name:"Legg til linje eller område med koordinater"}).click();
  const d=page.getByRole("dialog",{name:"Legg til linje eller område med koordinater"});
  await d.getByRole("combobox").selectOption("Polygon");

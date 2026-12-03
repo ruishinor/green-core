@@ -4,16 +4,16 @@ import { readFile } from "node:fs/promises";
 test("native IndexedDB upgrade retains a personal task, its pending operation and backup after offline restart", async ({ page, browser }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
   const editor = page.getByRole("region", { name: "Valgt objekt" });
   await editor.getByRole("textbox", { name: "Tittel" }).fill("Kontroller utstyr");
   await editor.getByRole("textbox", { name: "Notat" }).fill("Øvelse – æ, ø og å");
+  await editor.getByRole("button", { name: "Lagre", exact: true }).click();
+  await expect(editor).toHaveCount(0);
   await expect.poll(() => page.evaluate(async () =>
     (await (window as any).__gcWorkspace.db.items.toArray())[0]?.note
   )).toBe("Øvelse – æ, ø og å");
-  await editor.getByRole("button", { name: "Lagre", exact: true }).click();
-  await expect(page.getByRole("dialog").getByText("Endringene er lagret", { exact: true })).toBeVisible();
   const snapshot = await page.evaluate(async () => {
     const db = (window as any).__gcWorkspace.db;
     return { items: await db.items.toArray(), outbox: await db.outbox.toArray() };
@@ -59,17 +59,17 @@ test("native IndexedDB upgrade retains a personal task, its pending operation an
       const db = (window as any).__gcWorkspace.db;
       return { version: db.verno, items: await db.items.toArray(), outbox: await db.outbox.toArray(), recovery: await db.recovery.count() };
     });
-    expect(await read()).toEqual({ version: 3, ...snapshot, recovery: 0 });
+    expect(await read()).toEqual({ version: 5, ...snapshot, recovery: 0 });
     await p.waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 20_000 });
     await expect(p.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready", { timeout: 30_000 });
     await target.setOffline(true);
     await p.reload();
     await p.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-    expect(await read()).toEqual({ version: 3, ...snapshot, recovery: 0 });
-    await p.getByRole("button", { name: "Plan", exact: true }).click();
-    await expect(p.getByRole("region", { name: "Plan" }).getByRole("button", { name: /Kontroller utstyr/ })).toBeVisible();
-    await p.getByRole("button", { name: "Mer", exact: true }).click();
-    await p.getByRole("menuitem", { name: "Sikkerhetskopi av arbeidsflate" }).click();
+    expect(await read()).toEqual({ version: 5, ...snapshot, recovery: 0 });
+    await p.getByRole("tab", { name: "Plan", exact: true }).click();
+    await expect(p.getByRole("region", { name: "Plan" }).locator("[data-item-row]").filter({ hasText: /Kontroller utstyr/ })).toBeVisible();
+    await p.getByRole("button", { name: "Arbeidsområde og filer", exact: true }).click();
+    await p.getByRole("menuitem", { name: "Sikkerhetskopi av arbeidsområdet" }).click();
     const download = p.waitForEvent("download");
     await p.getByRole("button", { name: "Last ned sikkerhetskopi" }).click();
     const path = await (await download).path();

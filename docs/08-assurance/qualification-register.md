@@ -1,5 +1,17 @@
 # Engineering and product qualification register
 
+## Second owner review — 3 December 2026
+
+Baseline `d86acc5` passed integrated/regional/provider checks, but owner captures establish remaining usability concerns. GC-UX-201–210 and revision-bound evidence are in coordinated design/checkpoint. Require current-candidate checks and fresh actual rendering; verify square cycle semantics and failed writes, explicit source-note save and parent return, preparedness search privacy and collapsed coordinates, hidden advanced task controls, long labels/reflow and actual accessibility-tree relationships. Form draft/commit, template and ordering changes remain separate unimplemented gates, as do nationwide municipal catalogue and geospatial fallback reconciliation. No device/assistive-tech or release acceptance inferred.
+
+### Continuation qualification — 3 December 2026
+
+Latest candidate adds source-aware offline printable export, a positive staged Bergen PNG decode exercise, bounded address suggestions, coordinate navigation and presentation fixes. Actual earlier screenshot and trace establish a failed mobile Chromium Save confirmation and a mid-word navigation label at 320px; proposed fixes need fresh browser validation. No closure of physical-device, live suggestion-provider, regional publication or assistive-technology gaps. See checkpoint for run evidence.
+
+## 3 December 2026 UX qualification update
+
+The [coordinated milestone](../07-design/coordinated-ux-milestone.md) records owner acceptance criteria and [checkpoint](../10-roadmap/checkpoint.md) records exact revision/run evidence. Previous passing browser matrices do not close GC-Q07, GC-Q12 or GC-Q14 for the latest owner-directed changes. Verify the compact header and export controls, title-first editor, source/visibility controls, reset and zoom across both languages/themes and responsive widths. Native touch, screen reader, zoom, and offline restart remain separate physical-device exercises. Regional selection does not qualify the still fixture-bound HTML map exporter. Search suggestions need source-specific bounded-request/privacy/error qualification before deployment. No additional acceptance claims or provider clearance.
+
 Baseline observed 2 December 2026: PR #25 merged at
 [7d6c9db](https://github.com/ruishinor/green-core/commit/7d6c9db5849c6736a5b4322e4a5ad5c777b5c6df);
 [engineering CI](https://github.com/ruishinor/green-core/actions/runs/46781838008)

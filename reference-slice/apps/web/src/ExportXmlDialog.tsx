@@ -3,7 +3,7 @@ import type { LocalItem } from "./local-db.ts";
 import { toGPX, toKML } from "./io.ts";
 import { t } from "./i18n.ts";
 
-export function ExportXmlDialog({items,onClose}:{items:LocalItem[];onClose:()=>void}) {
+export function ExportXmlDialog({items,workspaceName,onClose}:{items:LocalItem[];workspaceName:string;onClose:()=>void}) {
   const dialog=useRef<HTMLDialogElement>(null);
   const [format,setFormat]=useState<"kml"|"gpx">("kml");
   const [failed,setFailed]=useState(false);
@@ -12,7 +12,7 @@ export function ExportXmlDialog({items,onClose}:{items:LocalItem[];onClose:()=>v
   const supported=live.filter(item=>item.geometry&&(format==="kml"||item.geometry.type==="Point"||item.geometry.type==="LineString"));
   const download=()=>{
     try {
-      const text=format==="kml"?toKML(supported,t.workspacePersonal):toGPX(supported,t.workspacePersonal);
+      const text=format==="kml"?toKML(supported,workspaceName):toGPX(supported,workspaceName);
       const url=URL.createObjectURL(new Blob([text],{type:format==="kml"?"application/vnd.google-earth.kml+xml":"application/gpx+xml"}));
       const link=document.createElement("a");link.href=url;link.download="green-core."+format;link.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);

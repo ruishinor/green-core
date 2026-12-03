@@ -1,6 +1,7 @@
 import {useRef,useState} from "react";
 import {Button} from "react-aria-components";
 import {t} from "./i18n.ts";
+import {HelpHint} from "./HelpHint.tsx";
 import {templateTasks,type TemplateId} from "./activity-templates.ts";
 import type {LocalItem} from "./local-db.ts";
 
@@ -18,9 +19,9 @@ export function ActivityTemplates({onApply,disabled}:{onApply:(id:TemplateId,ind
    catch{setFailed(true);setMessage(t.templateFailed);}
    finally{lock.current=false;setBusy(false);}
  }
- return <details>
+ return <details className="activity-templates">
    <summary>{t.templates}</summary>
-   <p>{t.templateDisclosure}</p>
+   <HelpHint label={t.templates} text={t.templateDisclosure}/>
    <label>{t.templateChoice}<select aria-label={t.templateChoice} disabled={busy||disabled} value={id} onChange={e=>{
       const next=e.target.value as TemplateId;setId(next);setIndices(templateTasks(next).map((_,i)=>i));setMessage("");
    }}>{(Object.keys(t.activityTemplates) as TemplateId[]).map(key=><option key={key} value={key}>{t.activityTemplates[key].title}</option>)}</select></label>

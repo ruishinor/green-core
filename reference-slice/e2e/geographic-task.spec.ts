@@ -1,24 +1,27 @@
+import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
 
 test("geographic task is found, viewed and updated without full editing", async ({ page, isMobile }) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
-  const nav = page.getByRole("navigation", { name: "Arbeidsflatevisninger" });
+  const nav = page.getByRole("navigation", { name: "Visninger i arbeidsområdet" });
   await page.getByRole("button", { name: "Legg til", exact: true }).click();
   await page.getByRole("menuitem", { name: "Oppgave på kartet", exact: true }).click();
   const canvas = page.locator(".maplibregl-canvas"), box = (await canvas.boundingBox())!;
   const x = box.x + box.width * 0.45, y = box.y + box.height * 0.45;
   if (isMobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
+  await selectPlacedMarking(page, "task", isMobile);
   const editor = page.getByRole("region", { name: "Valgt objekt" });
   await expect(editor).toBeVisible();
   await editor.getByRole("textbox", { name: "Tittel" }).fill("Kontroller møteplass");
   await editor.getByRole("textbox", { name: "Notat" }).fill("Sjekk adkomst.");
   const rows = () => page.evaluate(async () => (await (window as any).__gc.db.items.toArray()).filter((i: any) => !i.deleted));
+  await editor.getByRole("button", { name: "Lagre", exact: true }).click();
   await expect.poll(async () => (await rows())[0]?.note).toBe("Sjekk adkomst.");
   expect(await rows()).toHaveLength(1);
   expect((await rows())[0]).toMatchObject({ kind: "task", sourceType: "plan", workStatus: "open", geometry: { type: "Point" } });
-  await editor.getByRole("button", { name: "Lukk", exact: true }).click();
+  await page.getByRole("region", { name: "Objektinformasjon" }).getByRole("button", { name: "Lukk", exact: true }).click();
   await page.waitForFunction(() => {
     const m = (window as any).__gc.core.map;
     return m.queryRenderedFeatures({layers:["gc-task-markers"]}).length > 0;
@@ -28,9 +31,9 @@ test("geographic task is found, viewed and updated without full editing", async 
   await expect(card).toBeVisible();
   await expect(editor).toHaveCount(0);
   await card.getByRole("button", { name: "Lukk", exact: true }).click();
-  await nav.getByRole("button", { name: "Liste", exact: true }).click();
+  await nav.getByRole("tab", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
-  await list.getByLabel("Søk i objekter").fill("adkomst");
+  await list.getByLabel("Søk i listen").fill("adkomst");
   const row = list.getByRole("button", { name: /Kontroller møteplass/ });
   await expect(row).toBeVisible();
   await list.getByLabel("Type", { exact: true }).selectOption("point");
@@ -42,22 +45,26 @@ test("geographic task is found, viewed and updated without full editing", async 
   await expect(card).toBeVisible();
   await expect(editor).toHaveCount(0);
   await expect(card.getByText("Sjekk adkomst.")).toBeVisible();
-  await card.getByLabel("Oppgavestatus").selectOption("done");
+  await card.getByRole("button", { name: "Merk «Kontroller møteplass» som gjort" }).click();
   await expect.poll(async () => (await rows())[0]?.workStatus).toBe("done");
   await card.getByRole("button", { name: "Lukk", exact: true }).click();
   await page.reload();
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await nav.getByRole("button", { name: "Plan", exact: true }).click();
-  await expect(page.getByRole("combobox", { name: "Oppgavestatus: Kontroller møteplass" })).toHaveValue("done");
+  await nav.getByRole("tab", { name: "Plan", exact: true }).click();
+  await expect(page.locator(".task-row").filter({hasText:"Kontroller møteplass"})).toHaveAttribute("data-task-status","done");
   expect((await rows())[0].geometry.type).toBe("Point");
 });
 
 test("manual source directory does not claim retrieved warnings", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Mer", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Offisielle kilder" }).click();
+  await page.getByRole("button", { name: "Innstillinger", exact: true }).click();
+  await page.getByText("Om Green Core", { exact: true }).click();
+  await page.getByRole("button", { name: "Offisielle kilder", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Offisielle kilder" });
-  await expect(dialog.getByText("Varsler er ikke hentet inn her. Åpne kildene for oppdatert informasjon.")).toBeVisible();
+  await expect(dialog.getByRole("tooltip")).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Om Offisielle kilder",exact:true}).click();
+  await expect(dialog.getByRole("tooltip")).toContainText("Åpne lenkene");
+  await page.keyboard.press("Escape");
   await expect(dialog.getByRole("link", { name: /Meteorologisk/ })).toHaveAttribute("href", "https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler");
   await expect(dialog.getByRole("link", { name: /Varsom/ })).toHaveAttribute("href", "https://www.varsom.no/flom-og-jordskred/varsling/");
   await dialog.getByRole("button", { name: "Lukk", exact: true }).click();

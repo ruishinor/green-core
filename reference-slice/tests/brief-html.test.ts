@@ -81,7 +81,7 @@ describe("structured printable handover", () => {
       const summary = html.slice(html.indexOf("<section>"),html.indexOf("</section>"));
       expect(summary).toContain("What is recorded?");
       expect(summary).toContain("What needs checking?");
-      expect(summary).toContain("Stated validity has ended");
+      expect(summary).toContain("May be out of date");
       expect(summary).toContain("Finished task");
       expect(summary).not.toContain("Current record");
       const next = summary.slice(summary.indexOf("What remains?"));
@@ -115,20 +115,24 @@ describe("optional attributed cached map",()=>{
    expect(validBriefPng(image)).toBe(true);
    expect(insideBriefFixture([11.03,59.94,11.07,59.97])).toBe(true);
    expect(insideBriefFixture([10,59.94,11.07,59.97])).toBe(false);
-   const html=toBriefHtml([point],stamp,{image,bounds:[11.03,59.94,11.07,59.97]});
+   const html=toBriefHtml([point],stamp,{image,regionId:"lillestrom",bounds:[11.03,59.94,11.07,59.97]});
    expect(html).toContain('class="brief-basemap"');
    expect(html).toContain(BRIEF_FIXTURE_CREDIT);
+   // Staged region is not an eligible public/unit-test build identity.
+   expect(toBriefHtml([point],stamp,{image,regionId:"bergen-detail",bounds:[11.03,59.94,11.07,59.97]})).not.toContain('class="brief-basemap"');
+   expect(snapshotCoversRecords([5.29,60.38,5.35,60.41],[5.32,60.39,5.32,60.39],[5.25,60.34,5.42,60.45])).toBe(true);
+   expect(snapshotCoversRecords([5.29,60.38,5.35,60.41],[5.32,60.39,5.32,60.39])).toBe(false);
    expect(html).toContain("30 November 2026");
    const unavailable=toBriefHtml([record],stamp,{reason:"missing"});
    expect(unavailable).toContain("The saved map could not be included");
    expect(unavailable).not.toContain('class="brief-basemap"');
-   const invalid=toBriefHtml([record],stamp,{image:'https://example.invalid/x',bounds:[11.03,59.94,11.07,59.97]});
+   const invalid=toBriefHtml([record],stamp,{image:'https://example.invalid/x',regionId:"lillestrom",bounds:[11.03,59.94,11.07,59.97]});
    expect(invalid).not.toContain('src="https://example.invalid/x"');
    expect(invalid).toContain("The saved map could not be included");
    expect(toBriefHtml([record],stamp)).not.toContain(BRIEF_FIXTURE_CREDIT);
-   expect(toBriefHtml([record],stamp,{image,bounds:[11.03,59.94,11.07,59.97]})).not.toContain('class="brief-basemap"');
-   expect(toBriefHtml([point],stamp,{image,bounds:[11.03,59.94,11.04,59.97]})).not.toContain('class="brief-basemap"');
-   expect(toBriefHtml([{...point,workspaceId:"00000000-0000-4000-8000-000000000003"}],stamp,{image,bounds:[11.03,59.94,11.07,59.97]})).not.toContain(BRIEF_FIXTURE_CREDIT);
+   expect(toBriefHtml([record],stamp,{image,regionId:"lillestrom",bounds:[11.03,59.94,11.07,59.97]})).not.toContain('class="brief-basemap"');
+   expect(toBriefHtml([point],stamp,{image,regionId:"lillestrom",bounds:[11.03,59.94,11.04,59.97]})).not.toContain('class="brief-basemap"');
+   expect(toBriefHtml([{...point,workspaceId:"00000000-0000-4000-8000-000000000003"}],stamp,{image,regionId:"lillestrom",bounds:[11.03,59.94,11.07,59.97]})).not.toContain(BRIEF_FIXTURE_CREDIT);
   }finally{setLanguage(before);}
  });
 });

@@ -1,3 +1,5 @@
+import { saveEditor, editFromCard } from "./editor-save";
+import { selectPlacedMarking } from "./select-placed-marking";
 import { readFileSync, writeFileSync } from "node:fs";
 // The Green Core interaction benchmark: draw an area, give it a semi-transparent style,
 // add a note, and keep using the map — then prove it survived a reload and works offline.
@@ -43,11 +45,11 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   const t0 = Date.now();
   await page.getByRole("button", { name: "Ferdig" }).click();
 
-  // 3. Committed immediately: sheet open, item stored locally with default semi-transparent fill
+  // 3. Committed immediately: item stored locally with default semi-transparent fill
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
-  await expect(sheet).toBeVisible();
   await expect.poll(async () => (await stored(page)).length).toBe(1);
   const commitMs = Date.now() - t0;
+  await selectPlacedMarking(page, "area", isMobile);
   const [item] = await stored(page);
   expect(item.kind).toBe("area");
   expect(item.geometry.type).toBe("Polygon");
@@ -59,7 +61,9 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   await expect(initialNote).toBeInViewport({ ratio: 0.5 });
   expect(await sheet.locator(".sheet-body").evaluate(el => el.scrollTop)).toBe(0);
   await initialNote.fill("Vann over veien ved låven kl. 14.");
+  await saveEditor(page); // D-01: text commits on Save
   await expect.poll(async () => (await stored(page))[0]?.note).toBe("Vann over veien ved låven kl. 14.");
+  await editFromCard(page);
 
   // 4. Style: blue, weak opacity
   // Click the actual visible radio label, not the visually hidden native input.
@@ -75,14 +79,11 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   // 5. Note + title
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Oversvømt jorde");
   await sheet.getByRole("textbox", { name: "Notat" }).fill("Vann over veien ved låven kl. 14.");
+  await saveEditor(page);
+  await expect.poll(async () => (await stored(page))[0]?.title).toBe("Oversvømt jorde");
   await expect.poll(async () => (await stored(page))[0]?.note).toBe("Vann over veien ved låven kl. 14.");
+  await editFromCard(page);
 
-  // 6. Keep using the map while the sheet is open (sheet is non-modal)
-  const c1 = await page.evaluate(() => (window as any).__gc.core.map.getZoom());
-  await page.getByRole("button", { name: "Zoom inn", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => (window as any).__gc.core.map.getZoom())).toBeGreaterThan(c1);
-  await page.waitForFunction(() => !(window as any).__gc.core.map.isMoving());
-  await expect(sheet).toBeVisible();
   // Poll: after a zoom the GeoJSON source re-tiles asynchronously (a one-shot read here was flaky, 1 of 4 runs).
   await expect.poll(async () => (await renderedItems(page)).some((f: any) => f.fill === "#1971c2" && f.fillOpacity === 0.15 && f.type === "Polygon")).toBe(true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
@@ -171,10 +172,19 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   await expect(sheet).toBeVisible();
   }
 
-  // 6b. Export through the "Mer" menu produces a geographic object exchange file (not a workspace backup)
+  await sheet.getByRole("button", { name: "Lukk", exact: true }).click();
+  const c1 = await page.evaluate(() => (window as any).__gc.core.map.getZoom());
+  await page.getByRole("button", { name: "Zoom inn", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__gc.core.map.getZoom())).toBeGreaterThan(c1);
+  await page.waitForFunction(() => !(window as any).__gc.core.map.isMoving());
+  await expect.poll(async () => (await renderedItems(page)).some((f: any) => f.fill === "#1971c2" && f.fillOpacity === 0.15)).toBe(true);
+  // 6b. Export through the "Arbeidsområde og filer" menu produces a geographic object exchange file (not a workspace backup)
   const dl = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Mer" }).click();
-  await page.getByRole("menuitem", { name: "Eksporter objekter (GeoJSON)", exact: true }).click();
+  await page.getByRole("button", { name: "Arbeidsområde og filer" }).click();
+  await page.getByRole("menuitem", { name: "Eksporter elementer", exact: true }).click();
+  const format = page.getByRole("dialog", { name: "Eksporter elementer", exact: true });
+  await expect(format.getByText(/ukryptert fil/).first()).toBeVisible();
+  await format.getByRole("button", { name: "GeoJSON", exact: true }).click();
   const file = await (await dl).path();
   const fc = JSON.parse(readFileSync(file, "utf8"));
   expect(fc.features).toHaveLength(1);
@@ -212,7 +222,7 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   await page.screenshot({ path: `e2e-artifacts/offline-${info.project.name}.png` });
   await context.setOffline(false);
   info.annotations.push({ type: "metric", description: JSON.stringify({ commitMs, offlineBasemapFeatures: tiles }) });
-  console.log(`[${info.project.name}] commit-to-sheet ${commitMs} ms; offline basemap features: ${tiles}`);
+  console.log(`[${info.project.name}] commit ${commitMs} ms; offline basemap features: ${tiles}`);
 });
 
 test("accessible alternative: list perspective reaches and edits items without the map", async ({ page }) => {
@@ -222,9 +232,11 @@ test("accessible alternative: list perspective reaches and edits items without t
   await page.getByRole("menuitem", { name: "Område" }).click();
   for (const [x, y] of [[0.4, 0.4], [0.6, 0.4], [0.5, 0.6]]) await tapMap(page, x, y, false);
   await page.getByRole("button", { name: "Ferdig" }).click();
+  await selectPlacedMarking(page, "area", false);
   await page.getByRole("textbox", { name: "Tittel" }).fill("Samlingspunkt");
-  await page.getByRole("region", { name: "Valgt objekt" }).getByRole("button", { name: "Lukk" }).click();
-  await page.getByRole("button", { name: "Liste" }).click();
+  await saveEditor(page);
+  await page.getByRole("region", { name: "Objektinformasjon" }).getByRole("button", { name: "Lukk" }).click();
+  await page.getByRole("tab", { name: "Liste" }).click();
   const list = page.getByRole("region", { name: "Liste" });
   await expect(list).toBeVisible();
   const row = list.getByRole("button", { name: /Samlingspunkt/ });
@@ -232,6 +244,7 @@ test("accessible alternative: list perspective reaches and edits items without t
   await expect(page.getByRole("region", { name: "Valgt objekt" })).toBeVisible();
   await page.getByRole("textbox", { name: "Tittel" }).focus();
   await page.keyboard.press("End"); await page.keyboard.type(" (sjekket)");
+  await page.keyboard.press("Enter"); // Enter in the title saves the form
   await expect.poll(async () => (await stored(page))[0]?.title).toMatch(/\(sjekket\)$/);
 });
 
@@ -240,6 +253,7 @@ test("failed local draft write remains visible and can be retried", async ({ pag
   await page.getByRole("button", { name: "Legg til" }).click();
   await page.getByRole("menuitem", { name: "Punkt" }).click();
   await tapMap(page, 0.45, 0.45, isMobile);
+  await selectPlacedMarking(page, "point", isMobile);
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   await expect(sheet).toBeVisible();
   await expect.poll(async () => (await stored(page)).length).toBe(1);
@@ -255,12 +269,13 @@ test("failed local draft write remains visible and can be retried", async ({ pag
   });
   const note = sheet.getByRole("textbox", { name: "Notat" });
   await note.fill("Ulagret prøve");
-  await expect(sheet.getByRole("alert")).toContainText("Kunne ikke lagre");
+  await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
+  await expect(sheet.locator("[data-form-status]")).toContainText("Ikke lagret.");
   await expect(note).toHaveValue("Ulagret prøve");
   expect((await stored(page))[0].note).not.toBe("Ulagret prøve");
-  await sheet.getByRole("button", { name: "Prøv å lagre Notat igjen" }).click();
+  await sheet.locator("[data-form-status]").getByRole("button", { name: "Prøv igjen" }).click();
   await expect.poll(async () => (await stored(page))[0]?.note).toBe("Ulagret prøve");
-  await expect(sheet.getByRole("alert")).toHaveCount(0);
+  await expect(sheet).toHaveCount(0);
   await page.reload(); await ready(page);
   expect((await stored(page))[0].note).toBe("Ulagret prøve");
 });

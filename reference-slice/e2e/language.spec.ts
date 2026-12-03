@@ -12,13 +12,14 @@ test("language changes live, preserves map identity and survives reload", async 
   await expect(page.getByRole("dialog",{name:"Settings"})).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Zoom in",exact:true})).toBeVisible();
   expect(await page.evaluate(() => (window as any).__originalMap === (window as any).__gc.core.map)).toBe(true);
-  await page.getByRole("button",{name:"More",exact:true}).click();
+  await page.getByRole("button",{name:"Workspace and files",exact:true}).click();
   await page.getByRole("menuitem",{name:"Deleted items",exact:true}).click();
   const deleted = page.getByRole("dialog",{name:"Deleted items"});
   await expect(deleted.getByText("No deleted items.")).toBeVisible();
   await deleted.getByRole("button",{name:"Close",exact:true}).click();
   await expect(deleted).toHaveCount(0);
-  await page.getByRole("button", {name:"List", exact:true}).click();
+  await page.getByRole("tab", {name:"List", exact:true}).click();
+  await page.getByText("Add using coordinates",{exact:true}).click();
   await page.getByRole("button", {name:"Add line or area using coordinates"}).click();
   const coordinates=page.getByRole("dialog", {name:"Add line or area using coordinates"});
   await expect(coordinates.getByRole("textbox", {name:"Coordinates (longitude latitude)"})).toBeVisible();

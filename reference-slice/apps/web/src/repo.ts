@@ -1,4 +1,6 @@
 import { isExerciseDatabase } from "./workspace-mode.ts";
+import { sortItems } from "./ordering.ts";
+import { keyBetween, keysAfter } from "./sort-key.ts";
 import { isTemplateSeedId } from "./template-identities.ts";
 // Write path: every user change = (1) update local item, (2) append an op to the outbox,
 // in ONE IndexedDB transaction. The UI never waits for the network.
@@ -165,6 +167,7 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
     // Validate the complete candidate inside the same transaction as the write.
     const candidate=ItemFieldsSchema.parse({ ...cur, ...fields });
     if(candidate.waypointNames!==undefined&&cur.workspaceId!==PERSONAL_WORKSPACE_ID)throw Error("Waypoint names require a local workspace");
+    if(candidate.referenceName!==undefined&&cur.workspaceId!==PERSONAL_WORKSPACE_ID)throw Error("Reference names require a local workspace");
     assertWaypointNames(candidate);
     const now = iso();
     const identity = await replica(db, cur.workspaceId);
@@ -260,6 +263,69 @@ export async function personalDeletedItems(db: GreenCoreDB): Promise<{ item: Loc
   });
 }
 
-export function liveItems(db: GreenCoreDB, workspaceId: string) {
-  return db.items.where("workspaceId").equals(workspaceId).filter((i) => !i.deleted).toArray();
+// Sorted by compareItems so lists keep their order across reloads (GC-UX-302).
+export async function liveItems(db: GreenCoreDB, workspaceId: string) {
+  return sortItems(await db.items.where("workspaceId").equals(workspaceId).filter((i) => !i.deleted).toArray());
+}
+
+// ---- WP-B1: commit a whole form at once (handbook Part 4) ----
+export class FormCommitError extends Error {
+  constructor(readonly reason: "gone" | "stale", readonly fields: string[] = []) { super(reason === "gone" ? "Item no longer exists" : "Item changed since editing began"); }
+}
+export type FormCommit = {
+  workspaceId: string; actor: string; recordId: string; isNew: boolean; kind: ItemFields["kind"]; style?: Style;
+  changed: Partial<ItemFields>;     // only fields the person changed
+  base: Partial<ItemFields>;        // stored values of those fields when editing began
+  draftKey: string;
+};
+/**
+ * One Save = one item write + one outbox operation, and the draft is removed in
+ * the same transaction. A new record is created with all its fields in one
+ * `create` op; an existing record gets one `patch`. If another tab, an import or
+ * a restore changed a field the form also changed, nothing is written.
+ */
+export async function commitItemForm(db: GreenCoreDB, input: FormCommit): Promise<LocalItem> {
+  return db.transaction("rw", [db.items, db.outbox, db.meta, db.drafts], async () => {
+    let saved: LocalItem;
+    if (input.isNew) {
+      if (await db.items.get(input.recordId)) throw new FormCommitError("stale");
+      const created = await writeNewItem(db, input.workspaceId, input.actor, input.kind, null, input.style, input.recordId);
+      saved = Object.keys(input.changed).length ? await patchItem(db, created.id, input.actor, input.changed) : created;
+    } else {
+      const current = await db.items.get(input.recordId);
+      if (!current || current.deleted || current.workspaceId !== input.workspaceId) throw new FormCommitError("gone");
+      const clash = Object.keys(input.changed).filter(field =>
+        JSON.stringify((current as Record<string, unknown>)[field] ?? null) !== JSON.stringify((input.base as Record<string, unknown>)[field] ?? null));
+      if (clash.length) throw new FormCommitError("stale", clash);
+      saved = await patchItem(db, input.recordId, input.actor, input.changed);
+    }
+    await db.drafts.delete(input.draftKey);
+    return saved;
+  });
+}
+
+/**
+ * Move one task to a new position in the person's manual order (WP-C3, D-05).
+ * `order` is the full current order of the list's tasks. On the first move,
+ * every task gets a key in its current order, in the same transaction.
+ * Returns every changed row.
+ */
+export async function moveInOrder(db: GreenCoreDB, actor: string, order: readonly string[], id: string, toIndex: number): Promise<LocalItem[]> {
+  const from = order.indexOf(id);
+  if (from < 0 || toIndex < 0 || toIndex >= order.length) throw new Error("Invalid move");
+  if (from === toIndex) return [];
+  return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+    const rows = await Promise.all(order.map(rowId => db.items.get(rowId)));
+    if (rows.some(row => !row || row.deleted)) throw new Error("List changed; try again");
+    const changed = new Map<string, LocalItem>();
+    let keys = rows.map(row => row!.sortKey ?? null);
+    if (keys.some(key => key === null) || keys.some((key, i) => i > 0 && !(keys[i - 1]! < key!))) {
+      keys = keysAfter(null, order.length);
+      for (const [i, rowId] of order.entries()) changed.set(rowId, await patchItem(db, rowId, actor, { sortKey: keys[i]! }));
+    }
+    const restKeys = keys.filter((_, i) => i !== from);
+    const key = keyBetween(restKeys[toIndex - 1] ?? null, restKeys[toIndex] ?? null);
+    changed.set(id, await patchItem(db, id, actor, { sortKey: key }));
+    return [...changed.values()];
+  });
 }

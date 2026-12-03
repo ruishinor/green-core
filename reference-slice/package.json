@@ -21,6 +21,7 @@
     "vitest": "5.1.2",
     "@playwright/test": "1.65.1",
     "fake-indexeddb": "6.2.8",
+    "axe-core": "4.14.1",
     "@xmldom/xmldom": "0.9.12",
     "@types/node": "26.6.11",
     "@types/geojson": "7946.0.16"

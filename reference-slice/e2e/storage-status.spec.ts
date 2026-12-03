@@ -16,16 +16,18 @@ test("storage status distinguishes local estimate, persistence and backup remind
   expect(await page.evaluate(async () => navigator.storage.persisted())).toBe(true);
   await open();
   await expect(details).toBeVisible();
+  await details.getByText("Mer om lagringsplass", { exact: true }).click();
   await expect(details.getByText(/Ca\. 12 MiB brukt av en anslått kvote på 100 MiB/)).toBeVisible();
   await expect(details.getByText(/Gjelder hele nettstedet/)).toBeVisible();
   await expect(details.getByText(/Det er ikke en sikkerhetskopi/)).toBeVisible();
   await expect(details.getByText(/Ta vare på arbeidet/)).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.getByRole("navigation", { name: "Arbeidsflatevisninger" }).getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
   await page.getByRole("button", { name: "Legg til notat" }).click();
   const sheet = page.getByRole("region", { name: "Valgt objekt" });
   await expect(sheet).toBeVisible();
-  await sheet.getByRole("button", { name: "Lukk", exact: true }).click();
+  await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
   await open();
   await expect(details.getByText(/Ta vare på arbeidet/)).toBeVisible();
 });
@@ -46,6 +48,7 @@ test("rejected storage estimate does not imply zero usage or guaranteed capacity
   await page.getByRole("button", { name: "Lagringsstatus" }).click();
   const details = page.getByRole("dialog", { name: "Lagringsstatus" });
   await expect(details).toBeVisible();
+  await details.getByText("Mer om lagringsplass", { exact: true }).click();
   await expect(details.getByText("Anslag for lagringsplass er ikke tilgjengelig.")).toBeVisible();
   await expect(details.getByText(/Nettleseren kan slette lokale data/)).toBeVisible();
   await expect(details.getByText(/anslått kvote/)).toHaveCount(0);

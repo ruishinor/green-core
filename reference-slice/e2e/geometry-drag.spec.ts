@@ -9,7 +9,8 @@ const camera = (page: Page) => page.evaluate(()=>{
   return {lng:c.lng,lat:c.lat,zoom:m.getZoom()};
 });
 async function openShape(page:Page,type:"Point"|"Polygon",coords:string) {
-  await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Liste",exact:true}).click();
+  await page.getByText("Legg til med koordinater",{exact:true}).click();
   if (type === "Point") {
     const [longitude, latitude] = coords.split(" ");
     const name = "Legg til punkt med koordinater";

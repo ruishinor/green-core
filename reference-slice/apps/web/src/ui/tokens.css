@@ -1,0 +1,83 @@
+/* Green Core design tokens (handbook Part 3, WP-A4). Imported before styles.css.
+   New component CSS uses only these tokens. The older names in styles.css
+   (--bg, --fg, --muted, --line, --accent ...) alias the same values while
+   components move over one work package at a time. */
+:root {
+  --color-bg: #ffffff; --color-surface: #ffffff; --color-surface-raised: #ffffff;
+  --color-fg: #1b1f23; --color-fg-muted: #57606a;
+  --color-border: #d0d7de; --color-control-border: #6e7781;
+  --color-accent: #185eae; --color-on-accent: #ffffff;
+  --color-danger: #b42318; --color-focus: #0969da; --color-hover: #eef2f5; --color-link: #174d87;
+  --color-notice-bg: #fff8e5; --color-notice-border: #aa6a24;
+  --status-done-bg: #e9f6ec; --status-done-border: #4b8460; --status-done-mark: #17643a;
+  --status-cancel-bg: #fff2e1; --status-cancel-border: #aa6a24; --status-cancel-mark: #9b4f00;
+  --status-started-border: #5079aa;
+  --text-page: 1.5rem; --text-section: 1.125rem; --text-body: 1rem; --text-meta: .875rem;
+  --weight-regular: 400; --weight-strong: 600; --measure: 65ch;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+  --radius-control: 8px; --radius-surface: 12px; --radius-pill: 999px;
+  --target: 44px; --focus-ring: 2px solid var(--color-focus); --focus-offset: 2px;
+  --shadow-raised: 0 2px 8px rgb(0 0 0 / .16); --duration: 150ms;
+}
+:root[data-theme="dark"] {
+  --color-bg: #171e25; --color-surface: #1d252e; --color-surface-raised: #24303b;
+  --color-fg: #e6edf3; --color-fg-muted: #b0bdc8; --color-border: #3a4652; --color-control-border: #8898a8;
+  --color-accent: #2464ad; --color-on-accent: #ffffff; --color-danger: #ffaba2; --color-focus: #82bfff;
+  --color-hover: #344352; --color-link: #9ecbff; --color-notice-bg: #33291a; --color-notice-border: #d29b57;
+  --status-done-bg: #1b392b; --status-done-border: #75b991; --status-done-mark: #86d8a6;
+  --status-cancel-bg: #402d1a; --status-cancel-border: #d29b57; --status-cancel-mark: #ffbc73;
+  --status-started-border: #88afd8;
+}
+@media (prefers-reduced-motion: reduce) { :root { --duration: 0ms; } }
+
+/* Layout primitives: children never set their own outer margin. */
+.gc-stack { display: flex; flex-direction: column; gap: var(--stack-gap, var(--space-3)); }
+.gc-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cluster-gap, var(--space-2)); }
+.gc-stack > *, .gc-cluster > * { margin: 0; }
+
+/* C-02 Field: label above control, help on the label line, error below. */
+.gc-field { display: grid; gap: var(--space-1); min-inline-size: 0; }
+.gc-field-label { display: flex; align-items: center; gap: var(--space-1); }
+.gc-field > label, .gc-field-label label { font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.gc-field input, .gc-field select, .gc-field textarea { inline-size: 100%; min-block-size: var(--target); font: inherit;
+  color: var(--color-fg); background: var(--color-bg); border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-control); padding: var(--space-2) var(--space-3); }
+.gc-field textarea { resize: vertical; }
+.gc-field input:focus-visible, .gc-field select:focus-visible, .gc-field textarea:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.gc-field [aria-invalid="true"] { border-color: var(--color-danger); border-width: 2px; }
+.gc-field-desc { color: var(--color-fg-muted); font-size: var(--text-meta); max-inline-size: var(--measure); margin: 0; }
+.gc-field-error { color: var(--color-danger); margin: 0; font-weight: var(--weight-strong); }
+
+/* C-12 MoreDetails */
+.more-details { border-top: 1px solid var(--color-border); padding-top: var(--space-2); }
+.more-details > summary { min-block-size: var(--target); display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); cursor: pointer; }
+.more-details-label { font-weight: var(--weight-strong); }
+.more-details-summary { color: var(--color-fg-muted); font-size: var(--text-meta); overflow-wrap: anywhere; }
+.more-details[open] > summary { margin-block-end: var(--space-3); }
+
+/* C-14 MetaLine and form status */
+.meta-line { color: var(--color-fg-muted); font-size: var(--text-meta); margin: 0; }
+.form-status { margin: 0; padding: 0 var(--space-4); min-block-size: var(--space-5); font-size: var(--text-meta); color: var(--color-fg-muted);
+  display: flex; align-items: center; gap: var(--space-2); }
+.form-status[data-form-status="failed"], .form-status[data-form-status="stale"], .form-status[data-form-status="gone"], .form-status[data-form-status="invalid"] { color: var(--color-danger); font-weight: var(--weight-strong); }
+.draft-banner { border: 1px solid var(--color-notice-border); background: var(--color-notice-bg); border-radius: var(--radius-control); padding: var(--space-3); display: grid; gap: var(--space-2); }
+.draft-banner p { margin: 0; }
+.unsaved-tag { color: var(--status-cancel-mark); font-weight: var(--weight-strong); }
+.unsaved-new { border: 1px dashed var(--color-notice-border); border-radius: var(--radius-control); padding: var(--space-3); margin-block: var(--space-3); }
+.unsaved-new h3 { margin: 0 0 var(--space-2); font-size: var(--text-section); }
+.unsaved-new ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+
+/* C-11 Dialog (React Aria Modal) */
+.gc-modal-overlay { position: fixed; inset: 0; z-index: 100; background: rgb(0 0 0 / .4); display: grid; place-items: center; padding: var(--space-4); }
+.gc-modal { background: var(--color-surface-raised); color: var(--color-fg); border-radius: var(--radius-surface); box-shadow: var(--shadow-raised); max-inline-size: min(28rem, 100%); }
+.gc-dialog { padding: var(--space-5); display: grid; gap: var(--space-3); outline: none; }
+.gc-dialog h2 { margin: 0; font-size: var(--text-section); }
+.gc-dialog p { margin: 0; }
+.react-aria-Button.quiet { border-color: transparent; background: transparent; }
+
+/* Segmented control (C-04 in the editor): one row of choices, the chosen one filled. */
+.segmented { display: grid; gap: var(--space-1, 4px); }
+.segmented-options { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--color-control-border); border-radius: var(--radius-control, 8px); overflow: hidden; inline-size: fit-content; max-inline-size: 100%; }
+.segmented-options .react-aria-Radio { border: 0; border-radius: 0; padding: 0 var(--space-3, 12px); background: var(--color-surface); color: var(--color-fg, inherit); }
+.segmented-options .react-aria-Radio + .react-aria-Radio { border-inline-start: 1px solid var(--color-control-border); }
+.segmented-options .react-aria-Radio[data-selected] { background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }

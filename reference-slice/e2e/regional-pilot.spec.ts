@@ -1,6 +1,7 @@
 import {test as base,expect,type BrowserContext} from "@playwright/test";
 import {createServer,request} from "node:http";
 import {mkdtempSync,rmSync} from "node:fs";
+import {readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import type {AddressInfo} from "node:net";
@@ -39,16 +40,17 @@ test("explicit verified second region survives offline restart and rejects missi
     await page.waitForFunction(()=>(window as any).__gc?.ready===true);
     await page.waitForFunction(()=>!!navigator.serviceWorker?.controller);
     await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30000});
-    const trigger=page.getByRole("button",{name:"Velg kartgrunnlag"});
-    const dialog=page.getByRole("dialog",{name:"Velg kartgrunnlag"});
+    const trigger=page.getByRole("button",{name:/: Velg kartgrunnlag$/});
+    const dialog=page.getByRole("dialog",{name:"Velg kartgrunnlag", exact:true});
     const rows=()=>page.evaluate(async()=>({items:await (window as any).__gc.db.items.toArray(),outbox:await (window as any).__gc.db.outbox.toArray()}));
     const fixtureReady=()=>page.evaluate(async()=>{
       const key="gc-basemaps-v2-c4f4d55433b1724321277a9d2c42c7910b112d6eea3674ead1e0d12a85274ac9";
       return !!await (await caches.open(key)).match(location.origin+"/basemap/lillestrom.pmtiles");
     });
     // Preserve an actual committed item and outbox entry, not an empty workspace.
-    const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
-    await nav.getByRole("button",{name:"Liste",exact:true}).click();
+    const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
+    await nav.getByRole("tab",{name:"Liste",exact:true}).click();
+    await page.getByText("Legg til med koordinater",{exact:true}).click();
     await page.getByRole("button",{name:"Legg til punkt med koordinater"}).click();
     const point=page.getByRole("dialog",{name:"Legg til punkt med koordinater"});
     await point.getByLabel("Breddegrad (WGS84)").fill("59.95");
@@ -56,22 +58,22 @@ test("explicit verified second region survives offline restart and rejects missi
     await point.getByRole("button",{name:"Lagre",exact:true}).click();
     await expect(page.getByRole("region",{name:"Valgt objekt"})).toBeVisible();
     await page.getByRole("region",{name:"Valgt objekt"}).getByRole("button",{name:"Lukk",exact:true}).click();
-    await nav.getByRole("button",{name:"Kart",exact:true}).click();
+    await nav.getByRole("tab",{name:"Kart",exact:true}).click();
     const before=await rows();
     expect(before.items).toHaveLength(1);
     expect(before.items[0].geometry).toEqual({type:"Point",coordinates:[11.05,59.95]});
     expect(before.outbox).toHaveLength(1);
     expect(bergenRequests).toBe(0);
     await trigger.click();
-    await dialog.getByRole("button",{name:"Last ned eller vis Bergen (test)"}).click();
+    await dialog.getByRole("button",{name:"Last ned eller vis Bergen sentrum"}).click();
     await expect(dialog.locator("[data-regional-state]")).toHaveAttribute("data-regional-state","failed");
     expect(bergenRequests).toBe(1);
     expect(await fixtureReady()).toBe(true);
     await expect(trigger).toContainText("Lokalt kart");
     corrupt=false;
-    await dialog.getByRole("button",{name:"Last ned eller vis Bergen (test)"}).click();
+    await dialog.getByRole("button",{name:"Last ned eller vis Bergen sentrum"}).click();
     await expect(dialog).toHaveCount(0,{timeout:30000});
-    await expect(trigger).toContainText("Bergen (testkart)");
+    await expect(trigger).toContainText("Bergen sentrum");
     await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.getCenter().lng)).toBeCloseTo(5.3221,3);
     await expect.poll(()=>page.evaluate(()=>{
       const map=(window as any).__gc.core.map;
@@ -97,9 +99,9 @@ test("explicit verified second region survives offline restart and rejects missi
     await page.waitForFunction(()=>(window as any).__gc?.ready===true);
     await page.waitForFunction(()=>!!navigator.serviceWorker?.controller);
     await trigger.click();
-    await dialog.getByRole("button",{name:"Last ned eller vis Bergen (test)"}).click();
+    await dialog.getByRole("button",{name:"Last ned eller vis Bergen sentrum"}).click();
     await expect(dialog).toHaveCount(0);
-    await expect(trigger).toContainText("Bergen (testkart)");
+    await expect(trigger).toContainText("Bergen sentrum");
     await expect.poll(()=>page.evaluate(()=>{
       const map=(window as any).__gc.core.map;
       return map.isSourceLoaded("protomaps")&&map.queryRenderedFeatures().some((f:any)=>f.source==="protomaps"&&["roads","places","buildings"].includes(f.sourceLayer));
@@ -107,16 +109,51 @@ test("explicit verified second region survives offline restart and rejects missi
     expect(bergenRequests).toBe(requested);
     expect(await rows()).toEqual(before);
     expect(await fixtureReady()).toBe(true);
+    // Offline export of the selected second region must not silently use the fixture.
+    const exportMap=async()=>{
+      await nav.getByRole("tab",{name:"Oversikt",exact:true}).click();
+      const pending=page.waitForEvent("download");
+      await page.getByRole("button",{name:"Last ned",exact:true}).click();await page.getByRole("menuitem",{name:"Oversikt med kart (.html)"}).click();
+      const file=await pending;
+      return readFile((await file.path())!,"utf8");
+    };
+    const outside=await exportMap();
+    expect(outside).not.toContain('class="brief-basemap"');
+    expect(outside).toContain("Det lagrede kartet kunne ikke tas med");
+    expect(await rows()).toEqual(before);
+    // Deliberate coordinate edit creates a record inside the selected second region.
+    await nav.getByRole("tab",{name:"Liste",exact:true}).click();
+    await page.getByRole("region",{name:"Liste"}).getByRole("button",{name:/Punkt uten navn/}).click();
+    const editor=page.getByRole("region",{name:"Valgt objekt"});
+    await editor.getByRole("button",{name:"Endre punktets koordinater"}).click();
+    const correction=page.getByRole("dialog",{name:"Endre punktets koordinater"});
+    await correction.getByLabel("Breddegrad (WGS84)").fill("60.393");
+    await correction.getByLabel("Lengdegrad (WGS84)").fill("5.3221");
+    await correction.getByRole("button",{name:"Lagre",exact:true}).click();
+    await expect(correction).toHaveCount(0);
+    await editor.getByRole("button",{name:"Lukk",exact:true}).click();
+    const afterEdit=await rows();
+    expect(afterEdit.items[0]).toMatchObject({id:before.items[0].id,geometry:{type:"Point",coordinates:[5.3221,60.393]}});
+    const inside=await exportMap();
+    expect(inside).toContain('class="brief-basemap"');
+    expect(inside).toContain("20261130");
+    const rendered=await context.newPage();
+    await rendered.setContent(inside);
+    expect(await rendered.locator("img.brief-basemap").evaluate(async (img:HTMLImageElement)=>{await img.decode();return [img.naturalWidth,img.naturalHeight];})).toEqual([800,500]);
+    await rendered.close();
+    expect(await rows()).toEqual(afterEdit);
+    expect(bergenRequests).toBe(requested);
+    await nav.getByRole("tab",{name:"Kart",exact:true}).click();
     await trigger.click();
     await dialog.getByRole("button",{name:"Vis Lillestrøm uten nett"}).click();
     await expect(dialog).toHaveCount(0);
     await page.evaluate(async()=>{await caches.delete("gc-basemaps-v2-d157a026b77a47555a2dc4582c886e0f009403cebcee8585ddbba12d5fc2b3ce");});
     await trigger.click();
-    await dialog.getByRole("button",{name:"Last ned eller vis Bergen (test)"}).click();
+    await dialog.getByRole("button",{name:"Last ned eller vis Bergen sentrum"}).click();
     await expect(dialog.locator("[data-regional-state]")).toHaveAttribute("data-regional-state","failed");
     expect(bergenRequests).toBe(requested);
     expect(await fixtureReady()).toBe(true);
-    expect(await rows()).toEqual(before);
+    expect(await rows()).toEqual(afterEdit);
   }finally{
     await context.setOffline(false);
     server.closeAllConnections();

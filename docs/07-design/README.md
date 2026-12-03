@@ -1,5 +1,15 @@
 # Design principles
 
+> **Start with the [UI contract](ui-contract.md).** It holds the owner decisions O-1 to O-7 and the adopted handbook rules of 3 December 2026, and wins where this page differs (for example, the square no longer cycles through Cancelled, and forms commit only on Save).
+
+## Owner-directed ordinary workflow — 3 December 2026
+
+The [coordinated UX milestone](coordinated-ux-milestone.md) supersedes the old Save-as-acknowledgement contract for editable forms: draft separately and commit deliberately; direct status actions may commit immediately with acknowledgement. Until the transactional form refactor is implemented and tested, label it outstanding; existing autosave is not new acceptance. Default location interaction uses place/address, coordinates only on request. Ordinary tasks have a square status cycle with text/shape and green/done, orange/cancelled, neutral/open. Keep advanced planning/provenance out of ordinary task editing without deleting existing data. Close child workflows to their parent. No new source, map coverage or template claims without qualification.
+
+## Current owner interface contract — 3 December 2026
+
+The [coordinated milestone](coordinated-ux-milestone.md) contains the acceptance dispositions for the latest feedback. It supersedes older note-first and green primary-action direction: title/function comes before notes; primary actions are blue; routine storage labels and explanatory prose are not permanent UI. Keep actionable failures, privacy boundaries, recovery, accessible focus and required attribution. Settings is the rightmost topbar control. Prefer familiar semantic icons and concise purpose-specific labels. Use arbeidsområde for Norwegian workspace and distinguish mixed records from map geometry. Address/place search is the ordinary path, with coordinate entry optional; suggestions require bounded and qualified provider behavior. No change to underlying record identity, persistence or exercise isolation is authorized by these presentation changes.
+
 Map-first, not map-only. Map, Items, Plan and Brief share one information model. Keep drawing and contextual editing non-obtrusive; separate selection and editing; support ordinary controls and accessible alternatives. Create privately, disclose deliberately. Show provenance and uncertainty without clutter. Validate on desktop, narrow screens and real devices.
 
 Supporting conceptual visuals remain to be imported with provenance. They are design inputs, not runtime evidence.
@@ -380,3 +390,16 @@ The supplied production screenshots show a persistent deletion notice obscuring 
 
 
 Saved preparedness places have the same direct Map shortcut as authored geographic rows. Explicit navigation enables only the existing read-only overlay of the active workspace and fits the stored coordinates; it does not select/create an authored object, persist map preferences, enable an online provider, expose record labels/contact methods to the renderer or copy between private and exercise workspaces. Keep the action disabled during unfinished preparedness edits, pending writes and unavailable map interaction. Exercise and private overlay separation remains mandatory.
+
+## Coordinated cross-application UX milestone
+
+See [assessment and acceptance programme](coordinated-ux-milestone.md) for the owner-authorized work packages and evidence limitations. The candidate groups the More menu by purpose, brings visibility to the map, places the overview summary and outstanding tasks before downloads, and uses the existing palette with semantic headings, row and metadata hierarchy. Transfer actions open a format choice with an explicit privacy or loss disclosure; the existing GeoJSON and KML/GPX workflows and their guards remain unchanged. Preserve the option to cancel and the existing exercise transfer boundary. No new storage or source model. Full runtime, physical-device and accessibility acceptance is still required.
+
+## Owner language requirement and second mobile review
+
+Every ordinary screen, dialog, warning, help text and export uses familiar language. No clinical or audit/documentation-style wording, including language that sounds like the app is defending an implementation or writing an assessment report. This applies to both English and Norwegian, not only the first screen. Keep the substance: say who added the information, what has not been checked, whether a date has passed, where data stays and what the user can do. Keep specialist coordinate inputs available as an alternative with explanation, not as the default route. Apply the same principle to onboarding and pilot information, without misrepresenting planned sharing as available.
+
+
+### Owner clarification — 2 December 2026
+
+Default interface: actual content and actions, not explanations of the obvious. Delete unnecessary prose instead of simplifying it. Optional explanations are brief, hidden by default and accessible through hover, keyboard focus or click/touch help. Necessary actionable warnings remain visible. Use `Markeringer` for the authored map layer and type-specific labels elsewhere. Ordinary personal task and map work is not an evidence assessment: source, time and confirmation metadata remain available in explicit details and actual briefings; do not invent signatures. Where actual source citations are pertinent, use APA 7 author/year and linked URL, without inventing dates. Map placement leaves the map clear; selecting a marking shows a compact Edit/Hide/Delete card. The editor opens only through Edit in the normal map flow and may temporarily obscure the map. Explicit coordinate entry and retry of a recovered drawing retain their existing separate flows. Hide changes only session map visibility; Show on map and Show all markings restore visibility. No external code or shared-task authority is imported. See the coordinated milestone for cross-project research references and acceptance.

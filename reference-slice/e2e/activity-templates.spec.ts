@@ -2,8 +2,8 @@ import {test,expect} from "@playwright/test";
 test("private activity preview adds selected tasks once and persists after reload",async({page})=>{
  await page.goto("/");
  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
- const nav=page.getByRole("navigation",{name:"Arbeidsflatevisninger"});
- await nav.getByRole("button",{name:"Plan",exact:true}).click();
+ const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
+ await nav.getByRole("tab",{name:"Plan",exact:true}).click();
  const plan=page.getByRole("region",{name:"Plan"});
  await plan.getByText("Aktivitetsmaler",{exact:true}).click();
  await plan.getByLabel("Velg mal").selectOption("household");
@@ -15,13 +15,17 @@ test("private activity preview adds selected tasks once and persists after reloa
  await expect(plan.getByText("0 lagt til, 4 fantes allerede.",{exact:true})).toBeVisible();
  await plan.getByText("Oppgavestatus – samlet oversikt",{exact:true}).click();
  const overview=plan.locator("details").filter({hasText:"Oppgavestatus – samlet oversikt"});
- await expect(overview.getByText("Åpen",{exact:true}).locator("..").locator("dd")).toHaveText("4");
+ await expect(overview.getByText("Ikke gjort",{exact:true}).locator("..").locator("dd")).toHaveText("4");
+ expect(await plan.locator(".task-row").first().evaluate(row => {
+   const tools=document.querySelector(".plan-tools");
+   return !!tools && !!(row.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING);
+ })).toBe(true);
  await plan.getByLabel("Filtrer oppgavestatus",{exact:true}).selectOption("done");
- await expect(overview.getByText("Åpen",{exact:true}).locator("..").locator("dd")).toHaveText("4");
+ await expect(overview.getByText("Ikke gjort",{exact:true}).locator("..").locator("dd")).toHaveText("4");
  await page.reload();
  await page.waitForFunction(()=> (window as any).__gc?.ready===true);
- await nav.getByRole("button",{name:"Plan",exact:true}).click();
- await expect(plan.getByRole("button",{name:"Gå gjennom vann og mat",exact:false})).toBeVisible();
+ await nav.getByRole("tab",{name:"Plan",exact:true}).click();
+ await expect(plan.locator("[data-item-row]").filter({ hasText: "Gå gjennom vann og mat" })).toBeVisible();
  const rows=await page.evaluate(async()=> (await (window as any).__gc.db.items.toArray()).filter((i:any)=>!i.deleted));
  expect(rows).toHaveLength(4);
  expect(rows.some((r:any)=>r.title==="Gå gjennom varme og lys")).toBe(false);

@@ -1,3 +1,4 @@
+import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
 test("personal route reorders waypoints and survives reload", async ({ page, isMobile }) => {
   await page.goto("/");
@@ -11,6 +12,7 @@ test("personal route reorders waypoints and survives reload", async ({ page, isM
     else await page.mouse.click(box.x+box.width*x,box.y+box.height*y);
   }
   await page.getByRole("button", { name: "Ferdig", exact: true }).click();
+  await selectPlacedMarking(page, "line", isMobile);
   const editor = page.getByRole("region", { name: "Valgt objekt" });
   await expect(editor).toBeVisible();
   const rows = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).filter((i:any) => !i.deleted));
@@ -27,11 +29,12 @@ test("personal route reorders waypoints and survives reload", async ({ page, isM
   const expected = [original[1],original[0],original[2]];
   expect((await rows())[0].geometry.coordinates).toEqual(expected);
   await editor.getByRole("button", {name:"Lagre",exact:true}).click();
-  await expect(page.getByRole("dialog").getByText("Endringene er lagret",{exact:true})).toBeVisible();
-  await page.getByRole("dialog").getByRole("button",{name:"OK",exact:true}).click();
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect.poll(async () => (await rows())[0].title).toBe("Øvingsrute");
   await page.reload();
   await page.waitForFunction(() => (window as any).__gcWorkspace?.db);
-  await page.getByRole("navigation",{name:"Arbeidsflatevisninger"}).getByRole("button",{name:"Liste",exact:true}).click();
+  await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Liste",exact:true}).click();
   await page.getByRole("region",{name:"Liste"}).getByRole("button",{name:/Øvingsrute/}).click();
   await editor.getByText("Rutepunkter i rekkefølge (3)",{exact:true}).click();
   await expect(editor.getByRole("button",{name:"Flytt punkt 1 opp",exact:true})).toBeDisabled();

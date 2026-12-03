@@ -28,7 +28,9 @@ describe("local schema migration v1 -> v3", () => {
     v1.close();
     const db = new GreenCoreDB(name);
     await db.open();
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(5);
+    expect(await db.drafts.count()).toBe(0);
+    expect(await db.templates.count()).toBe(0);
     expect(await db.recovery.count()).toBe(0);
     const st = Object.fromEntries((await db.items.toArray()).map((i) => [i.id, i.syncState]));
     expect(st).toEqual({ a: "local", b: "synced", c: "pending" });

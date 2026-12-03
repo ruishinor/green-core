@@ -1,41 +1,46 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ItemFields } from "@gc/domain";
 import { t } from "./i18n.ts";
+import {HelpHint} from "./HelpHint.tsx";
 import { manualSourceNote, type ManualSource } from "./manual-source-note.ts";
 
-// Reviewed destinations only. Selection is transient; no workspace transmission.
-const municipalities = {
-  lillestrom: { name: "Lillestrøm", website: "https://www.lillestrom.kommune.no/", water: "https://www.lillestrom.kommune.no/vann-og-avlop/" },
-  oslo: { name: "Oslo", website: "https://www.oslo.kommune.no/", water: "https://www.oslo.kommune.no/vann-og-avlop/" },
-  bergen: { name: "Bergen", website: "https://www.bergen.kommune.no/", water: "https://www.bergen.kommune.no/hvaskjer/tema/meldinger-fra-vaktsentralen" },
-} as const;
-type Municipality = keyof typeof municipalities;
+import municipalities from "./reference-data/municipal-sources.json";
+import { searchMunicipalities, municipalityLabel, readLastMunicipality, rememberMunicipality } from "./municipality-search.ts";
+import { SearchCombobox } from "./ui/SearchCombobox.tsx";
+// Locally bundled reviewed destinations. The nationwide catalogue (WP-F1) uses the same search when it is generated.
 type DirectoryEntry = ManualSource & { id: string };
 function SourceLink({ href, children }: { href: string; children: string }) {
   return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
 }
 export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (fields: ItemFields) => Promise<void> }) {
-  const [selected, setSelected] = useState<Municipality | "">("");
-  const municipality = selected ? municipalities[selected] : null;
+  // The last chosen municipality is a local preference (WP-F2), never shared.
+  const [selected,setSelected]=useState(()=>{const last=readLastMunicipality();return municipalities.some(row=>row.id===last)?last:"";});
+  const [query,setQuery]=useState(()=>municipalities.find(row=>row.id===selected)?.name??"");
+  const municipality=municipalities.find(row=>row.id===selected);
+  const matches=municipality?[]:searchMunicipalities(municipalities,query);
   const [sourceId, setSourceId] = useState("");
   const [title, setTitle] = useState("");
+  const titleInput = useRef<HTMLInputElement>(null);
+  // The field is disabled while the save is pending; focus it once it is enabled again.
+  const focusTitle = useRef(false);
+  useEffect(() => { if (!busy && focusTitle.current) { focusTitle.current = false; titleInput.current?.focus(); } });
   const [summary, setSummary] = useState("");
   const [message, setMessage] = useState<"saved" | "failed" | null>(null);
   const primary: DirectoryEntry[] = [
-    { id: "met", href: "https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler", label: t.metSource },
-    { id: "nve", href: "https://www.varsom.no/flom-og-jordskred/varsling/", label: t.nveSource },
-    { id: "road", href: "https://www.vegvesen.no/trafikk", label: t.roadSource },
-    { id: "transit", href: "https://entur.no/", label: t.transitSource },
+    { id: "met", author: "Meteorologisk institutt", href: "https://www.met.no/vaer-og-klima/ekstremvaervarsler-og-andre-farevarsler", label: t.metSource },
+    { id: "nve", author: "Norges vassdrags- og energidirektorat", href: "https://www.varsom.no/flom-og-jordskred/varsling/", label: t.nveSource },
+    { id: "road", author: "Statens vegvesen", href: "https://www.vegvesen.no/trafikk", label: t.roadSource },
+    { id: "transit", author: "Entur", href: "https://entur.no/", label: t.transitSource },
   ];
   const services: DirectoryEntry[] = [
-    { id: "power", href: "https://www.nve.no/reguleringsmyndigheten/kunde/stroemnettet/dette-har-du-rett-paa-ved-et-stroembrudd/", label: t.powerSource },
-    { id: "telenor", href: "https://www.telenor.no/driftsmeldinger/", label: t.telenorSource },
-    { id: "telia", href: "https://www.telia.no/hjelp/", label: t.teliaSource },
-    { id: "ice", href: "https://www.ice.no/driftsmeldinger/", label: t.iceSource },
+    { id: "power", author: "Norges vassdrags- og energidirektorat", href: "https://www.nve.no/reguleringsmyndigheten/kunde/stroemnettet/dette-har-du-rett-paa-ved-et-stroembrudd/", label: t.powerSource },
+    { id: "telenor", author: "Telenor", href: "https://www.telenor.no/driftsmeldinger/", label: t.telenorSource },
+    { id: "telia", author: "Telia", href: "https://www.telia.no/hjelp/", label: t.teliaSource },
+    { id: "ice", author: "ice", href: "https://www.ice.no/driftsmeldinger/", label: t.iceSource },
   ];
   const local: DirectoryEntry[] = municipality ? [
-    { id: selected + "-site", href: municipality.website, label: municipality.name },
-    { id: selected + "-water", href: municipality.water, label: t.waterSource },
+    { id: selected + "-site", author: municipality.name + " kommune", href: municipality.website, label: municipality.name },
+    { id: selected + "-water", author: municipality.name + " kommune", href: municipality.water, label: t.waterSource },
   ] : [];
   const options = [...primary, ...services, ...local.map(entry => ({ ...entry, label: entry.id.endsWith("-water") ? municipality!.name + " – " + entry.label : entry.label }))];
   const source = options.find(entry => entry.id === sourceId);
@@ -44,12 +49,11 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
     setMessage(null);
     try {
       await onRecord(manualSourceNote(source, title, summary, t.sourceRecordProvenance));
-      setTitle(""); setSummary(""); setMessage("saved");
+      // WP-F3 / N-4: a repeatable form stays open, keeps the source, clears and focuses Title.
+      setTitle(""); setSummary(""); setMessage("saved"); focusTitle.current = true;
     } catch { setMessage("failed"); }
   };
   return <>
-    <p>{t.sourcesNotFetched}</p>
-    <p>{t.sourceLinkDisclosure}</p>
     {primary.map(entry => <SourceLink key={entry.id} href={entry.href}>{entry.label}</SourceLink>)}
     <details>
       <summary>{t.serviceSources}</summary>
@@ -57,20 +61,15 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
     </details>
     <details>
       <summary>{t.municipalitySources}</summary>
-      <p>{t.municipalityDirectoryDisclosure}</p>
-      <label htmlFor="source-municipality">{t.chooseMunicipality}</label>
-      <select id="source-municipality" value={selected} disabled={busy} onChange={e => {
-        const next = e.target.value;
-        setSelected(Object.prototype.hasOwnProperty.call(municipalities, next) ? next as Municipality : "");
-      }}>
-        <option value="">{t.noMunicipality}</option>
-        {Object.entries(municipalities).map(([id, entry]) => <option key={id} value={id}>{entry.name}</option>)}
-      </select>
+      <SearchCombobox inputId="source-municipality" label={t.chooseMunicipality} listLabel={t.municipalitySuggestions} query={query} disabled={busy}
+        labelSlot={<HelpHint label={t.municipalitySources} text={t.municipalityDirectoryDisclosure}><label htmlFor="source-municipality">{t.chooseMunicipality}</label></HelpHint>}
+        onQuery={text=>{setQuery(text);setSelected("");}}
+        options={matches.map(row=>({id:row.id,label:municipalityLabel(row,municipalities)}))}
+        onChoose={id=>{const row=municipalities.find(r=>r.id===id);if(!row)return;setSelected(id);setQuery(row.name);rememberMunicipality(id);}}/>
       {local.map(entry => <SourceLink key={entry.id} href={entry.href}>{entry.label}</SourceLink>)}
     </details>
     <details className="source-record">
       <summary>{t.sourceRecord}</summary>
-      <p>{t.sourceRecordDisclosure}</p>
       <form onSubmit={e => { e.preventDefault(); void save(); }}>
         <label htmlFor="record-source">{t.sourceRecordChoose}</label>
         <select id="record-source" value={source?.id ?? ""} disabled={busy} required onChange={e => { setSourceId(e.target.value); setMessage(null); }}>
@@ -78,7 +77,7 @@ export function SourceDirectory({ busy, onRecord }: { busy: boolean; onRecord: (
           {options.map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
         </select>
         <label htmlFor="record-source-title">{t.title}</label>
-        <input id="record-source-title" maxLength={200} value={title} disabled={busy} required onChange={e => { setTitle(e.target.value); setMessage(null); }}/>
+        <input ref={titleInput} id="record-source-title" maxLength={200} value={title} disabled={busy} required onChange={e => { setTitle(e.target.value); setMessage(null); }}/>
         <label htmlFor="record-source-summary">{t.sourceRecordSummary}</label>
         <textarea id="record-source-summary" rows={4} maxLength={4000} value={summary} disabled={busy} required onChange={e => { setSummary(e.target.value); setMessage(null); }}/>
         <button type="submit" disabled={busy || !source || !title.trim() || !summary.trim()}>{t.sourceRecordSave}</button>
