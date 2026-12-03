@@ -26,7 +26,7 @@ test("priorities, deadlines and prerequisites persist, avoid cycles and restore 
   await restorePersonalArchive(dest,data);expect(await dest.items.toArray()).toEqual(await db.items.toArray());
   await restoreDeletedItem(dest,b.id);expect(pendingPrerequisites((await dest.items.get(a.id))!,await liveItems(dest,ws))).toEqual([]);
   const text=toBriefText(await liveItems(dest,ws),"2026-12-02T12:00:00Z");
-  expect(text).toContain("Prioritet: Høy");expect(text).toContain("Frist (UTC): 2026-12-03T09:00:00.000Z");expect(text).toContain("Åpne port · Ferdig");
+  expect(text).toContain("Prioritet: Høy");expect(text).toContain("Frist (UTC): 2026-12-03T09:00:00.000Z");expect(text).toContain("Åpne port · Gjort");
  }finally{await db.delete();await dest.delete();}
 });
 test("opposite concurrent prerequisite writes cannot both commit",async()=>{

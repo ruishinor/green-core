@@ -20,8 +20,8 @@ describe("portable brief", () => {
       }, observedAt: stamp }),
       record({ title: "SKAL IKKE EKSPORTERES", deleted: true }),
     ], stamp);
-    expect(out).toContain("2 elementer · Oppgaver: 0 åpne, 1 pågår");
-    expect(out).toContain("Oppgavestatus: Pågår");
+    expect(out).toContain("2 elementer · Oppgaver: 1 ikke gjort, 1 påbegynt");
+    expect(out).toContain("Oppgavestatus: Påbegynt");
     expect(out).toContain("Observert: Ikke registrert");
     expect(out).toContain("Observert: " + stamp);
     expect(out).toContain("Punkt (lengdegrad, breddegrad; WGS84): 11.05, 59.95");
@@ -31,7 +31,7 @@ describe("portable brief", () => {
   });
   it("reports an empty workspace without inventing observations", () => {
     const out = toBriefText([], stamp);
-    expect(out).toContain("0 elementer · Oppgaver: 0 åpne, 0 pågår");
+    expect(out).toContain("0 elementer · Oppgaver: 0 ikke gjort");
     expect(out).not.toContain("1. ");
   });
 });

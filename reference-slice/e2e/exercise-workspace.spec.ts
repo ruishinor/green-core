@@ -34,8 +34,8 @@ test("exercise workspace is explicit, isolated and cannot transfer data",async({
   }
   await page.keyboard.press("Escape");
   await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
-  await expect(page.getByRole("button",{name:"Last ned oversikt (tekst)"})).toHaveCount(0);
-  await expect(page.getByRole("button",{name:"Last ned utskriftsvennlig oversikt (HTML)",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Last ned",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
   await switchWorkspace("Tilbake til mitt område",false);
   await expect(page).not.toHaveURL(/gc-workspace=exercise/);
   await nav.getByRole("button",{name:"Plan",exact:true}).click();
@@ -100,7 +100,7 @@ test("offline exercise route, stable tasks and overview remain isolated from per
  expect((await rows()).filter((r:any)=>r.kind==="task")).toHaveLength(5);
  await plan.getByText("Oppgavestatus – samlet oversikt",{exact:true}).click();
  const overview=plan.locator("details").filter({hasText:"Oppgavestatus – samlet oversikt"});
- await expect(overview.getByText("Åpen",{exact:true}).locator("..").locator("dd")).toHaveText("5");
+ await expect(overview.getByText("Ikke gjort",{exact:true}).locator("..").locator("dd")).toHaveText("5");
  await expect(plan.getByText("Mine steder – egenberedskap",{exact:true})).toHaveCount(0);
  await page.goto("/");
  await page.waitForFunction(()=>(window as any).__gcWorkspace?.db?.name==="green-core");

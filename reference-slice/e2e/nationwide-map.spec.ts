@@ -24,7 +24,7 @@ test("explicit nationwide map switch preserves local objects and returns offline
   await page.getByRole("button",{name:"Kart",exact:true}).click();
   await page.evaluate(() => (window as any).__gc.core.map.jumpTo({center:[5.3221,60.393],zoom:13}));
   await expect(page.getByText("Utenfor det lokale kartutsnittet.",{exact:true})).toBeVisible();
-  const open = page.getByRole("button",{name:"Velg kartgrunnlag", exact:true});
+  const open = page.getByRole("button",{name:/: Velg kartgrunnlag$/});
   await open.click();
   await expect(page.getByText("Nettkart sender IP-adressen din og kartutsnittet til Kartverket.",{exact:true})).toBeVisible();
   expect(requests).toHaveLength(0);

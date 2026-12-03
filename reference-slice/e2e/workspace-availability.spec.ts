@@ -23,7 +23,7 @@ test("committed local tasks remain editable when map initialization is unavailab
   await sheet.getByLabel("Oppgavestatus").selectOption("done");
   await sheet.getByRole("button", { name: "Lukk" }).click();
   await page.getByRole("button", { name: "Oversikt", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Oversikt" }).getByText("Ferdig", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Oversikt" }).getByText("Gjort", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Liste", exact: true }).click();
   await page.getByRole("region", { name: "Liste" }).getByRole("button", { name: /Oppgave uten kart/ }).click();
   await expect(sheet).toBeVisible();

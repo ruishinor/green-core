@@ -1,0 +1,369 @@
+{
+  "schema": "gc-findings-v1",
+  "generated": "2026-12-03",
+  "base": {
+    "main": "cf0fb8a",
+    "candidate": "01225e2"
+  },
+  "severity_scale": "P0 blocks trust in data; P1 breaks a core journey or a WCAG AA criterion; P2 friction or inconsistency; P3 polish",
+  "findings": [
+    {
+      "id": "GC-UX-301",
+      "title": "Add creates a committed blank record; edits commit without Save",
+      "severity": "P0",
+      "extends": "GC-UX-206",
+      "experiments": [
+        "EXP-01"
+      ],
+      "work_packages": [
+        "WP-B1",
+        "WP-B2"
+      ],
+      "evidence": "EXP-01 [EXP]; `App.tsx` `addLocalItem` calls `createItem()` before the editor opens [SRC]; `DraftField` flushes on 400 ms timer, blur, `visibilitychange`, `pagehide` and unmount unless `manualSave` [SRC].",
+      "expected": "nothing exists until Save; Cancel/Close with changes asks Keep editing / Discard; Save commits all fields at once.",
+      "acceptance": "Add + Close with no input creates no record; typing then closing prompts and Discard leaves the stored record byte-identical; Save writes one outbox `patch` (or one `create`) containing all changed fields; killing the tab mid-edit and reopening offers \"Restore unsaved changes\" without having committed them.",
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-302",
+      "title": "Order changes after reload",
+      "severity": "P0",
+      "extends": null,
+      "experiments": [
+        "EXP-02"
+      ],
+      "work_packages": [
+        "WP-A1",
+        "WP-C3"
+      ],
+      "evidence": "EXP-02 [EXP]; `repo.ts` `liveItems` uses `where(\"workspaceId\").equals(...)` with no sort, so Dexie returns rows ordered by the compound of index value then primary key, a random UUID [SRC][INF].",
+      "expected": "stable order: manual if the user has reordered, otherwise creation order.",
+      "acceptance": "test in Part 11 §\"Lost manual ordering\" passes on all three browser projects.",
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-303",
+      "title": "Delete loses focus and the undo window is ≈1.4 seconds",
+      "severity": "P1",
+      "extends": "GC-UX-111",
+      "experiments": [
+        "EXP-03"
+      ],
+      "work_packages": [
+        "WP-A2"
+      ],
+      "evidence": "EXP-03; `App.tsx` toast timer 1,000 ms; focus is not moved after the editor unmounts [SRC][EXP].",
+      "expected": "focus moves to the next row (or the list heading if none); the notice stays until dismissed or for at least 10 seconds and pauses on hover/focus; Deleted Items remains the durable recovery.",
+      "acceptance": "after Delete, `document.activeElement` is the next row's main button; the Undo button is reachable by Tab and still present after 8 s.",
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-304",
+      "title": "Preparedness place throws away the chosen address",
+      "severity": "P1",
+      "extends": "GC-UX-203",
+      "experiments": [],
+      "work_packages": [
+        "WP-D2"
+      ],
+      "evidence": "`PreparednessPanel.tsx` keeps `placeText` only in component state; `PreparednessRecord` place schema is `{id,label,longitude,latitude,updatedAt}` (strict) [SRC].",
+      "expected": "the row shows \"Storgata 1, 2000 Lillestrøm\"; the record remembers the address and how the location was chosen.",
+      "acceptance": "Part 6 tests.",
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-305",
+      "title": "Offline map discontinuity and unusable overview zoom",
+      "severity": "P1",
+      "extends": "GC-UX-209",
+      "experiments": [
+        "EXP-11",
+        "EXP-12"
+      ],
+      "work_packages": [
+        "WP-E1",
+        "WP-E2",
+        "WP-E3"
+      ],
+      "evidence": "EXP-11, EXP-12; `map-core.ts setOfflineVisibility()` shows vector layers *or* the Norway raster, never both; Norway raster `maxzoom` is the pack's z9 and MapLibre over-zooms it without limit [SRC][EXP].",
+      "expected": "continuous geography at all zooms; honest \"less detail here\" when only the overview exists; no automatic online request.",
+      "acceptance": "Part 7.",
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-306",
+      "title": "Two vocabularies for task status",
+      "severity": "P1",
+      "extends": null,
+      "experiments": [],
+      "work_packages": [
+        "WP-A3"
+      ],
+      "evidence": "`i18n.ts` has `taskCycleLabels` (Ikke gjort, Pågår, Gjort, Avbrutt) and `workStatuses` (Ingen status, Åpen, Pågår, Ferdig, Avbrutt). The Plan row uses the first, the editor select, filters, List and Overview use the second [SRC][OBS].",
+      "expected": null,
+      "acceptance": "a unit test asserts every status label used in UI comes from one catalog key per state.",
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-307",
+      "title": "Blocking modal on every Save",
+      "severity": "P1",
+      "extends": null,
+      "experiments": [
+        "EXP-04"
+      ],
+      "work_packages": [
+        "WP-B1"
+      ],
+      "evidence": "EXP-04; `saveSelected()` calls `saveDialog.showModal()` [SRC].",
+      "expected": null,
+      "acceptance": "Save leaves focus on Save (or returns to the parent per journey rules), shows \"Saved\" inline, announces it politely, and no `dialog[open]` appears.",
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-308",
+      "title": "Municipality catalogue: 3 of 357; no Sámi names; no combobox semantics",
+      "severity": "P1",
+      "extends": "GC-UX-208",
+      "experiments": [
+        "EXP-06",
+        "EXP-13"
+      ],
+      "work_packages": [
+        "WP-F1",
+        "WP-F2"
+      ],
+      "evidence": "EXP-06, EXP-13; `reference-data/municipal-sources.json` [SRC][EXP].",
+      "expected": null,
+      "acceptance": "Part 8.",
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-309",
+      "title": "Map controls: name mismatch and overloaded \"layers\"",
+      "severity": "P1",
+      "extends": null,
+      "experiments": [],
+      "work_packages": [
+        "WP-E3"
+      ],
+      "evidence": "basemap button has visible text \"Lokalt kart\" (or the current map name) with a layers icon, but `aria-label=\"Velg kartgrunnlag\"`; the separate visibility button is visibly \"Kartlag\" [SRC][OBS].",
+      "expected": null,
+      "acceptance": null,
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-310",
+      "title": "Focus lost after saving a source note",
+      "severity": "P1",
+      "extends": "GC-UX-205",
+      "experiments": [
+        "EXP-07"
+      ],
+      "work_packages": [
+        "WP-F3"
+      ],
+      "evidence": "EXP-07; the submit button becomes disabled while busy and the fields clear, so the focused element disappears [SRC][INF].",
+      "expected": "after \"Saved\", focus moves to the Title field, ready for the next note, and the status is announced.",
+      "acceptance": null,
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-311",
+      "title": "Ordinary task editor still shows \"Referanse (valgfritt)\" and a copy button on the field being edited",
+      "severity": "P2",
+      "extends": "GC-UX-204",
+      "experiments": [
+        "EXP-05"
+      ],
+      "work_packages": [
+        "WP-C1"
+      ],
+      "evidence": "EXP-05, `d-task-editor.png` [OBS]. The Reference field is visible by default; the title and note inputs each carry a Copy button although the user is typing in them.",
+      "expected": null,
+      "acceptance": null,
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-312",
+      "title": "Status chip in the header causes layout shift when panning",
+      "severity": "P2",
+      "extends": null,
+      "experiments": [
+        "EXP-11"
+      ],
+      "work_packages": [
+        "WP-E2"
+      ],
+      "evidence": "EXP-11: entering \"outside coverage\" adds a text chip to the top bar, pushing navigation and map down ≈48 px on a 390 px phone [OBS].",
+      "expected": null,
+      "acceptance": null,
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-313",
+      "title": "Two-row perspective navigation on phones",
+      "severity": "P2",
+      "extends": null,
+      "experiments": [],
+      "work_packages": [
+        "WP-G1"
+      ],
+      "evidence": "`contact-390.png`: five perspectives wrap into 3 + 2 rows; header + navigation + two-line footer take ≈205 of 844 px [OBS].",
+      "expected": null,
+      "acceptance": "at 390 × 844, the map canvas visible height ≥ 640 px with no overlays open.",
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-314",
+      "title": "Resources perspective opens on a form, with flush button and search",
+      "severity": "P2",
+      "extends": null,
+      "experiments": [],
+      "work_packages": [
+        "WP-G2"
+      ],
+      "evidence": "`contact-390.png` (Ressurser): the \"Legg til ressurs\" button touches the search input with no gap; the preparedness add-form and two paragraphs of explanation render above the list [OBS].",
+      "expected": null,
+      "acceptance": null,
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-315",
+      "title": "Two near-identical preparedness sections in Plan",
+      "severity": "P2",
+      "extends": null,
+      "experiments": [],
+      "work_packages": [
+        "WP-G2"
+      ],
+      "evidence": "Plan shows \"Beredskapssteder og kontaktpersoner\" and \"Mine steder – egenberedskap\" as separate disclosures (`d-task-editor.png`) [OBS]. The first is the private preparedness store; the second links tasks to map points [SRC].",
+      "expected": null,
+      "acceptance": null,
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-316",
+      "title": "Overview shows an \"In progress\" count and three primary-blue download buttons",
+      "severity": "P2",
+      "extends": null,
+      "experiments": [],
+      "work_packages": [
+        "WP-G3"
+      ],
+      "evidence": "`contact-390.png` (Oversikt) [OBS]. \"Pågår\" is not part of the ordinary status model; the export buttons use the primary style three times.",
+      "expected": null,
+      "acceptance": null,
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-317",
+      "title": "Help icons alone on empty rows",
+      "severity": "P2",
+      "extends": "GC-UX-202",
+      "experiments": [],
+      "work_packages": [
+        "WP-A4"
+      ],
+      "evidence": "`contact-coverage.png` basemap sheet: two \"i\" buttons on their own rows with no visible relation to any option [OBS]; `HelpHint` renders a `div.help-line` wrapper with `help-alone` when it has no children [SRC].",
+      "expected": null,
+      "acceptance": null,
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-318",
+      "title": "Mixed language in Norwegian UI",
+      "severity": "P3",
+      "extends": null,
+      "experiments": [],
+      "work_packages": [
+        "WP-A3",
+        "WP-E3"
+      ],
+      "evidence": "\"Fastlands-Norge (offline)\" [OBS].",
+      "expected": null,
+      "acceptance": null,
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-319",
+      "title": "Copy feedback live region is created at the same time as its message",
+      "severity": "P3",
+      "extends": null,
+      "experiments": [],
+      "work_packages": [
+        "WP-A4"
+      ],
+      "evidence": "`CopyContent.tsx` mounts `<span role=\"status\">` only when state changes [SRC]. Several screen readers do not announce content inserted together with a new live region. [STD: WAI-ARIA live region guidance][INF]",
+      "expected": null,
+      "acceptance": null,
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-320",
+      "title": "Location search requires choosing \"Address\" or \"Place name\" first",
+      "severity": "P2",
+      "extends": null,
+      "experiments": [],
+      "work_packages": [
+        "WP-D1"
+      ],
+      "evidence": "`LocationSearch.tsx` `<select>` of kind; results list is plain buttons, not a combobox; debounce 650 ms; minimum 3 characters [SRC].",
+      "expected": null,
+      "acceptance": "Part 6.",
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-321",
+      "title": "`App.tsx` and `styles.css` structure prevents consistency",
+      "severity": "P2",
+      "extends": null,
+      "experiments": [],
+      "work_packages": [
+        "WP-A4"
+      ],
+      "evidence": "1,186 lines, 67 `useState`; CSS: 451 rules, `.perspectives` defined in 6 places, 7 radii, 10 gap values, 27 hard-coded hex colours outside `:root`, 50 commits to `styles.css` [SRC].",
+      "expected": null,
+      "acceptance": null,
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-322",
+      "title": "Status select in the map selection card duplicates the square",
+      "severity": "P3",
+      "extends": null,
+      "experiments": [
+        "EXP-09"
+      ],
+      "work_packages": [
+        "WP-A4",
+        "WP-B1",
+        "WP-C1",
+        "WP-C2",
+        "WP-C3",
+        "WP-D1",
+        "WP-E1",
+        "WP-F1",
+        "WP-F3"
+      ],
+      "evidence": null,
+      "expected": null,
+      "acceptance": null,
+      "source_file": "01-assessment-and-findings.md"
+    },
+    {
+      "id": "GC-UX-323",
+      "title": "Dark theme selected-tab accent contrast about 2.8:1 against its background",
+      "severity": "P2",
+      "extends": null,
+      "experiments": [],
+      "work_packages": [
+        "WP-A4"
+      ],
+      "evidence": "Computed contrast table in Part 3 (02-ia-and-design-system.md) [SRC][INF]; not checked on a device",
+      "expected": "Non-text indicator contrast of at least 3:1 (WCAG 2.2 SC 1.4.11)",
+      "acceptance": "Contrast test over token pairs passes in light and dark",
+      "source_file": "02-ia-and-design-system.md"
+    }
+  ]
+}

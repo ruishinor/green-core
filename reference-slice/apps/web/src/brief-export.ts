@@ -30,7 +30,7 @@ export function toBriefText(items: Item[], exportedAt: string, workspaceName=t.w
     t.briefUnverified,
     t.briefExclusions,
     t.briefPrivacy,
-    t.briefCounts(live.length, live.filter(i => i.kind === "task" && i.workStatus === "open").length, live.filter(i => i.kind === "task" && i.workStatus === "in_progress").length),
+    t.briefCounts(live.length, live.filter(i => i.kind === "task" && (i.workStatus === "open" || i.workStatus === "in_progress")).length, live.filter(i => i.kind === "task" && i.workStatus === "in_progress").length),
   ];
   const entries = live.map((item, index) => {
     const linked = linkTarget(item, live);
@@ -91,7 +91,7 @@ function handoverSummary(items: Item[], exportedAt: string): string {
       (row.item.dueAt ? " · " + e(t.deadline + " (UTC): " + row.item.dueAt) : "") +
       (pending ? " · " + e(t.pendingPrerequisites(pending)) : "");
   });
-  return "<section><h2>"+e(t.handoverWhat)+"</h2><p>"+e(t.briefCounts(rows.length,open.filter(({item})=>item.workStatus==="open").length,open.filter(({item})=>item.workStatus==="in_progress").length))+"</p>"+
+  return "<section><h2>"+e(t.handoverWhat)+"</h2><p>"+e(t.briefCounts(rows.length,open.filter(({item})=>item.workStatus==="open"||item.workStatus==="in_progress").length,open.filter(({item})=>item.workStatus==="in_progress").length))+"</p>"+
     "<h2>"+e(t.handoverReview)+"</h2><p>"+e(t.handoverReviewNotice)+"</p>"+list(reviewLines)+
     "<h2>"+e(t.handoverNext)+"</h2><p>"+e(t.handoverNextNotice)+"</p>"+list(activeLines)+"</section>";
 }

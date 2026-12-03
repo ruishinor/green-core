@@ -1,0 +1,386 @@
+{
+  "schema": "gc-work-packages-v1",
+  "classes": {
+    "IB": "immediate bounded correction",
+    "CR": "coordinated component refactoring",
+    "IC": "interaction-contract change",
+    "DM": "data-model/persistence",
+    "GS": "geographic/source integration",
+    "RD": "research-dependent",
+    "DV": "device/user validation",
+    "DE": "deferred"
+  },
+  "per_package_procedure": [
+    "Read files and handbook part; check open PRs",
+    "Write journey test first",
+    "Implement with inventory components",
+    "Run unit, journey, structure tests on three projects",
+    "Review screenshots 390/1280 light/dark",
+    "Record base/head SHA, commands, outcomes, screenshots, limits"
+  ],
+  "work_packages": [
+    {
+      "id": "WP-A1",
+      "name": "Stable order",
+      "class": "IB",
+      "scope": "`compareItems`, sorted `liveItems`, insert in order",
+      "findings": [
+        "GC-UX-302"
+      ],
+      "depends_on": "—",
+      "parallel_safe": "Yes",
+      "milestone": "M1"
+    },
+    {
+      "id": "WP-A2",
+      "name": "Delete focus and undo",
+      "class": "IB",
+      "scope": "Next-row focus, 10 s undo notice with pause, `useAnnounce`",
+      "findings": [
+        "GC-UX-303",
+        "GC-UX-319"
+      ],
+      "depends_on": "—",
+      "parallel_safe": "Yes",
+      "milestone": "M1"
+    },
+    {
+      "id": "WP-A3",
+      "name": "One status vocabulary",
+      "class": "IB",
+      "scope": "i18n keys, row/editor/filter/overview labels",
+      "findings": [
+        "GC-UX-306",
+        "GC-UX-316"
+      ],
+      "depends_on": "—",
+      "parallel_safe": "Touches i18n: coordinate",
+      "milestone": "M1"
+    },
+    {
+      "id": "WP-A4",
+      "name": "Tokens, Stack, Field, InfoTip placement",
+      "class": "CR",
+      "scope": "`ui/tokens.css`, `Stack`, `Cluster`, `Field`; convert editor + Resources form",
+      "findings": [
+        "GC-UX-202",
+        "GC-UX-314",
+        "GC-UX-317",
+        "GC-UX-321"
+      ],
+      "depends_on": "—",
+      "parallel_safe": "Touches styles.css: coordinate",
+      "milestone": "M2"
+    },
+    {
+      "id": "WP-A5",
+      "name": "Label-in-name sweep",
+      "class": "IB",
+      "scope": "Fix basemap button and any other mismatches; add structure test",
+      "findings": [
+        "GC-UX-309"
+      ],
+      "depends_on": "—",
+      "parallel_safe": "Yes",
+      "milestone": "M1"
+    },
+    {
+      "id": "WP-B1",
+      "name": "Form transaction",
+      "class": "DM + IC",
+      "scope": "DB v4 `drafts`, `commitItemForm`, `useRecordForm`, inline save status, dirty guard; convert item editor; rewrite affected tests",
+      "findings": [
+        "GC-UX-301",
+        "GC-UX-307",
+        "GC-UX-311"
+      ],
+      "depends_on": "A4 (Field)",
+      "parallel_safe": "No: owns editor",
+      "milestone": "M2"
+    },
+    {
+      "id": "WP-B2",
+      "name": "Create-on-save",
+      "class": "IC",
+      "scope": "`addLocalItem` → create mode; \"Unsaved new items\" recovery",
+      "findings": [
+        "GC-UX-301"
+      ],
+      "depends_on": "B1",
+      "parallel_safe": "No",
+      "milestone": "M2"
+    },
+    {
+      "id": "WP-B3",
+      "name": "Journal migration",
+      "class": "DM",
+      "scope": "`gc-draft-v1:*` → `drafts`",
+      "findings": "—",
+      "depends_on": "B1",
+      "parallel_safe": "—",
+      "milestone": "M2"
+    },
+    {
+      "id": "WP-B4",
+      "name": "Other forms",
+      "class": "IC",
+      "scope": "Preparedness, source note, workspace name on the same rules",
+      "findings": [
+        "GC-UX-310"
+      ],
+      "depends_on": "B1, A4",
+      "parallel_safe": "—",
+      "milestone": "M5"
+    },
+    {
+      "id": "WP-C1",
+      "name": "Ordinary editor + More details",
+      "class": "IC",
+      "scope": "D-12 layout, Reference moved, copy buttons removed from inputs, MetaLine",
+      "findings": [
+        "GC-UX-204",
+        "GC-UX-311"
+      ],
+      "depends_on": "B1",
+      "parallel_safe": "—",
+      "milestone": "M2"
+    },
+    {
+      "id": "WP-C2",
+      "name": "Status toggle",
+      "class": "IC",
+      "scope": "C-04, row menu with Cancel, editor segmented control, map card uses square",
+      "findings": [
+        "GC-UX-201",
+        "GC-UX-306",
+        "GC-UX-322"
+      ],
+      "depends_on": "A3",
+      "parallel_safe": "—",
+      "milestone": "M3"
+    },
+    {
+      "id": "WP-C3",
+      "name": "Manual order",
+      "class": "DM",
+      "scope": "`sortKey` field (domain + server schema), `SortableList`, Move up/down, LWW rule (shared)",
+      "findings": [
+        "GC-UX-302",
+        "GC-UX-207"
+      ],
+      "depends_on": "A1, C2",
+      "parallel_safe": "Server change: coordinate",
+      "milestone": "M3"
+    },
+    {
+      "id": "WP-C4",
+      "name": "Personal templates",
+      "class": "DM",
+      "scope": "`templates` table, editor, apply with preview, archive inclusion; ticked map geometry; private places/contacts via templateEligible toggles and local templateLinks (O-4)",
+      "findings": [
+        "GC-UX-207"
+      ],
+      "depends_on": "C3, G2",
+      "parallel_safe": "—",
+      "milestone": "M3"
+    },
+    {
+      "id": "WP-D1",
+      "name": "LocationPicker",
+      "class": "GS",
+      "scope": "C-07, parallel search, combobox, rate cap, offline state",
+      "findings": [
+        "GC-UX-203",
+        "GC-UX-320"
+      ],
+      "depends_on": "A4",
+      "parallel_safe": "—",
+      "milestone": "M4"
+    },
+    {
+      "id": "WP-D2",
+      "name": "Store chosen location",
+      "class": "DM",
+      "scope": "`locationLabel` item field; preparedness v2 `address`",
+      "findings": [
+        "GC-UX-304"
+      ],
+      "depends_on": "D1",
+      "parallel_safe": "—",
+      "milestone": "M4"
+    },
+    {
+      "id": "WP-E1",
+      "name": "Map layer stack",
+      "class": "GS",
+      "scope": "Overview underlay + detail; coverage events",
+      "findings": [
+        "GC-UX-305"
+      ],
+      "depends_on": "—",
+      "parallel_safe": "Coordinate with any open map PR",
+      "milestone": "M4"
+    },
+    {
+      "id": "WP-E2",
+      "name": "Coverage status",
+      "class": "IC",
+      "scope": "Map pill, remove header chip",
+      "findings": [
+        "GC-UX-312"
+      ],
+      "depends_on": "E1",
+      "parallel_safe": "—",
+      "milestone": "M4"
+    },
+    {
+      "id": "WP-E3",
+      "name": "Map sheet and labels",
+      "class": "IC",
+      "scope": "One map button; offline/online groups; terms",
+      "findings": [
+        "GC-UX-309",
+        "GC-UX-318"
+      ],
+      "depends_on": "E1, A5",
+      "parallel_safe": "—",
+      "milestone": "M4"
+    },
+    {
+      "id": "WP-F1",
+      "name": "Municipality catalogue",
+      "class": "GS",
+      "scope": "Build script, GC-SRC-009, generated JSON",
+      "findings": [
+        "GC-UX-308"
+      ],
+      "depends_on": "—",
+      "parallel_safe": "Yes",
+      "milestone": "M5"
+    },
+    {
+      "id": "WP-F2",
+      "name": "Municipality combobox",
+      "class": "IC",
+      "scope": "C-08",
+      "findings": [
+        "GC-UX-308"
+      ],
+      "depends_on": "F1, A4",
+      "parallel_safe": "—",
+      "milestone": "M5"
+    },
+    {
+      "id": "WP-F3",
+      "name": "Source dialog journey",
+      "class": "IC",
+      "scope": "Overview entry, return/focus rules, `useSurfaceStack`",
+      "findings": [
+        "GC-UX-205",
+        "GC-UX-310"
+      ],
+      "depends_on": "B4",
+      "parallel_safe": "—",
+      "milestone": "M5"
+    },
+    {
+      "id": "WP-G1",
+      "name": "Phone tab bar",
+      "class": "CR",
+      "scope": "C-15, bottom bar, safe areas, focus-not-obscured test (O-2 decided 2026-12-03)",
+      "findings": [
+        "GC-UX-313"
+      ],
+      "depends_on": "A4",
+      "parallel_safe": "—",
+      "milestone": "M3"
+    },
+    {
+      "id": "WP-G2",
+      "name": "Resources consolidation",
+      "class": "CR",
+      "scope": "One view, two groups, remove Plan duplicates",
+      "findings": [
+        "GC-UX-314",
+        "GC-UX-315"
+      ],
+      "depends_on": "A4, D2",
+      "parallel_safe": "—",
+      "milestone": "M4"
+    },
+    {
+      "id": "WP-G3",
+      "name": "Overview tidy",
+      "class": "IB",
+      "scope": "DownloadMenu, counts, Useful sources entry",
+      "findings": [
+        "GC-UX-316"
+      ],
+      "depends_on": "A3",
+      "parallel_safe": "—",
+      "milestone": "M1"
+    },
+    {
+      "id": "WP-H1",
+      "name": "Journey and a11y test layer",
+      "class": "—",
+      "scope": "`e2e/journeys/*`, `e2e/a11y/*`, screenshot baselines, axe dev dependency",
+      "findings": "all",
+      "depends_on": "Runs alongside every WP",
+      "parallel_safe": "Yes",
+      "milestone": "M1"
+    },
+    {
+      "id": "WP-V1",
+      "name": "Device and screen-reader session",
+      "class": "DV",
+      "scope": "Android, iPhone, NVDA, VoiceOver, TalkBack per milestone",
+      "findings": [
+        "GC-UX-115",
+        "GC-UX-210"
+      ],
+      "depends_on": "Each milestone",
+      "parallel_safe": "—",
+      "milestone": null
+    },
+    {
+      "id": "WP-V2",
+      "name": "Five-person usability test",
+      "class": "DV",
+      "scope": "Tasks above",
+      "findings": "—",
+      "depends_on": "M3",
+      "parallel_safe": "—",
+      "milestone": "M3"
+    },
+    {
+      "id": "WP-R1",
+      "name": "Nationwide detail maps",
+      "class": "RD",
+      "scope": "Measure size/perf per county package",
+      "findings": [
+        "GC-UX-209"
+      ],
+      "depends_on": "E1",
+      "parallel_safe": "—",
+      "milestone": null
+    },
+    {
+      "id": "WP-X1",
+      "name": "Categories, typed contacts, multiple workspaces, community templates",
+      "class": "DE",
+      "scope": "—",
+      "findings": "—",
+      "depends_on": "Demonstrated need",
+      "parallel_safe": "—",
+      "milestone": null
+    }
+  ],
+  "owner_decisions": {
+    "decided": "2026-12-03",
+    "O-1": "Square toggles Not done/Done; Cancelled from row menu or editor with short Undo notice",
+    "O-2": "Phones: one bottom bar with five icon tabs",
+    "O-3": "Reference moved to More details as 'Name or reference (optional)'; removable later without losing exported data",
+    "O-4": "Templates may include ticked areas/lines/points; preparedness places and contacts only via per-item and select/deselect-all toggles in the resource library"
+  }
+}

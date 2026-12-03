@@ -13,6 +13,7 @@ Canonical project knowledge lives in portable Markdown under this directory. Ope
 - [Source qualification](05-sources/README.md)
 - [Handbook plan](06-handbook/README.md)
 - [Design principles](07-design/README.md)
+- [UI contract](07-design/ui-contract.md): read before any user-interface change
 - [Assurance baseline](08-assurance/README.md)
 - [Operations and recovery](09-operations/README.md)
 - [Core product milestones P0–P4](10-roadmap/product-milestones.md)

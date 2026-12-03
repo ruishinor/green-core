@@ -17,7 +17,7 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
   }, { file, cacheName });
   expect(await cacheHasMap()).toBe(false);
 
-  const basemap = page.getByRole("button", { name: "Velg kartgrunnlag" });
+  const basemap = page.getByRole("button", { name: /: Velg kartgrunnlag$/ });
   const choices = page.getByRole("dialog", { name: "Velg kartgrunnlag" });
   await basemap.click();
   await choices.getByRole("button", { name: "Last ned eller vis Fastlands-Norge" }).click();
@@ -73,7 +73,7 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
     const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
     await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
     const downloading=page.waitForEvent("download",{timeout:30_000});
-    await page.getByRole("button",{name:"Last ned utskriftsvennlig oversikt med lokalt kart (HTML)",exact:true}).click();
+    await page.getByRole("button",{name:"Last ned",exact:true}).click();await page.getByRole("menuitem",{name:"Oversikt med kart (.html)"}).click();
     const download=await downloading;
     const path=await download.path();expect(path).not.toBeNull();
     const rendered=await context.newPage();

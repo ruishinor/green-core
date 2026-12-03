@@ -36,10 +36,15 @@ test("direct map shortcuts focus the intended point, reset and transient deletio
   await list.getByRole("button",{name:/Testmål/}).click();
   const notice=page.locator(".toast-success");
   await Promise.all([
-    expect(page.locator(".notice-band .toast-success:visible")).toHaveText(/Slettet/),
+    expect(page.locator(".notice-band .toast-success:visible")).toHaveText(/er slettet/),
     editor.getByRole("button",{name:"Slett",exact:true}).click(),
   ]);
-  await expect(notice).toHaveCount(0,{timeout:2500});
+  // GC-UX-303: the Undo notice no longer vanishes after about a second; it stays
+  // for 10 s (pausing on hover/focus) or until closed.
+  await page.waitForTimeout(3000);
+  await expect(notice.getByRole("button",{name:"Angre",exact:true})).toBeVisible();
+  await notice.getByRole("button",{name:"Lukk",exact:true}).click();
+  await expect(notice).toHaveCount(0);
   await expect.poll(async()=> (await rows())[0]?.deleted).toBe(true);
   await nav.getByRole("button",{name:"Plan",exact:true}).click();
   await expect(notice).toHaveCount(0);

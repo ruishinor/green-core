@@ -32,5 +32,5 @@ test("plan with priority deadline and prerequisite survives reload and reflects 
  await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
  await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
  await expect(page.getByRole("region",{name:"Oversikt"}).getByText("Prioritet: Høy",{exact:true})).toBeVisible();
- await expect(page.getByText("Forutsetning: Åpne port · Ferdig",{exact:true})).toBeVisible();
+ await expect(page.getByText("Forutsetning: Åpne port · Gjort",{exact:true})).toBeVisible();
 });

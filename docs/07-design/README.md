@@ -1,5 +1,7 @@
 # Design principles
 
+> **Start with the [UI contract](ui-contract.md).** It holds the owner decisions O-1 to O-7 and the adopted handbook rules of 3 December 2026, and wins where this page differs (for example, the square no longer cycles through Cancelled, and forms commit only on Save).
+
 ## Owner-directed ordinary workflow — 3 December 2026
 
 The [coordinated UX milestone](coordinated-ux-milestone.md) supersedes the old Save-as-acknowledgement contract for editable forms: draft separately and commit deliberately; direct status actions may commit immediately with acknowledgement. Until the transactional form refactor is implemented and tested, label it outstanding; existing autosave is not new acceptance. Default location interaction uses place/address, coordinates only on request. Ordinary tasks have a square status cycle with text/shape and green/done, orange/cancelled, neutral/open. Keep advanced planning/provenance out of ordinary task editing without deleting existing data. Close child workflows to their parent. No new source, map coverage or template claims without qualification.

@@ -15,7 +15,7 @@ test("workspace name is deliberate, survives reload and appears in the exported 
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
  const waiting=page.waitForEvent("download");
- await page.getByRole("button",{name:"Last ned oversikt (tekst)",exact:true}).click();
+ await page.getByRole("button",{name:"Last ned",exact:true}).click();await page.getByRole("menuitem",{name:"Oversikt som tekst (.txt)"}).click();
  const file=await waiting;expect(await readFile((await file.path())!,"utf8")).toContain("Testhytte");
 });
 test("resource library reads existing resources and copies content only on request",async({page})=>{

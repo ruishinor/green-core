@@ -31,6 +31,6 @@ test("status filters preserve tasks and portable brief across perspectives", asy
   await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
   const brief=page.getByRole("region",{name:"Oversikt"});
   await expect(brief.getByRole("button",{name:/Sjekk adkomst/})).toBeVisible();
-  await expect(brief.getByText("Ferdig",{exact:true})).toBeVisible();
+  await expect(brief.getByText("Gjort",{exact:true})).toBeVisible();
   expect(await rows()).toHaveLength(1);
 });

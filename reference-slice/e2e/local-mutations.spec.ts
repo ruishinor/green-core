@@ -58,7 +58,7 @@ test("task, delete and undo acknowledge committed writes and allow retry after r
   await sheet.getByRole("button", { name: "Slett", exact: true }).press("Enter");
   await expect(sheet).toHaveCount(0);
   const toast = page.locator(".toast");
-  await expect(toast).toContainText("Slettet");
+  await expect(toast).toContainText("er slettet");
   expect(await counts()).toEqual({ items: [{ id, deleted: true }], ops: ["create", "delete"] });
 
   await failNextWrite();

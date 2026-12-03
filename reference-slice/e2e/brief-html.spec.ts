@@ -15,7 +15,8 @@ test("printable brief downloads committed records offline without interpreting u
   await nav.getByRole("button", { name: "Oversikt", exact: true }).click();
   await context.setOffline(true);
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Last ned utskriftsvennlig oversikt (HTML)" }).click();
+  await page.getByRole("button", { name: "Last ned", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Oversikt som nettside (.html)" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe("green-core-oversikt.html");
   const path = await file.path();
@@ -26,7 +27,7 @@ test("printable brief downloads committed records offline without interpreting u
   await expect(rendered.locator("html")).toHaveAttribute("lang", "nb");
   await expect(rendered.locator("pre")).toContainText("Kontroller møteplass");
   await expect(rendered.locator("pre")).toContainText(note);
-  await expect(rendered.locator("pre")).toContainText("Oppgavestatus: Åpen");
+  await expect(rendered.locator("pre")).toContainText("Oppgavestatus: Ikke gjort");
   await expect(rendered.locator("img,script")).toHaveCount(0);
   await rendered.emulateMedia({media: "print"});
   await expect(rendered.locator(".print-hint")).toBeHidden();

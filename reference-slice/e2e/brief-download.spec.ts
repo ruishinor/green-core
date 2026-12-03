@@ -20,11 +20,14 @@ test("brief downloads committed text locally", async ({ page }) => {
   const warning = brief.getByText(/Oversikt over lokalt lagrede elementer/);
   await expect(title).toBeVisible();
   await expect(warning).toBeVisible();
-  await expect(brief.locator(".overview-counts dd")).toHaveText(["1","1","0"]);
-  const formats=brief.locator(".brief-export-actions button");
-  await expect(formats).toHaveCount(3);
-  const boxes=await formats.evaluateAll(elements=>elements.map(el=>({top:el.getBoundingClientRect().top,width:el.getBoundingClientRect().width})));
-  expect(boxes.every(b=>Math.abs(b.top-boxes[0]!.top)<1&&Math.abs(b.width-boxes[0]!.width)<2)).toBe(true);
+  // Items, Not done; "Started" is listed only when a task is started (GC-UX-316).
+  await expect(brief.locator(".overview-counts dd")).toHaveText(["1","1"]);
+  // One secondary Download menu with three formats, not three primary buttons (C-17).
+  const downloadMenu=brief.getByRole("button",{name:"Last ned",exact:true});
+  await expect(downloadMenu).not.toHaveClass(/primary/);
+  await downloadMenu.click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Oversikt som tekst (.txt)","Oversikt som nettside (.html)","Oversikt med kart (.html)"]);
+  await page.keyboard.press("Escape");
   expect(await title.evaluate((el) => {
     const warning = document.querySelector(".overview-export");
     return !!warning && !!(el.compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -36,7 +39,8 @@ test("brief downloads committed text locally", async ({ page }) => {
   await expect(missing).toHaveCount(0);
   await expect(brief.getByText("Gyldig til: Ikke registrert", { exact: true })).toHaveCount(0);
   const download = page.waitForEvent("download");
-  await brief.getByRole("button", { name: "Last ned oversikt (tekst)" }).click();
+  await brief.getByRole("button", { name: "Last ned", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Oversikt som tekst (.txt)" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe("green-core-oversikt.txt");
   const path = await file.path();
@@ -44,6 +48,6 @@ test("brief downloads committed text locally", async ({ page }) => {
   const content = await readFile(path!, "utf8");
   expect(content).toContain("Kontroller møteplass");
   expect(content).toContain("Sjekk adkomst.");
-  expect(content).toContain("Oppgavestatus: Åpen");
+  expect(content).toContain("Oppgavestatus: Ikke gjort");
   expect(content).toContain("Observert: Ikke registrert");
 });

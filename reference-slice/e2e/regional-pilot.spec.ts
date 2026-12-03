@@ -40,7 +40,7 @@ test("explicit verified second region survives offline restart and rejects missi
     await page.waitForFunction(()=>(window as any).__gc?.ready===true);
     await page.waitForFunction(()=>!!navigator.serviceWorker?.controller);
     await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30000});
-    const trigger=page.getByRole("button",{name:"Velg kartgrunnlag", exact:true});
+    const trigger=page.getByRole("button",{name:/: Velg kartgrunnlag$/});
     const dialog=page.getByRole("dialog",{name:"Velg kartgrunnlag", exact:true});
     const rows=()=>page.evaluate(async()=>({items:await (window as any).__gc.db.items.toArray(),outbox:await (window as any).__gc.db.outbox.toArray()}));
     const fixtureReady=()=>page.evaluate(async()=>{
@@ -113,7 +113,7 @@ test("explicit verified second region survives offline restart and rejects missi
     const exportMap=async()=>{
       await nav.getByRole("button",{name:"Oversikt",exact:true}).click();
       const pending=page.waitForEvent("download");
-      await page.getByRole("button",{name:"Last ned utskriftsvennlig oversikt med lokalt kart (HTML)",exact:true}).click();
+      await page.getByRole("button",{name:"Last ned",exact:true}).click();await page.getByRole("menuitem",{name:"Oversikt med kart (.html)"}).click();
       const file=await pending;
       return readFile((await file.path())!,"utf8");
     };
