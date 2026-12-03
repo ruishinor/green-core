@@ -13,6 +13,8 @@ import { localMinuteField, parseLocalMinute } from "./item-time.ts";
 import { catalogLabel, t, type Language } from "./i18n.ts";
 import { announce } from "./ui/announce.tsx";
 import { HelpHint } from "./HelpHint.tsx";
+import { LocationSearch } from "./LocationSearch.tsx";
+import { pointReadback } from "./location-readback.ts";
 
 type Values = {
   title: string; note: string; workStatus: ItemFields["workStatus"]; referenceName: string;
@@ -73,7 +75,9 @@ export function ItemEditor(props: {
   showOnMap?: (item: LocalItem) => void; geometryControls?: ReactNode;
   /** Position readback; may offer a nearby address as the location label (WP-D2). */
   locationReadback?: (useAsLabel: ((label: string) => void) | undefined) => ReactNode; allowLocationLabel?: boolean;
-  panelRef?: React.Ref<HTMLElement>;
+  /** Owner decision 3 Dec 2026: search and "Velg i kartet" in the editor move a point, saved with Save. */
+  online?: boolean; onPickOnMap?: (done: (point: [number, number] | null) => void) => void;
+  panelRef?: React.Ref<HTMLElement>; hidden?: boolean;
 }) {
   const { db, workspaceId, record, isNew, language } = props;
   const key = draftKey(workspaceId, record.id);
@@ -89,8 +93,15 @@ export function ItemEditor(props: {
   const saving = useRef(false);
   const { fields: current, errors: parseErrors } = useMemo(() => toFields(values, record.kind), [values, record.kind]);
   const changed = useMemo(() => changedFields(stored, current), [current, stored]);
-  const dirty = Object.keys(changed).length > 0;
+  const [movedTo, setMovedTo] = useState<[number, number] | null>(null);
+  const [picking, setPicking] = useState(false);
+  const pickButton = useRef<HTMLButtonElement>(null);
+  const wasPicking = useRef(false);
+  // Back from the map: focus returns to "Velg i kartet" once the editor is shown again.
+  useEffect(() => { if (wasPicking.current && !picking && !props.hidden) pickButton.current?.focus(); wasPicking.current = picking; }, [picking, props.hidden]);
+  const dirty = Object.keys(changed).length > 0 || movedTo !== null;
   const canLabel = !!props.allowLocationLabel && !!record.geometry;
+  const canMove = canLabel && record.geometry?.type === "Point";
 
   useEffect(() => { props.onDirtyChange(dirty); }, [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => props.onDirtyChange(false), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -154,9 +165,11 @@ export function ItemEditor(props: {
     saving.current = true; setStatus("saving");
     const base: Record<string, unknown> = {};
     for (const field of Object.keys(changed)) base[field] = (stored as Record<string, unknown>)[field] ?? null;
+    const patch: Partial<ItemFields> = { ...(changed as Partial<ItemFields>) };
+    if (movedTo) { patch.geometry = { type: "Point", coordinates: movedTo }; base.geometry = record.geometry; }
     try {
       const saved = await commitItemForm(db, { workspaceId, actor: props.actor, recordId: record.id, isNew, kind: record.kind, style: record.style,
-        changed: changed as Partial<ItemFields>, base: base as Partial<ItemFields>, draftKey: key });
+        changed: patch, base: base as Partial<ItemFields>, draftKey: key });
       props.onDirtyChange(false);
       props.onDraftsChanged();
       announce(isNew ? t.formAdded(saved.title || t.untitled(saved.kind)) : t.formSaved);
@@ -195,7 +208,7 @@ export function ItemEditor(props: {
   ].filter(Boolean).join(" · ");
   const statusText = status === "saving" ? t.saving : status === "failed" ? t.formNotSaved : status === "stale" ? t.formStale : status === "gone" ? t.formGone : status === "invalid" ? t.formFieldsNeedAttention(Object.keys(errors).length) : dirty ? t.unsavedChanges : "";
 
-  return <section ref={props.panelRef} tabIndex={-1} className="sheet item-editor" role="region" aria-label={t.selected} data-editor-mode={isNew ? "create" : "edit"}>
+  return <section ref={props.panelRef} tabIndex={-1} className="sheet item-editor" hidden={props.hidden} role="region" aria-label={t.selected} data-editor-mode={isNew ? "create" : "edit"}>
     <div className="sheet-head">
       <Button onPress={props.onClose} isDisabled={status === "saving"}>{t.close}</Button>
       <span className="sheet-kind">{isNew ? t.newItem(t.kindName(record.kind)) : t.kindName(record.kind)}</span>
@@ -232,6 +245,17 @@ export function ItemEditor(props: {
       {canLabel && <div className="gc-field">
         <label htmlFor={fieldId("locationLabel")}>{t.locationLabel}</label>
         <input id={fieldId("locationLabel")} type="text" maxLength={200} autoComplete="off" value={values.locationLabel} onChange={e => set("locationLabel", e.target.value)}/>
+      </div>}
+      {canMove && <div className="gc-cluster location-move">
+        <LocationSearch online={props.online ?? true} disabled={status === "saving" || picking} pick
+          onSelect={result => { setMovedTo([result.lon, result.lat]); set("locationLabel", [result.title, result.detail].filter(Boolean).join(", ").slice(0, 200)); }}
+          onCoordinate={point => { setMovedTo([point[0], point[1]]); set("locationLabel", ""); }}/>
+        {props.onPickOnMap && <Button ref={pickButton} isDisabled={status === "saving" || picking} onPress={() => { setPicking(true); props.onPickOnMap!(point => {
+          setPicking(false);
+          if (point) { setMovedTo(point); set("locationLabel", ""); }
+        }); }}>{t.pickOnMap}</Button>}
+        {movedTo && <p role="status" className="location-moved">{t.newPositionPending(pointReadback({ type: "Point", coordinates: movedTo }) ?? "")}
+          {" "}<Button className="link-button" onPress={() => setMovedTo(null)}>{t.undoMove}</Button></p>}
       </div>}
       {props.locationReadback?.(canLabel ? label => set("locationLabel", label.slice(0, 200)) : undefined)}
       {props.geometryControls}

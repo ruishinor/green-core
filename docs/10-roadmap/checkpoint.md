@@ -5,8 +5,8 @@
 PR #150 merged into main at `21e4208` (with #148). Branch `claude/project-thread-327mcn` restarted from that main.
 This round: C-06 drag-and-drop Plan order (React Aria GridList, Move up/down kept), WP-D2 location in words on personal map items
 (`locationLabel`, archive @9), WP-E3 one "Kart" button and sheet with register map names, WP-F3 notes-from-source count, and a check that
-date and time fields are native `datetime-local` with the browser's calendar picker. Still open: search-to-move and "Pick on map" inside forms
-(LocationPicker choose mode), shared-mode ordering rule, nationwide municipality catalogue (network refused here), nationwide detail maps (WP-R1),
+date and time fields are native `datetime-local` with the browser's calendar picker. Owner chose "move on Save": search and
+"Velg i kartet" in the editor move a point together with Save. Still open: saved private places in forms (privacy), shared-mode ordering rule, nationwide municipality catalogue (network refused here), nationwide detail maps (WP-R1),
 and the device, screen-reader and five-person sessions (need people; not run).
 
 ## Usability handbook programme (PR #150) — 3 December 2026

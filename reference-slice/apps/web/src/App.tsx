@@ -143,6 +143,7 @@ export function App() {
   const [coverage, setCoverage] = useState<Coverage>("detail");
   const [overviewLoaded, setOverviewLoaded] = useState(false);
   const [mapSheetFocus, setMapSheetFocus] = useState<"online" | null>(null);
+  const [pickingLocation, setPickingLocation] = useState<((point: [number, number] | null) => void) | null>(null);
   const [mapMode, setMapMode] = useState<MapMode>("local");
   const [regionChecking,setRegionChecking]=useState(false);
   const regionCheckLock=useRef(false);
@@ -869,6 +870,7 @@ export function App() {
           {!EXERCISE && mapMode==="local"&&offlineRestoreFailed&&<p className="map-coverage-warning" role="status">{t.norwayOfflineMissing}</p>}
           {!EXERCISE && onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
         </div>}
+        {pickingLocation && <div className="map-pick-banner" role="status">{t.pickOnMapPrompt} <Button autoFocus onPress={() => pickingLocation(null)}>{t.cancel}</Button></div>}
         {view==="map"&&mapState==="ready"&&(showPlaces||showExercise)&&<div className="preview-legend" role="status">
           {overlayFailed?t.preparednessOverlayFailed:<>{showPlaces&&(EXERCISE?t.exercisePreviewLegend:t.preparednessLegend)}{showPlaces&&showExercise?" · ":""}{showExercise&&t.exercisePreviewLegend}</>}
         </div>}
@@ -1122,7 +1124,16 @@ export function App() {
             onDirtyChange={dirty => { editorDirty.current = dirty; }} onDraftsChanged={() => void refreshDrafts()}
             linkChoices={record => linkChoices(record, items)} dependencyLabel={dependencyLabel}
             showOnMap={mapState === "ready" && view !== "map" ? showItemOnMap : undefined}
-            allowLocationLabel={!EXERCISE} locationReadback={useAsLabel => <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE} onUseAddress={useAsLabel}/>}
+            allowLocationLabel={!EXERCISE} online={online} hidden={!!pickingLocation}
+            onPickOnMap={mapState === "ready" && !regionChecking && core.current ? done => {
+              // The map is shown for the one tap, then the person returns to the view they came from.
+              const from = view;
+              if (from !== "map") setView("map");
+              const finish = (point: [number, number] | null) => { if (core.current) core.current.pointPick = null; setPickingLocation(null); if (from !== "map") setView(from); done(point); };
+              core.current!.pointPick = point => finish(point);
+              setPickingLocation(() => finish);
+            } : undefined}
+            locationReadback={useAsLabel => <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE} onUseAddress={useAsLabel}/>}
             geometryControls={<>
             {selected.geometry && graphicalGeometrySupported(selected.geometry) && mapState === "ready" && <Button ref={editMapButton} isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={() => {
               revealMapItem(selected);

@@ -51,6 +51,8 @@ export interface MapCoreEvents {
 }
 
 export class MapCore {
+  /** Set while the item editor waits for one tap on the map. */
+  pointPick: ((point: [number, number]) => void) | null = null;
   readonly map: MlMap;
   private draw!: TerraDraw;
   private handlers: Partial<MapCoreEvents> = {};
@@ -248,6 +250,8 @@ export class MapCore {
     }
     m.on("click", e => {
       if (this.drawing) return;
+      // "Velg i kartet" from the item editor (owner decision 3 Dec 2026): one tap returns a position, nothing is selected.
+      if (this.pointPick) { const p = e.lngLat.wrap(), done = this.pointPick; this.pointPick = null; done([p.lng, p.lat]); return; }
       const { x, y } = e.point;
       if (this.geometryEdit) {
         if (this.geometryHandles?.blocksMapClick() || (e.originalEvent?.target as Element | null)?.closest?.(".gc-vertex-handle")) return;

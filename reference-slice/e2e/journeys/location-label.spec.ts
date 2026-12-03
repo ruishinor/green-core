@@ -41,3 +41,57 @@ test("a point takes a nearby address as its location on Save, and lists show it"
   await saveEditor(page);
   await expect.poll(stored).toBeNull();
 });
+
+// Owner decision 3 Dec 2026: search and "Velg i kartet" in the editor move a point, saved together on Save.
+test("search and Pick on map in the editor move the point only on Save", async ({ page, context, isMobile }) => {
+  const headers = { "Access-Control-Allow-Origin": "*" };
+  await context.route("https://api.kartverket.no/**", route => route.abort());
+  await context.route("https://cache.kartverket.no/**", route => route.abort());
+  await context.route("https://api.kartverket.no/stedsnavn/v1/**", route => route.fulfill({ status: 200, headers, json: { navn: [] } }));
+  await context.route("https://ws.geonorge.no/adresser/v1/**", route => route.fulfill({ status: 200, headers,
+    json: { adresser: [{ adressetekst: "Fiktiv gate 2", kommunenavn: "Testkommune", representasjonspunkt: { epsg: "4326", lon: 11.06, lat: 59.96 } }] } }));
+  await page.goto("/");
+  await page.waitForFunction(() => (window as any).__gc?.ready === true);
+  await page.getByRole("button", { name: "Arbeidsområde og filer", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Importer elementer", exact: true }).click();
+  await page.getByRole("dialog", { name: "Importer elementer", exact: true }).getByRole("button", { name: "GeoJSON", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Importer elementer (GeoJSON)" });
+  await dialog.getByLabel("Velg GeoJSON-fil").setInputFiles({ name: "p.geojson", mimeType: "application/geo+json",
+    buffer: Buffer.from(JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Point", coordinates: [11.05, 59.95] }, properties: { name: "Møtepunkt" } }] })) });
+  await dialog.getByRole("button", { name: "Importer viste elementer" }).click();
+  await dialog.getByRole("button", { name: "Lukk", exact: true }).click();
+  const geometry = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0].geometry.coordinates);
+  const label = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0].locationLabel ?? null);
+  await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
+  const list = page.getByRole("region", { name: "Liste" });
+  await list.getByRole("button", { name: /Møtepunkt/ }).click();
+  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  // Address search sets both the position and the words.
+  await sheet.getByRole("button", { name: "Søk sted eller adresse" }).click();
+  const search = page.getByRole("combobox").last();
+  await search.fill("Fiktiv gate 2");
+  await page.getByRole("listbox", { name: "Treff" }).getByRole("option").first().click();
+  await expect(sheet.getByRole("status").filter({ hasText: "Ny plassering" })).toBeVisible();
+  await expect(sheet.getByRole("textbox", { name: "Sted", exact: true })).toHaveValue(/Fiktiv gate 2/);
+  expect(await geometry()).toEqual([11.05, 59.95]); // nothing moves before Save
+  await saveEditor(page);
+  await expect.poll(geometry).toEqual([11.06, 59.96]);
+  await expect.poll(label).toMatch(/Fiktiv gate 2/);
+  // Pick on map: the map shows for one tap, the editor returns, and Save moves the point; the old words are cleared.
+  await list.getByRole("button", { name: /Møtepunkt/ }).click();
+  await sheet.getByRole("button", { name: "Velg i kartet" }).click();
+  const banner = page.locator(".map-pick-banner");
+  await expect(banner).toContainText("Trykk i kartet der stedet er.");
+  await expect(banner.getByRole("button", { name: "Avbryt" })).toBeFocused();
+  const box = (await page.locator(".map canvas").boundingBox())!;
+  if (isMobile) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(banner).toHaveCount(0);
+  await expect(list).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Velg i kartet" })).toBeFocused();
+  await expect(sheet.getByRole("textbox", { name: "Sted", exact: true })).toHaveValue("");
+  expect(await geometry()).toEqual([11.06, 59.96]);
+  await saveEditor(page);
+  await expect.poll(async () => JSON.stringify(await geometry())).not.toBe(JSON.stringify([11.06, 59.96]));
+  await expect.poll(label).toBeNull();
+});
