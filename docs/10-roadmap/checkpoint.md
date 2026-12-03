@@ -1,5 +1,13 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Latest live reconciliation — 3 December 2026
+
+Observed protected main `b129085e2975bb003e3910babf8cc1eb3f75c47e`; #146 merged, #136 closed unmerged/superseded; sole open PR [#148](https://github.com/ruishinor/green-core/pull/148). Production remains `ea5b5ba5d1cc7e92da6c38535320c197ddd96fe8`, Vercel READY deployment `dpl_6h3hv9AvB4cosLQLmK7tCBNPt6x1`; provider metadata only, not a live functional smoke test. No deployment request.
+
+Previous #148 head `8c248bcccbf71c582b993a550b42ade3513b6c88` passed [full hosted validation 46987484515](https://github.com/ruishinor/green-core/actions/runs/46987484515) and [regional runtime 46987484516](https://github.com/ruishinor/green-core/actions/runs/46987484516). Owner feedback required further changes. Atomic commit `ce60f49adabbfd2519ee667eceefc1771d9258fa` on the existing branch implements title-first editing, blue primary actions, compact routine storage control, rightmost settings, revised reset and zoom affordances, compact export row, separate task counts and removal of redundant visibility explanation. Readback confirmed branch head. [Regional runtime 47011646470](https://github.com/ruishinor/green-core/actions/runs/47011646470) succeeded; [application/docs 47011646387](https://github.com/ruishinor/green-core/actions/runs/47011646387) was running at observation, with typecheck, integration, build and inventory successful, browser tests running and audits not yet concluded. No local checkout or local execution in this session: requested Codex workspace unavailable and Git DNS failed. Earlier recorded local tests belong to their recorded revisions.
+
+Remaining acceptance and decisions are recorded in [coordinated UX milestone](../07-design/coordinated-ux-milestone.md). Do not merge on partial CI or claim complete acceptance. Reconcile any parallel branch/local work; complete purpose-specific menu/source placement, bilingual terminology, address suggestions/coordinate alternative, region-aware HTML map export and contextual metadata; run exact-head checks and inspect actual rendered workflows before merge. Provider quota/release restrictions remain.
+
 Observed 2026-12-02 (Norway local date). Verified canonical main before this documentation candidate: `d1b814e3b964192b81d42a8b71b93f34e5fc1d11`; PRs #28 and #29 merged. Reconcile live refs before resuming. This record does not claim to describe its own commit.
 
 ## Verified landed work

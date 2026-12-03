@@ -1,5 +1,9 @@
 # Engineering and product qualification register
 
+## 3 December 2026 UX qualification update
+
+The [coordinated milestone](../07-design/coordinated-ux-milestone.md) records owner acceptance criteria and [checkpoint](../10-roadmap/checkpoint.md) records exact revision/run evidence. Previous passing browser matrices do not close GC-Q07, GC-Q12 or GC-Q14 for the latest owner-directed changes. Verify the compact header and export controls, title-first editor, source/visibility controls, reset and zoom across both languages/themes and responsive widths. Native touch, screen reader, zoom, and offline restart remain separate physical-device exercises. Regional selection does not qualify the still fixture-bound HTML map exporter. Search suggestions need source-specific bounded-request/privacy/error qualification before deployment. No additional acceptance claims or provider clearance.
+
 Baseline observed 2 December 2026: PR #25 merged at
 [7d6c9db](https://github.com/ruishinor/green-core/commit/7d6c9db5849c6736a5b4322e4a5ad5c777b5c6df);
 [engineering CI](https://github.com/ruishinor/green-core/actions/runs/46781838008)

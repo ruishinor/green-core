@@ -1,5 +1,24 @@
 # Coordinated visual hierarchy and operational usability milestone
 
+## Current owner acceptance — 3 December 2026
+
+This section supersedes conflicting earlier UI direction, including note-first editing, green primary controls, and a generic More menu. The owner supplied eleven full/cropped images and a separate archive containing 20 screenshots. These are owner observations of prior builds, not fresh captures of the candidate. Keep personal screenshots outside Git.
+
+| Requirement | Current disposition |
+| --- | --- |
+| Blue primary actions; no change to authored map colours | Implemented in candidate ce60f49; verify contrast and both themes. |
+| Title/function before note | Implemented; verify reading order, draft retention and save. |
+| Remove routine local storage pill and unnecessary map-layer explanation | Implemented; storage detail remains accessible by information control, actual failure/offline/update states remain visible. Verify mobile layout and focus. |
+| Settings gear at right; replace ambiguous More with purpose-specific navigation | Gear placement implemented. Menu naming, grouping and icon semantics remain open. Move source directory to a separate app-information surface without dropping source-note workflow or exercise restrictions. |
+| Natural bilingual terminology | Use arbeidsområde for workspace; elementer for mixed records and GeoJSON; kartdata for geometry-oriented KML/GPX. Use explicit map layer and deleted-record terminology grounded in actual behavior. Complete catalog and test audit remains open. |
+| Map reset and zoom | Reset icon and zoom icon visual size changed, retaining touch targets. Verify actual reset, map occupancy and interaction. |
+| Address-first search, suggestions and optional collapsed coordinates | Open. Supersedes explicit-submit-only UX, not provider qualification/privacy gates. Bound/debounce requests, cancel stale results, disclose provider, validate empty/error/offline states; never send private notes or geometry automatically. |
+| Overview content and exports | Separate open/in-progress counts, owner-directed intro and one compact three-format row implemented. Verify all three downloads, zero/singular/plural counts, keyboard and 320px layout. |
+| No hardcoded geographic scope | Open for HTML map export: renderer still binds to Lillestrøm fixture, despite separate regional selection. Current help accurately describes that limit. Refactor to selected qualified local map, preserve source-specific attribution/date and fallback without network; then use generic coverage text. |
+| Provenance and time | Open: remove unnecessary default prose and generic metadata disclosure from ordinary browsing. Retain actual editable provenance/time fields contextually, disputed/retracted/expired states where pertinent, source rights and linked author/year citations for integrated sources. Do not fabricate publication dates or remove necessary attribution. |
+
+The candidate is not accepted until these open criteria are reconciled and the exact integrated head passes hosted checks plus fresh rendered review. Physical-device and assistive technology qualification remain distinct. Do not treat a successful previous run as qualification of changed code.
+
 Owner authorized implementation on 2 December 2026, following the independent assistant assessment. Baseline: main and Vercel production both ea5b5ba5d1cc7e92da6c38535320c197ddd96fe8 at observation. Consolidated candidate CI 46938555867: all five jobs succeeded. This is historical validation, not acceptance of this milestone. Open PRs #136 (geometry) and #146 (regional offline acquisition) require separate reconciliation.
 
 ## Evidence and disposition
@@ -33,7 +52,7 @@ S = owner screenshot; C = source; H = hypothesis; Q = qualification gap. Priorit
 
 Map answers where; List what; Plan what needs doing; Overview what matters now. All share one underlying workspace. Preserve source rights, authored geometry, local/shared/exercise boundaries, offline functionality, recovery, existing format semantics and privacy. Do not generate readiness scores, risk classifications, task priorities or deadlines not recorded by users. Use real counts and explicitly recorded states. No automatic external calls, map provider switches or new data. Preserve existing correction for direct map focus and reset; one-second successful deletion notice is not sole recovery. Persistent errors remain actionable.
 
-Prefer existing components and semantic tokens, 16px body, 24–28px page and 18–20px section headings as provisional targets, 13–14px secondary text where readable, 44 CSS px controls where practical. Use primary green only for meaningful primary action/selection, subdued rows, dividers and grouping. No decorative card or badge proliferation. Retain explicit warnings at point of action. Display missing optional times in detail, not repeated by default; do not hide applicable time limits. Status/verification never depend on colour alone. A map-specific control must be accessible from Map; no permanent dashboard or additional navigation level without demonstrated benefit.
+Prefer existing components and semantic tokens, 16px body, 24–28px page and 18–20px section headings as provisional targets, 13–14px secondary text where readable, 44 CSS px controls where practical. Use primary blue only for meaningful primary action/selection, subdued rows, dividers and grouping. No decorative card or badge proliferation. Retain explicit warnings at point of action. Display missing optional times in detail, not repeated by default; do not hide applicable time limits. Status/verification never depend on colour alone. A map-specific control must be accessible from Map; no permanent dashboard or additional navigation level without demonstrated benefit.
 
 ## Work packages
 

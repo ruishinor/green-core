@@ -1,5 +1,9 @@
 # Design principles
 
+## Current owner interface contract — 3 December 2026
+
+The [coordinated milestone](coordinated-ux-milestone.md) contains the acceptance dispositions for the latest feedback. It supersedes older note-first and green primary-action direction: title/function comes before notes; primary actions are blue; routine storage labels and explanatory prose are not permanent UI. Keep actionable failures, privacy boundaries, recovery, accessible focus and required attribution. Settings is the rightmost topbar control. Prefer familiar semantic icons and concise purpose-specific labels. Use arbeidsområde for Norwegian workspace and distinguish mixed records from map geometry. Address/place search is the ordinary path, with coordinate entry optional; suggestions require bounded and qualified provider behavior. No change to underlying record identity, persistence or exercise isolation is authorized by these presentation changes.
+
 Map-first, not map-only. Map, Items, Plan and Brief share one information model. Keep drawing and contextual editing non-obtrusive; separate selection and editing; support ordinary controls and accessible alternatives. Create privately, disclose deliberately. Show provenance and uncertainty without clutter. Validate on desktop, narrow screens and real devices.
 
 Supporting conceptual visuals remain to be imported with provenance. They are design inputs, not runtime evidence.
