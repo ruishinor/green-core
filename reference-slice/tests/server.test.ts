@@ -595,7 +595,7 @@ describe("personal-only planning boundary",()=>{
     {type:"create",opId:randomUUID(),itemId:randomUUID(),fields:{...newItemFields("note",null),referenceName:"Synthetic name"},clientTime:now()},
     {type:"patch",opId:randomUUID(),itemId:id,baseVersion:1,fields:{waypointNames:[{position:[11,60],name:"Synthetic"}]},clientTime:now()},
     {type:"create",opId:randomUUID(),itemId:randomUUID(),fields:{...newItemFields("line",{type:"LineString",coordinates:[[11,60],[12,61]]}),waypointNames:[{position:[11,60],name:"Synthetic"}]},clientTime:now()}];
-  expect((await (await anna.push(ws,edits)).json()).results.map((r:any)=>r.status)).toEqual(["rejected","rejected","rejected","rejected"]);
+  expect((await (await anna.push(ws,edits)).json()).results.map((r:any)=>r.status)).toEqual(edits.map(()=>"rejected"));
   expect(await (await anna.pull(ws)).json()).toEqual(before);
  });
 });
