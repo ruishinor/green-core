@@ -96,6 +96,9 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0]?.note)).toBe(note);
   const plan = page.getByRole("region", { name: "Plan" });
   await expect(plan.locator("[data-item-row]").filter({ hasText: title })).toBeVisible();
+  // Save moves focus to the saved row two frames later (J-1); wait for it so the next focus is not taken back.
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator(":focus")).toContainText(title.slice(0, 20));
   await fits(".perspective-panel");
   await keyboard(page.getByRole("tab", { name: "Liste", exact: true }));
   await expect(page.getByRole("region", { name: "Liste" }).getByRole("button", { name: new RegExp(title) })).toBeVisible();
@@ -127,7 +130,7 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
   await expect(transfer.getByRole("button",{name:"GeoJSON",exact:true})).toBeVisible();
   await expect(transfer.getByRole("button",{name:"KML / GPX",exact:true})).toBeVisible();
   await fits(".transfer-choice");
-  await transfer.getByRole("button",{name:"Avbryt",exact:true}).click();
+  await transfer.getByRole("button",{name:"Lukk",exact:true}).click();
   await expect(transfer).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Arbeidsområde og filer",exact:true})).toBeFocused();
   await page.setViewportSize({ width: 640, height: 320 });

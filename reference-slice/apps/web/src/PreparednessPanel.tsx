@@ -11,7 +11,7 @@ export function PreparednessPanel({mode,online,onBusy,canFocus,onFocus,libraryMo
  const [db]=useState(()=>new PreparednessDB(mode));
  const [records,setRecords]=useState<PreparednessRecord[]>([]),[ready,setReady]=useState(false);
  const [kind,setKind]=useState<"place"|"contact">("place"),[editing,setEditing]=useState<PreparednessRecord>();
- const [label,setLabel]=useState(""),[longitude,setLon]=useState(""),[latitude,setLat]=useState(""),[method,setMethod]=useState("");
+ const [label,setLabel]=useState(""),[note,setNote]=useState(""),[longitude,setLon]=useState(""),[latitude,setLat]=useState(""),[method,setMethod]=useState("");
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[failed,setFailed]=useState(false),[removeId,setRemoveId]=useState<string>();
  const [placeText,setPlaceText]=useState("");
  const [address,setAddress]=useState<PlaceAddress>();
@@ -20,13 +20,14 @@ export function PreparednessPanel({mode,online,onBusy,canFocus,onFocus,libraryMo
  const labelInput=useRef<HTMLInputElement>(null);
  useEffect(()=>{const sub=liveQuery(()=>readPreparedness(db)).subscribe({next:rows=>{setRecords(rows);setReady(true);},error:()=>{setReady(false);setFailed(true);setMessage(t.preparednessFailed);}});
  return()=>{sub.unsubscribe();db.close();};},[db]);
- function reset(){setCoordsOpen(false);setPlaceText("");setAddress(undefined);setEditing(undefined);setLabel("");setLon("");setLat("");setMethod("");setRemoveId(undefined);}
- function edit(row:PreparednessRecord){setCoordsOpen(false);setPlaceText(row.kind==="place"?row.address?.label??"":"");setAddress(row.kind==="place"?row.address:undefined);setEditing(row);setKind(row.kind);setLabel(row.label);setRemoveId(undefined);if(row.kind==="place"){setLon(String(row.longitude));setLat(String(row.latitude));setMethod("");}else{setMethod(row.method);setLon("");setLat("");}if(libraryMode)labelInput.current?.focus();}
+ function reset(){setCoordsOpen(false);setPlaceText("");setAddress(undefined);setEditing(undefined);setLabel("");setNote("");setLon("");setLat("");setMethod("");setRemoveId(undefined);}
+ function edit(row:PreparednessRecord){setCoordsOpen(false);setPlaceText(row.kind==="place"?row.address?.label??"":"");setAddress(row.kind==="place"?row.address:undefined);setEditing(row);setKind(row.kind);setLabel(row.label);setNote(row.note??"");setRemoveId(undefined);if(row.kind==="place"){setLon(String(row.longitude));setLat(String(row.latitude));setMethod("");}else{setMethod(row.method);setLon("");setLat("");}if(libraryMode)labelInput.current?.focus();}
  async function save(){
   if(lock.current||!ready)return;lock.current=true;onBusy?.(true);setBusy(true);setFailed(false);setMessage("");
   try{
    if(kind==="place"&&(!longitude.trim()||!latitude.trim()))throw Error("Missing coordinates");
-   await savePreparedness(db,kind==="place"?{kind,label,longitude:Number(longitude.replace(",",".")),latitude:Number(latitude.replace(",",".")),...(address?{address}:{})}:{kind,label,method},editing);
+   const extra=note.trim()?{note:note.trim()}:{};
+   await savePreparedness(db,kind==="place"?{kind,label,longitude:Number(longitude.replace(",",".")),latitude:Number(latitude.replace(",",".")),...(address?{address}:{}),...extra}:{kind,label,method,...extra},editing);
    reset();setMessage(t.preparednessSaved);
   }catch{setFailed(true);setMessage(t.preparednessFailed);}
   finally{lock.current=false;onBusy?.(false);setBusy(false);}
@@ -51,11 +52,11 @@ export function PreparednessPanel({mode,online,onBusy,canFocus,onFocus,libraryMo
  // G2 (handbook Part 5B): in Resources this is the private group, a labelled section, not a disclosure.
  const Wrap=libraryMode?"section":"details";
  return <Wrap className={libraryMode?"preparedness-panel private-group":"preparedness-panel"} aria-labelledby={libraryMode?"private-group-title":undefined}>
-  {libraryMode?<h3 id="private-group-title" className="private-group-title"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{t.privateGroup}</h3>:<summary>{t.preparedness}</summary>}
-  <p>{mode==="exercise"?t.preparednessExercise:t.preparednessPrivate}</p>
-  <HelpHint label={t.preparedness} text={t.preparednessBackupDisclosure}/>
+  {libraryMode?<div className="section-head"><HelpHint label={t.privateGroup} text={`${t.privateGroupHelp} ${t.preparednessBackupDisclosure}`}><h3 id="private-group-title" className="private-group-title"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{t.privateGroup}</h3></HelpHint></div>:<summary>{t.preparedness}</summary>}
+  <p className="section-lead">{mode==="exercise"?t.preparednessExercise:t.preparednessPrivate}</p>
+  {!libraryMode&&<HelpHint label={t.preparedness} text={t.preparednessBackupDisclosure}/>}
   <fieldset disabled={!ready||busy}><legend>{editing?t.preparednessEdit:t.preparednessAdd}</legend>
-   <label>{t.preparednessType}<select disabled={!!editing} value={kind} onChange={e=>{reset();setKind(e.target.value as "place"|"contact");}}><option value="place">{t.preparednessPlace}</option><option value="contact">{t.preparednessContact}</option></select></label>
+   <label>{t.preparednessType}<select aria-label={t.preparednessType} disabled={!!editing} value={kind} onChange={e=>{reset();setKind(e.target.value as "place"|"contact");}}><option value="place">{t.preparednessPlace}</option><option value="contact">{t.preparednessContact}</option></select></label>
    <label>{t.preparednessLabel}<input ref={labelInput} maxLength={100} value={label} onChange={e=>setLabel(e.target.value)}/></label>
    {kind==="place"?<>
      {mode!=="exercise"&&<LocationSearch online={online} disabled={busy||!ready} pick onSelect={result=>{setLon(String(result.lon));setLat(String(result.lat));const text=[result.title,result.detail].filter(Boolean).join(" · ");setPlaceText(text);setAddress({label:text.slice(0,200),method:result.kind});}} onCoordinate={point=>{setLon(String(point[0]));setLat(String(point[1]));setPlaceText("");setAddress(undefined);}}/>}
@@ -65,9 +66,10 @@ export function PreparednessPanel({mode,online,onBusy,canFocus,onFocus,libraryMo
        <label>{t.preparednessLatitude}<input inputMode="decimal" value={latitude} onChange={e=>{setPlaceText("");setAddress(undefined);setLat(e.target.value);}}/></label>
      </details>
    </>:<label>{t.preparednessMethod}<input maxLength={160} value={method} onChange={e=>setMethod(e.target.value)}/></label>}
+   <label>{t.preparednessNote}<textarea rows={2} maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></label>
    <button onClick={()=>void save()}>{t.save}</button>{editing&&<button onClick={reset}>{t.cancel}</button>}
   </fieldset>
-  <ul>{records.filter(row=>!libraryQuery.trim()||`${row.label} ${row.kind==="contact"?row.method:""}`.toLocaleLowerCase().includes(libraryQuery.trim().toLocaleLowerCase())).map(row=><li key={row.id}><div className="copy-row">{libraryMode?<button type="button" className="row" disabled={busy} onClick={()=>edit(row)}>{row.label}</button>:<strong>{row.label}</strong>}{row.kind==="contact"&&<CopyContent value={[row.label,row.method].filter(Boolean).join("\n")} label={t.contactDetails}/>}</div><div className="copy-row"><p>{row.kind==="place"?t.preparednessPlace+(row.address?": "+row.address.label:""):t.preparednessContact+(row.method?": "+row.method:"")}</p>{row.kind==="contact"&&<CopyContent value={row.method} label={t.contactMethod}/>}</div>
+  <ul>{records.filter(row=>!libraryQuery.trim()||`${row.label} ${row.kind==="contact"?row.method:""} ${row.note??""}`.toLocaleLowerCase().includes(libraryQuery.trim().toLocaleLowerCase())).map(row=><li key={row.id}><div className="copy-row">{libraryMode?<button type="button" className="row" disabled={busy} onClick={()=>edit(row)}>{row.label}</button>:<strong>{row.label}</strong>}{row.kind==="contact"&&<CopyContent value={[row.label,row.method].filter(Boolean).join("\n")} label={t.contactDetails}/>}</div><div className="copy-row"><p>{row.kind==="place"?t.preparednessPlace+(row.address?": "+row.address.label:""):t.preparednessContact+(row.method?": "+row.method:"")}</p>{row.kind==="contact"&&<CopyContent value={row.method} label={t.contactMethod}/>}</div>{row.note&&<p className="row-note">{row.note}</p>}
    <div className="row-buttons">{row.kind==="place"&&<button disabled={!canFocus||busy||!!editing||!!label||!!longitude||!!latitude||!!method||!!removeId} onClick={()=>onFocus(row)}>{t.showOnMap}</button>}<button disabled={busy} onClick={()=>edit(row)}>{t.edit}</button><button disabled={busy} onClick={()=>setRemoveId(row.id)}>{t.delete}</button>
    {removeId===row.id&&<><button className="danger" disabled={busy} onClick={()=>void remove(row)}>{t.preparednessConfirmDelete}</button><button disabled={busy} onClick={()=>setRemoveId(undefined)}>{t.cancel}</button></>}</div></li>)}</ul>
   {libraryMode&&mode==="personal"&&records.length>0&&<details className="template-eligibility"><summary>{t.templateUseInTemplates}</summary>

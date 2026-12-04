@@ -3,6 +3,7 @@
 // one operation. Typing is journalled locally (drafts table) for crash recovery.
 // Direct manipulation passed in as `geometryControls` (colour, waypoints, map edit)
 // keeps committing immediately; it is not part of this form.
+import { CloseButton } from "./ui/CloseButton.tsx";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Label, Radio, RadioGroup } from "react-aria-components";
 import type { Item, ItemFields } from "@gc/domain";
@@ -210,10 +211,10 @@ export function ItemEditor(props: {
 
   return <section ref={props.panelRef} tabIndex={-1} className="sheet item-editor" hidden={props.hidden} role="region" aria-label={t.selected} data-editor-mode={isNew ? "create" : "edit"}>
     <div className="sheet-head">
-      <Button onPress={props.onClose} isDisabled={status === "saving"}>{t.close}</Button>
       <span className="sheet-kind">{isNew ? t.newItem(t.kindName(record.kind)) : t.kindName(record.kind)}</span>
       {!isNew && <Button className="danger" isDisabled={props.deleting || status === "saving"} onPress={props.onDelete}>{t.delete}</Button>}
       <Button className="primary" isDisabled={props.deleting} aria-busy={status === "saving" || undefined} onPress={() => void save()}>{t.save}</Button>
+      <CloseButton onPress={props.onClose} isDisabled={status === "saving"}/>
     </div>
     <p className="form-status" data-form-status={status === "idle" ? (dirty ? "dirty" : "clean") : status} aria-hidden={!statusText}>
       {statusText}{(status === "failed") && <> <Button className="quiet" onPress={() => void save()}>{t.retry}</Button></>}

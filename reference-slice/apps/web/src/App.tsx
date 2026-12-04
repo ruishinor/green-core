@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuSection, Header, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider, GridList, GridListItem, DropIndicator, useDragAndDrop } from "react-aria-components";
 import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry, newItemFields, ItemFields as ItemFieldsSchema } from "@gc/domain";
 import { type Coverage, MapCore, type DrawKind } from "./map-core.ts";
@@ -10,6 +11,7 @@ import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
 import { sortItems, isSorted } from "./ordering.ts";
 import { Announcer, announce } from "./ui/announce.tsx";
 import { rowAfterDeletion, focusRowOrHeading } from "./ui/row-focus.ts";
+import { CloseButton, EditButton, useBackdropClose } from "./ui/CloseButton.tsx";
 import { TaskStatusToggle } from "./ui/TaskStatusToggle.tsx";
 import { PerspectiveTabs } from "./ui/PerspectiveTabs.tsx";
 import { STATUS_FILTERS, matchesStatusFilter, statusCounts, statusGroup, toggledStatus, type StatusGroup } from "./task-status.ts";
@@ -87,7 +89,7 @@ function centerOfflineMap(core: MapCore, region: OfflineRegion) {
 
 function DownloadIcon(){return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>;}
 
-const UNDO_NOTICE_MS = 10_000;
+const UNDO_NOTICE_MS = 10_000, STATUS_NOTICE_MS = 5_000;
 
 export function App() {
   const appearance = useAppearance();
@@ -141,6 +143,8 @@ export function App() {
   const [revealedItems,setRevealedItems]=useState<Pick<LocalItem,"id"|"kind">[]>([]);
   const [visibilityOpen, setVisibilityOpen] = useState(false);
   const visibilityDialog = useRef<HTMLDialogElement>(null);
+  const visibilityBackdrop = useBackdropClose(() => visibilityDialog.current?.close());
+  const transferBackdrop = useBackdropClose(() => transferDialog.current?.close());
   const visibilityTrigger = useRef<HTMLButtonElement>(null);
   const [shelterSnapshot, setShelterSnapshot] = useState<ShelterReferenceSnapshot | null>(EXERCISE ? null : qualifiedShelterReference);
   const [sheltersVisible, setSheltersVisible] = useState(false);
@@ -239,7 +243,7 @@ export function App() {
   const dependencyLock=useRef(false);
   const [dependencyBusy,setDependencyBusy]=useState(false);
   const pendingSettings = useRef(new Map<string, { itemId: string; work: Promise<boolean> }>());
-  const [toast, setToast] = useState<{ key: "stylePreferenceFailed" | "actionFailed" | "prerequisiteError" | "undoTooLate" | "deleted" | "statusChanged" | "briefExportFailed"; undo?: () => void; title?: string; message?: string } | null>(null);
+  const [toast, setToast] = useState<{ key: "stylePreferenceFailed" | "actionFailed" | "prerequisiteError" | "undoTooLate" | "deleted" | "statusChanged" | "briefExportFailed"; undo?: () => void; title?: string; message?: string; anchorId?: string } | null>(null);
   const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? (creating && creating.id === selectedId ? creating : null), [items, selectedId, creating]);
   // Only successful deletion notices expire. Failed writes and recovery errors
   // remain visible. Deleted Items retains recovery after the notice disappears.
@@ -248,9 +252,27 @@ export function App() {
   const [toastPaused,setToastPaused]=useState(false);
   useEffect(()=>{
     if((toast?.key!=="deleted"&&toast?.key!=="statusChanged")||toastPaused)return;
-    const timer=window.setTimeout(()=>setToast(current=>current===toast?null:current),UNDO_NOTICE_MS);
+    const timer=window.setTimeout(()=>setToast(current=>current===toast?null:current),toast.key==="statusChanged"?STATUS_NOTICE_MS:UNDO_NOTICE_MS);
     return ()=>window.clearTimeout(timer);
   },[toast,toastPaused]);
+  // A status notice sits just under the task it is about, not in a far corner (owner feedback, 4 Dec 2026).
+  const [toastAnchor,setToastAnchor]=useState<{top:number;left:number;width:number}|null>(null);
+  useLayoutEffect(()=>{
+    const id=toast?.anchorId;
+    if(!id){setToastAnchor(null);return;}
+    const place=()=>{
+      const row=document.querySelector(`[data-item-row="${CSS.escape(id)}"]`)?.closest(".task-row") as HTMLElement|null;
+      if(!row){setToastAnchor(null);return;}
+      const r=row.getBoundingClientRect();
+      if(r.bottom<0||r.top>window.innerHeight){setToastAnchor(null);return;}
+      // Beside the row when there is room (wide screens), otherwise just below or above it.
+      if(window.innerWidth-r.right>=380){setToastAnchor({top:r.top+(r.height-44)/2,left:r.right+8,width:window.innerWidth-r.right-16});return;}
+      setToastAnchor({top:r.bottom+56>window.innerHeight?Math.max(4,r.top-52):r.bottom+4,left:r.left,width:r.width});
+    };
+    place();
+    window.addEventListener("scroll",place,true);window.addEventListener("resize",place);
+    return()=>{window.removeEventListener("scroll",place,true);window.removeEventListener("resize",place);};
+  },[toast,view]);
   useEffect(()=>{if(!toast)setToastPaused(false);},[toast]);
 
   const localTime = (value: string | null) => value ? <time dateTime={value}>{new Date(value).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time> : t.notRecorded;
@@ -643,7 +665,7 @@ export function App() {
     if (previous === next || !(await setTaskStatus(next, task.id))) return;
     const message = t.statusMarked(title, statusGroup(next));
     announce(message);
-    const entry = { key: "statusChanged" as const, message, undo: () => void revert() };
+    const entry = { key: "statusChanged" as const, message, undo: () => void revert(), anchorId: task.id };
     const revert = async () => {
       if (await setTaskStatus(previous, task.id)) {
         setToast(current => current === entry ? null : current);
@@ -705,8 +727,7 @@ export function App() {
   </>;
   const briefRow = (i: LocalItem) => <li key={i.id} className="brief-item">
     <Button className="row" data-item-row={i.id} onPress={() => { setPreview(false); setSelectedId(i.id); }}><KindIcon kind={i.kind}/><span className="row-title">{i.title || t.untitled(i.kind)}</span></Button>
-    <p className="brief-provenance">{t.kindName(i.kind)}{(i.verification==="disputed"||i.verification==="retracted")&&<> · <strong>{catalogLabel(t.verifications,i.verification)}</strong></>}</p>
-    {i.kind === "task" && <p className="brief-task-status">{t.workStatuses[i.workStatus]}</p>}
+    <p className="brief-provenance">{t.kindName(i.kind)}{i.kind === "task" && <> · <span className="brief-task-status">{t.workStatuses[i.workStatus]}</span></>}{(i.verification==="disputed"||i.verification==="retracted")&&<> · <strong>{catalogLabel(t.verifications,i.verification)}</strong></>}</p>
     {i.kind === "task" && i.relatedItemId && <p>{t.relatedObject}: {linkLabel(i)}</p>}
     {i.kind==="task"&&<>{scheduleSummary(i)}{(i.prerequisiteTaskIds??[]).map(id=><p key={id}>{t.prerequisite}: {dependencyLabel(i,id)}</p>)}</>}
     {i.observedAt && <p className="brief-time">{t.observedAt}: {localTime(i.observedAt)}</p>}
@@ -791,11 +812,12 @@ export function App() {
 
   // The deletion notice is announced through the persistent announcer, so it is
   // not itself a live region; failure notices keep their status role and never expire.
-  const feedbackNotice=toast&&!graphicalEdit?<div className={`toast ${toast.key==="deleted"||toast.key==="statusChanged"?"toast-success":""}`} role={toast.key==="deleted"||toast.key==="statusChanged"?undefined:"status"}
+  const feedbackNotice=toast&&!graphicalEdit?<div className={`toast ${toast.key==="deleted"||toast.key==="statusChanged"?"toast-success":""} ${toast.anchorId&&view!=="map"?(toastAnchor?"toast-anchored":"toast-floating"):""}`}
+    style={toastAnchor?{top:toastAnchor.top,left:toastAnchor.left,maxWidth:toastAnchor.width}:undefined} role={toast.key==="deleted"||toast.key==="statusChanged"?undefined:"status"}
     onMouseEnter={()=>setToastPaused(true)} onMouseLeave={e=>{if(!e.currentTarget.contains(document.activeElement))setToastPaused(false);}}
     onFocus={()=>setToastPaused(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setToastPaused(false);}}>
     <span>{toast.message??(toast.key==="deleted"&&toast.title?t.deletedNamed(toast.title):toast.key==="statusChanged"?"":t[toast.key])}</span>{toast.undo&&<Button onPress={toast.undo}>{t.undo}</Button>}
-    <Button aria-label={t.close} onPress={()=>setToast(null)}>×</Button></div>:null;
+    <CloseButton onPress={()=>setToast(null)}/></div>:null;
 
   const currentBasemapName = mapMode === "local" ? (activeRegion===NORWAY_REGION?t.norwayOfflineName:activeRegion===LOCAL_REGION?t.localMap:activeRegion.name?t.countyOfflineName(activeRegion.name):t.regionalPilotName) : mapMode === "topo" ? t.onlineTopo : t.onlineGray;
   const statusMessages = [workspaceState==="loading" && t.workspaceLoading, workspaceState!=="loading" && workspaceState!=="ready" && t.storageUnavailableShort, !online && t.offlineShort, updateWaiting && t.updateWaitingShort, basemap==="failed" && t.basemapMissingShort, view==="map" && mapItems.length<geographicItems.length && t.hiddenMapItems, view==="map" && sheltersVisible && shelterSnapshot && t.sheltersLegend].filter(Boolean);
@@ -860,7 +882,8 @@ export function App() {
       <PerspectiveTabs label={t.perspectives} view={view} labels={{ map: t.map, list: t.list, plan: t.plan, brief: t.brief, library: t.library }}
         disabled={!!drawing || !!pendingDrawing || !!graphicalEdit || regionChecking || taskBusy || preparednessBusy}
         onSelect={v => guard(() => { setMapFocus(null); setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); })}/>
-      {view!=="map"&&!selected&&!overlapIds.length&&feedbackNotice&&<div className="notice-band">{feedbackNotice}</div>}
+      {/* A status notice floats beside its task (portal), so it never pushes the list down. */}
+      {view!=="map"&&!selected&&!overlapIds.length&&feedbackNotice&&(toast?.anchorId?createPortal(feedbackNotice,document.body):<div className="notice-band">{feedbackNotice}</div>)}
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
         <div ref={mapEl} className="map" aria-label={t.map} role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready" || regionChecking} />
@@ -966,6 +989,7 @@ export function App() {
               <Button className="row" data-item-row={i.id} onPress={() => { setPreview(false); setSelectedId(i.id); }}>
                 <span className="row-title"><span id={`task-title-${i.id}`}>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}{scheduleSummary(i)}{draftIds.has(i.id) && <span className="row-kind unsaved-tag">{t.unsavedChanges}</span>}</span>
               </Button>{mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="task-map-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}
+              <span className="row-actions"><EditButton label={`${t.edit}: ${i.title || t.untitled(i.kind)}`} onPress={() => { setPreview(false); setSelectedId(i.id); }}/>
               <MenuTrigger>
                 <Button className="row-menu-trigger" aria-label={t.rowOptions(i.title || t.untitled(i.kind))}><span aria-hidden="true">⋯</span></Button>
                 <Popover placement="bottom end"><Menu onAction={key => {
@@ -976,24 +1000,23 @@ export function App() {
                   else if (key === "up") void moveTask(i, tasks.indexOf(i) - 1);
                   else if (key === "down") void moveTask(i, tasks.indexOf(i) + 1);
                 }}>
-                  <MenuItem id="edit">{t.editItem}</MenuItem>
-                  {/* Moving needs the whole list; it is offered only when no filter is active (J-3). */}
+                  {/* Edit is the pencil beside this menu. Moving needs the whole list; it is offered only when no filter is active (J-3). */}
                   {planStatusFilter === "all" && tasks.indexOf(i) > 0 && <MenuItem id="up">{t.moveUp}</MenuItem>}
                   {planStatusFilter === "all" && tasks.indexOf(i) < tasks.length - 1 && <MenuItem id="down">{t.moveDown}</MenuItem>}
                   {planStatusFilter === "all" && tasks.indexOf(i) > 1 && <MenuItem id="top">{t.moveToTop}</MenuItem>}
                   {i.workStatus === "cancelled" ? <MenuItem id="reopen">{t.reopenTask}</MenuItem> : <MenuItem id="cancel" isDisabled={statusBusy.includes(i.id)}>{t.markCancelled}</MenuItem>}
                 </Menu></Popover>
-              </MenuTrigger></GridListItem>)}</GridList>}
+              </MenuTrigger></span></GridListItem>)}</GridList>}
           {unsavedNew("task")}
           <div className="plan-tools">
           <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
-          {/* G2: private places and contacts live in Resources only; Plan links there instead of a second copy. */}
-          <p className="plan-resources-link"><Button className="link-button" onPress={() => guard(() => { setMapFocus(null); setOverlapIds([]); setPreview(false); setSelectedId(null); setView("library"); })}>{t.preparedness}</Button></p>
+          {/* G2: private places and contacts live in Resources only (the Ressurser tab); no second entry here. */}
           {EXERCISE&&<ExercisePlanningPanel key={`planning-${exerciseDataEpoch}`} db={db} items={items} disabled={taskBusy||!!selected} onBusy={busy=>{taskCreation.current=busy;setTaskBusy(busy);}} onApply={async(prep,row)=>{
             const result=await applyExerciseTemplate(prep,db,row,lastStyle);
             setItems(xs=>[...xs,...result.added.filter(item=>!xs.some(x=>x.id===item.id))]);return result;
           }}/> }
-          <ActivityTemplates disabled={taskBusy||!!selected} onApply={addTemplate}/>
+          {/* Personal suggestions live in Maler (one place); the exercise area has no Maler menu. */}
+          {EXERCISE && <ActivityTemplates disabled={taskBusy||!!selected} onApply={addTemplate}/>}
           {!EXERCISE && <HouseholdPlaces items={items} disabled={taskBusy||!!selected} canFocus={mapState==="ready"}
             onLink={(taskId,expected,targetId)=>updateSetting(taskId,{relatedItemId:targetId},async()=>{
               const next=await linkHouseholdPlace(db,taskId,expected,targetId);
@@ -1004,15 +1027,16 @@ export function App() {
         </section>}
         {workspaceState==="ready"&&view==="library"&&<section data-perspective="library" className="list perspective-panel library-panel" aria-label={t.library}>
           <h2>{t.library}</h2>
-          <label>{t.librarySearch}<input type="search" value={libraryQuery} onChange={e=>setLibraryQuery(e.target.value)}/></label>
-          <div className="row-buttons"><Button className="primary" data-create-kind="resource" isDisabled={taskBusy||!!selected} onPress={()=>void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button></div>
-          <h3>{t.thingsAndPlaces}</h3>
-          <ul>{items.filter(i=>i.kind==="resource"&&(!libraryQuery.trim()||`${i.title} ${i.note}`.toLocaleLowerCase(language).includes(libraryQuery.trim().toLocaleLowerCase(language)))).map(i=><li key={i.id} className="library-resource-row"><Button className="row" data-item-row={i.id} onPress={()=>{setPreview(false);setSelectedId(i.id);}}><KindIcon kind="resource"/><span className="row-title">{i.title||t.untitled(i.kind)}</span></Button><CopyContent value={[i.title,i.note].filter(Boolean).join("\n")} label={t.libraryResources}/>{i.geometry&&mapState==="ready"&&<Button onPress={()=>showItemOnMap(i)}>{t.showOnMap}</Button>}</li>)}</ul>
+          {/* Search and Add share one row; each group is its own section (owner feedback, 4 Dec 2026). */}
+          <div className="search-add-row"><input type="search" aria-label={t.librarySearch} placeholder={t.librarySearch} value={libraryQuery} onChange={e=>setLibraryQuery(e.target.value)}/>
+          <Button className="primary" data-create-kind="resource" isDisabled={taskBusy||!!selected} onPress={()=>void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button></div>
+          <section className="gc-section" aria-labelledby="things-title"><div className="section-head"><HelpHint label={t.thingsAndPlaces} text={t.thingsHelp}><h3 id="things-title">{t.thingsAndPlaces}</h3></HelpHint></div>
+          {!items.some(i=>i.kind==="resource")&&<p className="section-empty">{t.noResources}</p>}
+          <ul>{items.filter(i=>i.kind==="resource"&&(!libraryQuery.trim()||`${i.title} ${i.note}`.toLocaleLowerCase(language).includes(libraryQuery.trim().toLocaleLowerCase(language)))).map(i=><li key={i.id} className="library-resource-row"><Button className="row" data-item-row={i.id} onPress={()=>{setPreview(false);setSelectedId(i.id);}}><KindIcon kind="resource"/><span className="row-title">{i.title||t.untitled(i.kind)}</span></Button><CopyContent value={[i.title,i.note].filter(Boolean).join("\n")} label={t.libraryResources}/>{i.geometry&&mapState==="ready"&&<Button onPress={()=>showItemOnMap(i)}>{t.showOnMap}</Button>}</li>)}</ul></section>
           <PreparednessPanel key={`library-${exerciseDataEpoch}`} mode={MODE} online={online} onBusy={setPreparednessBusy} libraryQuery={libraryQuery} libraryMode canFocus={mapState==="ready"&&!selected&&!taskBusy&&!preparednessBusy&&!regionChecking&&!deleting&&!drawing&&!pendingDrawing&&!graphicalEdit} onFocus={showPreparednessOnMap}/>
         </section>}
         {workspaceState === "ready" && view === "brief" && <section data-perspective="brief" className="list perspective-panel overview-panel" aria-label={t.brief}>
-          <h2>{t.brief}</h2>
-          {!EXERCISE && <p className="overview-intro">{t.briefDisclosure}</p>}
+          {EXERCISE ? <h2>{t.brief}</h2> : <HelpHint label={t.brief} text={t.briefDisclosure}><h2>{t.brief}</h2></HelpHint>}
           <dl className="overview-counts">
             <div><dt>{t.overviewItemCount}</dt><dd>{items.length}</dd></div>
             <div><dt>{t.overviewOpenCount}</dt><dd>{taskCounts.open}</dd></div>
@@ -1032,8 +1056,7 @@ export function App() {
           </section>}
           {items.length === 0 && <p>{t.empty}</p>}
           {!EXERCISE && <section className="overview-section overview-sources">
-            <h3>{t.usefulSources}</h3>
-            <p>{t.usefulSourcesIntro}</p>
+            <div className="section-head"><HelpHint label={t.usefulSources} text={t.usefulSourcesIntro}><h3>{t.usefulSources}</h3></HelpHint></div>
             <Button ref={overviewSourcesTrigger} onPress={() => { sourceOrigin.current = "overview"; setSourcesOpen(true); }}>{t.usefulSourcesOpen}</Button>
           </section>}
           <section className="overview-export">
@@ -1094,7 +1117,7 @@ export function App() {
           <section className="sheet map-card" role="region" aria-label={t.chooseMapItem}>
             <div className="sheet-head">
               <strong className="row-title">{t.chooseMapItem}</strong>
-              <Button onPress={() => setOverlapIds([])}>{t.close}</Button>
+              <CloseButton onPress={() => setOverlapIds([])}/>
             </div>
             <div className="sheet-body">
               {overlaps.map(item =>
@@ -1108,8 +1131,7 @@ export function App() {
           <section ref={selectionPanel} tabIndex={-1} className="sheet map-card" role="region" aria-label={t.itemInfo}>
             <div className="sheet-head">
               <KindIcon kind={selected.kind}/><strong className="row-title">{selected.title || t.untitled(selected.kind)}</strong>
-              
-              <Button onPress={closeMapSelection}>{t.close}</Button>
+              <CloseButton onPress={closeMapSelection}/>
             </div>
             <div className="sheet-body">
               {selected.locationLabel && <p className="row-location">{selected.locationLabel}</p>}
@@ -1192,10 +1214,9 @@ export function App() {
       <footer className="map-attribution" aria-label={t.mapAttribution}><span className="footer-build"><BuildInfo/></span><span className="footer-map-credit">
         {t.mapAttribution}: {mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>{overviewLoaded && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a></>}</> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
       </span></footer>
-      {!EXERCISE && transferChoice && <dialog ref={transferDialog} className="save-dialog transfer-choice" aria-labelledby="transfer-choice-title"
+      {!EXERCISE && transferChoice && <dialog ref={transferDialog} className="save-dialog transfer-choice" aria-labelledby="transfer-choice-title" {...transferBackdrop}
         onClose={() => { setTransferChoice(null); moreTrigger.current?.focus(); }}>
-        <h2 id="transfer-choice-title">{transferChoice === "import" ? t.importItems : t.exportItems}</h2>
-        <p>{transferChoice === "import" ? t.importDisclosure : t.geojsonExportDisclosure}</p>
+        <div className="dialog-head"><CloseButton onPress={() => transferDialog.current?.close()}/><HelpHint label={transferChoice === "import" ? t.importItems : t.exportItems} text={transferChoice === "import" ? t.importDisclosure : t.geojsonExportDisclosure}><h2 id="transfer-choice-title">{transferChoice === "import" ? t.importItems : t.exportItems}</h2></HelpHint></div>
         <div className="transfer-options">
           <Button isDisabled={workspaceState !== "ready" || (transferChoice === "import" && (!!selected || !!drawing || !!pendingDrawing || taskBusy))}
             onPress={() => {
@@ -1213,10 +1234,9 @@ export function App() {
               else setExportXmlOpen(true);
             }}>KML / GPX</Button>
         </div>
-        <Button onPress={() => transferDialog.current?.close()}>{t.cancel}</Button>
       </dialog>}
-      {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility" aria-labelledby="map-visibility-title" onClose={() => { setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
-        <h2 id="map-visibility-title" tabIndex={-1}>{t.mapVisibilityTitle}</h2>
+      {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility" aria-labelledby="map-visibility-title" {...visibilityBackdrop} onClose={() => { setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
+        <div className="dialog-head"><h2 id="map-visibility-title" tabIndex={-1}>{t.mapVisibilityTitle}</h2><CloseButton onPress={() => visibilityDialog.current?.close()}/></div>
         <div className="map-visibility-body">
         {!EXERCISE && <section className="map-background" aria-labelledby="map-background-title"><h3 id="map-background-title">{t.backgroundMap}</h3>
                 {/* WP-E3: offline maps first (nothing is sent), then online maps with their disclosure. */}
@@ -1256,20 +1276,19 @@ export function App() {
           <a href="https://www.dsb.no/sikkerhverdag/egenberedskap/verdt-a-vite-om-tilfluktsrom/" target="_blank" rel="noopener noreferrer">{t.shelterOfficial}</a>
         </fieldset>
         </div>
-        <div className="row-buttons visibility-actions"><Button onPress={() => {setHiddenKinds([]);setHiddenIds([]);setRevealedItems([]);}}>{t.showAllMapItems}</Button><Button className="primary" onPress={() => visibilityDialog.current?.close()}>{t.close}</Button></div>
+        <div className="row-buttons visibility-actions"><Button onPress={() => {setHiddenKinds([]);setHiddenIds([]);setRevealedItems([]);}}>{t.showAllMapItems}</Button></div>
       </dialog>}
       {!EXERCISE && sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
         onCancel={e=>{if(sourceRecordLock.current)e.preventDefault();else sourceReturnToSettings.current=false;}}
         onPointerDown={e=>{const b=e.currentTarget.getBoundingClientRect();sourceBackdropDown.current=e.target===e.currentTarget&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom);}}
         onClick={e=>{const b=e.currentTarget.getBoundingClientRect();const outside=e.target===e.currentTarget&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom);if(sourceBackdropDown.current&&outside&&!sourceRecordLock.current){sourceReturnToSettings.current=false;e.currentTarget.close();}sourceBackdropDown.current=false;}}
         onClose={()=>{setSourcesOpen(false);if(sourceOrigin.current==="overview"){sourceReturnToSettings.current=false;overviewSourcesTrigger.current?.focus();return;}setSettingsOpen(sourceReturnToSettings.current);if(!sourceReturnToSettings.current)settingsTrigger.current?.focus();sourceReturnToSettings.current=false;}}>
-        <HelpHint label={t.officialSources} text={t.sourcesNotFetched}>
+        <div className="dialog-head"><CloseButton isDisabled={sourceRecordBusy} onPress={() => { if (!sourceRecordLock.current){sourceReturnToSettings.current=true;sourcesDialog.current?.close();} }}/><HelpHint label={t.officialSources} text={t.sourcesNotFetched}>
           <h2 id="official-source-title" tabIndex={-1}>{t.officialSources}</h2>
-        </HelpHint>
+        </HelpHint></div>
         <SourceDirectory busy={sourceRecordBusy} onRecord={recordSourceNote}
           notesFrom={href => items.filter(i => i.kind === "note" && i.note.includes(`\n${href}\n`)).length}
           onShowInList={() => { if (sourceRecordLock.current) return; sourceReturnToSettings.current = false; sourcesDialog.current?.close(); setView("list"); }}/>
-        <Button isDisabled={sourceRecordBusy} onPress={() => { if (!sourceRecordLock.current){sourceReturnToSettings.current=true;sourcesDialog.current?.close();} }}>{t.close}</Button>
       </dialog>}
       {shapeCoordinates && <CoordinateDialog geometry={shapeCoordinates==="create"?undefined:shapeCoordinates.geometry!} onClose={()=>setShapeCoordinates(null)} onCommit={async geometry=>{
         if(shapeCoordinates==="create"){
@@ -1305,7 +1324,7 @@ export function App() {
       {!EXERCISE && templatesOpen && <TemplatesDialog db={db} items={items} start={templatesOpen} onClose={() => {
         setTemplatesOpen(null);
         requestAnimationFrame(() => { const opener = document.querySelector<HTMLElement>(".templates-trigger"); if (opener) opener.focus(); else focusRowOrHeading("plan", null); });
-      }} onApplied={reload}/>}
+      }} onApplied={reload} onApplySuggestion={addTemplate}/>}
       {!EXERCISE && archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); setWorkspaceName(await readWorkspaceName(db)); }} />}
       <ModalOverlay className="gc-modal-overlay" isOpen={!!discardPrompt} isDismissable={false} isKeyboardDismissDisabled>
         <Modal className="gc-modal"><Dialog role="alertdialog" aria-labelledby="discard-title" aria-describedby="discard-detail" className="gc-dialog">

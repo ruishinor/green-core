@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { LocalItem } from "./local-db.ts";
+import { DialogHead, useBackdropClose } from "./ui/CloseButton.tsx";
 import { toGPX, toKML } from "./io.ts";
 import { t } from "./i18n.ts";
 
@@ -19,8 +20,9 @@ export function ExportXmlDialog({items,workspaceName,onClose}:{items:LocalItem[]
       setFailed(false);
     } catch { setFailed(true); }
   };
-  return <dialog ref={dialog} className="archive-dialog" aria-labelledby="export-xml-title" onCancel={e=>{e.preventDefault();onClose();}}>
-    <h2 id="export-xml-title">{t.exportXml}</h2>
+  const backdrop=useBackdropClose(onClose);
+  return <dialog ref={dialog} className="archive-dialog" aria-labelledby="export-xml-title" {...backdrop} onCancel={e=>{e.preventDefault();onClose();}}>
+    <DialogHead id="export-xml-title" title={t.exportXml} onClose={onClose}/>
     <p>{t.exportXmlDisclosure}</p>
     {supported.some(item=>item.waypointNames?.length)&&<p role="status">{t.waypointXmlLoss}</p>}
     <label>{t.exportXmlFormat}<select value={format} onChange={e=>{setFormat(e.target.value==="gpx"?"gpx":"kml");setFailed(false);}}>
@@ -28,6 +30,6 @@ export function ExportXmlDialog({items,workspaceName,onClose}:{items:LocalItem[]
     </select></label>
     <p role="status">{t.exportXmlCount(supported.length,live.length-supported.length)}</p>
     {failed&&<p role="alert">{t.exportXmlFailed}</p>}
-    <div className="row-buttons"><button disabled={!supported.length} onClick={download}>{t.exportXmlConfirm}</button><button onClick={onClose}>{t.close}</button></div>
+    <div className="row-buttons"><button disabled={!supported.length} onClick={download}>{t.exportXmlConfirm}</button></div>
   </dialog>;
 }

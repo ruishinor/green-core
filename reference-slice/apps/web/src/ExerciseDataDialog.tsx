@@ -5,6 +5,8 @@ import { eraseExerciseData } from "./exercise-data.ts";
 import { t } from "./i18n.ts";
 import {PreparednessDB} from "./preparedness.ts";
 import {readExerciseRetention,saveExerciseRetention,retentionDue} from "./exercise-lifecycle.ts";
+import {HelpHint} from "./HelpHint.tsx";
+import {DialogHead,useBackdropClose} from "./ui/CloseButton.tsx";
 
 export function ExerciseDataDialog({ db, onClose, onChanged }: { db: GreenCoreDB; onClose: () => void; onChanged: (erased: boolean) => Promise<void> }) {
   const dialog = useRef<HTMLDialogElement>(null), lock = useRef(false);
@@ -47,24 +49,36 @@ export function ExerciseDataDialog({ db, onClose, onChanged }: { db: GreenCoreDB
     } catch {
       setFailed(true);setMessage(action === "erase" ? t.exerciseEraseFailed : t.exerciseDataFailed);
       // Cross-store erasure may have partially committed. Never return to a stale editor.
-      if(action==="erase")setReloadRequired(true);
+      if(action==="erase"){setConfirmed(false);setReloadRequired(true);}
     }
     finally { lock.current = false; setBusy(false); }
   }
-  return <dialog ref={dialog} className="archive-dialog" aria-labelledby="exercise-data-title" onCancel={event=>{event.preventDefault();if(!lock.current&&!reloadRequired)onClose();}}>
-    <h2 id="exercise-data-title">{t.exerciseDataTitle}</h2>
-    <p>{t.exerciseDataDisclosure}</p>
-    <button disabled={busy||reloadRequired} onClick={()=>void run("backup")}>{t.exerciseBackup}</button>
-    <label>{t.exerciseBackupFile}<input type="file" accept=".json,application/json" disabled={busy||reloadRequired} onChange={event=>setFile(event.currentTarget.files?.[0]??null)}/></label>
-    <button disabled={busy||reloadRequired||!file} onClick={()=>void run("restore")}>{t.exerciseRestore}</button>
-    <p>{t.exerciseRetentionDisclosure}</p>
-    {stored&&retentionDue(stored)&&<p role="status">{t.exerciseRetentionDue}</p>}
-    <label>{t.exerciseRetentionDate}<input type="date" value={date} disabled={!retentionReady||busy||reloadRequired} onChange={e=>setDate(e.target.value)}/></label>
-    <button disabled={!retentionReady||busy||reloadRequired} onClick={()=>void run("retention")}>{t.exerciseRetentionSave}</button>
-    <h3>{t.exerciseEraseTitle}</h3><p>{t.exerciseEraseDisclosure}</p>
-    <label><input type="checkbox" checked={confirmed} disabled={busy||reloadRequired} onChange={event=>setConfirmed(event.target.checked)}/>{t.exerciseEraseConfirm}</label>
-    <button className="danger" disabled={busy||reloadRequired||!confirmed} onClick={()=>void run("erase")}>{t.exerciseErase}</button>
+  const canClose=()=>!lock.current&&!reloadRequired;
+  const backdrop=useBackdropClose(onClose,canClose);
+  return <dialog ref={dialog} className="archive-dialog exercise-data" aria-labelledby="exercise-data-title" {...backdrop} onCancel={event=>{event.preventDefault();if(confirmed){setConfirmed(false);return;}if(canClose())onClose();}}>
+    <DialogHead id="exercise-data-title" title={t.exerciseDataTitle} onClose={onClose} isDisabled={busy||reloadRequired}/>
+    <section className="gc-section" aria-labelledby="exercise-recovery-title">
+      <div className="section-head"><HelpHint label={t.exerciseRecoveryHeading} text={t.exerciseDataDisclosure}><h3 id="exercise-recovery-title">{t.exerciseRecoveryHeading}</h3></HelpHint></div>
+      <button disabled={busy||reloadRequired} onClick={()=>void run("backup")}>{t.exerciseBackup}</button>
+      <div className="inline-row"><label>{t.exerciseBackupFile}<input type="file" accept=".json,application/json" disabled={busy||reloadRequired} onChange={event=>setFile(event.currentTarget.files?.[0]??null)}/></label>
+      <button disabled={busy||reloadRequired||!file} onClick={()=>void run("restore")}>{t.exerciseRestore}</button></div>
+    </section>
+    <section className="gc-section" aria-labelledby="exercise-history-title">
+      <div className="section-head"><HelpHint label={t.exerciseHistoryHeading} text={t.exerciseRetentionDisclosure}><h3 id="exercise-history-title">{t.exerciseHistoryHeading}</h3></HelpHint></div>
+      {stored&&retentionDue(stored)&&<p role="status">{t.exerciseRetentionDue}</p>}
+      <div className="inline-row"><label>{t.exerciseRetentionDate}<input type="date" value={date} disabled={!retentionReady||busy||reloadRequired} onChange={e=>setDate(e.target.value)}/></label>
+      <button aria-label={t.exerciseRetentionSave} disabled={!retentionReady||busy||reloadRequired} onClick={()=>void run("retention")}>{t.save}</button></div>
+    </section>
+    <section className="gc-section" aria-labelledby="exercise-erase-title">
+      <div className="section-head"><HelpHint label={t.exerciseEraseTitle} text={t.exerciseEraseDisclosure}><h3 id="exercise-erase-title">{t.exerciseEraseTitle}</h3></HelpHint></div>
+      {!confirmed?<button className="danger" disabled={busy||reloadRequired} onClick={()=>setConfirmed(true)}>{t.exerciseErase}</button>
+      :<div className="confirm-box" role="group" aria-labelledby="exercise-erase-question">
+        <p id="exercise-erase-question"><strong>{t.exerciseEraseQuestion}</strong> {t.cannotUndo}</p>
+        <div className="row-buttons"><button className="danger" disabled={busy||reloadRequired} onClick={()=>void run("erase")}>{t.delete}</button>
+        <button disabled={busy} onClick={()=>setConfirmed(false)}>{t.cancel}</button></div>
+      </div>}
+    </section>
     <p role={failed?"alert":"status"}>{busy?t.archiveBusy:message}</p>
-    {reloadRequired?<button onClick={()=>location.reload()}>{t.exerciseReload}</button>:<button disabled={busy} onClick={onClose}>{t.close}</button>}
+    {reloadRequired&&<button onClick={()=>location.reload()}>{t.exerciseReload}</button>}
   </dialog>;
 }
