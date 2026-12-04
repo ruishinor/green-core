@@ -84,6 +84,8 @@ Before adding a component or CSS rule, look here. If the concept exists, change 
 | C-03 | More details disclosure with a summary line; open state remembered per kind | `ItemEditor.tsx`, `ui/tokens.css` |
 | — | Form drafts: journalled locally in the `drafts` table, never exported or synced; committed only by `commitItemForm` | `form-drafts.ts`, `repo.ts` |
 | — | Discard prompt (N-5): alert dialog with Keep editing (default) and Discard | `App.tsx` |
+| — | Messages (GC-ADR-005): one envelope button left of Settings (Settings stays rightmost; on phones the icon columns have no gap), opening one popover with the heading band and one × (in a form it returns to the list). Four actions in a 2×2 grid, then active items, then "Tidligere". Blue main action, red only for help. Map card menu has "Avtal innsjekk" and "Be om hjelp" shortcuts into the same panel. Only in builds with `VITE_COMM=1`, never in the exercise area | `CommPanel.tsx`, `comm-i18n.ts`, `App.tsx` |
+| — | Contact actions: Ring, Send SMS, Send e-post links under a private contact when the method is a phone number (8–15 digits) or e-mail address | `contact-actions.ts`, `PreparednessPanel.tsx` |
 | — | Design tokens and layout primitives (`gc-stack`, `gc-cluster`, `gc-field`) | `ui/tokens.css` |
 
 The remaining inventory (Field, SortableList with drag and drop, LocationPicker, SearchCombobox, Sheet and

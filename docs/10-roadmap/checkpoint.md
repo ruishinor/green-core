@@ -1,5 +1,13 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Messages, help requests and check-ins (C00–C07) — 4 December 2026
+
+Owner brief, 4 December 2026: reconcile the messaging research and its audit, resolve all twenty findings, and build selective messages, help requests, welfare checks, Web Push, agreed check-ins, place context and contact actions with real multi-user, RLS, push, scheduling and offline-recovery experiments. Branch `claude/project-thread-kgul1w`, base main `da1371b`. Decisions in [GC-ADR-005](../04-decisions/GC-ADR-005.md); authority is the [communication handbook](../06-handbook/communication.md); finding dispositions in the [audit record](../08-assurance/communication-audit-2026-12-04.md). PR #158 (research) is merged into the branch as history under `research/messaging-alarms-2026-12-04/`, marked superseded, with the later manual (`reconciliation/`) and the audit (`audit/`).
+
+Implemented: migration 007 (membership generations, records/parties/events/receipts/jobs/push subscriptions, per-record RLS role, worker functions), `apps/server/src/comm.ts`, `comm-worker.ts`, `webpush.ts` (VAPID, empty body), routes under `/api/workspaces/:ws/comm` and `/api/push`, the shared contract in `packages/domain/src/comm.ts`, the client (`comm-client.ts` pending store, `CommPanel.tsx`, service-worker push handler), contact actions on private contacts. The envelope only appears in builds with `VITE_COMM=1`; production builds are unchanged until the owner decides.
+
+Local evidence (Node 24.22.3, PostgreSQL 16 + PostGIS, Chromium 1.65 build; not CI's PostgreSQL 18): typecheck; vitest 72 files, 322 tests; `playwright.comm.config.ts` 4/4 (desktop and phone Chromium, three accounts, axe); existing browser suite on desktop and phone Chromium 224 passed, 13 skipped, 1 failed (`journeys/drag-order.spec.ts:5`, desktop; the same failure on unchanged main in this environment is recorded in the entry for 4 December 16:22). WebKit not installed locally. Not done: real-device push, screen reader, usability session, retention rule, measured load (GC-Q15). No deployment.
+
 ## Satellite map type — 4 December 2026
 
 Owner, 4 December 17:52 Oslo: "Satellite view layer map?"; chose Esri World Imagery with a free ArcGIS key at 17:54. Kartlag → Karttype now offers Kart, Satellitt, Gråtone, Uten nett. Satellitt shows Esri World Imagery with Esri's place-name overlay and the Esri credit in the footer, and is remembered like the other map types. It appears only when the build has `VITE_ARCGIS_API_KEY`; until then nothing changes for users. Source, pricing and key handling in [GC-SRC-011](../05-sources/GC-SRC-011-satellite-imagery.md).

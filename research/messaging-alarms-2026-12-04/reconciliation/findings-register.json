@@ -1,0 +1,356 @@
+{
+  "schema_version": 2,
+  "date": "2026-12-04",
+  "base": "da1371b87308b7e791faa9967e770725341bfeb7",
+  "draft_research": "c3e8247242d40678a010bc99dd28c4c7da983d7d",
+  "status": "research-proposal",
+  "findings": [
+    {
+      "id": "GC-COM-R01",
+      "previous_finding": "GC-COM-F01",
+      "sources": [
+        "G1",
+        "G2",
+        "G6",
+        "G7"
+      ],
+      "decision": "D01",
+      "correction": "Retain the exact baseline and release gate. Distinguish prior provider runtime from source inspection.",
+      "disposition": "retained",
+      "handbook_section": "2–3",
+      "work_packages": [
+        "C07"
+      ],
+      "verification": [
+        "V06"
+      ],
+      "confidence": "high",
+      "consequence": "shared"
+    },
+    {
+      "id": "GC-COM-R02",
+      "previous_finding": "GC-COM-F02",
+      "sources": [
+        "G4",
+        "S13",
+        "S23"
+      ],
+      "decision": "D07",
+      "correction": "Private contact actions remain independently useful alongside native in-app delivery.",
+      "disposition": "retained",
+      "handbook_section": "4–5",
+      "work_packages": [
+        "C06"
+      ],
+      "verification": [
+        "H01"
+      ],
+      "confidence": "high",
+      "consequence": "local"
+    },
+    {
+      "id": "GC-COM-R03",
+      "previous_finding": "GC-COM-F03",
+      "sources": [
+        "G8"
+      ],
+      "decision": "D03",
+      "correction": "Historic SOS attention and simulated response did not implement real recipient delivery.",
+      "disposition": "retained",
+      "handbook_section": "3.1, 4.3",
+      "work_packages": [
+        "C02",
+        "C03"
+      ],
+      "verification": [
+        "V02"
+      ],
+      "confidence": "high",
+      "consequence": "high"
+    },
+    {
+      "id": "GC-COM-R04",
+      "previous_finding": "GC-COM-F05",
+      "sources": [
+        "G1",
+        "G6",
+        "S10"
+      ],
+      "decision": "D10",
+      "correction": "Use one context-relevant response and review audience before send. Remove foreground countdown and multi-purpose alarm tile.",
+      "disposition": "adapt",
+      "handbook_section": "3",
+      "work_packages": [
+        "C02"
+      ],
+      "verification": [
+        "V02",
+        "V03"
+      ],
+      "confidence": "moderate",
+      "consequence": "user interaction"
+    },
+    {
+      "id": "GC-COM-R05",
+      "previous_finding": "GC-COM-F06",
+      "sources": [
+        "G1",
+        "G3",
+        "G7",
+        "G9",
+        "S7"
+      ],
+      "decision": "D01",
+      "correction": "Internal named-audience short messages address the original objective. Prototype now within synthetic bounds.",
+      "disposition": "prototype",
+      "handbook_section": "2–3",
+      "work_packages": [
+        "C01"
+      ],
+      "verification": [
+        "V01",
+        "V04",
+        "V05"
+      ],
+      "confidence": "high",
+      "consequence": "core scope"
+    },
+    {
+      "id": "GC-COM-R06",
+      "previous_finding": "GC-COM-F07",
+      "sources": [
+        "G3",
+        "S14"
+      ],
+      "decision": "D06",
+      "correction": "Use scoped snapshot, commit-safe transaction and proof for any future cursor. Earlier SQL is superseded.",
+      "disposition": "supersede",
+      "handbook_section": "2, 4.2",
+      "work_packages": [
+        "C01",
+        "C07"
+      ],
+      "verification": [
+        "V04",
+        "V06"
+      ],
+      "confidence": "high",
+      "consequence": "permission and reliability"
+    },
+    {
+      "id": "GC-COM-R07",
+      "previous_finding": "GC-COM-F08",
+      "sources": [
+        "G3",
+        "S19"
+      ],
+      "decision": "D06",
+      "correction": "Durable current-scope replay and read-only expired status checks demonstrated locally.",
+      "disposition": "validated_reference",
+      "handbook_section": "2, 4.2",
+      "work_packages": [
+        "C01",
+        "C07"
+      ],
+      "verification": [
+        "V05"
+      ],
+      "confidence": "high",
+      "consequence": "reliability"
+    },
+    {
+      "id": "GC-COM-R08",
+      "previous_finding": "GC-COM-F09",
+      "sources": [
+        "G5",
+        "G6",
+        "S20",
+        "S22",
+        "S23"
+      ],
+      "decision": "D08",
+      "correction": "Consent to audience and roles; add blocking, retention, withdrawal and lifecycle rechecks; keep location explicit and transient when possible.",
+      "disposition": "architecture_decision",
+      "handbook_section": "2, 3.3",
+      "work_packages": [
+        "C05",
+        "C07"
+      ],
+      "verification": [
+        "V04",
+        "V14",
+        "V15"
+      ],
+      "confidence": "high",
+      "consequence": "privacy"
+    },
+    {
+      "id": "GC-COM-R09",
+      "previous_finding": "GC-COM-F10",
+      "sources": [
+        "S8",
+        "S9",
+        "S10",
+        "S17"
+      ],
+      "decision": "D03",
+      "correction": "Meaningful alarm test needs visible foreground cue and separate background experiment. Provider acceptance does not confirm presentation.",
+      "disposition": "experiment",
+      "handbook_section": "3.1, 4.3",
+      "work_packages": [
+        "C03"
+      ],
+      "verification": [
+        "T01",
+        "T02",
+        "T03"
+      ],
+      "confidence": "high",
+      "consequence": "attention"
+    },
+    {
+      "id": "GC-COM-R10",
+      "previous_finding": "GC-COM-F11",
+      "sources": [
+        "S20",
+        "S21"
+      ],
+      "decision": "D11",
+      "correction": "Use test cost scenarios, paid-host comparison and quote preconditions. No paid SMS without specific measured need and owner authority.",
+      "disposition": "defer",
+      "handbook_section": "6",
+      "work_packages": [
+        "C07"
+      ],
+      "verification": [
+        "T03"
+      ],
+      "confidence": "moderate",
+      "consequence": "cost"
+    },
+    {
+      "id": "GC-COM-R11",
+      "previous_finding": "GC-COM-F12",
+      "sources": [
+        "S1",
+        "S2",
+        "S3",
+        "S6",
+        "S7",
+        "S18"
+      ],
+      "decision": "D11",
+      "correction": "Transfer response patterns and support existing channels. Defer full chat/native, reject uncontrolled monitoring/emergency dispatch.",
+      "disposition": "retain_boundary",
+      "handbook_section": "6",
+      "work_packages": [
+        "C02",
+        "C07"
+      ],
+      "verification": [
+        "V02",
+        "V16"
+      ],
+      "confidence": "high",
+      "consequence": "product boundary"
+    },
+    {
+      "id": "GC-COM-R12",
+      "previous_finding": null,
+      "sources": [
+        "S1",
+        "S2",
+        "S3",
+        "S6"
+      ],
+      "decision": "D04",
+      "correction": "One-tap immediate predefined welfare response is the first welfare experiment. A help answer does not start a new alert automatically.",
+      "disposition": "prototype",
+      "handbook_section": "3.2",
+      "work_packages": [
+        "C02"
+      ],
+      "verification": [
+        "V03"
+      ],
+      "confidence": "moderate",
+      "consequence": "product value"
+    },
+    {
+      "id": "GC-COM-R13",
+      "previous_finding": null,
+      "sources": [
+        "G5",
+        "S1",
+        "S2",
+        "S4",
+        "S5",
+        "S11",
+        "S12",
+        "S14",
+        "S19"
+      ],
+      "decision": "D05",
+      "correction": "Run agreed one-time arrival/return with durable jobs and optional bounded activity label. Defer recurrence; manual follow-up default.",
+      "disposition": "experiment",
+      "handbook_section": "3.3, 4.1",
+      "work_packages": [
+        "C04",
+        "C05"
+      ],
+      "verification": [
+        "V11",
+        "V12",
+        "V13",
+        "V14",
+        "V15",
+        "V16"
+      ],
+      "confidence": "high",
+      "consequence": "schedule and consent"
+    },
+    {
+      "id": "GC-COM-R14",
+      "previous_finding": null,
+      "sources": [
+        "S15",
+        "S16",
+        "S17"
+      ],
+      "decision": "D09",
+      "correction": "Pinned candidate source modules support job reuse and a standard transport spike. No package selected for production.",
+      "disposition": "investigate",
+      "handbook_section": "4",
+      "work_packages": [
+        "C03",
+        "C04"
+      ],
+      "verification": [
+        "V13",
+        "T03"
+      ],
+      "confidence": "high",
+      "consequence": "implementation effort"
+    },
+    {
+      "id": "GC-COM-R15",
+      "previous_finding": "GC-COM-F04",
+      "sources": [
+        "S13",
+        "G4"
+      ],
+      "decision": "D07",
+      "correction": "Verified document/standard boundary keeps portable SMS fallback distinct from in-app delivery.",
+      "disposition": "retained",
+      "handbook_section": "4–5",
+      "work_packages": [
+        "C06"
+      ],
+      "verification": [
+        "H01"
+      ],
+      "confidence": "high",
+      "consequence": "device interoperability"
+    }
+  ]
+}

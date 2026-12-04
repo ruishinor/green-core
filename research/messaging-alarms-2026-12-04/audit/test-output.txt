@@ -1,0 +1,240 @@
+TAP version 13
+# Subtest: an expired owner cannot complete the replacement worker lease
+ok 1 - an expired owner cannot complete the replacement worker lease
+  ---
+  duration_ms: 1.51214
+  type: 'test'
+  ...
+# Subtest: a generic nudge is suppressed for revoked, superseded or expired work
+ok 2 - a generic nudge is suppressed for revoked, superseded or expired work
+  ---
+  duration_ms: 3.204385
+  type: 'test'
+  ...
+# Subtest: provider acceptance and ambiguity preserve their separate meanings
+ok 3 - provider acceptance and ambiguity preserve their separate meanings
+  ---
+  duration_ms: 2.243893
+  type: 'test'
+  ...
+# Subtest: location preview is explicit, bounded and fresh
+ok 4 - location preview is explicit, bounded and fresh
+  ---
+  duration_ms: 1.069544
+  type: 'test'
+  ...
+# (node:1577) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: selected message and important attention reach only matching current audiences
+ok 5 - selected message and important attention reach only matching current audiences
+  ---
+  duration_ms: 31.91309
+  type: 'test'
+  ...
+# Subtest: immediate check keeps responses sender and respondent scoped
+ok 6 - immediate check keeps responses sender and respondent scoped
+  ---
+  duration_ms: 21.622091
+  type: 'test'
+  ...
+# Subtest: assistance acknowledges, offers, confirms, withdraws and resolves explicitly
+ok 7 - assistance acknowledges, offers, confirms, withdraws and resolves explicitly
+  ---
+  duration_ms: 32.686045
+  type: 'test'
+  ...
+# Subtest: block and rate limits restrict new attempts without revealing audiences
+ok 8 - block and rate limits restrict new attempts without revealing audiences
+  ---
+  duration_ms: 37.667502
+  type: 'test'
+  ...
+# Subtest: proposed schedule emits nothing before subject consent or for an unaccepted contact
+ok 9 - proposed schedule emits nothing before subject consent or for an unaccepted contact
+  ---
+  duration_ms: 52.839832
+  type: 'test'
+  ...
+# Subtest: restart catches up once, with optional overdue attention only for an agreed contact
+ok 10 - restart catches up once, with optional overdue attention only for an agreed contact
+  ---
+  duration_ms: 26.720605
+  type: 'test'
+  ...
+# Subtest: extension invalidates old job generation; withdrawal suppresses notices
+ok 11 - extension invalidates old job generation; withdrawal suppresses notices
+  ---
+  duration_ms: 44.019626
+  type: 'test'
+  ...
+# Subtest: no answer becomes overdue, then expires; responder before grace wins over worker
+ok 12 - no answer becomes overdue, then expires; responder before grace wins over worker
+  ---
+  duration_ms: 24.764754
+  type: 'test'
+  ...
+# Subtest: snapshot and queued attention both respect removal of subject or watching contact
+ok 13 - snapshot and queued attention both respect removal of subject or watching contact
+  ---
+  duration_ms: 20.771191
+  type: 'test'
+  ...
+# Subtest: schedule parser exposes a DST gap and both autumn offsets
+ok 14 - schedule parser exposes a DST gap and both autumn offsets
+  ---
+  duration_ms: 1.042003
+  type: 'test'
+  ...
+# Subtest: generic push expires with the record, and provider status asserts no presentation
+ok 15 - generic push expires with the record, and provider status asserts no presentation
+  ---
+  duration_ms: 0.287556
+  type: 'test'
+  ...
+# Subtest: background lab tick produces a due cue without an inbox request
+ok 16 - background lab tick produces a due cue without an inbox request
+  ---
+  duration_ms: 14.783273
+  type: 'test'
+  ...
+# Subtest: same operation replays after response loss; expired unknown performs receipt lookup only
+ok 17 - same operation replays after response loss; expired unknown performs receipt lookup only
+  ---
+  duration_ms: 16.813299
+  type: 'test'
+  ...
+# Subtest: HTTP handler profiles enforce selected access and request/response contracts
+ok 18 - HTTP handler profiles enforce selected access and request/response contracts
+  ---
+  duration_ms: 9.006738
+  type: 'test'
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 480.909125
+TAP version 13
+# Subtest: an expired owner cannot complete the replacement worker lease
+ok 1 - an expired owner cannot complete the replacement worker lease
+  ---
+  duration_ms: 0.982365
+  type: 'test'
+  ...
+# Subtest: a generic nudge is suppressed for revoked, superseded or expired work
+ok 2 - a generic nudge is suppressed for revoked, superseded or expired work
+  ---
+  duration_ms: 1.351391
+  type: 'test'
+  ...
+# Subtest: provider acceptance and ambiguity preserve their separate meanings
+ok 3 - provider acceptance and ambiguity preserve their separate meanings
+  ---
+  duration_ms: 1.179938
+  type: 'test'
+  ...
+# Subtest: location preview is explicit, bounded and fresh
+ok 4 - location preview is explicit, bounded and fresh
+  ---
+  duration_ms: 0.631906
+  type: 'test'
+  ...
+# (node:1604) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: selected message and important attention reach only matching current audiences
+ok 5 - selected message and important attention reach only matching current audiences
+  ---
+  duration_ms: 31.745613
+  type: 'test'
+  ...
+# Subtest: immediate check keeps responses sender and respondent scoped
+ok 6 - immediate check keeps responses sender and respondent scoped
+  ---
+  duration_ms: 27.403857
+  type: 'test'
+  ...
+# Subtest: assistance acknowledges, offers, confirms, withdraws and resolves explicitly
+ok 7 - assistance acknowledges, offers, confirms, withdraws and resolves explicitly
+  ---
+  duration_ms: 36.004965
+  type: 'test'
+  ...
+# Subtest: block and rate limits restrict new attempts without revealing audiences
+ok 8 - block and rate limits restrict new attempts without revealing audiences
+  ---
+  duration_ms: 32.642556
+  type: 'test'
+  ...
+# Subtest: proposed schedule emits nothing before subject consent or for an unaccepted contact
+ok 9 - proposed schedule emits nothing before subject consent or for an unaccepted contact
+  ---
+  duration_ms: 50.489756
+  type: 'test'
+  ...
+# Subtest: restart catches up once, with optional overdue attention only for an agreed contact
+ok 10 - restart catches up once, with optional overdue attention only for an agreed contact
+  ---
+  duration_ms: 53.755542
+  type: 'test'
+  ...
+# Subtest: extension invalidates old job generation; withdrawal suppresses notices
+ok 11 - extension invalidates old job generation; withdrawal suppresses notices
+  ---
+  duration_ms: 51.352033
+  type: 'test'
+  ...
+# Subtest: no answer becomes overdue, then expires; responder before grace wins over worker
+ok 12 - no answer becomes overdue, then expires; responder before grace wins over worker
+  ---
+  duration_ms: 27.71878
+  type: 'test'
+  ...
+# Subtest: snapshot and queued attention both respect removal of subject or watching contact
+ok 13 - snapshot and queued attention both respect removal of subject or watching contact
+  ---
+  duration_ms: 26.398545
+  type: 'test'
+  ...
+# Subtest: schedule parser exposes a DST gap and both autumn offsets
+ok 14 - schedule parser exposes a DST gap and both autumn offsets
+  ---
+  duration_ms: 1.190323
+  type: 'test'
+  ...
+# Subtest: generic push expires with the record, and provider status asserts no presentation
+ok 15 - generic push expires with the record, and provider status asserts no presentation
+  ---
+  duration_ms: 0.408115
+  type: 'test'
+  ...
+# Subtest: background lab tick produces a due cue without an inbox request
+ok 16 - background lab tick produces a due cue without an inbox request
+  ---
+  duration_ms: 14.03841
+  type: 'test'
+  ...
+# Subtest: same operation replays after response loss; expired unknown performs receipt lookup only
+ok 17 - same operation replays after response loss; expired unknown performs receipt lookup only
+  ---
+  duration_ms: 20.132144
+  type: 'test'
+  ...
+# Subtest: HTTP handler profiles enforce selected access and request/response contracts
+ok 18 - HTTP handler profiles enforce selected access and request/response contracts
+  ---
+  duration_ms: 62.388743
+  type: 'test'
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 565.385728

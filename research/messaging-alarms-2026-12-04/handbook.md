@@ -1,3 +1,5 @@
+> Historical research, superseded by [GC-ADR-005](../../docs/04-decisions/GC-ADR-005.md) and the [communication handbook](../../docs/06-handbook/communication.md). Not instructions.
+
 # Deliverable B — Green Core messaging, group alerts and personal assistance
 
 ## A comprehensive, actionable ELI18 development and implementation handbook
