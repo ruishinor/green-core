@@ -1,6 +1,10 @@
 name: County detail package measurement
-# WP-R1 / WP-2.6. Measures zoom-14 county packages; package bytes are deleted on
-# the runner. Only the measurement record is uploaded (the repository is public).
+# WP-R1 / WP-2.6, GC-ADR-004. `measure` extracts zoom-14 county packages and
+# deletes the bytes on the runner; only the measurement record is uploaded
+# (the repository is public). `publish` splits the same packages into verified
+# parts and uploads them to the Cloudflare R2 bucket chosen by the owner, then
+# prints the app catalog. It runs only on explicit request: workflow_dispatch
+# with publish=true, or the `publish-county-packages` label on a same-repo PR.
 on:
   workflow_dispatch:
     inputs:
@@ -12,15 +16,21 @@ on:
         description: Comma-separated county numbers; empty = all
         required: false
         default: ''
+      publish:
+        description: Publish parts to R2 (needs R2 secrets and variables)
+        type: boolean
+        default: false
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - reference-slice/scripts/measure-county-packages.mjs
+      - reference-slice/scripts/county-catalog.mjs
       - .github/workflows/county-packages.yml
 permissions:
   contents: read
 jobs:
   measure:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.event_name == 'workflow_dispatch' && !inputs.publish) || (github.event_name == 'pull_request' && github.event.action != 'labeled' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -61,4 +71,103 @@ jobs:
         with:
           name: county-measurements-${{ github.run_id }}
           path: ${{ runner.temp }}/gc-county-staging/counties.json
+          if-no-files-found: error
+
+  publish:
+    if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'publish-county-packages' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    concurrency:
+      group: county-packages-publish
+      cancel-in-progress: false
+    env:
+      # Pinned to the measured build (run 47340204451); override by dispatch input.
+      BUILD: ${{ inputs.build || '20261203' }}
+      R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+      R2_PUBLIC_ORIGIN: ${{ vars.R2_PUBLIC_ORIGIN }}
+    steps:
+      - name: Check R2 settings
+        shell: bash
+        env:
+          KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          SECRET: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          [[ -n "$KEY_ID" && -n "$SECRET" ]] || { echo "Missing secrets R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY"; exit 1; }
+          [[ "$R2_ACCOUNT_ID" =~ ^[a-f0-9]{32}$ ]] || { echo "Variable R2_ACCOUNT_ID must be the 32-character account ID"; exit 1; }
+          [[ "$R2_BUCKET" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || { echo "Variable R2_BUCKET is not a bucket name"; exit 1; }
+          [[ "$R2_PUBLIC_ORIGIN" =~ ^https://[a-z0-9.-]+$ ]] || { echo "Variable R2_PUBLIC_ORIGIN must be https://host with no path"; exit 1; }
+          [[ "$BUILD" =~ ^[0-9]{8}$ ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - name: Fetch exact published CLI release and verify identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/gc-pmtiles-cli"
+          archive="$RUNNER_TEMP/gc-pmtiles-cli/release.tar.gz"
+          curl --fail --location --connect-timeout 10 --max-time 120 --max-filesize 17444324 \
+            https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Linux_x86_64.tar.gz -o "$archive"
+          printf '%s  %s\n' '3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f' "$archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP/gc-pmtiles-cli" --no-same-owner --no-same-permissions pmtiles
+      - name: Extract, verify and split into parts
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          cli="$RUNNER_TEMP/gc-pmtiles-cli/pmtiles" stage="$RUNNER_TEMP/gc-county-staging"
+          node reference-slice/scripts/measure-county-packages.mjs "$cli" "$stage" --build="$BUILD" --keep
+          first=$(ls "$stage"/*.pmtiles | head -1)
+          version=$("$cli" show --metadata "$first" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s).version??"")))')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected basemap version '$version'"; exit 1; }
+          node reference-slice/scripts/county-catalog.mjs "$stage/counties.json" "$stage" "$RUNNER_TEMP/gc-county-parts" \
+            --origin="$R2_PUBLIC_ORIGIN/counties" --version="$version" --catalog="$RUNNER_TEMP/county-packages.json"
+          rm "$stage"/*.pmtiles
+      - name: Upload parts to R2
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          # Keys are content-addressed (<whole sha256>/<NNN>.part); existing objects are never deleted.
+          aws s3 cp "$RUNNER_TEMP/gc-county-parts" "s3://$R2_BUCKET/counties" --recursive --exclude ".incoming/*" \
+            --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" \
+            --content-type application/octet-stream --cache-control "public, max-age=31536000, immutable" --only-show-errors
+      - name: Read back every part from the public URL
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module - "$RUNNER_TEMP/county-packages.json" <<'JS'
+          import { readFileSync } from "node:fs";
+          import { createHash } from "node:crypto";
+          const catalog = JSON.parse(readFileSync(process.argv[2], "utf8"));
+          let parts = 0;
+          for (const c of catalog.counties) for (const [i, sha] of c.parts.entries()) {
+            const url = `${catalog.partOrigin}/${c.sha256}/${String(i).padStart(3, "0")}.part`;
+            const res = await fetch(url, { headers: { origin: "https://example.org" } });
+            if (res.status !== 200) throw new Error(`${url}: HTTP ${res.status}`);
+            if (!res.headers.get("access-control-allow-origin")) throw new Error(`${url}: no CORS header; set the bucket CORS policy`);
+            const got = createHash("sha256").update(Buffer.from(await res.arrayBuffer())).digest("hex");
+            if (got !== sha) throw new Error(`${url}: digest mismatch`);
+            parts++;
+          }
+          console.log(`verified ${parts} parts over the public URL`);
+          JS
+          # App catalog (no map bytes): copy into apps/web/src/reference-data/county-packages.json.
+          cat "$RUNNER_TEMP/county-packages.json"
+      - name: Upload catalog only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: county-catalog-${{ github.run_id }}
+          path: ${{ runner.temp }}/county-packages.json
           if-no-files-found: error
