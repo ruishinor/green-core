@@ -1,0 +1,9 @@
+{
+  "build": "00000000",
+  "sourceDate": "0000-00-00",
+  "basemapVersion": "0.0.0",
+  "partSize": 33554432,
+  "partOrigin": "/",
+  "maxZoom": 14,
+  "counties": []
+}

@@ -74,6 +74,10 @@ const PERSONAL_WS = PERSONAL_WORKSPACE_ID;
 const JOURNAL_WS = journalNamespace(MODE, PERSONAL_WS);
 const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
 const OFFLINE_MAP_PREFERENCE = "gc-offline-basemap";
+const OFFLINE_DETAIL_PREFERENCE = "gc-offline-detail-region";
+const packageSize=(bytes:number)=>`${new Intl.NumberFormat(getLanguage()==="en"?"en-GB":"nb-NO",{maximumSignificantDigits:3}).format(bytes/1e6)} MB`;
+const packageDate=(date:string)=>new Intl.DateTimeFormat(getLanguage()==="en"?"en-GB":"nb-NO",getLanguage()==="en"?{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}:{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(`${date}T00:00:00Z`));
+const regionDetails=(region:OfflineRegion)=>region.name?t.countyOfflineDetails(region.name,packageDate(region.sourceDate)):t.regionalPilotDetails;
 function centerOfflineMap(core: MapCore, region: OfflineRegion) {
   const reset = {bearing:0,pitch:0,padding:{top:0,bottom:0,left:0,right:0}};
   core.map.jumpTo({...reset,center:region.center,zoom:region.zoom});
@@ -150,6 +154,7 @@ export function App() {
   const [activeRegion,setActiveRegion]=useState<OfflineRegion>(LOCAL_REGION);
   const [regionalState,setRegionalState]=useState<BasemapState|null>(null);
   const [offlineRestoreFailed,setOfflineRestoreFailed]=useState(false);
+  const [countyRestoreFailed,setCountyRestoreFailed]=useState<string|null>(null);
   const triedOfflineRestore=useRef(false);
   const [onlineMapFailed, setOnlineMapFailed] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
@@ -450,8 +455,8 @@ export function App() {
       if(core.current!==map)return false;
       map.setBasemap("local");map.setOfflineRegion(LOCAL_REGION);setActiveRegion(LOCAL_REGION);setMapMode("local");setOnlineMapFailed(false);setBasemap("ready");
       setMapFocus(null);setSelectedId(null);setPreview(false);setOverlapIds([]);
-      try{localStorage.removeItem(OFFLINE_MAP_PREFERENCE);}catch{/* current session still works */}
-      setOfflineRestoreFailed(false);
+      try{localStorage.removeItem(OFFLINE_MAP_PREFERENCE);localStorage.removeItem(OFFLINE_DETAIL_PREFERENCE);}catch{/* current session still works */}
+      setOfflineRestoreFailed(false);setCountyRestoreFailed(null);
       centerOfflineMap(map,LOCAL_REGION);
       return true;
     }catch{setBasemap("failed");return false;}
@@ -471,11 +476,22 @@ export function App() {
       setMapFocus(null);setSelectedId(null);setPreview(false);setOverlapIds([]);
       centerOfflineMap(map,region);
       if(region===NORWAY_REGION){try{localStorage.setItem(OFFLINE_MAP_PREFERENCE,region.id);}catch{/* current session still works */}setOfflineRestoreFailed(false);}
+      else if(region.parts){try{localStorage.setItem(OFFLINE_DETAIL_PREFERENCE,region.id);}catch{/* current session still works */}setCountyRestoreFailed(null);}
       return true;
     }catch{setRegionalState("failed");return false;}
     finally{regionCheckLock.current=false;setRegionChecking(false);}
   },[mapState]);
-  useEffect(()=>{if(EXERCISE||mapState!=="ready"||triedOfflineRestore.current)return;triedOfflineRestore.current=true;let restore=false;try{restore=localStorage.getItem(OFFLINE_MAP_PREFERENCE)===NORWAY_REGION.id;}catch{/* storage unavailable */}if(restore)void focusExtraRegion(NORWAY_REGION,false).then(ready=>setOfflineRestoreFailed(!ready));},[focusExtraRegion,mapState]);
+  useEffect(()=>{
+    if(EXERCISE||mapState!=="ready"||triedOfflineRestore.current)return;triedOfflineRestore.current=true;
+    let restore=false,detail:OfflineRegion|undefined;
+    try{restore=localStorage.getItem(OFFLINE_MAP_PREFERENCE)===NORWAY_REGION.id;const id=localStorage.getItem(OFFLINE_DETAIL_PREFERENCE);detail=EXTRA_OFFLINE_REGIONS.find(region=>region.parts&&region.id===id);}catch{/* storage unavailable */}
+    if(!restore&&!detail)return;
+    void (async()=>{
+      const overview=restore?await focusExtraRegion(NORWAY_REGION,false):true;
+      const county=detail?await focusExtraRegion(detail,false):true;
+      setOfflineRestoreFailed(!overview);setCountyRestoreFailed(county?null:detail!.name!);
+    })();
+  },[focusExtraRegion,mapState]);
   const showShelter=(shelter:ShelterReferenceRow)=>{if(!core.current||mapState!=="ready")return;visibilityDialog.current?.close();core.current.map.jumpTo({center:[shelter.lon,shelter.lat],zoom:12,bearing:0,pitch:0,padding:{top:0,bottom:0,left:0,right:0}});};
   const revealMapItem = (item: Pick<LocalItem,"id"|"kind">) => {
     setHiddenIds(xs => xs.filter(id => id !== item.id));
@@ -781,7 +797,7 @@ export function App() {
     <span>{toast.message??(toast.key==="deleted"&&toast.title?t.deletedNamed(toast.title):toast.key==="statusChanged"?"":t[toast.key])}</span>{toast.undo&&<Button onPress={toast.undo}>{t.undo}</Button>}
     <Button aria-label={t.close} onPress={()=>setToast(null)}>×</Button></div>:null;
 
-  const currentBasemapName = mapMode === "local" ? (activeRegion===NORWAY_REGION?t.norwayOfflineName:activeRegion===LOCAL_REGION?t.localMap:t.regionalPilotName) : mapMode === "topo" ? t.onlineTopo : t.onlineGray;
+  const currentBasemapName = mapMode === "local" ? (activeRegion===NORWAY_REGION?t.norwayOfflineName:activeRegion===LOCAL_REGION?t.localMap:activeRegion.name?t.countyOfflineName(activeRegion.name):t.regionalPilotName) : mapMode === "topo" ? t.onlineTopo : t.onlineGray;
   const statusMessages = [workspaceState==="loading" && t.workspaceLoading, workspaceState!=="loading" && workspaceState!=="ready" && t.storageUnavailableShort, !online && t.offlineShort, updateWaiting && t.updateWaitingShort, basemap==="failed" && t.basemapMissingShort, view==="map" && mapItems.length<geographicItems.length && t.hiddenMapItems, view==="map" && sheltersVisible && shelterSnapshot && t.sheltersLegend].filter(Boolean);
   return (
     <I18nProvider locale={language === "en" ? "en-GB" : "nb-NO"}><div className="app">
@@ -800,7 +816,7 @@ export function App() {
             <h3 className="status-heading">{t.connectionStatusHeading}</h3><p>{online ? t.onlineStatus : t.offlineShort}</p>
             <h3 className="status-heading">{t.map}</h3>
             <p>{t.basemap[basemap]}</p>
-            <p>{activeRegion===NORWAY_REGION?t.norwayOfflineDetails:activeRegion.id==="lillestrom" ? t.coverage : t.regionalPilotDetails}</p>
+            <p>{activeRegion===NORWAY_REGION?t.norwayOfflineDetails:activeRegion.id==="lillestrom" ? t.coverage : regionDetails(activeRegion)}</p>
             {mapAppearanceFailed && <p role="status">{t.mapAppearanceFailed}</p>}
             {updateWaiting && <><h3 className="status-heading">{t.applicationStatusHeading}</h3><p>{t.updateWaiting}</p></>}
             {drawingJournalFailed && <p role="status">{t.drawingJournalFailed}</p>}
@@ -868,6 +884,7 @@ export function App() {
             {online && <Button className="quiet" onPress={() => { setMapSheetFocus("online"); setVisibilityOpen(true); }}>{t.useOnlineMap}</Button>}
           </div>}
           {!EXERCISE && mapMode==="local"&&offlineRestoreFailed&&<p className="map-coverage-warning" role="status">{t.norwayOfflineMissing}</p>}
+          {!EXERCISE && mapMode==="local"&&countyRestoreFailed&&<p className="map-coverage-warning" role="status">{t.countyOfflineMissing(countyRestoreFailed)}</p>}
           {!EXERCISE && onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
         </div>}
         {pickingLocation && <div className="map-pick-banner" role="status">{t.pickOnMapPrompt} <Button autoFocus onPress={() => pickingLocation(null)}>{t.cancel}</Button></div>}
@@ -1207,11 +1224,11 @@ export function App() {
                 <Button aria-pressed={mapMode === "local"} isDisabled={regionChecking} onPress={() => {chooseMap("local"); visibilityDialog.current?.close();}}>{t.localMap}</Button>
                 <p role="status">{regionChecking?t.basemap.checking:t.basemap[basemap]}</p>
                 <Button isDisabled={regionChecking || basemap==="checking" || basemap==="downloading"} onPress={()=>{void focusOfflineRegion().then(ok=>{if(ok)visibilityDialog.current?.close();});}}>{t.focusOfflineRegion}</Button>
-                {EXTRA_OFFLINE_REGIONS.map(region=><Button key={region.id} isDisabled={regionChecking} onPress={()=>{void focusExtraRegion(region,online).then(ok=>{if(ok)visibilityDialog.current?.close();});}}>{region===NORWAY_REGION?t.norwayOfflineAction:t.regionalPilotAction}</Button>)}
-                {EXTRA_OFFLINE_REGIONS.length>1&&<HelpHint label={t.regionalPilotName} text={t.regionalPilotDisclosure}/>}
+                {EXTRA_OFFLINE_REGIONS.map(region=><Button key={region.id} isDisabled={regionChecking} onPress={()=>{void focusExtraRegion(region,online).then(ok=>{if(ok)visibilityDialog.current?.close();});}}>{region===NORWAY_REGION?t.norwayOfflineAction:region.name?t.countyOfflineAction(region.name,packageSize(region.size)):t.regionalPilotAction}</Button>)}
+                {EXTRA_OFFLINE_REGIONS.some(region=>region.id==="bergen-detail")&&<HelpHint label={t.regionalPilotName} text={t.regionalPilotDisclosure}/>}
                 {regionalState!==null&&<p role="status" data-regional-state={regionalState}>{t.basemap[regionalState]}</p>}
                 <HelpHint label={t.norwayOfflineName} text={t.norwayOfflineDetails}/>
-                {activeRegion!==NORWAY_REGION&&<HelpHint label={t.localMap} text={activeRegion===LOCAL_REGION?t.localMapDetails:t.regionalPilotDetails}/>}
+                {activeRegion!==NORWAY_REGION&&<HelpHint label={t.localMap} text={activeRegion===LOCAL_REGION?t.localMapDetails:regionDetails(activeRegion)}/>}
                 </section>
                 <section className="map-choice-group" aria-labelledby="map-group-online"><h4 id="map-group-online" tabIndex={-1}>{t.mapGroupOnline}</h4>
                 <p>{t.mapNetworkDisclosure}</p>

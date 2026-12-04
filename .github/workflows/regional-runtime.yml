@@ -6,10 +6,46 @@ on:
       - .github/workflows/regional-runtime.yml
       - reference-slice/apps/web/src/region-catalog.ts
       - reference-slice/e2e/regional-pilot.spec.ts
+      - reference-slice/e2e/county-package.spec.ts
+      - reference-slice/apps/web/src/parted-pack.ts
+      - reference-slice/apps/web/src/offline-basemap.ts
+      - reference-slice/apps/web/src/sw.ts
+      - reference-slice/apps/web/src/brief-map.ts
+      - reference-slice/apps/web/src/reference-data/county-packages.json
+      - reference-slice/test-assets/basemap/county-e2e.json
 permissions:
   contents: read
   actions: read
 jobs:
+  county-browser:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      # The test county is the committed Lillestrøm fixture split into parts;
+      # no external map is downloaded.
+      - name: Frozen install and county package browser exercise
+        working-directory: reference-slice
+        env:
+          VITE_E2E_COUNTY: '1'
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          node scripts/assemble-basemap.mjs
+          npm ci --ignore-scripts
+          npm run typecheck
+          npx --no-install playwright install --with-deps chromium webkit
+          npx --no-install playwright test e2e/county-package.spec.ts --trace off
+      - name: Remove test build
+        if: always()
+        run: rm -rf reference-slice/apps/web/dist
   regional-browser:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest

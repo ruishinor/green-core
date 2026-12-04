@@ -82,3 +82,21 @@ candidate as nationwide offline or a complete user download workflow.
 Physical devices, actual coverage/legibility, publication/attribution,
 storage and release registry remain distinct gates. Static self-review only;
 local checkout/dependencies unavailable. Record actual hosted outcomes.
+
+
+## County detail packages, zoom 14 — 4 December 2026
+
+`scripts/measure-county-packages.mjs` with `.github/workflows/county-packages.yml` ([run 47334646484](https://github.com/ruishinor/green-core/actions/runs/47334646484), PR #153). County bounds from Kartverket's kommuneinfo API (`/fylker`, `/fylker/{nr}/omrade`, EPSG:4326), padded 0.01° and rounded outward; newest listed Protomaps daily build; pinned go-pmtiles v1.31.2 `extract --maxzoom=14 --overfetch=0`, then `verify`. Bytes were deleted on the runner; only `counties.json` was uploaded (public repository). Observed sizes:
+
+| County | MiB | County | MiB |
+| --- | ---: | --- | ---: |
+| 03 Oslo | 17.3 | 39 Vestfold | 26.8 |
+| 11 Rogaland | 92.2 | 40 Telemark | 149.8 |
+| 15 Møre og Romsdal | 103.0 | 42 Agder | 172.8 |
+| 18 Nordland | 370.0 | 46 Vestland | 204.1 |
+| 31 Østfold | 48.7 | 50 Trøndelag | 402.4 |
+| 32 Akershus | 90.6 | 55 Troms | 161.3 |
+| 33 Buskerud | 187.5 | 56 Finnmark | 292.8 |
+| 34 Innlandet | 378.6 | Total | 2,697.9 |
+
+Bounding rectangles overlap neighbouring counties and the sea, so the total is larger than one national extract would be. Delivery in verified parts: [GC-ADR-004](../04-decisions/GC-ADR-004.md). Not yet published; hosting is an owner decision.
