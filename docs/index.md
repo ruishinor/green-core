@@ -26,6 +26,7 @@ Original research text and selected evidence are preserved under research-archiv
 
 - [Engineering workflows and skill routing](../agents/README.md)
 - [GC-ADR-002: portable execution layer](04-decisions/GC-ADR-002.md)
+- [GC-ADR-003: runtime guards and host-neutral web hosting](04-decisions/GC-ADR-003.md)
 - [Upstream asset qualification and research audit](../research/agent-skills-audit.md)
 - [Synthetic relationship graph experiment](../data/graph_memory/README.md)
 

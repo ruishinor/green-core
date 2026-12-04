@@ -1,12 +1,12 @@
 // Invite-only authentication with better-auth. Sign-up succeeds only for an email
 // that has a pending, unexpired invitation. Accepted invitations become memberships.
 import { betterAuth } from "better-auth";
-import pg from "pg";
 import { config } from "./config.ts";
+import { createPool } from "./db.ts";
 
 // Runs entirely as gc_app. Invitation checks go through SECURITY DEFINER functions
 // gc_has_invitation / gc_accept_invitations (migration 001), not owner credentials.
-const authPool = new pg.Pool({ connectionString: config.appDatabaseUrl, max: 5 });
+const authPool = createPool(config.appDatabaseUrl, 5, "auth");
 
 export const auth = betterAuth({
   database: authPool,

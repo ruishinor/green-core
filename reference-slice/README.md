@@ -76,3 +76,7 @@ before erasure. Binding is not email ownership verification.
 No automatic migration of unscoped shared records, logout deletion,
 server-side erasure, export/backups deletion or physical browser
 qualification is implied. WP-2.7 and GC-Q11 remain open.
+
+### Runtime guards (GC-ADR-003)
+
+Optional server settings, validated at startup: `GC_MAX_BODY_BYTES` (default 8 MiB), `GC_DB_CONNECT_TIMEOUT_MS` (10 000), `GC_DB_STATEMENT_TIMEOUT_MS` (30 000), `GC_DB_IDLE_TX_TIMEOUT_MS` (60 000), `GC_DB_READINESS_TIMEOUT_MS` (2 000) and `GC_SHUTDOWN_TIMEOUT_MS` (10 000). `GET /livez` checks the process, `GET /healthz` checks database readiness. SIGTERM and SIGINT stop the server cleanly. The web header and cache policy is `apps/web/hosting-headers.json`; `scripts/hosting-headers.mjs` prints it for hosts other than Vercel. See `docs/04-decisions/GC-ADR-003.md`.

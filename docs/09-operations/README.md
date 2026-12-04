@@ -8,6 +8,12 @@ Repository-level settings and paid feature availability must be checked in GitHu
 
 [Personal workspace recovery — formats v1–v3](local-workspace-archive.md) is limited to committed local data. See the qualification register for physical-device and shared recovery gaps.
 
+## Runtime guards and hosting portability
+
+See [GC-ADR-003](../04-decisions/GC-ADR-003.md). The reference server exposes `/livez` (process) and `/healthz` (database readiness, 503 when not ready), stops cleanly on SIGTERM/SIGINT within `GC_SHUTDOWN_TIMEOUT_MS`, refuses request bodies over `GC_MAX_BODY_BYTES`, and applies connect, statement and idle-in-transaction limits to its database pools. Invalid numeric settings stop startup. The production refusal and loopback binding are unchanged.
+
+The web app's header and cache policy is `reference-slice/apps/web/hosting-headers.json`. `vercel.json` must match it (tested). For another static host, generate the equivalent rules with `node scripts/hosting-headers.mjs netlify` (also Cloudflare Pages `_headers`) or `node scripts/hosting-headers.mjs nginx`, and serve `dist/` from the web workspace build. Whatever the host, `sw.js`, `index.html` and the manifest must be revalidated on every load, or app updates stall. The next Vercel deployment changes served headers; run the production readback on it before promotion.
+
 ## Observed provider state
 
 On 2 December 2026 the connected Vercel project `green-core-web` reported
