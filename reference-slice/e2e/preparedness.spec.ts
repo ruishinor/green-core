@@ -22,7 +22,7 @@ test("private places and contacts are editable, exercise records stay separate a
   expect(await page.evaluate(async()=>({items:await (window as any).__gcWorkspace.db.items.count(),outbox:await (window as any).__gcWorkspace.db.outbox.count()}))).toEqual({items:0,outbox:0});
  };
  await page.goto("/");await ready();await open();await addPlace("Privat møtested");
- await plan.getByLabel("Type beredskapsopplysning").selectOption("contact");
+ await plan.getByLabel("Type",{exact:true}).selectOption("contact");
  await plan.getByLabel("Kort navn").fill("Fiktiv kontakt");
  await plan.getByLabel("Avtalt kontaktmåte (valgfritt)").fill("Avtalt møte");
  await plan.getByRole("button",{name:"Lagre",exact:true}).click();
@@ -75,9 +75,10 @@ test.describe("preparedness address provider fixture",()=>{
   await route.fulfill({status:200,headers:{"Access-Control-Allow-Origin":"*"},json:{adresser:[{adressetekst:"Testgata 1",kommunenavn:"Testkommune",representasjonspunkt:{epsg:4326,lon:11.05,lat:59.95}}]}});
  });
  await page.goto("/");await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
- // Plan links to Resources, where the private group lives (G2).
+ // The private group lives in Resources only (G2); Plan has no second entry to it.
  await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Plan",exact:true}).click();
- await page.getByRole("region",{name:"Plan"}).getByRole("button",{name:"Beredskapssteder og kontaktpersoner"}).click();
+ await expect(page.getByRole("region",{name:"Plan"}).getByRole("button",{name:"Beredskapssteder og kontaktpersoner"})).toHaveCount(0);
+ await page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Ressurser",exact:true}).click();
  await expect(page.getByRole("navigation",{name:"Visninger i arbeidsområdet"}).getByRole("tab",{name:"Ressurser"})).toHaveAttribute("aria-selected","true");
  const panel=page.locator(".preparedness-panel");
  await panel.getByLabel("Kort navn").fill("Møteplass");

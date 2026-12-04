@@ -127,7 +127,7 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
   await expect(transfer.getByRole("button",{name:"GeoJSON",exact:true})).toBeVisible();
   await expect(transfer.getByRole("button",{name:"KML / GPX",exact:true})).toBeVisible();
   await fits(".transfer-choice");
-  await transfer.getByRole("button",{name:"Avbryt",exact:true}).click();
+  await transfer.getByRole("button",{name:"Lukk",exact:true}).click();
   await expect(transfer).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Arbeidsområde og filer",exact:true})).toBeFocused();
   await page.setViewportSize({ width: 640, height: 320 });

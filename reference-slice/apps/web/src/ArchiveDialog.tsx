@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { GreenCoreDB } from "./local-db.ts";
 import { exportPersonalArchive, restorePersonalArchive, MAX_ARCHIVE_BYTES } from "./workspace-archive.ts";
+import { DialogHead, useBackdropClose } from "./ui/CloseButton.tsx";
 import { t } from "./i18n.ts";
+import { HelpHint } from "./HelpHint.tsx";
 
 export function ArchiveDialog({ db, onClose, onRestored }: { db: GreenCoreDB; onClose: () => void; onRestored: () => Promise<void> }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -35,15 +37,15 @@ export function ArchiveDialog({ db, onClose, onRestored }: { db: GreenCoreDB; on
     } catch { setError(true); setMessage(t.archiveError); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <dialog ref={dialog} className="archive-dialog" aria-labelledby="archive-title"
+  const backdrop = useBackdropClose(onClose, () => !lock.current);
+  return <dialog ref={dialog} className="archive-dialog" aria-labelledby="archive-title" {...backdrop}
     onCancel={e => { e.preventDefault(); if (!lock.current) onClose(); }}>
-    <h2 id="archive-title">{t.archiveTitle}</h2>
-    <p>{t.archiveDisclosure}</p><p>{t.archiveEmptyOnly}</p>
+    <DialogHead id="archive-title" title={t.archiveTitle} onClose={onClose} isDisabled={busy}>
+      <HelpHint label={t.archiveTitle} text={`${t.archiveDisclosure} ${t.archiveEmptyOnly}`}/></DialogHead>
     <button className="primary archive-download" disabled={busy} onClick={() => void run("export")}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>{t.archiveExport}</button>
     <label>{t.archiveFile}<input ref={fileInput} type="file" accept=".json,application/json" disabled={busy}
       onChange={e => { setFile(e.currentTarget.files?.[0] ?? null); setMessage(""); setError(false); }} /></label>
     <button disabled={busy || !file} onClick={() => void run("restore")}>{t.archiveRestore}</button>
     <p role={error ? "alert" : "status"}>{busy ? t.archiveBusy : message}</p>
-    <button disabled={busy} onClick={onClose}>{t.close}</button>
   </dialog>;
 }

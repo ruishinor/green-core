@@ -43,3 +43,16 @@ test("private and exercise preparedness records remain isolated; contacts never 
   expect((await readPreparedness(exercise)).some(row=>row.id===exPlace.id)).toBe(true);
  }finally{await personal.delete();await exercise.delete();await ordinary.delete();}
 });
+
+test("private places and contacts keep an optional note; older records without one still read",async()=>{
+ const db=new PreparednessDB("personal","prep-note-"+crypto.randomUUID());
+ try{
+  const old=await savePreparedness(db,{kind:"contact",label:"Synthetic neighbour",method:"Fixture"});
+  expect(old.note).toBeUndefined();
+  const noted=await savePreparedness(db,{kind:"contact",label:"Synthetic neighbour",method:"Fixture",note:"Has a spare key"},old);
+  const place=await savePreparedness(db,{kind:"place",label:"Synthetic meeting place",longitude:11,latitude:60,note:"By the gate"});
+  expect((await readPreparedness(db)).map(r=>r.note).sort()).toEqual(["By the gate","Has a spare key"]);
+  await expect(savePreparedness(db,{kind:"place",label:"Too long",longitude:11,latitude:60,note:"x".repeat(501)})).rejects.toThrow();
+  expect(noted.id).toBe(old.id);expect(place.kind).toBe("place");
+ }finally{db.close();await db.delete();}
+});

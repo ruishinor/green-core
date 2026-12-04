@@ -1,3 +1,4 @@
+import { applySuggestion, openSuggestion } from "./apply-suggestion";
 import {test,expect} from "@playwright/test";
 test("private activity preview adds selected tasks once and persists after reload",async({page})=>{
  await page.goto("/");
@@ -5,14 +6,14 @@ test("private activity preview adds selected tasks once and persists after reloa
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  await nav.getByRole("tab",{name:"Plan",exact:true}).click();
  const plan=page.getByRole("region",{name:"Plan"});
- await plan.getByText("Aktivitetsmaler",{exact:true}).click();
- await plan.getByLabel("Velg mal").selectOption("household");
- await plan.getByRole("checkbox",{name:"Gå gjennom varme og lys"}).uncheck();
- const apply=plan.getByRole("button",{name:"Legg til valgte oppgaver"});
- await apply.click();
- await expect(plan.getByText("4 lagt til, 0 fantes allerede.",{exact:true})).toBeVisible();
- await apply.click();
- await expect(plan.getByText("0 lagt til, 4 fantes allerede.",{exact:true})).toBeVisible();
+ await expect(plan.getByText("Aktivitetsmaler",{exact:true})).toHaveCount(0);
+ await applySuggestion(page,"Egenberedskap hjemme",["Gå gjennom varme og lys"]);
+ await expect(plan.locator(".task-row")).toHaveCount(4);
+ // Applying again offers only what is missing: existing open tasks are unticked.
+ const again=await openSuggestion(page,"Egenberedskap hjemme");
+ await expect(again.getByText("Finnes allerede i planen",{exact:true})).toHaveCount(4);
+ await expect(again.getByRole("button",{name:"Legg til 1",exact:true})).toBeVisible();
+ await again.getByRole("button",{name:"Lukk",exact:true}).click();
  await plan.getByText("Oppgavestatus – samlet oversikt",{exact:true}).click();
  const overview=plan.locator("details").filter({hasText:"Oppgavestatus – samlet oversikt"});
  await expect(overview.getByText("Ikke gjort",{exact:true}).locator("..").locator("dd")).toHaveText("4");

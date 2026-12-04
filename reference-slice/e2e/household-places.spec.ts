@@ -1,3 +1,4 @@
+import { applySuggestion } from "./apply-suggestion";
 import { chooseFromAddMenu } from "./open-add-menu";
 import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
@@ -19,10 +20,8 @@ test("link a private map point to a household task without creating another loca
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  await nav.getByRole("tab",{name:"Plan",exact:true}).click();
  const plan=page.getByRole("region",{name:"Plan"});
- await plan.getByText("Aktivitetsmaler",{exact:true}).click();
- await plan.getByLabel("Velg mal",{exact:true}).selectOption("household");
- await plan.getByRole("button",{name:"Legg til valgte oppgaver",exact:true}).click();
- await expect(plan.getByText("5 lagt til, 0 fantes allerede.",{exact:true})).toBeVisible();
+ await applySuggestion(page,"Egenberedskap hjemme");
+ await expect(plan.locator(".task-row")).toHaveCount(5);
  await plan.getByText("Mine steder – egenberedskap",{exact:true}).click();
  const select=plan.getByLabel("Sted for: Avtal kontakt og møtested med husstanden",{exact:true});
  await select.selectOption(pointId);

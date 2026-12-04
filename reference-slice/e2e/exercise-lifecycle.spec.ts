@@ -25,10 +25,13 @@ test("exercise lock, separate backup, explicit erase and recovery",async({page,c
  const path=await download.path();expect(path).toBeTruthy();
  const backup=await readFile(path!);
  expect(JSON.parse(backup.toString()).format).toBe("green-core/exercise-local@1");
- const erase=dialog.getByRole("button",{name:"Slett lokale øvingsdata",exact:true});
- await expect(erase).toBeDisabled();
- await dialog.getByRole("checkbox",{name:"Jeg vil slette alle lokale øvingsdata"}).check();
- await erase.click();
+ // One button, then a confirmation with Slett / Avbryt (owner feedback, 4 Dec 2026).
+ await dialog.getByRole("button",{name:"Slett lokale øvingsdata",exact:true}).click();
+ const confirm=dialog.getByRole("group",{name:/Vil du slette lokale øvingsdata/});
+ await confirm.getByRole("button",{name:"Avbryt",exact:true}).click();
+ expect(await rows()).toHaveLength(1);
+ await dialog.getByRole("button",{name:"Slett lokale øvingsdata",exact:true}).click();
+ await confirm.getByRole("button",{name:"Slett",exact:true}).click();
  await expect(dialog.getByText("Lokale øvingsdata er slettet",{exact:true})).toBeVisible();
  expect(await rows()).toHaveLength(0);
  await dialog.getByLabel("Velg øvingskopi",{exact:true}).setInputFiles({name:"exercise.json",mimeType:"application/json",buffer:backup});
@@ -49,8 +52,8 @@ test("failed exercise erasure requires a fresh workspace read before editing",as
  await page.getByRole("menuitem",{name:"Øvingsdata og gjenoppretting",exact:true}).click();
  const dialog=page.getByRole("dialog",{name:"Øvingsdata og gjenoppretting"});
  await page.evaluate(()=>{const db=(window as any).__gcWorkspace.db;db.transaction=()=>Promise.reject(new Error("Synthetic erase failure"));});
- await dialog.getByRole("checkbox",{name:"Jeg vil slette alle lokale øvingsdata"}).check();
  await dialog.getByRole("button",{name:"Slett lokale øvingsdata",exact:true}).click();
+ await dialog.getByRole("group",{name:/Vil du slette lokale øvingsdata/}).getByRole("button",{name:"Slett",exact:true}).click();
  await expect(dialog.getByRole("alert")).toContainText("Last inn siden på nytt");
  await expect(dialog.getByRole("button",{name:"Slett lokale øvingsdata",exact:true})).toBeDisabled();
  await page.keyboard.press("Escape");

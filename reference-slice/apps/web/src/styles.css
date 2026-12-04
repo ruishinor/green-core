@@ -479,3 +479,86 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
 /* The map button may shrink: its current-map name truncates instead of widening the page (structure test at 320 px). */
 .map-switch-actions > .map-sheet-trigger { min-width: 0; max-width: 100%; flex: 0 1 auto; overflow: hidden; }
 .map-sheet-trigger .map-sheet-current { min-width: 0; flex: 1 1 auto; }
+
+/* ── Declutter pass (owner feedback, 4 Dec 2026) ─────────────────────────────────────────── */
+/* One close control everywhere: a small square × in the top-right corner. */
+.close-x, .edit-pencil { display:inline-grid; place-items:center; inline-size:36px; block-size:36px; min-width:36px; min-height:36px; padding:0;
+  border:1px solid var(--color-border); border-radius:var(--radius-control); background:var(--color-bg); color:var(--color-fg); flex:none; }
+.close-x:hover, .edit-pencil:hover { background:var(--color-hover); }
+.close-x[data-disabled], .edit-pencil[data-disabled] { opacity:.5; }
+.sheet-head .close-x { margin-inline-start:auto; }
+.sheet-head .close-x:not(:first-child) { margin-inline-start:4px; }
+.sheet-head .primary + .close-x { margin-inline-start:4px; }
+.toast .close-x { inline-size:32px; block-size:32px; min-width:32px; min-height:32px; }
+/* Tooltip for icon buttons: hover or keyboard focus shows the name. */
+[data-tip] { position:relative; }
+[data-tip]:hover::after, [data-tip][data-focus-visible]::after { content:attr(data-tip); position:absolute; inset-block-start:calc(100% + 4px); inset-inline-end:0;
+  background:var(--color-fg); color:var(--color-bg); font-size:var(--text-meta); font-weight:400; line-height:1.3; padding:2px 8px; border-radius:6px; white-space:nowrap; z-index:60; pointer-events:none; }
+.dialog-head { display:flex; align-items:center; gap:var(--space-2); position:sticky; top:-16px; margin:-16px -16px var(--space-3); padding:12px 16px;
+  background:var(--color-section-head); border-bottom:1px solid var(--color-border); z-index:5; }
+.dialog-head h2 { margin:0; font-size:var(--text-section); flex:1; min-width:0; overflow-wrap:anywhere; }
+.dialog-head > .help-line { flex:1; justify-content:flex-start; }
+.dialog-head > .help-line h2 { flex:0 1 auto; }
+.dialog-head > .close-x { margin-inline-start:auto; }
+.settings-panel .dialog-head { top:-12px; margin:-12px -16px var(--space-2); padding:8px 16px; }
+.settings-panel .dialog-head h2 { margin:0; }
+.corner-close-host { position:relative; padding-inline-end:44px; }
+.close-x.corner { position:absolute; inset-block-start:0; inset-inline-end:0; }
+
+/* Sections: a subdued heading band separates groups throughout. */
+.gc-section, .perspective-panel .overview-section, .perspective-panel .overview-export, .private-group, .plan-tools > details, .plan-tools > .coordination-overview {
+  background:var(--color-section-bg); border:1px solid var(--color-border); border-radius:var(--radius-surface); padding:0 var(--space-4) var(--space-3); margin-block:var(--space-4); overflow:hidden; }
+.section-head, .perspective-panel .overview-section > h3, .perspective-panel .overview-export > .help-heading, .plan-tools > details > summary {
+  background:var(--color-section-head); margin:0 calc(-1 * var(--space-4)) var(--space-3); padding:var(--space-2) var(--space-4); border-bottom:1px solid var(--color-border);
+  border-inline-start:4px solid var(--color-brand); }
+.plan-tools > details:not([open]) > summary { margin-block-end:calc(-1 * var(--space-3)); border-bottom:0; }
+.section-head h3, .section-head h2 { margin:0; }
+.section-head .help-line { justify-content:flex-start; }
+.section-lead, .section-empty { color:var(--color-fg-muted); font-size:var(--text-meta); margin:0 0 var(--space-2); }
+.archive-dialog .gc-section { margin-block:var(--space-3); }
+.perspective-panel > h2, .perspective-panel > .help-line h2 { border-inline-start:4px solid var(--color-brand); padding-inline-start:10px; }
+.perspective-panel > .help-line { justify-content:flex-start; margin-bottom:8px; }
+.perspective-panel > .help-line h2 { margin:0; }
+
+/* Resources: search and Add on one row; the search is about two thirds wide. */
+.search-add-row { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:var(--space-2); align-items:center; max-inline-size:44rem; margin-block-end:var(--space-2); }
+.search-add-row input { min-block-size:var(--target); font:inherit; color:var(--color-fg); background:var(--color-bg); border:1px solid var(--color-control-border); border-radius:var(--radius-control); padding:0 var(--space-3); min-width:0; }
+.row-note { margin:2px 0 6px; color:var(--color-fg-muted); font-size:var(--text-meta); white-space:pre-wrap; overflow-wrap:anywhere; }
+
+/* Small forms: field and its button on one row. */
+.inline-row { display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--space-2); margin-block:var(--space-2); }
+.inline-row label { display:grid; gap:4px; }
+.confirm-box { border:1px solid var(--color-danger); border-radius:var(--radius-control); padding:var(--space-3); display:grid; gap:var(--space-2); }
+.confirm-box p { margin:0; }
+.exercise-data > .gc-section > button { margin-block-end:var(--space-2); }
+
+/* Tasks: narrower rows, status word on one line, edit pencil beside the menu. */
+.task-list, .plan-panel .item-filters { max-inline-size:44rem; }
+.task-status-text { max-width:none; white-space:nowrap; }
+.perspective-panel .task-row { grid-template-columns:minmax(44px,auto) minmax(0,1fr) auto; }
+.perspective-panel .task-row:has(.drag-handle) { grid-template-columns:44px minmax(44px,auto) minmax(0,1fr) auto; }
+.row-actions { display:flex; align-items:center; gap:2px; grid-column:3; grid-row:1; }
+.task-row:has(.drag-handle) .row-actions { grid-column:4; }
+.row-actions .row-menu-trigger { grid-column:auto; grid-row:auto; }
+.row-actions .edit-pencil { border-color:transparent; background:transparent; }
+.row-actions .edit-pencil:hover { background:var(--color-hover); }
+/* A status notice sits just under (or above) its task. */
+.toast.toast-anchored { position:fixed; inset-inline-end:auto; inset-block-end:auto; z-index:40; width:auto; }
+@media (max-width:480px) { .search-add-row { grid-template-columns:1fr; } }
+.archive-dialog .dialog-head button, .archive-dialog .section-head button, .archive-dialog .inline-row button { margin:0; }
+.archive-dialog .inline-row label, .archive-dialog .inline-row input { margin:0; }
+.gc-section .section-head h3, .gc-section .section-head h2 { margin:0; font-size:var(--text-section); }
+.dialog-head h2:focus { outline:none; }
+.toast.toast-anchored { min-inline-size:min(340px, calc(100vw - 16px)); }
+.toast.toast-anchored > span { flex:1; min-width:0; }
+/* Template rows: name and count on the left, actions on the right, one row each. */
+.templates-dialog .template-list > li { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:var(--space-2); align-items:center; }
+.templates-dialog .template-list > li > strong { grid-column:1; }
+.templates-dialog .template-list > li > .row-kind { grid-column:1; }
+.templates-dialog .template-list > li > .row-buttons { grid-column:2; grid-row:1 / span 2; flex-wrap:nowrap; align-items:center; }
+.templates-dialog .template-list > li > .row-buttons button { margin:0; }
+.templates-dialog .template-list > li > [role="group"] { grid-column:1 / -1; }
+/* Overview rows: kind and status on one muted line under the title. */
+.overview-panel .brief-item .brief-provenance { margin:0 0 2px; color:var(--color-fg-muted); font-size:var(--text-meta); }
+.overview-panel .brief-item { padding:2px 0 8px; }
+.dialog-head > .close-x { order:9; }

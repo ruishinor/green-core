@@ -5,7 +5,8 @@ import type {ExerciseTemplate,ExerciseAssignment} from "./exercise-planning-type
 
 const label=z.string().trim().min(1).max(100);
 // templateEligible: set only by the "Use in templates" toggle in Resources (O-4); absent means off.
-const base=z.object({id:z.uuid(),label,updatedAt:z.iso.datetime(),templateEligible:z.boolean().optional()});
+// note: optional free text for the person's own use (owner feedback, 4 Dec 2026); absent on older records.
+const base=z.object({id:z.uuid(),label,updatedAt:z.iso.datetime(),templateEligible:z.boolean().optional(),note:z.string().trim().min(1).max(500).optional()});
 export const PreparednessRecord=z.discriminatedUnion("kind",[
  // address (handbook D2, O-6): how the place was chosen, so Resources can show "Storgata 1, 2000 Lillestrøm".
  base.extend({kind:z.literal("place"),longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90),
@@ -14,7 +15,7 @@ export const PreparednessRecord=z.discriminatedUnion("kind",[
 ]);
 export type PreparednessRecord=z.infer<typeof PreparednessRecord>;
 export type PlaceAddress={label:string;method:"address"|"place"|"coordinates";municipality?:string};
-export type PreparednessInput={kind:"place";label:string;longitude:number;latitude:number;address?:PlaceAddress}|{kind:"contact";label:string;method:string};
+export type PreparednessInput=({kind:"place";label:string;longitude:number;latitude:number;address?:PlaceAddress}|{kind:"contact";label:string;method:string})&{note?:string};
 /** Device-only link from a template entry to a place or contact (O-4). */
 export type TemplateLink={id:string;templateId:string;recordType:"place"|"contact";recordId:string};
 /** Device-only links from a task created from a template to a place and contacts ("Who to contact"). */

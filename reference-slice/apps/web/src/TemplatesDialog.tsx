@@ -10,13 +10,17 @@ import { templateTasks, type TemplateId } from "./activity-templates.ts";
 import { KindIcon } from "./KindIcon.tsx";
 import { announce } from "./ui/announce.tsx";
 import { t } from "./i18n.ts";
+import { CloseButton, EditButton, useBackdropClose } from "./ui/CloseButton.tsx";
 
 type Step = { kind: "list" } | { kind: "apply"; template: PersonalTemplate; rows: PreviewRow[] } | { kind: "edit"; draft: TemplateDraft; sources: Record<string, LocalItem["geometry"]> };
-type Props = { db: GreenCoreDB; items: readonly LocalItem[]; start: "list" | "create"; onClose: () => void; onApplied: (added: LocalItem[]) => Promise<void> };
+type Props = { db: GreenCoreDB; items: readonly LocalItem[]; start: "list" | "create"; onClose: () => void; onApplied: (added: LocalItem[]) => Promise<void>;
+  // Built-in suggestions keep their reserved task identities (household places rely on them).
+  onApplySuggestion: (id: TemplateId, indices: number[]) => Promise<{ added: LocalItem[]; skipped: number }> };
 
+const SUGGESTION = "suggestion:";
 const lockIcon = <svg className="template-lock" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>;
 
-export function TemplatesDialog({ db, items, start, onClose, onApplied }: Props) {
+export function TemplatesDialog({ db, items, start, onClose, onApplied, onApplySuggestion }: Props) {
   const dialog = useRef<HTMLDialogElement>(null), heading = useRef<HTMLHeadingElement>(null), lock = useRef(false);
   const [prep] = useState(() => new PreparednessDB("personal"));
   const [templates, setTemplates] = useState<PersonalTemplate[]>([]);
@@ -71,23 +75,33 @@ export function TemplatesDialog({ db, items, start, onClose, onApplied }: Props)
     try { a.click(); } finally { a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); }
     if (omitted) { setMessage(t.templateOmitted(omitted)); announce(t.templateOmitted(omitted)); }
   }
-  async function copySuggestion(id: TemplateId) {
-    const name = t.activityTemplates[id].title;
-    await run(async () => { await saveTemplate(db, prep, { name, entries: templateTasks(id).map(title => ({ entryId: crypto.randomUUID(), kind: "task", title, note: "" })) }); return t.templateCopied(name); });
+  // A suggestion is used as it is, or edited: saving the edited copy makes it one of "Mine maler",
+  // and the suggestion with the same name is then hidden (owner feedback, 4 Dec 2026).
+  const suggestionEntries = (id: TemplateId): DraftEntry[] => templateTasks(id).map(title => ({ entryId: crypto.randomUUID(), kind: "task", title, note: "" }));
+  function applySuggestion(id: TemplateId) {
+    const now = new Date().toISOString();
+    void openApply({ id: `${SUGGESTION}${id}`, name: t.activityTemplates[id].title, version: 1, entries: suggestionEntries(id), createdAt: now, updatedAt: now, origin: "user" } as PersonalTemplate);
   }
+  function editSuggestion(id: TemplateId) {
+    setPick([]); setIncludeLocation([]);
+    setStep({ kind: "edit", draft: { name: t.activityTemplates[id].title, entries: suggestionEntries(id) }, sources: {} });
+  }
+  const mine = new Set(templates.map(tpl => tpl.name.trim().toLocaleLowerCase()));
+  const suggestions = (Object.keys(t.activityTemplates) as TemplateId[]).filter(id => !mine.has(t.activityTemplates[id].title.trim().toLocaleLowerCase()));
 
   const close = () => { if (!lock.current) onClose(); };
+  const backdrop = useBackdropClose(close, () => step.kind === "list");
   const title = step.kind === "list" ? t.templatesTitle : step.kind === "apply" ? t.templateApplyTitle(step.template.name) : step.draft.id ? t.templateEdit : t.newTemplate;
 
-  return <dialog ref={dialog} className="archive-dialog templates-dialog" aria-labelledby="templates-title" onCancel={e => { e.preventDefault(); if (step.kind !== "list" && !busy) setStep({ kind: "list" }); else close(); }}>
-    <h2 id="templates-title" ref={heading} tabIndex={-1}>{title}</h2>
+  return <dialog ref={dialog} className="archive-dialog templates-dialog" aria-labelledby="templates-title" {...backdrop} onCancel={e => { e.preventDefault(); if (step.kind !== "list" && !busy) setStep({ kind: "list" }); else close(); }}>
+    <div className="dialog-head"><h2 id="templates-title" ref={heading} tabIndex={-1}>{title}</h2><CloseButton onPress={close} isDisabled={busy}/></div>
 
     {step.kind === "list" && <>
       {templates.length === 0 ? <p>{t.noTemplates}</p> : <ul className="template-list">{templates.map(tpl => <li key={tpl.id} data-template={tpl.name}>
         <strong>{tpl.name}</strong> <span className="row-kind">{t.templateEntryCount(tpl.entries.length)}</span>
         <div className="row-buttons">
           <button className="primary" disabled={busy} onClick={() => void openApply(tpl)}>{t.applyTemplate}</button>
-          <button disabled={busy} onClick={() => void openEdit(tpl)}>{t.edit}</button>
+          <EditButton isDisabled={busy} onPress={() => void openEdit(tpl)}/>
           <button disabled={busy} onClick={() => download(tpl)}>{t.templateDownload}</button>
           <button disabled={busy} onClick={() => setConfirmDelete(tpl.id)}>{t.delete}</button>
         </div>
@@ -108,11 +122,12 @@ export function TemplatesDialog({ db, items, start, onClose, onApplied }: Props)
           finally { input.value = ""; }
         }, t.templateImportFailed);
       }}/></label>
-      <h3>{t.templateSuggestions}</h3>
-      <ul className="template-list">{(Object.keys(t.activityTemplates) as TemplateId[]).map(id => <li key={id}>
+      {suggestions.length > 0 && <section className="gc-section"><div className="section-head"><h3>{t.templateSuggestions}</h3></div>
+      <ul className="template-list">{suggestions.map(id => <li key={id} data-suggestion={t.activityTemplates[id].title}>
         <strong>{t.activityTemplates[id].title}</strong> <span className="row-kind">{t.templateEntryCount(templateTasks(id).length)}</span>
-        <div className="row-buttons"><button disabled={busy} onClick={() => void copySuggestion(id)}>{t.templateCopyToMine}</button></div>
-      </li>)}</ul>
+        <div className="row-buttons"><button className="primary" disabled={busy} onClick={() => applySuggestion(id)}>{t.applyTemplate}</button>
+          <EditButton isDisabled={busy} onPress={() => editSuggestion(id)}/></div>
+      </li>)}</ul></section>}
     </>}
 
     {step.kind === "apply" && <>
@@ -130,6 +145,12 @@ export function TemplatesDialog({ db, items, start, onClose, onApplied }: Props)
       </fieldset>
       <div className="row-buttons">
         <button className="primary" disabled={busy || !ticked.length} onClick={() => void run(async () => {
+          if (step.template.id.startsWith(SUGGESTION)) {
+            const id = step.template.id.slice(SUGGESTION.length) as TemplateId;
+            const indices = step.template.entries.flatMap((e, i) => ticked.includes(e.entryId) ? [i] : []);
+            const { added, skipped } = await onApplySuggestion(id, indices);
+            announce(t.templateResult(added.length, skipped)); onClose(); return;
+          }
           const { added, unavailable } = await applyTemplate(db, prep, step.template, ticked);
           await onApplied(added);
           const done = t.templateApplied(added.length, unavailable);
@@ -151,7 +172,6 @@ export function TemplatesDialog({ db, items, start, onClose, onApplied }: Props)
       })}/>}
 
     <p role={failed ? "alert" : "status"}>{message}</p>
-    <button disabled={busy} onClick={close}>{t.close}</button>
   </dialog>;
 }
 

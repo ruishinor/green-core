@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { importPersonalItems } from "./repo.ts";
 import type { GreenCoreDB, LocalItem } from "./local-db.ts";
 import { previewGeoJSON, previewMapXML, MAX_IMPORT_BYTES } from "./import-preview.ts";
+import { DialogHead, useBackdropClose } from "./ui/CloseButton.tsx";
 import { t } from "./i18n.ts";
 export function ImportDialog({db,onClose,onImported,format="geojson"}:{db:GreenCoreDB;onClose:()=>void;onImported:(rows:LocalItem[])=>void;format?:"geojson"|"xml"}) {
   const dialog=useRef<HTMLDialogElement>(null), lock=useRef(false);
@@ -24,8 +25,9 @@ export function ImportDialog({db,onClose,onImported,format="geojson"}:{db:GreenC
     }catch{setError(true);setMessage(t.importWriteError);}
     finally{lock.current=false;setBusy(false);}
   };
-  return <dialog ref={dialog} className="archive-dialog" aria-labelledby="import-title" onCancel={e=>{e.preventDefault();if(!lock.current)onClose();}}>
-    <h2 id="import-title">{format==="xml"?t.importXml:t.importGeoJSON}</h2>
+  const backdrop=useBackdropClose(onClose,()=>!lock.current);
+  return <dialog ref={dialog} className="archive-dialog" aria-labelledby="import-title" {...backdrop} onCancel={e=>{e.preventDefault();if(!lock.current)onClose();}}>
+    <DialogHead id="import-title" title={format==="xml"?t.importXml:t.importGeoJSON} onClose={onClose} isDisabled={busy}/>
     <p>{t.importDisclosure}</p><p>{t.importLimits}</p>{format==="xml"&&<p>{t.importXmlDisclosure}</p>}
     <label>{format==="xml"?t.importXmlFile:t.importFile}<input type="file" accept={format==="xml"?".kml,.gpx,application/vnd.google-earth.kml+xml,application/gpx+xml":".geojson,.json,application/geo+json,application/json"} disabled={busy}
       onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void read(file);}}/></label>
@@ -39,6 +41,5 @@ export function ImportDialog({db,onClose,onImported,format="geojson"}:{db:GreenC
       <button disabled={busy||!preview.fields.length} onClick={()=>void commit()}>{t.importConfirm}</button>
     </section>}
     <p role={error?"alert":"status"}>{busy?t.archiveBusy:message}</p>
-    <button disabled={busy} onClick={onClose}>{t.close}</button>
   </dialog>;
 }

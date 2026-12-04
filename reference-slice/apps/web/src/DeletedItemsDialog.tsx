@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GreenCoreDB, LocalItem } from "./local-db.ts";
 import { personalDeletedItems, restoreDeletedItem } from "./repo.ts";
+import { DialogHead, useBackdropClose } from "./ui/CloseButton.tsx";
 import { t, getLanguage } from "./i18n.ts";
 
 type DeletedRows = Awaited<ReturnType<typeof personalDeletedItems>>;
@@ -51,9 +52,10 @@ export function DeletedItemsDialog({ db, onClose, onRestored }: {
     finally { lock.current = false; setBusy(false); }
   }
 
-  return <dialog ref={dialog} className="archive-dialog" aria-labelledby="deleted-items-title"
+  const backdrop = useBackdropClose(onClose, () => !lock.current);
+  return <dialog ref={dialog} className="archive-dialog" aria-labelledby="deleted-items-title" {...backdrop}
     onCancel={e => { e.preventDefault(); if (!lock.current) onClose(); }}>
-    <h2 id="deleted-items-title">{t.deletedItemsTitle}</h2>
+    <DialogHead id="deleted-items-title" title={t.deletedItemsTitle} onClose={onClose} isDisabled={busy}/>
     <p>{t.deletedItemsDisclosure}</p>
     {rows?.length === 0 && <p>{t.deletedItemsEmpty}</p>}
     {!!rows?.length && <ul>{rows.map(({ item, recoverable }) => {
@@ -67,6 +69,5 @@ export function DeletedItemsDialog({ db, onClose, onRestored }: {
     })}</ul>}
     <p role={error ? "alert" : "status"}>{busy ? t.deletedItemsLoading : message}</p>
     {error && <button disabled={busy} onClick={() => void refresh()}>{t.retry}</button>}
-    <button disabled={busy} onClick={onClose}>{t.close}</button>
   </dialog>;
 }

@@ -14,6 +14,9 @@ test("J-2: the square marks done and back, announces it, and Undo restores the e
   await expect(page.locator("[data-gc-announcer=polite]")).toHaveText("«Sjekk vann» er merket som gjort.");
   const notice = page.locator(".toast").filter({ hasText: "«Sjekk vann» er merket som gjort." });
   await expect(notice).toBeVisible();
+  // The notice sits next to the task it is about (owner feedback, 4 Dec 2026).
+  const [rowBox, noticeBox] = [await row.boundingBox(), await notice.boundingBox()];
+  expect(Math.abs((noticeBox!.y + noticeBox!.height / 2) - (rowBox!.y + rowBox!.height / 2))).toBeLessThan(90);
   // The notice does not take focus; focus stays on the square.
   await expect(row.locator(".task-status-toggle")).toBeFocused();
   await notice.getByRole("button", { name: "Angre" }).click();
@@ -31,7 +34,8 @@ test("J-2: the row menu cancels a task and the square reopens it", async ({ page
   await addTask(page, "Lad hodelykt");
   const row = planRegion(page).locator(".task-row").filter({ hasText: "Lad hodelykt" });
   await row.getByRole("button", { name: "Valg for «Lad hodelykt»" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Rediger", "Merk som avbrutt"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Merk som avbrutt"]);
+  await expect(row.getByRole("button", { name: "Rediger: Lad hodelykt" })).toBeVisible();
   await page.getByRole("menuitem", { name: "Merk som avbrutt" }).click();
   await expect(row).toHaveAttribute("data-task-status", "cancelled");
   await expect(page.locator("[data-gc-announcer=polite]")).toHaveText("«Lad hodelykt» er merket som avbrutt.");

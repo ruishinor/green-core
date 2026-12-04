@@ -90,6 +90,29 @@ The remaining inventory (Field, SortableList with drag and drop, LocationPicker,
 surface stack, InfoTip, MetaLine, map controls) is specified in handbook Part 3 and is
 added here as each work package lands.
 
+## Owner feedback, 4 December 2026 (declutter pass)
+
+- **Close is a small square × in the top-right corner** of every dialog, sheet, card, popover and notice
+  (`ui/CloseButton.tsx`). There is no "Lukk" button at the bottom of anything. Its accessible name stays
+  "Lukk"/"Close". Native dialogs also close on Escape and on a press that starts and ends on the backdrop,
+  unless work is in progress or there are unsaved template edits.
+- **Edit is a pencil** with the tooltip "Rediger"/"Edit": on every Plan task row (the row menu no longer
+  repeats Edit), on personal templates and on built-in suggestions. Editing a suggestion and saving makes it
+  one of "Mine maler"; the suggestion with the same name is then hidden.
+- **One place per feature.** Built-in suggestions live only in Plan › Maler (the separate Aktivitetsmaler
+  panel stays only in the exercise area, which has no Maler menu). Plan no longer links to Resources; the
+  Ressurser tab is the entry.
+- **Sections have a subdued heading band** (`--color-section-head`, `--color-section-bg`, brand accent
+  `--color-brand`) in Plan, Overview, Resources and dialogs.
+- **Explanations go in the (i) tooltip.** Visible text is one or two short sentences at most; privacy and
+  irreversible-action warnings stay visible in short form.
+- **Small forms keep the field and its button on one row** (for example the review date and Lagre).
+  Irreversible deletes are one button followed by a confirmation with Slett / Avbryt.
+- **The task status notice stays 5 seconds** (deletion Undo keeps 10 s) and appears beside or just under the
+  task it is about.
+- Resources: search and "Legg til ressurs" share one row; "Ting og steder" and "Private steder og kontakter"
+  are separate sections, and private places and contacts take an optional note.
+
 ## Words
 
 Use the [terminology register](../../research/ux-handbook-2026-12-03/registers/terminology.csv).

@@ -20,7 +20,7 @@ test("J-3: Move up, down and to top persist the manual order and announce the po
   await expect(taskTitles(page)).toHaveText(["Lad hodelykt", "Sjekk veimeldinger", "Pakk vann"]);
   // The first task cannot move up; Move up and Move to top are not offered.
   await menu("Lad hodelykt").click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Rediger", "Flytt ned", "Merk som avbrutt"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Flytt ned", "Merk som avbrutt"]);
   await page.keyboard.press("Escape");
   const keys = await page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).map((i: any) => i.sortKey));
   expect(keys.every((k: unknown) => typeof k === "string")).toBe(true);
@@ -34,5 +34,5 @@ test("J-3: Move up, down and to top persist the manual order and announce the po
   await openView(page, "plan");
   await planRegion(page).getByRole("combobox", { name: "Filtrer oppgavestatus" }).selectOption("open");
   await menu("Sjekk veimeldinger").click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Rediger", "Merk som avbrutt"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Merk som avbrutt"]);
 });
