@@ -42,7 +42,7 @@ test("a point takes a nearby address as its location on Save, and lists show it"
   await expect.poll(stored).toBeNull();
 });
 
-// Owner decision 3 Dec 2026: search and "Velg i kartet" in the editor move a point, saved together on Save.
+// Owner decision 3 Dec 2026: search and "Velg på kartet" in the editor move a point, saved together on Save.
 test("search and Pick on map in the editor move the point only on Save", async ({ page, context, isMobile }) => {
   const headers = { "Access-Control-Allow-Origin": "*" };
   await context.route("https://api.kartverket.no/**", route => route.abort());
@@ -79,7 +79,7 @@ test("search and Pick on map in the editor move the point only on Save", async (
   await expect.poll(label).toMatch(/Fiktiv gate 2/);
   // Pick on map: the map shows for one tap, the editor returns, and Save moves the point; the old words are cleared.
   await list.getByRole("button", { name: /Møtepunkt/ }).click();
-  await sheet.getByRole("button", { name: "Velg i kartet" }).click();
+  await sheet.getByRole("button", { name: "Velg på kartet" }).click();
   const banner = page.locator(".map-pick-banner");
   await expect(banner).toContainText("Trykk i kartet der stedet er.");
   await expect(banner.getByRole("button", { name: "Avbryt" })).toBeFocused();
@@ -88,7 +88,7 @@ test("search and Pick on map in the editor move the point only on Save", async (
   else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(banner).toHaveCount(0);
   await expect(list).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Velg i kartet" })).toBeFocused();
+  await expect(sheet.getByRole("button", { name: "Velg på kartet" })).toBeFocused();
   await expect(sheet.getByRole("textbox", { name: "Sted", exact: true })).toHaveValue("");
   expect(await geometry()).toEqual([11.06, 59.96]);
   await saveEditor(page);

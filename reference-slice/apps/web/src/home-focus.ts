@@ -1,4 +1,4 @@
-// The person's chosen home view ("primært fokus"), kept only on this device.
+// The person's chosen home view ("hovedfokus"), kept only on this device.
 // The map's Home button and the first view go there.
 export const HOME_FOCUS_KEY = "gc-home-focus-v1";
 export type HomeFocus = { lon: number; lat: number; zoom: number; label: string };

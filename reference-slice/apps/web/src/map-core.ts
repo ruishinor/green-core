@@ -250,7 +250,7 @@ export class MapCore {
     }
     m.on("click", e => {
       if (this.drawing) return;
-      // "Velg i kartet" from the item editor (owner decision 3 Dec 2026): one tap returns a position, nothing is selected.
+      // "Velg på kartet" from the item editor (owner decision 3 Dec 2026): one tap returns a position, nothing is selected.
       if (this.pointPick) { const p = e.lngLat.wrap(), done = this.pointPick; this.pointPick = null; done([p.lng, p.lat]); return; }
       const { x, y } = e.point;
       if (this.geometryEdit) {

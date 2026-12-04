@@ -8,9 +8,9 @@ test("product name top left; primary focus picked on the map drives Home and the
   await expect(page.locator(".topbar .brand")).toContainText("Kartlegge. Planlegge. Forberede. Handle.");
   await page.getByRole("button", { name: "Innstillinger", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "Innstillinger" });
-  await expect(settings.getByRole("heading", { name: "Sett som primært fokus" })).toBeVisible();
+  await expect(settings.getByRole("heading", { name: "Sett som hovedfokus" })).toBeVisible();
   await expect(settings.getByText("Ikke valgt.", { exact: true })).toBeVisible();
-  await settings.getByRole("button", { name: "Velg i kartet", exact: true }).click();
+  await settings.getByRole("button", { name: "Velg på kartet", exact: true }).click();
   await expect(settings).toHaveCount(0);
   await expect(page.getByText("Trykk i kartet der stedet er.")).toBeVisible();
   const box = (await page.locator(".map").boundingBox())!;
@@ -27,8 +27,8 @@ test("product name top left; primary focus picked on the map drives Home and the
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await expect.poll(async () => (await center())[0]).toBeCloseTo(picked[0]!, 3);
   await page.getByRole("button", { name: "Innstillinger", exact: true }).click();
-  await expect(settings.getByText(/^Valgt i kartet \(/)).toBeVisible();
-  await settings.getByRole("button", { name: "Fjern primært fokus", exact: true }).click();
+  await expect(settings.getByText(/^Valgt på kartet \(/)).toBeVisible();
+  await settings.getByRole("button", { name: "Fjern hovedfokus", exact: true }).click();
   await expect(settings.getByText("Ikke valgt.", { exact: true })).toBeVisible();
 });
 test("a remembered online map opens on start when connected and nothing goes online otherwise", async ({ page, context }) => {
