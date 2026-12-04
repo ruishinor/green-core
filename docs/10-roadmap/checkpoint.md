@@ -1,5 +1,9 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Offline county detail maps (WP-R1) — 4 December 2026
+
+Owner: "Still needs the offline map packages." [PR #153](https://github.com/ruishinor/green-core/pull/153), base main `903032b`. Measured all 15 counties at zoom 14 (2,698 MiB; table in [regional package measurement](../05-sources/regional-package-measurement.md)). Implemented [GC-ADR-004](../04-decisions/GC-ADR-004.md): parts of 32 MiB with per-part digests, resumable verified download, service-worker range slicing, overview export from parts, offline restart of the chosen county. Production catalog is empty until packages are published; hosting decision asked of the owner. Local evidence: typecheck, 268 vitest, county browser test on desktop and mobile Chromium (WebKit not installed locally), offline-region/Norway/nationwide/brief/language specs on both Chromium projects, publication inventory check.
+
 ## Architecture and infrastructure phase — 4 December 2026
 
 Owner scope restriction: architecture, infrastructure, persistence, sync, security, reliability, recoverability and portability only; no user-facing change. [PR #152](https://github.com/ruishinor/green-core/pull/152) (draft), base `c207440` (main, #151 merge), implements [GC-ADR-003](../04-decisions/GC-ADR-003.md): validated server settings, bounded DB pool timeouts and idle-error handling, `/livez` plus 503-capable `/healthz`, graceful SIGTERM/SIGINT stop, 413 body limit, API defensive headers, size-bounded push batches, and one host-neutral web header/cache policy mirrored in `vercel.json`.

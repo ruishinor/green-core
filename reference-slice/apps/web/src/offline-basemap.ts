@@ -7,6 +7,7 @@
 // A region download is a user-visible, retryable job; the app shell install must stay small.
 import { BASEMAP_CACHE, LEGACY_BASEMAP_CACHE, FIXTURE_IDENTITY, matchesBasemap } from "./basemap-identity.ts";
 import { verifiedPackBytes } from "./offline-pack.ts";
+import { partIdentity, partUrl, type PartedPack } from "./parted-pack.ts";
 import { EXTRA_OFFLINE_REGIONS, regionCacheName, type OfflineRegion } from "./region-catalog.ts";
 export { BASEMAP_CACHE };
 
@@ -59,6 +60,7 @@ export async function ensureRegionalPack(region:OfflineRegion,allowDownload:bool
   if(!EXTRA_OFFLINE_REGIONS.includes(region))throw Error("Unknown offline region");
   if(!("caches" in self)){onState("unsupported");return "unsupported";}
   onState("checking");
+  if(region.parts)return ensurePartedPack(region,region.parts,allowDownload,onState);
   try{
     const url=new URL(region.path,location.origin).href;
     const cache=await caches.open(regionCacheName(region));
@@ -71,6 +73,34 @@ export async function ensureRegionalPack(region:OfflineRegion,allowDownload:bool
     const bytes=await verifiedPackBytes(response,region);
     if(!bytes)throw Error("Regional map identity mismatch");
     await cache.put(url,new Response(bytes,{status:200,headers:{"content-type":"application/octet-stream","content-length":String(bytes.byteLength)}}));
+    onState("ready");return "ready";
+  }catch{onState("failed");return "failed";}
+}
+
+const partResponse=(bytes:Uint8Array<ArrayBuffer>)=>new Response(bytes,{status:200,headers:{"content-type":"application/octet-stream","content-length":String(bytes.byteLength)}});
+async function partPresent(cache:Cache,url:string,size:number){
+  const cached=await cache.match(url);
+  return !!cached&&cached.status===200&&cached.headers.get("content-length")===String(size);
+}
+/** Parts already verified and cached are kept; only missing parts are fetched. */
+async function ensurePartedPack(region:OfflineRegion,pack:PartedPack,allowDownload:boolean,onState:(s:BasemapState)=>void):Promise<BasemapState>{
+  try{
+    const cache=await caches.open(regionCacheName(region));
+    const missing:number[]=[];
+    for(let i=0;i<pack.parts.length;i++)if(!await partPresent(cache,partUrl(pack,i,location.origin),partIdentity(pack,i).size))missing.push(i);
+    if(!missing.length){onState("ready");return "ready";}
+    if(!allowDownload){onState("failed");return "failed";}
+    const needed=missing.reduce((n,i)=>n+partIdentity(pack,i).size,0);
+    const estimate=await navigator.storage?.estimate?.().catch(()=>undefined);
+    if(estimate?.quota!==undefined&&estimate.usage!==undefined&&estimate.quota-estimate.usage<needed){onState("failed");return "failed";}
+    onState("downloading");
+    for(const i of missing){
+      const url=partUrl(pack,i,location.origin);
+      const response=await fetch(url,{cache:"no-store",redirect:"error",credentials:new URL(url).origin===location.origin?"same-origin":"omit",referrerPolicy:"no-referrer"});
+      const bytes=await verifiedPackBytes(response,partIdentity(pack,i));
+      if(!bytes)throw Error("Offline package part mismatch");
+      await cache.put(url,partResponse(bytes));
+    }
     onState("ready");return "ready";
   }catch{onState("failed");return "failed";}
 }

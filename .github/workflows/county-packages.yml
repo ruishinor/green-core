@@ -54,6 +54,8 @@ jobs:
           [[ -z "${BUILD:-}" ]] || { [[ "$BUILD" =~ ^[0-9]{8}$ ]] && args+=("--build=$BUILD"); }
           [[ -z "${ONLY:-}" ]] || { [[ "$ONLY" =~ ^[0-9]{2}(,[0-9]{2})*$ ]] && args+=("--only=$ONLY"); }
           node reference-slice/scripts/measure-county-packages.mjs "$RUNNER_TEMP/gc-pmtiles-cli/pmtiles" "$RUNNER_TEMP/gc-county-staging" "${args[@]}"
+          # Measurement metadata only (bounds, sizes, digests); no map bytes.
+          cat "$RUNNER_TEMP/gc-county-staging/counties.json"
       - name: Upload measurement record only
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
