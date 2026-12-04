@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } fr
 import { Button, Menu, MenuItem, MenuSection, Header, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider, GridList, GridListItem, DropIndicator, useDragAndDrop } from "react-aria-components";
 import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry, newItemFields, ItemFields as ItemFieldsSchema } from "@gc/domain";
 import { type Coverage, MapCore, type DrawKind } from "./map-core.ts";
-import { LOCAL_REGION, type MapMode } from "./map-sources.ts";
+import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, LOCAL_REGION, type MapMode } from "./map-sources.ts";
+const SATELLITE = arcgisKey() !== null;
 import { EXTRA_OFFLINE_REGIONS, NORWAY_REGION, type OfflineRegion } from "./region-catalog.ts";
 import { RoutePlanner, DirectionsIcon, type RouteView } from "./RoutePlanner.tsx";
 import { PlaceField } from "./PlaceField.tsx";
@@ -491,7 +492,7 @@ export function App() {
     const was = lastOnline.current; lastOnline.current = online;
     if (!online || was === true || mapMode !== "local") return;
     // Only an explicit "Uten nett" choice keeps the offline map; a download does not.
-    const mode = preferredMapMode(readMapPreference(localStorage), online, EXERCISE, ONLINE_MAP_BY_DEFAULT);
+    const mode = preferredMapMode(readMapPreference(localStorage), online, EXERCISE, ONLINE_MAP_BY_DEFAULT, SATELLITE);
     if (mode !== "local") chooseMap(mode, false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online, mapState]);
@@ -1294,7 +1295,7 @@ export function App() {
         </div>
       </main>
       <footer className="map-attribution" aria-label={t.mapAttribution}><span className="footer-build"><BuildInfo/></span><span className="footer-map-credit">
-        {t.mapAttribution}: {mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>{overviewLoaded && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a></>}</> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
+        {t.mapAttribution}: {mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>{overviewLoaded && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a></>}</> : mapMode === "satellite" ? <>Powered by <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> · {ESRI_IMAGERY_ATTRIBUTION}</> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
       </span></footer>
       {!EXERCISE && transferChoice && <dialog ref={transferDialog} className="save-dialog transfer-choice" aria-labelledby="transfer-choice-title" {...transferBackdrop}
         onClose={() => { setTransferChoice(null); moreTrigger.current?.focus(); }}>
@@ -1321,9 +1322,9 @@ export function App() {
         <div className="dialog-head"><h2 id="map-visibility-title" tabIndex={-1}>{t.layers}</h2><CloseButton onPress={() => visibilityDialog.current?.close()}/></div>
         <div className="map-visibility-body">
         {!EXERCISE && <section className="gc-section map-type" aria-labelledby="map-type-title">
-          <div className="section-head"><HelpHint label={t.mapTypeHeading} text={t.mapNetworkDisclosure}><h3 id="map-type-title">{t.mapTypeHeading}</h3></HelpHint></div>
+          <div className="section-head"><HelpHint label={t.mapTypeHeading} text={SATELLITE ? `${t.mapNetworkDisclosure} ${t.satelliteNetworkDisclosure}` : t.mapNetworkDisclosure}><h3 id="map-type-title">{t.mapTypeHeading}</h3></HelpHint></div>
           <div className="map-type-tiles">
-            {([["topo",t.mapTypeTopo],["topograatone",t.mapTypeGray],["local",t.mapTypeOffline]] as const).map(([mode,label])=>
+            {([["topo",t.mapTypeTopo],...(SATELLITE?[["satellite",t.mapTypeSatellite]] as const:[]),["topograatone",t.mapTypeGray],["local",t.mapTypeOffline]] as const).map(([mode,label])=>
               <Button key={mode} className="map-type-tile" aria-pressed={mapMode===mode} isDisabled={regionChecking||(mode!=="local"&&!online)}
                 onPress={()=>{chooseMap(mode);visibilityDialog.current?.close();}}><span className={`layers-thumb layers-thumb-${mode}`} aria-hidden="true"/>{label}</Button>)}
           </div>

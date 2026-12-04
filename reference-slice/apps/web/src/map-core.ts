@@ -15,7 +15,8 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { Geometry, Item, Style } from "@gc/domain";
 import type { ShelterReferenceSnapshot } from "./shelter-reference.ts";
 import { GeometryPointerHandles } from "./geometry-pointer-handles.ts";
-import { KARTVERKET_LAYER, KARTVERKET_SOURCE, kartverketTiles, type MapMode } from "./map-sources.ts";
+import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, esriImageryTiles, esriLabelTiles, KARTVERKET_LAYER, KARTVERKET_SOURCE, kartverketTiles, type MapMode } from "./map-sources.ts";
+const LABEL_SOURCE = "gc-imagery-labels";
 import { FIXTURE_REGION, EXTRA_OFFLINE_REGIONS, NORWAY_REGION, coverageFor, type Coverage, type OfflineRegion } from "./region-catalog.ts";
 
 const NORWAY_RASTER = "gc-norway-offline";
@@ -81,7 +82,7 @@ export class MapCore {
     this.map.on("moveend", () => this.emitCoverage());
     this.map.on("error", event => {
       const e = event as typeof event & {sourceId?: string; error: Error & {url?: string}};
-      if (this.basemapMode !== "local" && (e.sourceId === KARTVERKET_SOURCE || e.error?.url?.startsWith("https://cache.kartverket.no/"))) this.handlers.onlineMapError?.();
+      if (this.basemapMode !== "local" && (e.sourceId === KARTVERKET_SOURCE || e.error?.url?.startsWith("https://cache.kartverket.no/") || e.error?.url?.startsWith("https://ibasemaps-api.arcgis.com/"))) this.handlers.onlineMapError?.();
     });
     this.ready = new Promise((resolve, reject) => this.map.once("load", () => {
       try { this.localLayers = this.map.getStyle().layers.map(l => ({id:l.id,visibility:this.map.getLayoutProperty(l.id,"visibility")==="none"?"none":"visible"})); this.setupLayers(); this.setupDraw(); resolve(); }
@@ -126,18 +127,31 @@ export class MapCore {
   setBasemap(mode: MapMode, retry = false) {
     if (mode === this.basemapMode && !(retry && mode !== "local")) return;
     const m = this.map;
+    const clear = () => {
+      for (const id of [LABEL_SOURCE, KARTVERKET_LAYER]) if (m.getLayer(id)) m.removeLayer(id);
+      for (const id of [LABEL_SOURCE, KARTVERKET_SOURCE]) if (m.getSource(id)) m.removeSource(id);
+    };
     try {
-      if (m.getLayer(KARTVERKET_LAYER)) m.removeLayer(KARTVERKET_LAYER);
-      if (m.getSource(KARTVERKET_SOURCE)) m.removeSource(KARTVERKET_SOURCE);
+      clear();
       if (mode !== "local") {
-        m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: [kartverketTiles(mode)], tileSize: 256, maxzoom: 18, attribution: "© Kartverket" });
-        m.addLayer({ id: KARTVERKET_LAYER, type: "raster", source: KARTVERKET_SOURCE, paint: { "raster-fade-duration": 0 } }, m.getLayer("gc-shelter-reference") ? "gc-shelter-reference" : "gc-fill");
+        const before = m.getLayer("gc-shelter-reference") ? "gc-shelter-reference" : "gc-fill";
+        if (mode === "satellite") {
+          const key = arcgisKey();
+          if (!key) throw new Error("Satellite map needs an ArcGIS key");
+          m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: [esriImageryTiles(key)], tileSize: 256, maxzoom: 19, attribution: ESRI_IMAGERY_ATTRIBUTION });
+          m.addLayer({ id: KARTVERKET_LAYER, type: "raster", source: KARTVERKET_SOURCE, paint: { "raster-fade-duration": 0 } }, before);
+          // Place names on top of the photo, as in Google Maps. Missing labels never fail the map.
+          m.addSource(LABEL_SOURCE, { type: "raster", tiles: [esriLabelTiles(key)], tileSize: 512, maxzoom: 18 });
+          m.addLayer({ id: LABEL_SOURCE, type: "raster", source: LABEL_SOURCE, paint: { "raster-fade-duration": 0 } }, before);
+        } else {
+          m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: [kartverketTiles(mode)], tileSize: 256, maxzoom: 18, attribution: "© Kartverket" });
+          m.addLayer({ id: KARTVERKET_LAYER, type: "raster", source: KARTVERKET_SOURCE, paint: { "raster-fade-duration": 0 } }, before);
+        }
       }
       this.setOfflineVisibility(mode === "local");
       this.basemapMode = mode;
     } catch (error) {
-      if (m.getLayer(KARTVERKET_LAYER)) m.removeLayer(KARTVERKET_LAYER);
-      if (m.getSource(KARTVERKET_SOURCE)) m.removeSource(KARTVERKET_SOURCE);
+      clear();
       this.setOfflineVisibility(true);
       this.basemapMode = "local";
       throw error;

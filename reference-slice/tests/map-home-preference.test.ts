@@ -13,6 +13,9 @@ describe("background map preference", () => {
     expect(preferredMapMode("topo", false, false)).toBe("local");
     expect(preferredMapMode("topo", true, true)).toBe("local");
     expect(preferredMapMode(null, true, false, false)).toBe("local");
+    expect(preferredMapMode("satellite", true, false)).toBe("satellite");
+    expect(preferredMapMode("satellite", true, false, true, false)).toBe("topo");
+    expect(preferredMapMode("satellite", false, false)).toBe("local");
   });
   it("stores only known map names", () => {
     const s = memory();

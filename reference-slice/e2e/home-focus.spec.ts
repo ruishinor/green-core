@@ -51,3 +51,27 @@ test("a remembered online map opens on start when connected and nothing goes onl
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await expect(layers).toHaveAttribute("data-map-mode", "local");
 });
+test("satellite is a map type in Kartlag, with Esri credit and labels on top", async ({ page, context }) => {
+  const imagery: string[] = [], labels: string[] = [];
+  await context.route("https://cache.kartverket.no/**", route => route.abort());
+  await context.route("https://ibasemaps-api.arcgis.com/**", async route => { imagery.push(route.request().url()); await route.fulfill({ status: 200, contentType: "image/png", body: tile, headers: { "Access-Control-Allow-Origin": "*" } }); });
+  await context.route("https://static-map-tiles-api.arcgis.com/**", async route => { labels.push(route.request().url()); await route.fulfill({ status: 200, contentType: "image/png", body: tile, headers: { "Access-Control-Allow-Origin": "*" } }); });
+  await page.goto("/");
+  await page.waitForFunction(() => (window as any).__gc?.ready === true);
+  const layers = page.getByRole("button", { name: "Kartlag", exact: true });
+  await layers.click();
+  const dialog = page.getByRole("dialog", { name: "Kartlag", exact: true });
+  await expect(dialog.locator(".map-type-tile")).toHaveText(["Kart", "Satellitt", "Gråtone", "Uten nett"]);
+  await dialog.getByRole("button", { name: "Satellitt", exact: true }).click();
+  await expect(layers).toHaveAttribute("data-map-mode", "satellite");
+  await expect.poll(() => imagery.length).toBeGreaterThan(0);
+  await expect.poll(() => labels.length).toBeGreaterThan(0);
+  expect(imagery[0]).toMatch(/^https:\/\/ibasemaps-api\.arcgis\.com\/arcgis\/rest\/services\/World_Imagery\/MapServer\/tile\/\d+\/\d+\/\d+\?token=e2e-test-key$/);
+  const credit = page.locator(".footer-map-credit");
+  await expect(credit).toContainText("Powered by Esri");
+  await expect(credit).toContainText("Maxar");
+  await expect(credit).not.toContainText("Kartverket");
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__gc?.ready === true);
+  await expect(layers).toHaveAttribute("data-map-mode", "satellite");
+});

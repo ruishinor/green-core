@@ -192,6 +192,12 @@ a { color: var(--link); }
 .map-search-button { min-width:44px; min-height:44px; }
 .map-sheet-trigger { min-height:44px; }
 
+.layers-thumb-satellite { background:
+  linear-gradient(28deg, transparent 46%, rgba(230,222,200,.85) 46% 49%, transparent 49%),
+  radial-gradient(circle at 76% 24%, #23435a 0 17%, transparent 18%),
+  radial-gradient(circle at 25% 70%, #3e5a2c 0 22%, transparent 23%),
+  radial-gradient(circle at 60% 80%, #6b6a4a 0 16%, transparent 17%),
+  linear-gradient(160deg, #2f4a26 0 40%, #4d5f36 40% 68%, #39522d 68%); }
 .map-switch ~ .preview-legend { top:auto; bottom:60px; }
 
 /* Feedback and work panel share one layout stack: never cover its controls. */
@@ -709,10 +715,16 @@ input[type="file"]::file-selector-button { font:inherit; color:var(--color-fg); 
   linear-gradient(28deg, transparent 46%, #ffffff 46% 50%, transparent 50%),
   radial-gradient(circle at 78% 22%, #9cc3d9 0 18%, transparent 19%),
   linear-gradient(160deg, #e3e8dc 0 45%, #f0ede6 45%); }
+.layers-thumb-satellite { background:
+  linear-gradient(28deg, transparent 46%, rgba(230,222,200,.85) 46% 49%, transparent 49%),
+  radial-gradient(circle at 76% 24%, #23435a 0 17%, transparent 18%),
+  radial-gradient(circle at 25% 70%, #3e5a2c 0 22%, transparent 23%),
+  radial-gradient(circle at 60% 80%, #6b6a4a 0 16%, transparent 17%),
+  linear-gradient(160deg, #2f4a26 0 40%, #4d5f36 40% 68%, #39522d 68%); }
 .map-switch ~ .preview-legend { inset-inline-start:96px; }
 .layers-panel { margin:auto auto 96px 12px; inline-size:min(360px, calc(100vw - 24px)); max-block-size:calc(100dvh - 120px); }
 .layers-panel .gc-section { margin-block:10px; }
-.layers-panel .map-type-tiles { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin-block-end:10px; }
+.layers-panel .map-type-tiles { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px; margin-block-end:10px; }
 .layers-panel .map-type-tile { display:grid; justify-items:center; gap:4px; min-width:0; margin:0; padding:4px 2px; border:0; background:transparent; color:var(--fg); font-size:13px; cursor:pointer; }
 .layers-panel .map-type-tile .layers-thumb { position:relative; inline-size:64px; block-size:64px; border-radius:10px; border:2px solid var(--line); }
 .layers-panel .map-type-tile[aria-pressed="true"] { color:#1a73e8; font-weight:650; }
