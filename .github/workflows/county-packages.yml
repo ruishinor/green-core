@@ -1,0 +1,62 @@
+name: County detail package measurement
+# WP-R1 / WP-2.6. Measures zoom-14 county packages; package bytes are deleted on
+# the runner. Only the measurement record is uploaded (the repository is public).
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Protomaps daily build (YYYYMMDD); empty = newest listed
+        required: false
+        default: ''
+      only:
+        description: Comma-separated county numbers; empty = all
+        required: false
+        default: ''
+  pull_request:
+    paths:
+      - reference-slice/scripts/measure-county-packages.mjs
+      - .github/workflows/county-packages.yml
+permissions:
+  contents: read
+jobs:
+  measure:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - name: Fetch exact published CLI release and verify identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/gc-pmtiles-cli"
+          archive="$RUNNER_TEMP/gc-pmtiles-cli/release.tar.gz"
+          curl --fail --location --connect-timeout 10 --max-time 120 --max-filesize 17444324 \
+            https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Linux_x86_64.tar.gz -o "$archive"
+          printf '%s  %s\n' '3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f' "$archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP/gc-pmtiles-cli" --no-same-owner --no-same-permissions pmtiles
+          "$RUNNER_TEMP/gc-pmtiles-cli/pmtiles" version
+      - name: Measure county packages
+        env:
+          BUILD: ${{ inputs.build }}
+          ONLY: ${{ inputs.only }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          args=()
+          [[ -z "${BUILD:-}" ]] || { [[ "$BUILD" =~ ^[0-9]{8}$ ]] && args+=("--build=$BUILD"); }
+          [[ -z "${ONLY:-}" ]] || { [[ "$ONLY" =~ ^[0-9]{2}(,[0-9]{2})*$ ]] && args+=("--only=$ONLY"); }
+          node reference-slice/scripts/measure-county-packages.mjs "$RUNNER_TEMP/gc-pmtiles-cli/pmtiles" "$RUNNER_TEMP/gc-county-staging" "${args[@]}"
+      - name: Upload measurement record only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: county-measurements-${{ github.run_id }}
+          path: ${{ runner.temp }}/gc-county-staging/counties.json
+          if-no-files-found: error
