@@ -1,0 +1,78 @@
+== Coordinate formats ==
+decimal: 59.91273, 10.74609
+DDM nb:  N 59° 54.764' Ø 010° 44.765'
+DDM en:  N 59° 54.764' E 010° 44.765'
+UTM:     UTM 32V E 597642 N 6642980 {"zone":32,"easting":597641.7313723698,"northing":6642979.696569716}
+geo:     geo:59.91273,10.74609;u=12
+
+== Help message (nb, GSM-7 safe, default) ==
+Jeg trenger hjelp.
+Min posisjon (ca. 12 m, kl. 18:03):
+59.91273, 10.74609
+N 59 54.764 Ø 010 44.765
+UTM 32V E 597642 N 6642980
+https://www.openstreetmap.org/?mlat=59.91273&mlon=10.74609#map=16/59.91273/10.74609
+segments: {"encoding":"GSM-7","units":209,"segments":2}
+
+== Help message (en, GSM-7 safe, default) ==
+I need help.
+My location (within 12 m, at 18:03):
+59.91273, 10.74609
+N 59 54.764 E 010 44.765
+UTM 32V E 597642 N 6642980
+https://www.openstreetmap.org/?mlat=59.91273&mlon=10.74609#map=16/59.91273/10.74609
+segments: {"encoding":"GSM-7","units":204,"segments":2}
+
+== Same message with ° symbols (gsmSafe: false) ==
+Jeg trenger hjelp.
+Min posisjon (ca. 12 m, kl. 18:03):
+59.91273, 10.74609
+N 59° 54.764' Ø 010° 44.765'
+UTM 32V E 597642 N 6642980
+https://www.openstreetmap.org/?mlat=59.91273&mlon=10.74609#map=16/59.91273/10.74609
+segments: {"encoding":"UCS-2","units":213,"segments":4}
+
+== Exercise, no position (nb) ==
+ØVELSE - ikke en ekte hendelse.
+Kan du ringe meg?
+Posisjon er ikke tatt med.
+segments: {"encoding":"GSM-7","units":76,"segments":1}
+
+== Short variant (decimal + link only) ==
+Jeg trenger hjelp.
+Min posisjon (ca. 12 m, kl. 18:03):
+59.91273, 10.74609
+https://www.openstreetmap.org/?mlat=59.91273&mlon=10.74609#map=16/59.91273/10.74609
+segments: {"encoding":"GSM-7","units":157,"segments":1}
+
+== Human-held check-in (nb) ==
+Jeg sender deg en melding innen kl. 20:00. Hører du ikke fra meg, ring meg.
+Posisjon er ikke tatt med.
+segments: {"encoding":"GSM-7","units":102,"segments":1}
+
+== Hand-off URIs ==
+recipient: +4791234567
+Android/RFC 5724: sms:+4791234567?body=Jeg%20trenger%20hjelp.%0AMin%20posisjon%20(ca.%2012%20m%2C%20kl.%2018%3A03)%3A%0A59.91273%2C%2010.74609%0Ahttps%3A%2F%2Fwww.openstreetmap.org%2F%3Fmlat%3D59.91273%26mlon%3D10.74609%23map%3D16%2F59.91273%2F10.74609
+iOS:              sms:+4791234567&body=Jeg%20trenger%20hjelp.%0AMin%20posisjon%20(ca.%2012%20m%2C%20kl.%2018%3A03)%3A%0A59.91273%2C%2010.74609%0Ahttps%3A%2F%2Fwww.openstreetmap.org%2F%3Fmlat%3D59.91273%26mlon%3D10.74609%23map%3D16%2F59.91273%2F10.74609
+tel 113: tel:113  tel contact: tel:+4791234567
+
+== Validator ==
+{
+ "ok": false,
+ "errors": [
+  "scope: must be Private",
+  "addresses: mallory is not a member",
+  "addresses: do not address yourself",
+  "info.headline: links are not allowed",
+  "info.expires: at most 24 hours ahead"
+ ]
+}
+lock-screen push: {"web_push":8030,"notification":{"title":"Green Core","body":"Haster: ny gruppebeskjed","lang":"nb","navigate":"https://green-core.example/?gc-alert=1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5","silent":false}}
+push headers urgent: {"TTL":"300","Urgency":"high"}  info: {"TTL":"3600","Urgency":"normal"}
+
+== Ledger ==
+first: {"opId":"op-a","status":"applied","seq":1}
+retry: {"opId":"op-a","status":"duplicate","seq":1}
+reuse: {"opId":"op-a","status":"rejected","reason":"operation identity mismatch"}
+summary: {"status":"active","claimer":"cato","alsoTaking":["bjorn"],"answers":{"cato":"taking","bjorn":"taking"},"unanswered":["dina"]}
+due at 2 min, unclaimed: ["show_call_prompt_to_sender"]

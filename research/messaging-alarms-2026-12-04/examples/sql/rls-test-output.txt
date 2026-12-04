@@ -1,0 +1,38 @@
+  PASS  anna (owner) sends an Exercise alert
+  PASS  anna cannot address a non-member (eve) (refused: new row violates row-level security policy for table "group_alert_recipients")
+  PASS  bjorn cannot add recipients to anna's alert (refused: new row violates row-level security policy for table "group_alert_recipients")
+  PASS  bjorn cannot send an alert in anna's name (spoofed sender) (refused: new row violates row-level security policy for table "group_alerts")
+  PASS  dina (viewer) cannot send alerts (refused: new row violates row-level security policy for table "group_alerts")
+  PASS  eve (other workspace) cannot send into this workspace (refused: new row violates row-level security policy for table "group_alerts")
+  PASS  anna (sender) sees the alert (1 rows)
+  PASS  bjorn (addressed) sees the alert (1 rows)
+  PASS  dina (addressed viewer) sees the alert (1 rows)
+  PASS  cato (member, NOT addressed) sees nothing (0 rows)
+  PASS  cato sees no recipient list either (0 rows)
+  PASS  eve (other workspace) sees nothing (0 rows)
+  PASS  a query with no app.user_id sees nothing (0 rows)
+  PASS  bjorn answers "Jeg tar den" (taking)
+  PASS  a retried answer with the same op_id is not stored twice (refused: duplicate key value violates unique constraint "group_alert_responses_op_id_key")
+  PASS  dina (viewer, addressed) may answer "Kan ikke" (cannot)
+  PASS  cato (not addressed) cannot answer (refused: new row violates row-level security policy for table "group_alert_responses")
+  PASS  dina cannot answer in bjorn's name (refused: new row violates row-level security policy for table "group_alert_responses")
+  PASS  anna sees both answers (2 rows)
+  PASS  bjorn (not sender, not coordinator) cannot cancel: RLS filters the row, so the update touches 0 rows (refused: no row)
+  PASS  nobody can rewrite the headline (column grant) (refused: permission denied for table group_alerts)
+  PASS  anna cancels her alert (msgType=Cancel)
+  PASS  a cancelled alert cannot be reopened (refused: alert already cancelled)
+  PASS  no answers after cancel (refused: new row violates row-level security policy for table "group_alert_responses")
+  PASS  the app role cannot delete alerts (retention only) (refused: permission denied for table group_alerts)
+  PASS  expiry more than 24 h ahead is refused (refused: new row for relation "group_alerts" violates check constraint "group_alerts_check")
+  PASS  links in the headline are refused (refused: new row for relation "group_alerts" violates check constraint "group_alerts_check1")
+  PASS  anna sends 5 Actual alerts within 10 minutes (the Exercise one is counted separately)
+  PASS  the 6th Actual alert within 10 minutes hits the rate limit (refused: alert rate limit)
+  PASS  bjorn checks in "Jeg er OK" for 12 hours
+  PASS  bjorn cannot check in for cato (refused: new row violates row-level security policy for table "member_checkins")
+  PASS  a check-in cannot last more than 24 hours (refused: new row for relation "member_checkins" violates check constraint "member_checkins_check")
+  PASS  cato (member) can see bjorn's check-in (1 rows)
+  PASS  eve (other workspace) cannot (0 rows)
+-- retention (gc_owner): purge alerts older than 0 seconds, expired check-ins
+purged alerts=6 checkins=0
+remaining alerts=0 responses=0 recipients=0
+ALL RLS CHECKS PASSED
