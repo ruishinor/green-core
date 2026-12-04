@@ -18,7 +18,7 @@ npx playwright test -c playwright.comm.config.ts
 | **AUD-01** A delay or contact request ended the arrangement | **Resolved.** `ANSWERS` separates answers from completing answers; only Jeg er framme / Jeg er tilbake / Det går bra complete. Moving the time after a delay is allowed and reschedules with a new revision. | `comm.test.ts` "keeps the check open on a delay or a request for contact…", "keeps the agreement open after a delay and moves the time…", "runs the old deadline's jobs as no-ops…"; browser journey (delay then Flytt frist) |
 | **AUD-02** Pending retry cleared on any reply; expired commands could be resent | **Resolved.** The client clears only a parsed `CommResult` naming the same op; an expired entry is never POSTed again, only looked up by receipt. The server refuses commands past `validUntil` and too-long validity windows. | `comm-client.test.ts` (all 7); `comm.test.ts` "refuses a command that reached the server after it expired", "answers a retried command from its receipt…" |
 | **AUD-03** Recipient generation derived at acceptance | **Resolved.** The command carries `{id, gen}` from the reviewed directory; the server requires an exact match under the workspace lock and refuses with `audience_changed`. Party rows store the generation; RLS hides old records from a new membership. Pending stores are keyed by account and workspace. | "rejects a reviewed selection when a recipient left and rejoined…"; "a removed member loses the group's messages" (browser); "does not push to someone who was removed…" |
-| **AUD-04** Help expired with the notification window | **Resolved by decision 7 (ADR).** Command validity (10 min) is separate from the request, which stays open until the sender resolves or cancels; after 24 h it is marked aged and can still be resolved. | "is not resolved by time passing; it ages, stays resolvable…" |
+| **AUD-04** Help expired with the notification window | **Resolved by decision 7 and amendment 1 (A5).** Command validity (10 min) is separate from the request, which stays open until the sender resolves or cancels. Since 5 December it is never closed by time: after 24 h it is marked aged, moves below newer items, keeps every offer and stays resolvable. | `comm.test.ts` "is never closed by time…" |
 | **AUD-05** One shared rate limit blocked help | **Resolved.** Separate windows for routine and help, open-help cap, per-recipient cap, duplicate suppression; values in `LIMITS`. | "keeps help available after ordinary messages hit their limit, and suppresses double sends" |
 | **AUD-06** Help composer preselected the wrong person | **Resolved.** From a check the asker is preselected; from an agreement, its accepted contacts; the composer is always shown for review, and the welfare answer and the help request are separate records. | "records a need for help as an answer to the asker only; no help request is created"; `CommPanel.tsx` `openHelpFrom` |
 | **AUD-07** Answer set ignored the question | **Resolved.** One question-to-answer table on both sides; the server refuses answers that do not belong. "Trenger du hjelp?" has explicit Nei / Ja. | "accepts only the answers that belong to the question"; `comm-domain.test.ts` "offers each question's own main answer…" |
@@ -36,8 +36,26 @@ npx playwright test -c playwright.comm.config.ts
 | **AUD-19** Manual's index and commands out of date | **Resolved by supersession.** The research is marked historical; the one authority is the [handbook](../06-handbook/communication.md), with verified commands. | This record; research README |
 | **AUD-20** Cost model only for 25 users | **Open by design.** Nothing measured; the work runs inside the existing server and database. Estimates per scale stay out of scope until a host is chosen (release condition in GC-ADR-005). | — |
 
+## Owner design assessment — 5 December 2026
+
+The owner's brief of 5 December came with a design assessment of the panel as built on 4 December (twelve images). Its findings, and what was done; details and screenshots in the [reference reconciliation record](../07-design/communication-reference-reconciliation-2026-12-05.md).
+
+| Finding | Disposition | Evidence |
+| --- | --- | --- |
+| **UX-01** The active group was not identified | **Resolved.** The group's icon and name always show; a switcher only with several groups | journeys "groups people join by choice…" (one group: no switcher) |
+| **UX-02** The four actions had no icons | **Resolved.** Icons on each; help red | screenshots `*-01-panel-*` |
+| **UX-03** Help to answer appeared below the creation actions | **Resolved.** Help that needs the person is the first thing in the panel | journey asserts the first overview child is the help card |
+| **UX-04** One check-in took about 424 px; equal buttons | **Resolved.** One primary answer, small answers with icons, red help answer, rare actions under ⋯ | journey asserts the answer buttons and the ⋯ menu |
+| **UX-05** Every active record expanded | **Resolved.** Compact rows in Venter på deg / Pågår / Avtalte innsjekker / Tidligere, opened on demand | journeys open rows into cards |
+| **UX-06** Sound and sign-in occupied the panel | **Resolved.** Moved to Settings → Konto, Grupper, Varsler | journey uses Settings for groups and invitations |
+| **UX-07** Badge only counted the selected group | **Resolved.** Account-wide counts per group (`/api/comm/attention`), red badge for help anywhere, rows for other groups | `comm.test.ts` "attention across groups"; journey "what waits in another group" |
+| **UX-08** Existing accounts were added to groups without choosing | **Resolved.** Invitations wait for Godta/Avslå | `groups.test.ts` |
+| **UX-09** Opening the panel counted as seeing | **Resolved.** Seen on opening a message, or a fully visible row for one second; important and help need "Sett" | journey asserts the important message stays unseen after opening the panel |
+| **UX-10** "Avsluttet uten svar" on help someone had seen or offered | **Resolved.** Help never closes by time | `comm.test.ts` "is never closed by time…" |
+| **UX-11** Desktop panel covered the map arbitrarily; phone panel cramped | **Resolved.** Side panel beside the map on wide screens; near-full-width sheet on phones | screenshots at 1280 and 390 px |
+
 ## What remains
 
-- Real-device push (AUD-18) and a screen-reader pass on the panel.
-- Retention of closed records, events, receipts and finished jobs (ADR release condition).
+- Real-device push (AUD-18), a screen-reader pass on the panel, and a usability session (GC-Q15).
+- Owner approval of the retention defaults (GC-ADR-005 A7), which are implemented and configurable.
 - Measured load and cost on the chosen host (AUD-20).

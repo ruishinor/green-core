@@ -3,7 +3,7 @@
 // known result; anything else leaves it pending, and a retry uses the same operation id so the server
 // answers from its receipt instead of creating a second record. An expired command is never resent:
 // it is looked up, and if no receipt exists the person decides.
-import { CommResult, InboxResponse, DirectoryResponse, LIMITS, type CommCommand } from "@gc/domain";
+import { CommResult, InboxResponse, DirectoryResponse, AttentionResponse, LIMITS, type CommCommand, type GroupIcon } from "@gc/domain";
 
 export const COMM_ENABLED = import.meta.env.VITE_COMM === "1";
 const BASE = (import.meta.env.VITE_GC_API as string | undefined) ?? "";
@@ -11,7 +11,10 @@ const BASE = (import.meta.env.VITE_GC_API as string | undefined) ?? "";
 export class HttpError extends Error { constructor(readonly status: number) { super("http " + status); } }
 
 export interface Session { id: string; name: string }
-export interface Group { id: string; name: string; kind: string }
+export interface Group { id: string; name: string; kind: string; icon: GroupIcon; role: string; members: number }
+export interface Invitation { id: string; workspace: { id: string; name: string; icon: GroupIcon }; from: string }
+export interface Member { id: string; name: string; role: string; me: boolean }
+export interface Status { enabled: boolean; push: boolean; signedIn: boolean }
 
 let account: string | null = null;
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
@@ -44,7 +47,28 @@ export async function signOut(): Promise<void> {
   await call("/api/auth/sign-out", { method: "POST", body: "{}" }).catch(() => undefined);
   account = null;
 }
-export const groups = () => json("/api/workspaces", v => (v as Group[]).filter(g => g.kind !== "personal"));
+export const groups = () => json("/api/workspaces", v => (v as Group[]).filter(g => g.kind === "shared"));
+/** Whether this server and account can use messages. Throws when there is no server (private use only). */
+export const status = () => json("/api/comm-status", v => v as Status);
+export const attention = () => json("/api/comm/attention", v => AttentionResponse.parse(v));
+export const invitations = () => json("/api/invitations", v => v as Invitation[]);
+export async function answerInvitation(id: string, accept: boolean): Promise<string | null> {
+  const r = await call(`/api/invitations/${id}/${accept ? "accept" : "decline"}`, { method: "POST", body: "{}" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new HttpError(r.status);
+  return ((await r.json()) as { workspace: string }).workspace;
+}
+export async function createGroup(name: string, icon: GroupIcon): Promise<string> {
+  const r = await call("/api/workspaces", { method: "POST", body: JSON.stringify({ name, kind: "shared", icon }) });
+  if (!r.ok) throw new HttpError(r.status);
+  return ((await r.json()) as { id: string }).id;
+}
+export const groupPeople = (ws: string) => json(`/api/workspaces/${ws}/people`, v => v as { self: { id: string; role: string }; people: Member[] });
+async function ok(path: string, init: RequestInit) { const r = await call(path, init); if (!r.ok) throw new HttpError(r.status); }
+export const invite = (ws: string, email: string) => ok(`/api/workspaces/${ws}/invitations`, { method: "POST", body: JSON.stringify({ email, role: "member" }) });
+export const removeMember = (ws: string, id: string) => ok(`/api/workspaces/${ws}/members/${encodeURIComponent(id)}`, { method: "DELETE" });
+export const leaveGroup = (ws: string) => ok(`/api/workspaces/${ws}/membership`, { method: "DELETE" });
+export const deleteGroup = (ws: string) => ok(`/api/workspaces/${ws}`, { method: "DELETE" });
 export const people = (ws: string) => json(`/api/workspaces/${ws}/comm/people`, v => DirectoryResponse.parse(v));
 export const inbox = (ws: string, before?: string | null) =>
   json(`/api/workspaces/${ws}/comm${before ? "?before=" + encodeURIComponent(before) : ""}`, v => InboxResponse.parse(v));
@@ -135,9 +159,26 @@ export async function enablePush(publicKey: string): Promise<boolean> {
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
   if (await Notification.requestPermission() !== "granted") return false;
   const reg = await navigator.serviceWorker.ready;
-  const sub = await reg.pushManager.getSubscription() ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
+  const key = b64ToBytes(publicKey);
+  let sub = await reg.pushManager.getSubscription();
+  // After the server's keys were replaced, the old subscription can never receive anything: make a new one.
+  if (sub && !sameKey(sub.options.applicationServerKey, key)) { await sub.unsubscribe(); sub = null; }
+  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   const r = await call("/api/push/subscriptions", { method: "POST", body: JSON.stringify(sub.toJSON()) });
   return r.ok;
+}
+function sameKey(a: ArrayBuffer | null, b: Uint8Array): boolean {
+  if (!a) return false;
+  const x = new Uint8Array(a);
+  return x.length === b.length && x.every((v, i) => v === b[i]);
+}
+/** After the server's keys were replaced: renew this device's subscription without asking again. */
+export async function renewPush(): Promise<void> {
+  if (!("serviceWorker" in navigator) || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  if (!sub) return;
+  const key = await pushKey();
+  if (key && !sameKey(sub.options.applicationServerKey, b64ToBytes(key))) await enablePush(key);
 }
 export async function disablePush(): Promise<void> {
   if (!("serviceWorker" in navigator)) return;

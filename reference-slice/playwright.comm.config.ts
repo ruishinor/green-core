@@ -9,7 +9,7 @@ export default defineConfig({
     launchOptions: process.env.GC_CHROMIUM_PATH ? { executablePath: process.env.GC_CHROMIUM_PATH } : {} },
   webServer: [
     { command: "node scripts/comm-e2e-server.ts", url: "http://127.0.0.1:8787/livez", reuseExistingServer: false, timeout: 60_000,
-      env: { ...db, GC_BASE_URL: "http://localhost:8787", PORT: "8787", GC_BOOTSTRAP_OWNER_EMAIL: "anna@example.test", GC_COMM_TICK_MS: "1000" } },
+      env: { ...db, GC_BASE_URL: "http://localhost:8787", PORT: "8787", GC_BOOTSTRAP_OWNER_EMAIL: "anna@example.test", GC_COMM_TICK_MS: "1000", GC_COMM: "synthetic" } },
     { command: "VITE_E2E=1 VITE_COMM=1 npm run build -w @gc/web && GC_API_PROXY=http://127.0.0.1:8787 npm run preview -w @gc/web", url: "http://localhost:4173", reuseExistingServer: false, timeout: 180_000 },
   ],
   projects: [

@@ -25,7 +25,8 @@ class Person {
     let r = await this.req("/api/auth/sign-in/email", { method: "POST", json: { email: this.email, password: "correct horse battery" } });
     if (!r.ok) r = await this.req("/api/auth/sign-up/email", { method: "POST", json: { email: this.email, password: "correct horse battery", name: this.name } });
     expect(r.ok).toBe(true);
-    this.id = (await (await this.req("/api/account/access")).json()).account.id;
+    const account = (await (await this.req("/api/account/access")).json()).account;
+    this.id = account.id; this.name = account.name; // the owner account may come from another test file
   }
   async groups() { return (await this.req("/api/workspaces")).json() as Promise<{ id: string; name: string; kind: string; icon: string; role: string; members: number }[]>; }
   async invitations() { return (await this.req("/api/invitations")).json() as Promise<{ id: string; workspace: { id: string; name: string; icon: string }; from: string }[]>; }
@@ -61,7 +62,7 @@ describe("joining a group is the person's choice", () => {
     expect((await tor.groups()).some(g => g.id === fam)).toBe(false);
     expect((await tor.req(`/api/workspaces/${fam}/people`)).status).toBe(404);
     const inv = (await tor.invitations()).find(i => i.workspace.id === fam)!;
-    expect(inv).toMatchObject({ workspace: { name: "Familien", icon: "home" }, from: "Anna" });
+    expect(inv).toMatchObject({ workspace: { name: "Familien", icon: "home" }, from: anna.name });
     expect(JSON.stringify(await tor.invitations())).not.toContain("@");
     // Someone else cannot answer Tor's invitation.
     expect((await siv.req(`/api/invitations/${inv.id}/accept`, { method: "POST" })).status).toBe(404);
@@ -77,7 +78,7 @@ describe("joining a group is the person's choice", () => {
   });
   it("lets members see each other's names and roles, never e-mail addresses or other groups", async () => {
     const people = await (await tor.req(`/api/workspaces/${fam}/people`)).json();
-    expect(people.people.map((p: { name: string }) => p.name)).toEqual(["Tor", "Anna"]);
+    expect(people.people.map((p: { name: string }) => p.name)).toEqual(["Tor", anna.name]);
     expect(JSON.stringify(people)).not.toContain("@");
     expect((await tor.groups()).map(g => g.name)).not.toContain("Annet");
     expect((await tor.req(`/api/workspaces/${fam}/members`)).status).toBe(403); // the owner roster stays owner-only

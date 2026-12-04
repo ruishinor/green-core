@@ -511,6 +511,8 @@ app.get("/api/push/summary", async (c) => {
 app.onError((err, c) => {
   if (err instanceof HTTPException && err.status === 400) return c.json({ error: "invalid" }, 400);
   if (err instanceof z.ZodError) return c.json({ error: "invalid", detail: err.issues.slice(0, 5) }, 400);
-  console.error(err);
+  // Route, error name, code and stack only: never request bodies or database detail, which can hold message text.
+  const e = err as Error & { code?: string };
+  console.error(`${c.req.method} ${c.req.routePath}: ${e.name}${e.code ? " " + e.code : ""}`, e.stack?.split("\n").slice(1, 6).join("\n") ?? "");
   return c.json({ error: "internal" }, 500);
 });

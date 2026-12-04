@@ -50,6 +50,7 @@ import { BuildInfo } from "./BuildInfo.tsx";
 import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
 import { CommPanel, useCommRequest, type CommContext } from "./CommPanel.tsx";
 import { COMM_ENABLED } from "./comm-client.ts";
+import { AccountSettings } from "./AccountSettings.tsx";
 import { ct } from "./comm-i18n.ts";
 import { Marker } from "maplibre-gl";
 import { SearchPanel } from "./LocationSearch.tsx";
@@ -963,8 +964,9 @@ export function App() {
             </MenuSection>
           </Menu></Popover>
         </MenuTrigger>
-        {COMM_ENABLED&&!EXERCISE&&<CommPanel isOpen={commOpen} onOpenChange={setCommOpen} disabled={!!graphicalEdit||regionChecking} request={comm.request} onShowOnMap={showSharedPlace}/>}
-        <SettingsPanel workspace={EXERCISE?<p className="ws-name"><strong>{t.workspaceExercise}</strong></p>:<WorkspaceName name={workspaceName} disabled={workspaceState!=="ready"||!!selected||!!drawing||!!graphicalEdit} onSave={async value=>setWorkspaceName(await saveWorkspaceName(db,value))}/>}
+        {COMM_ENABLED&&!EXERCISE&&<CommPanel isOpen={commOpen} onOpenChange={setCommOpen} disabled={!!graphicalEdit||regionChecking} request={comm.request} onShowOnMap={showSharedPlace}
+          onOpenGroups={()=>{setCommOpen(false);setSettingsOpen(true);requestAnimationFrame(()=>document.getElementById("settings-groups-title")?.scrollIntoView({block:"start"}));}}/>}
+        <SettingsPanel account={COMM_ENABLED&&!EXERCISE?<AccountSettings/>:undefined} workspace={EXERCISE?<p className="ws-name"><strong>{t.workspaceExercise}</strong></p>:<WorkspaceName name={workspaceName} disabled={workspaceState!=="ready"||!!selected||!!drawing||!!graphicalEdit} onSave={async value=>setWorkspaceName(await saveWorkspaceName(db,value))}/>}
           homeFocus={EXERCISE?undefined:<section className="gc-section home-focus" aria-labelledby="home-focus-title">
             <div className="section-head"><h3 id="home-focus-title">{t.homeFocusHeading}</h3></div>
             <p>{homeFocus?homeFocus.label:t.homeFocusNone}</p>

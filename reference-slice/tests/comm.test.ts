@@ -503,7 +503,7 @@ describe("attention across groups", () => {
     const a = await (await anna.req("/api/comm/attention")).json() as import("@gc/domain").AttentionResponse;
     const second = a.groups.find(g => g.id === W2)!;
     expect(second).toMatchObject({ name: "Annet lag", help: 1, first: help });
-    expect(a.groups.map(g => g.id).sort()).toEqual([W, W2].sort());
+    expect(a.groups.map(g => g.id)).toEqual(expect.arrayContaining([W, W2])); // Anna may own groups from other test files
     const b = await (await bo.req("/api/comm/attention")).json() as import("@gc/domain").AttentionResponse;
     expect(b.groups.map(g => g.id)).toEqual([W]);
     expect(JSON.stringify(b)).not.toContain("Annet lag");
