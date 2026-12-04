@@ -1,7 +1,7 @@
 # Handbook examples — Green Core messaging, group alerts and personal assistance
 
 Small, dependency-free reference implementations that accompany
-`/home/claude/reports/Green Core messaging and alarms handbook.md`. They are **not Green Core code**
+`../handbook.md`. They are **not Green Core code**
 and were **not** added to the repository. They exist so that the formats, rules and state machines in
 the handbook can be read, run and checked with nothing but Node and (for the SQL) PostgreSQL 16.
 
@@ -25,7 +25,7 @@ Node 24 feature.
 ## Run
 
 ```bash
-cd /home/claude/reports/handbook-examples
+cd research/messaging-alarms-2026-12-04/examples
 node --test                 # 25 tests, built-in runner, no packages
 node demo.mjs               # prints the outputs quoted in the handbook
 ./sql/run-rls-test.sh       # disposable PostgreSQL 16 cluster in /tmp; deleted afterwards

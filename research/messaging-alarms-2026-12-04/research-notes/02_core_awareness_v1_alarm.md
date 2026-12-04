@@ -1,6 +1,6 @@
 # CoRe Awareness v1 — alarm, alert, broadcast chat and shared-session communication
 
-Source: local clone /home/claude/CoRe-Awareness, HEAD `0f9c13a9282480a4dd856a012c3dd29525bd442c` (2026-12-01, "CA-R05/R07: shared-session reliability and compact settings (#29)"), 292 commits across `main` + 29 remote branches (`git log --all`). Read-only inspection. Citations use `path:line @ short-SHA`; where no SHA is given, the line refers to HEAD 0f9c13a. Upstream links quoted from repo docs point to github.com/ruishinor/CoRe-Awareness (not fetched).
+Source: ruishinor/CoRe-Awareness, HEAD `0f9c13a9282480a4dd856a012c3dd29525bd442c` (2026-12-01, "CA-R05/R07: shared-session reliability and compact settings (#29)"), 292 commits across `main` + 29 remote branches (`git log --all`). Read-only inspection. Citations use `path:line @ short-SHA`; where no SHA is given, the line refers to HEAD 0f9c13a. Upstream links quoted from repo docs point to github.com/ruishinor/CoRe-Awareness (not fetched).
 
 Key history anchors:
 - `078014c` (2026-10-27) "feat: initialize tactical mapping application" — the original generated prototype ("CivOp"), with a simulated SOS beacon, simulated MQTT broadcast chat and a fake "HQ-COMMAND" dispatch reply.

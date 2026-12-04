@@ -6,8 +6,8 @@
 | --- | --- |
 | Status | **Proposal for owner review.** Nothing in this handbook is an accepted decision, an implemented feature or a release. |
 | Date | 4 December 2026 |
-| Repository inspected | `/home/claude/green-core`, commit `da1371b87308b7e791faa9967e770725341bfeb7` (read-only; no file was changed) |
-| Evidence base | Research notes 01–06 in `research_notes/Green Core messaging and alarms/` (dated 4 December 2026), the repository itself, and the runnable examples in `/home/claude/reports/handbook-examples/` |
+| Repository inspected | `ruishinor/green-core`, commit `da1371b87308b7e791faa9967e770725341bfeb7` (read-only; no file was changed) |
+| Evidence base | Research notes 01–06 in `research-notes/` (dated 4 December 2026), the repository itself, and the runnable examples in `examples/` (in this folder) |
 | Language | British English prose. User-interface strings in Norwegian bokmål with English equivalents. |
 | Proposed home in the repository | `research/messaging-alarms-2026-12-04/handbook.md` (original research, preserved unchanged), with a short intake note in `docs/02-research/` and the accepted subset distilled into `docs/04-decisions/GC-ADR-005.md` onwards, exactly as the UX handbook of 3 December was handled (see §4.6) |
 
@@ -1521,7 +1521,7 @@ The owner's rules: remove patronising or redundant text; keep privacy, failure a
 | Server integration (vitest + PostgreSQL) | `tests/server-alerts.test.ts` (new) | `npm test` | Pattern: `Client` class with cookies in `tests/server.test.ts`; direct `pg.Client` on `GC_APP_DATABASE_URL` for RLS checks with `set_config('app.user_id', …, true)` |
 | Browser journeys (Playwright) | `e2e/journeys/help-handoff.spec.ts` (J-11), `e2e/journeys/group-alert.spec.ts` (J-12) | `npm run e2e` or `npx playwright test e2e/journeys/help-handoff.spec.ts` | Three projects: desktop-chromium 1280×800, mobile-chromium (Pixel 7), mobile-webkit (iPhone 15 — *not* iOS Safari, EXP-01) |
 | Accessibility structure | `e2e/a11y/structure.spec.ts` | same | Widths 320/390/1280 on desktop project; axe screening on all projects |
-| Example references | `/home/claude/reports/handbook-examples/` | `node --test`, `sql/run-rls-test.sh` | Not part of the repository |
+| Example references | `examples/` (in this folder) | `node --test`, `sql/run-rls-test.sh` | Not part of the repository |
 | Physical devices and people | §12.6 | by people | Never reported as done unless a person ran them |
 
 ## 12.2 Unit test inventory (Phase 1)
@@ -1710,7 +1710,7 @@ Logs: request method, route template, status, duration. **Never** headlines, ins
 
 # Appendix A — Verified example outputs
 
-All examples are in `/home/claude/reports/handbook-examples/` (README there). Executed 4 December 2026 in this sandbox: Node v22.23.5, PostgreSQL 16.15 without PostGIS. [VERIFIED-RUN]
+All examples are in `examples/` (in this folder) (README there). Executed 4 December 2026 in this sandbox: Node v22.23.5, PostgreSQL 16.15 without PostGIS. [VERIFIED-RUN]
 
 ## A.1 Test run
 
