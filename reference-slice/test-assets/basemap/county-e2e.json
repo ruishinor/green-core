@@ -1,0 +1,30 @@
+{
+  "build": "20261130",
+  "sourceDate": "2026-11-30",
+  "basemapVersion": "4.15.2",
+  "partSize": 1048576,
+  "partOrigin": "/e2e-county",
+  "maxZoom": 15,
+  "counties": [
+    {
+      "number": "99",
+      "name": "Testfylke",
+      "slug": "testfylke",
+      "bounds": [
+        10.98,
+        59.93,
+        11.12,
+        59.99
+      ],
+      "size": 4623647,
+      "sha256": "c4f4d55433b1724321277a9d2c42c7910b112d6eea3674ead1e0d12a85274ac9",
+      "parts": [
+        "e4cabaf10d7a1e47736a13c0dba9eca38589b4527a0c982498175960a6e05458",
+        "d9af269282c5055cce8ebc2877bdcff4e6a11c1dc75df2bf57bfd2c6bc3f8462",
+        "e0cc5d1cf457033d6ce631e5559341a1379064bd6f2e74953c46d583d8b0c830",
+        "d07753675d3b9302eae099ce8e397cfc9078eea0e73a1f4e418dbe60898c5a02",
+        "e85cf8845925c5f419c8131545f0f7c6d5725e7f0fa3df913f51f69e57888b65"
+      ]
+    }
+  ]
+}

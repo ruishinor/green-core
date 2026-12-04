@@ -9,6 +9,7 @@ declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: any };
 
 import { BASEMAP_CACHE, BASEMAP_PATH } from "./basemap-identity.ts";
 import { EXTRA_OFFLINE_REGIONS, regionCacheName } from "./region-catalog.ts";
+import { partUrl, rangeFromParts } from "./parted-pack.ts";
 
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
@@ -24,6 +25,19 @@ registerRoute(({ url }) => url.origin === self.location.origin && url.pathname =
 // trigger an implicit network repair. A full-file explicit acquisition
 // passes through but can only populate the cache after page-side verification.
 for(const region of EXTRA_OFFLINE_REGIONS){
+  const pack=region.parts;
+  // A parted package has no file at its path; ranges are sliced from its verified parts.
+  if(pack){
+    registerRoute(({url})=>url.origin===self.location.origin&&url.pathname===region.path&&url.search==="",
+      async ({request})=>{
+        const cache=await caches.open(regionCacheName(region));
+        return rangeFromParts(request.headers.get("range"),pack,async index=>{
+          const part=await cache.match(partUrl(pack,index,self.location.origin));
+          return part&&part.status===200?part.blob():null;
+        });
+      });
+    continue;
+  }
   registerRoute(({url})=>url.origin===self.location.origin&&url.pathname===region.path&&url.search==="",
     async ({request})=>{
       if(!request.headers.has("range"))return fetch(request);

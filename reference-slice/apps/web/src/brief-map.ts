@@ -4,6 +4,7 @@ import { PERSONAL_WORKSPACE_ID, type Item } from "@gc/domain";
 import type { FeatureCollection } from "geojson";
 import { regionCacheName, trustedOfflineRegion, NORWAY_REGION, type OfflineRegion } from "./region-catalog.ts";
 import { verifiedPackBytes } from "./offline-pack.ts";
+import { partIdentity, partUrl, rangeFromParts, type PartedPack } from "./parted-pack.ts";
 import { basemapStyle } from "./map-core.ts";
 import { buildBriefDiagram } from "./brief-diagram.ts";
 import { BRIEF_MAP_WIDTH, BRIEF_MAP_HEIGHT, insideBriefCoverage, snapshotCoversRecords, validBriefPng, type BriefMapSnapshot, type SnapshotBounds } from "./brief-map-contract.ts";
@@ -12,6 +13,23 @@ import { workspaceDbName } from "./workspace-mode.ts";
 const scheme = "gcbrief";
 const tilePrefix = scheme + "://local/";
 let rendering = false;
+
+// Reads a parted package from the parts the page verified when it cached
+// them. Every part must be present with its expected length.
+async function partedSource(cache:Cache,key:string,pack:PartedPack){
+  const blobs:Blob[]=[];
+  for(let i=0;i<pack.parts.length;i++){
+    const part=await cache.match(partUrl(pack,i,location.origin));
+    const blob=part&&part.status===200?await part.blob():null;
+    if(!blob||blob.size!==partIdentity(pack,i).size)return null;
+    blobs.push(blob);
+  }
+  return {getKey:()=>key,getBytes:async(offset:number,length:number)=>{
+    const res=await rangeFromParts(`bytes=${offset}-${offset+length-1}`,pack,async i=>blobs[i]??null);
+    if(res.status!==206)throw Error("Package range unavailable");
+    return {data:await res.arrayBuffer()};
+  }};
+}
 
 // Independent, bounded map for an explicit personal export. Never copy a
 // rendered live canvas: its selections/drafts/filters may not match the brief.
@@ -32,10 +50,18 @@ export async function renderBriefMap(items: Item[], dbName: string, regionId:Off
   try {
     const cacheName=regionCacheName(region);
     if (!("caches" in self) || !(await caches.keys()).includes(cacheName)) return { reason: "missing" };
-    const cached = await (await caches.open(cacheName)).match(new URL(region.path, location.origin).href);
-    const bytes=cached?await verifiedPackBytes(cached,region):null;
-    if(!bytes)return {reason:"missing"};
-    const archive = new PMTiles(new FileSource(new File([bytes], region.id+".pmtiles")));
+    const cache=await caches.open(cacheName);
+    let archive:PMTiles;
+    if(region.parts){
+      const source=await partedSource(cache,region.id,region.parts);
+      if(!source)return {reason:"missing"};
+      archive=new PMTiles(source);
+    }else{
+      const cached = await cache.match(new URL(region.path, location.origin).href);
+      const bytes=cached?await verifiedPackBytes(cached,region):null;
+      if(!bytes)return {reason:"missing"};
+      archive = new PMTiles(new FileSource(new File([bytes], region.id+".pmtiles")));
+    }
     const header = await archive.getHeader();
     const raster=region===NORWAY_REGION;
     if (header.minZoom !== (raster?3:0) || header.maxZoom !== region.maxZoom) return { reason: "missing" };
