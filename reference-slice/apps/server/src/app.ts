@@ -1,8 +1,9 @@
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { auth } from "./auth.ts";
-import { asUser, pool } from "./db.ts";
+import { asUser, databaseReady } from "./db.ts";
 import { applyOp, pull } from "./sync.ts";
 import { PushRequest, Role, canManageMembers, ItemFields } from "@gc/domain";
 import { config } from "./config.ts";
@@ -17,9 +18,29 @@ app.use("/api/*", async (c, next) => {
   c.header("Cache-Control", "no-store");
 });
 
+// Every response is data for the app's own client, never a page to frame,
+// sniff or render (GC-ADR-003). Set after the handler so errors carry them too.
+app.use("*", async (c, next) => {
+  await next();
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("Referrer-Policy", "no-referrer");
+  c.header("X-Frame-Options", "DENY");
+  c.header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+});
+
+// Refuse oversized bodies before any parser or authentication handler reads them.
+app.use("/api/*", bodyLimit({
+  maxSize: config.maxBodyBytes,
+  onError: (c) => c.json({ error: "too large" }, 413),
+}));
+
+// Liveness: the process answers. Readiness: it can also reach the database.
+// Neither reveals connection details; both are uncached.
+app.get("/livez", (c) => { c.header("Cache-Control", "no-store"); return c.json({ ok: true }); });
 app.get("/healthz", async (c) => {
-  const r = await pool.query("select 1 as ok");
-  return c.json({ ok: r.rows[0].ok === 1 });
+  c.header("Cache-Control", "no-store");
+  const ok = await databaseReady();
+  return c.json({ ok }, ok ? 200 : 503);
 });
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 

@@ -1,3 +1,4 @@
+import { chooseFromAddMenu } from "./open-add-menu";
 import { test, expect, type Page } from "@playwright/test";
 
 // Exercise ordinary input, not direct map methods or forced/repeated clicks.
@@ -21,8 +22,7 @@ test("line counts intended first taps, supports undo and commits exactly once", 
   const toolbar = page.getByRole("region", { name: "Tegning" });
   const editor = page.getByRole("region", { name: "Valgt objekt" });
   const samples: Record<string, number> = {};
-  await page.getByRole("button", { name: "Legg til", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Linje", exact: true }).click();
+  await chooseFromAddMenu(page, "Linje");
   await expect(toolbar.getByText(/0 punkter/)).toBeVisible();
   let start = await tap(page, isMobile, 0.30, 0.43);
   await expect(toolbar.getByText(/1 punkt$/)).toBeVisible({ timeout: 3000 });
@@ -54,8 +54,7 @@ test("point accepts one ordinary tap and commits exactly once", async ({ page, i
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
   const toolbar = page.getByRole("region", { name: "Tegning" });
   const editor = page.getByRole("region", { name: "Valgt objekt" });
-  await page.getByRole("button", { name: "Legg til", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Punkt", exact: true }).click();
+  await chooseFromAddMenu(page, "Punkt");
   await expect(toolbar).toBeVisible();
   const start = await tap(page, isMobile, 0.48, 0.62);
   const rows = () => page.evaluate(async () => (await (window as any).__gc.db.items.toArray()).filter((i: any) => !i.deleted));
@@ -72,8 +71,7 @@ test("crossing area gives feedback without committing and can be corrected", asy
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
   const rows = () => page.evaluate(async () => (await (window as any).__gc.db.items.toArray()).filter((i: any) => !i.deleted));
-  await page.getByRole("button", { name: "Legg til", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Område", exact: true }).click();
+  await chooseFromAddMenu(page, "Område");
   const toolbar = page.getByRole("region", { name: "Tegning" });
   await tap(page, isMobile, 0.25, 0.38);
   await expect(toolbar.getByText(/1 punkt$/)).toBeVisible();

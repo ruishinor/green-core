@@ -1,3 +1,4 @@
+import { chooseFromAddMenu } from "./open-add-menu";
 import { closeCardIfOpen } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
@@ -5,8 +6,7 @@ import { readFileSync } from "node:fs";
 test("personal archive interface restores into fresh browser and refuses overwrite", async ({ page, browser, isMobile }) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await page.getByRole("button", { name: "Legg til" }).click();
-  await page.getByRole("menuitem", { name: "Punkt" }).click();
+  await chooseFromAddMenu(page, "Punkt");
   const box = (await page.locator(".maplibregl-canvas").boundingBox())!;
   const x = box.x + box.width * 0.45, y = box.y + box.height * 0.45;
   if (isMobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);

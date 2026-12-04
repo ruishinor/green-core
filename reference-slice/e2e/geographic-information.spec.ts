@@ -1,3 +1,4 @@
+import { chooseFromAddMenu } from "./open-add-menu";
 import { closeCardIfOpen } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
@@ -6,7 +7,7 @@ test("geographic notes and resources use one model, recover completed drawings a
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  const canvas=page.locator(".maplibregl-canvas");
  const tap=async(fx:number,fy:number)=>{const b=(await canvas.boundingBox())!;if(isMobile)await page.touchscreen.tap(b.x+b.width*fx,b.y+b.height*fy);else await page.mouse.click(b.x+b.width*fx,b.y+b.height*fy);};
- const start=async(name:string)=>{await page.getByRole("button",{name:"Legg til",exact:true}).click();await page.getByRole("menuitem",{name,exact:true}).click();};
+ const start=async(name:string)=>{await chooseFromAddMenu(page, name);};
  const rows=()=>page.evaluate(async()=>await (window as any).__gc.db.items.toArray());
  const editor=page.getByRole("region",{name:"Valgt objekt"});
  await start("Notat på kartet");

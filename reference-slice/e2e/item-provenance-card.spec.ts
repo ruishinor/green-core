@@ -1,3 +1,4 @@
+import { chooseFromAddMenu } from "./open-add-menu";
 import { openMoreDetails } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
@@ -7,8 +8,7 @@ test("map card distinguishes missing observation and recorded validity from reco
  await page.clock.setFixedTime(new Date("2026-12-03T00:00:00Z"));
  await page.goto("/");await page.waitForFunction(()=>(window as any).__gc?.ready===true);
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
- await page.getByRole("button",{name:"Legg til",exact:true}).click();
- await page.getByRole("menuitem",{name:"Punkt",exact:true}).click();
+ await chooseFromAddMenu(page, "Punkt");
  const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
  if(isMobile)await page.touchscreen.tap(box.x+box.width*.45,box.y+box.height*.40);else await page.mouse.click(box.x+box.width*.45,box.y+box.height*.40);
   await selectPlacedMarking(page, "point", isMobile);

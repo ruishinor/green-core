@@ -1,3 +1,4 @@
+import { chooseFromAddMenu } from "./open-add-menu";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
 
@@ -84,8 +85,7 @@ test("task, delete and undo acknowledge committed writes and allow retry after r
 test("style preference failure does not misreport a saved item style", async ({ page, isMobile }) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await page.getByRole("button", { name: "Legg til" }).click();
-  await page.getByRole("menuitem", { name: "Punkt", exact: true }).click();
+  await chooseFromAddMenu(page, "Punkt");
   const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
   const x = canvas.x + canvas.width * .45, y = canvas.y + canvas.height * .4;
   if (isMobile) await page.touchscreen.tap(x, y);

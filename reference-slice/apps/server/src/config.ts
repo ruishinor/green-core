@@ -4,6 +4,15 @@ function need(name: string, devDefault?: string): string {
   if (!v) throw new Error(`Missing required environment variable ${name}`);
   return v;
 }
+/** A bounded integer setting. Invalid values stop startup instead of silently using a default. */
+export function intEnv(name: string, fallback: number, min: number, max: number, env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env[name];
+  if (raw === undefined || raw === "") return fallback;
+  if (!/^\d+$/.test(raw.trim())) throw new Error(`${name} must be a whole number`);
+  const n = Number(raw.trim());
+  if (!Number.isSafeInteger(n) || n < min || n > max) throw new Error(`${name} must be between ${min} and ${max}`);
+  return n;
+}
 // GC-M0-R: invitation and permission protocol is not qualified for real users.
 // Fail closed before opening any runtime connections. Remove this gate only with
 // revision-linked evidence for the pilot access-control acceptance criteria.
@@ -17,6 +26,18 @@ export const config = {
   authSecret: need("BETTER_AUTH_SECRET", "dev-only-secret-change-me-dev-only-secret"),
   baseUrl,
   trustedOrigins: [new URL(baseUrl).origin, "http://localhost:5173", "http://localhost:4173"],
-  port: Number(process.env.PORT ?? 8787),
+  port: intEnv("PORT", 8787, 1, 65535),
   enableFaults: process.env.GC_ENABLE_FAULTS === "1", // test-only fault injection
+  // Request bodies above this size are refused before parsing (GC-ADR-003).
+  // The sync client keeps push batches well below the default.
+  maxBodyBytes: intEnv("GC_MAX_BODY_BYTES", 8 * 1024 * 1024, 64 * 1024, 64 * 1024 * 1024),
+  // Database guards: a stuck query or abandoned transaction must not hold a
+  // connection or the per-workspace writer lock indefinitely.
+  db: {
+    connectTimeoutMs: intEnv("GC_DB_CONNECT_TIMEOUT_MS", 10_000, 100, 120_000),
+    statementTimeoutMs: intEnv("GC_DB_STATEMENT_TIMEOUT_MS", 30_000, 100, 600_000),
+    idleInTransactionTimeoutMs: intEnv("GC_DB_IDLE_TX_TIMEOUT_MS", 60_000, 100, 600_000),
+    readinessTimeoutMs: intEnv("GC_DB_READINESS_TIMEOUT_MS", 2_000, 100, 60_000),
+  },
+  shutdownTimeoutMs: intEnv("GC_SHUTDOWN_TIMEOUT_MS", 10_000, 100, 120_000),
 };

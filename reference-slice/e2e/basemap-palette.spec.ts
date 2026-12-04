@@ -1,3 +1,4 @@
+import { chooseFromAddMenu } from "./open-add-menu";
 import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
 test("local map palette changes in place, preserving authored colour and drawing",async({page,isMobile})=>{
@@ -11,8 +12,7 @@ test("local map palette changes in place, preserving authored colour and drawing
  });
  const before=await snapshot();
  await page.evaluate(()=>{(window as any).__originalMap=(window as any).__gc.core.map;});
- await page.getByRole("button",{name:"Legg til",exact:true}).click();
- await page.getByRole("menuitem",{name:"Punkt",exact:true}).click();
+ await chooseFromAddMenu(page, "Punkt");
  const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
  const tap=async(x:number,y:number)=>{if(isMobile)await page.touchscreen.tap(box.x+box.width*x,box.y+box.height*y);else await page.mouse.click(box.x+box.width*x,box.y+box.height*y);};
  await tap(.45,.45);
@@ -22,8 +22,7 @@ test("local map palette changes in place, preserving authored colour and drawing
  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
  const records=()=>page.evaluate(async()=>await (window as any).__gc.db.items.toArray());
  const stored=await records();
- await page.getByRole("button",{name:"Legg til",exact:true}).click();
- await page.getByRole("menuitem",{name:"Område",exact:true}).click();
+ await chooseFromAddMenu(page, "Område");
  await tap(.35,.35);
  await expect(page.getByText("1 punkt",{exact:true})).toBeVisible();
  await page.getByRole("button",{name:"Bytt til mørkt utseende"}).click();
