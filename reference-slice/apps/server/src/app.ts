@@ -7,6 +7,8 @@ import { asUser, databaseReady } from "./db.ts";
 import { applyOp, pull } from "./sync.ts";
 import { PushRequest, Role, canManageMembers, ItemFields } from "@gc/domain";
 import { config } from "./config.ts";
+import { applyCommand, receipt, inbox, one, directory } from "./comm.ts";
+import { allowedEndpoint } from "./webpush.ts";
 
 type Vars = { user: { id: string; email: string } };
 export const app = new Hono<{ Variables: Vars }>();
@@ -334,6 +336,96 @@ app.get("/api/account/access", async (c) => {
     account: { id: session.user.id, email: session.user.email, name: session.user.name, emailVerified: session.user.emailVerified },
     memberships,
   });
+});
+
+// ---------- Communication (GC-ADR-005) ----------
+// Every route is scoped to one workspace the account belongs to. A record that is not addressed to the
+// account answers exactly like one that does not exist.
+app.get("/api/workspaces/:ws/comm/people", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  const u = c.get("user");
+  return asUser(u.id, async db => {
+    if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    return c.json(await directory(db, ws, u.id));
+  });
+});
+app.get("/api/workspaces/:ws/comm", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  const before = z.string().max(80).optional().parse(c.req.query("before"));
+  const u = c.get("user");
+  return asUser(u.id, async db => {
+    if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    return c.json(await inbox(db, ws, u.id, before ?? null));
+  });
+});
+app.get("/api/workspaces/:ws/comm/records/:id", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  const id = uuid.parse(c.req.param("id"));
+  const u = c.get("user");
+  return asUser(u.id, async db => {
+    if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    const v = await one(db, ws, u.id, id);
+    return v ? c.json(v) : c.json({ error: "not found" }, 404);
+  });
+});
+app.post("/api/workspaces/:ws/comm/commands", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  const body = await readJson(c);
+  const u = c.get("user");
+  const r = await asUser(u.id, db => applyCommand(db, ws, u.id, body));
+  if (!r) return c.json({ error: "not found" }, 404);
+  return c.json(r, r.status === "accepted" ? 200 : r.code === "invalid" ? 400 : 409);
+});
+app.get("/api/workspaces/:ws/comm/receipts/:op", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  const op = uuid.parse(c.req.param("op"));
+  const u = c.get("user");
+  return asUser(u.id, async db => {
+    if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    const r = await receipt(db, ws, u.id, op);
+    return r ? c.json(r) : c.json({ error: "not found" }, 404);
+  });
+});
+
+// Web Push: the public key is not secret. Subscriptions belong to the signed-in account only.
+async function sessionUser(c: Context<{ Variables: Vars }>) {
+  const s = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!s) return null;
+  const expected = c.req.header("x-gc-account-id");
+  if (expected !== undefined && expected !== s.user.id) return null;
+  return s.user;
+}
+const trusted = (c: Context<{ Variables: Vars }>) => { const o = c.req.header("origin"); return !!o && config.trustedOrigins.includes(o); };
+app.get("/api/push/key", (c) => config.vapid ? c.json({ publicKey: config.vapid.publicKey }) : c.json({ error: "not configured" }, 404));
+app.post("/api/push/subscriptions", async (c) => {
+  if (!trusted(c)) return c.json({ error: "untrusted origin" }, 403);
+  const user = await sessionUser(c);
+  if (!user) return c.json({ error: "unauthenticated" }, 401);
+  if (!config.vapid) return c.json({ error: "not configured" }, 404);
+  const sub = z.object({ endpoint: z.string().max(1000), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) }).parse(await readJson(c));
+  if (!allowedEndpoint(sub.endpoint, config.allowLocalPush)) return c.json({ error: "invalid" }, 400);
+  // One device subscription belongs to one account: signing in as someone else on the device moves it.
+  await asUser(user.id, async db => {
+    await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 1))", [sub.endpoint]);
+    await db.query("select gc_push_claim_endpoint($1)", [sub.endpoint]);
+    await db.query(`insert into push_subscriptions (user_id, endpoint, p256dh, auth) values ($1,$2,$3,$4)
+      on conflict (endpoint) do update set p256dh=excluded.p256dh, auth=excluded.auth, failures=0`, [user.id, sub.endpoint, sub.keys.p256dh, sub.keys.auth]);
+  });
+  return c.json({ ok: true }, 201);
+});
+app.delete("/api/push/subscriptions", async (c) => {
+  if (!trusted(c)) return c.json({ error: "untrusted origin" }, 403);
+  const user = await sessionUser(c);
+  if (!user) return c.json({ error: "unauthenticated" }, 401);
+  const { endpoint } = z.object({ endpoint: z.string().max(1000) }).parse(await readJson(c));
+  await asUser(user.id, db => db.query("delete from push_subscriptions where endpoint=$1", [endpoint]));
+  return c.body(null, 204);
+});
+app.get("/api/push/summary", async (c) => {
+  const user = await sessionUser(c);
+  if (!user) return c.json({ error: "unauthenticated" }, 401);
+  const r = await asUser(user.id, db => db.query("select * from gc_comm_push_summary()"));
+  return c.json({ help: r.rows[0]?.help ?? 0, other: r.rows[0]?.other ?? 0 });
 });
 
 app.onError((err, c) => {

@@ -39,5 +39,13 @@ export const config = {
     idleInTransactionTimeoutMs: intEnv("GC_DB_IDLE_TX_TIMEOUT_MS", 60_000, 100, 600_000),
     readinessTimeoutMs: intEnv("GC_DB_READINESS_TIMEOUT_MS", 2_000, 100, 60_000),
   },
+  // Communication worker and Web Push (GC-ADR-005). Without VAPID keys, push is off and the app relies on
+  // what it shows while open.
+  commTickMs: intEnv("GC_COMM_TICK_MS", 15_000, 200, 600_000),
+  vapid: process.env.GC_VAPID_PUBLIC_KEY && process.env.GC_VAPID_PRIVATE_KEY
+    ? { publicKey: process.env.GC_VAPID_PUBLIC_KEY, privateKey: process.env.GC_VAPID_PRIVATE_KEY, subject: process.env.GC_VAPID_SUBJECT ?? "mailto:dev@example.invalid" }
+    : null,
+  // Test-only: lets integration tests register a loopback push endpoint.
+  allowLocalPush: process.env.GC_ALLOW_LOCAL_PUSH === "1",
   shutdownTimeoutMs: intEnv("GC_SHUTDOWN_TIMEOUT_MS", 10_000, 100, 120_000),
 };
