@@ -544,7 +544,8 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
 .row-actions .edit-pencil:hover { background:var(--color-hover); }
 /* A status notice sits just under (or above) its task. */
 .toast.toast-anchored { position:fixed; inset-inline-end:auto; inset-block-end:auto; z-index:40; width:auto; }
-@media (max-width:480px) { .search-add-row { grid-template-columns:1fr; } }
+@media (max-width:360px) { .search-add-row { grid-template-columns:1fr; } }
+.search-add-row .primary { gap:6px; white-space:nowrap; }
 .archive-dialog .dialog-head button, .archive-dialog .section-head button, .archive-dialog .inline-row button { margin:0; }
 .archive-dialog .inline-row label, .archive-dialog .inline-row input { margin:0; }
 .gc-section .section-head h3, .gc-section .section-head h2 { margin:0; font-size:var(--text-section); }
@@ -562,3 +563,4 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
 .overview-panel .brief-item .brief-provenance { margin:0 0 2px; color:var(--color-fg-muted); font-size:var(--text-meta); }
 .overview-panel .brief-item { padding:2px 0 8px; }
 .dialog-head > .close-x { order:9; }
+.toast.toast-floating { position:fixed; inset-block-start:112px; inset-inline-end:8px; inset-inline-start:auto; inset-block-end:auto; z-index:40; width:auto; max-width:calc(100vw - 16px); }

@@ -17,9 +17,11 @@ test("brief downloads committed text locally", async ({ page }) => {
   await nav.getByRole("tab", { name: "Oversikt", exact: true }).click();
   const brief = page.getByRole("region", { name: "Oversikt" });
   const title = brief.getByRole("button", { name: "Kontroller møteplass", exact: true });
-  const warning = brief.getByText(/Oversikt over lokalt lagrede elementer/);
   await expect(title).toBeVisible();
-  await expect(warning).toBeVisible();
+  // The explanation (incl. that downloads are unencrypted) is in the heading's (i) tooltip (owner feedback, 4 Dec 2026).
+  await brief.getByRole("button", { name: "Om Oversikt", exact: true }).click();
+  await expect(page.getByRole("tooltip")).toContainText("ukrypterte filer");
+  await brief.getByRole("button", { name: "Om Oversikt", exact: true }).click();
   // Items, Not done; "Started" is listed only when a task is started (GC-UX-316).
   await expect(brief.locator(".overview-counts dd")).toHaveText(["1","1"]);
   // One secondary Download menu with three formats, not three primary buttons (C-17).

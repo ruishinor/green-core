@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuSection, Header, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider, GridList, GridListItem, DropIndicator, useDragAndDrop } from "react-aria-components";
 import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry, newItemFields, ItemFields as ItemFieldsSchema } from "@gc/domain";
@@ -795,7 +796,7 @@ export function App() {
 
   // The deletion notice is announced through the persistent announcer, so it is
   // not itself a live region; failure notices keep their status role and never expire.
-  const feedbackNotice=toast&&!graphicalEdit?<div className={`toast ${toast.key==="deleted"||toast.key==="statusChanged"?"toast-success":""} ${toastAnchor?"toast-anchored":""}`}
+  const feedbackNotice=toast&&!graphicalEdit?<div className={`toast ${toast.key==="deleted"||toast.key==="statusChanged"?"toast-success":""} ${toast.anchorId&&view!=="map"?(toastAnchor?"toast-anchored":"toast-floating"):""}`}
     style={toastAnchor?{top:toastAnchor.top,left:toastAnchor.left,maxWidth:toastAnchor.width}:undefined} role={toast.key==="deleted"||toast.key==="statusChanged"?undefined:"status"}
     onMouseEnter={()=>setToastPaused(true)} onMouseLeave={e=>{if(!e.currentTarget.contains(document.activeElement))setToastPaused(false);}}
     onFocus={()=>setToastPaused(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setToastPaused(false);}}>
@@ -865,7 +866,8 @@ export function App() {
       <PerspectiveTabs label={t.perspectives} view={view} labels={{ map: t.map, list: t.list, plan: t.plan, brief: t.brief, library: t.library }}
         disabled={!!drawing || !!pendingDrawing || !!graphicalEdit || regionChecking || taskBusy || preparednessBusy}
         onSelect={v => guard(() => { setMapFocus(null); setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); })}/>
-      {view!=="map"&&!selected&&!overlapIds.length&&feedbackNotice&&<div className="notice-band">{feedbackNotice}</div>}
+      {/* A status notice floats beside its task (portal), so it never pushes the list down. */}
+      {view!=="map"&&!selected&&!overlapIds.length&&feedbackNotice&&(toast?.anchorId?createPortal(feedbackNotice,document.body):<div className="notice-band">{feedbackNotice}</div>)}
       <main className="stage">
         {/* Keep the map mounted for continuity, but exclude covered controls from focus and interaction. */}
         <div ref={mapEl} className="map" aria-label={t.map} role="application" inert={view !== "map" || mapState !== "ready" || workspaceState !== "ready" || regionChecking} />
