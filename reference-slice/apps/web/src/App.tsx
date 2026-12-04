@@ -48,6 +48,10 @@ import { ImportDialog } from "./ImportDialog.tsx";
 import { ExportXmlDialog } from "./ExportXmlDialog.tsx";
 import { BuildInfo } from "./BuildInfo.tsx";
 import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
+import { CommPanel, useCommRequest, type CommContext } from "./CommPanel.tsx";
+import { COMM_ENABLED } from "./comm-client.ts";
+import { ct } from "./comm-i18n.ts";
+import { Marker } from "maplibre-gl";
 import { SearchPanel } from "./LocationSearch.tsx";
 import { preferredMapMode, readMapPreference, saveMapPreference } from "./map-preference.ts";
 import { readHomeFocus, saveHomeFocus, type HomeFocus } from "./home-focus.ts";
@@ -180,6 +184,16 @@ export function App() {
   const lastOnline = useRef<boolean|null>(null);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [settingsOpen,setSettingsOpen]=useState(false);
+  // Messages open from the envelope, from a notification (?comm=1) or from a map record.
+  const [commOpen,setCommOpen]=useState(()=>COMM_ENABLED&&new URLSearchParams(location.search).has("comm"));
+  const comm=useCommRequest();
+  const commMarker=useRef<Marker|null>(null);
+  useEffect(()=>{
+    if(!COMM_ENABLED||!("serviceWorker" in navigator))return;
+    const open=(e:MessageEvent)=>{if(e.data?.type==="gc-open-comm")setCommOpen(true);};
+    navigator.serviceWorker.addEventListener("message",open);
+    return ()=>navigator.serviceWorker.removeEventListener("message",open);
+  },[]);
   const sourcesDialog = useRef<HTMLDialogElement>(null);
   const sourceReturnToSettings=useRef(false);
   // The source dialog returns to whichever surface opened it (D-09, N-1/N-2).
@@ -570,6 +584,18 @@ export function App() {
     setShowPlaces(true);setOverlapIds([]);setSelectedId(null);setPreview(false);setView("map");
     setMapFocus({geometry:{type:"Point",coordinates:[place.longitude,place.latitude]}});
   };
+  const showSharedPlace=(point:{type:"Point";coordinates:[number,number]})=>{
+    if(!core.current||mapState!=="ready"||drawing||pendingDrawing||graphicalEdit||regionChecking)return;
+    commMarker.current?.remove();
+    commMarker.current=new Marker({color:"#b42318"}).setLngLat(point.coordinates).addTo(core.current.map);
+    setOverlapIds([]);setSelectedId(null);setPreview(false);setView("map");setMapFocus({geometry:point});
+  };
+  const commContextFor=(item:LocalItem):CommContext=>{
+    const g=item.geometry;
+    const at:[number,number]|null=!g?null:g.type==="Point"?[g.coordinates[0],g.coordinates[1]]:g.type==="LineString"?[g.coordinates.at(-1)![0],g.coordinates.at(-1)![1]]
+      :g.type==="Polygon"?[g.coordinates[0].reduce((a,c)=>a+c[0],0)/g.coordinates[0].length,g.coordinates[0].reduce((a,c)=>a+c[1],0)/g.coordinates[0].length]:null;
+    return {label:item.title||t.untitled(item.kind),location:at?{type:"Point",coordinates:[Number(at[0].toFixed(5)),Number(at[1].toFixed(5))]}:null};
+  };
   // Run after the map is the active perspective and the contextual card is
   // laid out. Fit the target to the unobstructed canvas, not the hidden map.
   useEffect(()=>{
@@ -937,6 +963,7 @@ export function App() {
             </MenuSection>
           </Menu></Popover>
         </MenuTrigger>
+        {COMM_ENABLED&&!EXERCISE&&<CommPanel isOpen={commOpen} onOpenChange={setCommOpen} disabled={!!graphicalEdit||regionChecking} request={comm.request} onShowOnMap={showSharedPlace}/>}
         <SettingsPanel workspace={EXERCISE?<p className="ws-name"><strong>{t.workspaceExercise}</strong></p>:<WorkspaceName name={workspaceName} disabled={workspaceState!=="ready"||!!selected||!!drawing||!!graphicalEdit} onSave={async value=>setWorkspaceName(await saveWorkspaceName(db,value))}/>}
           homeFocus={EXERCISE?undefined:<section className="gc-section home-focus" aria-labelledby="home-focus-title">
             <div className="section-head"><h3 id="home-focus-title">{t.homeFocusHeading}</h3></div>
@@ -1222,6 +1249,12 @@ export function App() {
                 <Button className="primary" isDisabled={deleting} onPress={() => setPreview(false)}>{t.edit}</Button>
                 <Button isDisabled={deleting} onPress={() => {setHiddenIds(xs=>[...new Set([...xs,selected.id])]);setOverlapIds([]);closeMapSelection();}}>{t.hideMarking}</Button>
                 <Button className="danger" isDisabled={deleting} onPress={remove}>{t.delete}</Button>
+                {COMM_ENABLED&&!EXERCISE&&<MenuTrigger>
+                  <Button className="comm-context" aria-label={ct().messages}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/></svg></Button>
+                  <Popover placement="bottom end"><Menu aria-label={ct().messages} onAction={k=>{comm.open(k==="help"?"help":"plan",commContextFor(selected));setCommOpen(true);}}>
+                    <MenuItem id="plan">{ct().arrange}</MenuItem><MenuItem id="help">{ct().askHelp}</MenuItem>
+                  </Menu></Popover>
+                </MenuTrigger>}
               </div>
               {(selected.verification==="disputed"||selected.verification==="retracted")&&<div className="row-kind">{catalogLabel(t.verifications,selected.verification)}</div>}
               {selected.kind === "task" && selected.relatedItemId && <p>{t.relatedObject}: {linkLabel(selected)}</p>}

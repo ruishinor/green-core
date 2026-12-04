@@ -93,6 +93,7 @@ jobs:
           set -o pipefail
           node scripts/assemble-basemap.mjs 2>&1 | tee validation-output/basemap.log
       - name: Install frozen dependencies without lifecycle scripts
+        id: install
         run: |
           set -o pipefail
           node --version | tee validation-output/node-version.txt
@@ -127,6 +128,11 @@ jobs:
           set -o pipefail
           npx --no-install playwright install --with-deps chromium webkit
           npm run e2e 2>&1 | tee validation-output/playwright.log
+      - name: Communication browser journeys (three accounts, real API and database)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          npx --no-install playwright test -c playwright.comm.config.ts 2>&1 | tee validation-output/playwright-comm.log
       - name: Audit production dependency advisories
         if: ${{ always() }}
         run: |
@@ -154,6 +160,7 @@ jobs:
           path: |
             reference-slice/validation-output/
             reference-slice/e2e-results.json
+            reference-slice/e2e-comm-results.json
             reference-slice/test-results/
             reference-slice/e2e-artifacts/
           if-no-files-found: warn

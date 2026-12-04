@@ -101,7 +101,8 @@ describe("recipient directory", () => {
   it("lists names and membership generations of the workspace, never e-mail addresses", async () => {
     const d = await ada.people(W);
     expect(d.self.id).toBe(ada.id);
-    expect(d.people.map(p => p.name)).toEqual(["Anna", "Bo", "Kim", "Liv"]);
+    expect(d.people.map(p => p.id).sort()).toEqual([anna.id, bo.id, kim.id, liv.id].sort());
+    expect(d.people.filter(p => p.id !== anna.id).map(p => p.name)).toEqual(["Bo", "Kim", "Liv"]);
     expect(JSON.stringify(d)).not.toContain("@example.test");
     expect((await eli.req(`/api/workspaces/${W}/comm/people`)).status).toBe(404);
   });

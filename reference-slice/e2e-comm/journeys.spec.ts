@@ -1,0 +1,189 @@
+// Sender, recipient and excluded member in three separate browser sessions against the real API.
+// Synthetic accounts only. Screenshots for review are written when GC_COMM_SHOTS is set.
+import { test, expect, request as pwRequest, type Browser, type Page, type BrowserContext } from "@playwright/test";
+import { horizontalOverflow, brokenAriaRefs, labelInNameViolations, axeViolations } from "../e2e/a11y/structure.ts";
+
+const BASE = "http://localhost:4173";
+const PASSWORD = "correct horse battery";
+const shots = process.env.GC_COMM_SHOTS;
+
+async function api(email: string, name: string) {
+  const ctx = await pwRequest.newContext({ baseURL: BASE, extraHTTPHeaders: { origin: BASE } });
+  let r = await ctx.post("/api/auth/sign-in/email", { data: { email, password: PASSWORD } });
+  if (!r.ok()) r = await ctx.post("/api/auth/sign-up/email", { data: { email, password: PASSWORD, name } });
+  expect(r.ok(), await r.text()).toBe(true);
+  return ctx;
+}
+
+async function person(browser: Browser, email: string, project: string): Promise<{ ctx: BrowserContext; page: Page }> {
+  const ctx = await browser.newContext(project === "mobile-chromium" ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
+  await openPanel(page);
+  const panel = dialog(page);
+  await panel.getByLabel("E-post").fill(email);
+  await panel.getByLabel("Passord").fill(PASSWORD);
+  await panel.getByRole("button", { name: "Logg inn" }).click();
+  await expect(panel.getByRole("button", { name: "Ny melding" })).toBeVisible();
+  return { ctx, page };
+}
+const dialog = (page: Page) => page.getByRole("dialog", { name: "Meldinger" });
+async function openPanel(page: Page) {
+  if (await dialog(page).count()) return;
+  await page.getByRole("button", { name: /^Meldinger/ }).click();
+  await expect(dialog(page)).toBeVisible();
+}
+async function reopen(page: Page) {
+  if (await dialog(page).count()) await dialog(page).getByRole("button", { name: "Lukk" }).first().click();
+  await expect(dialog(page)).toHaveCount(0);
+  await openPanel(page);
+}
+async function shot(page: Page, name: string, project: string) {
+  if (!shots) return;
+  for (const theme of ["light", "dark"] as const) {
+    await page.evaluate(t => document.documentElement.setAttribute("data-theme", t), theme);
+    await page.screenshot({ path: `${shots}/${project}-${name}-${theme}.png` });
+  }
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
+}
+
+test("message, help, welfare check and agreed check-in between three people", async ({ browser }, info) => {
+  const p = info.project.name;
+  const mail = (n: string) => `${p}-${n}@example.test`;
+  // Setup: Anna owns a group with Ada, Bo and Kim.
+  const anna = await api("anna@example.test", "Anna");
+  const ws = (await (await anna.post("/api/workspaces", { data: { name: "Turlag " + p, kind: "shared" } })).json()).id;
+  for (const n of ["ada", "bo", "kim"]) expect((await anna.post(`/api/workspaces/${ws}/invitations`, { data: { email: mail(n), role: "member" } })).status()).toBe(201);
+  for (const [n, name] of [["ada", "Ada"], ["bo", "Bo"], ["kim", "Kim"]]) await (await api(mail(n), name)).dispose();
+
+  const ada = await person(browser, mail("ada"), p);
+  const bo = await person(browser, mail("bo"), p);
+  const kim = await person(browser, mail("kim"), p);
+  const A = dialog(ada.page), B = dialog(bo.page), K = dialog(kim.page);
+  await shot(ada.page, "01-panel", p);
+
+  // 1. Important message to Bo only.
+  await A.getByRole("button", { name: "Ny melding" }).click();
+  await A.getByRole("checkbox", { name: "Bo" }).check();
+  await A.getByRole("textbox", { name: "Melding" }).fill("Møtes ved brua klokka seks");
+  await A.getByRole("checkbox", { name: "Viktig", exact: true }).check();
+  await shot(ada.page, "02-compose-message", p);
+  await A.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(A.getByText("Til Bo")).toBeVisible();
+
+  await expect(bo.page.getByRole("button", { name: "Meldinger, 1 venter" })).toBeVisible({ timeout: 20_000 });
+  await reopen(bo.page);
+  const msg = B.locator("[data-comm-kind=message]").first();
+  await expect(msg).toContainText("Møtes ved brua klokka seks");
+  await expect(msg).toContainText("Viktig");
+  await shot(bo.page, "03-recipient-important", p);
+  await msg.getByRole("button", { name: "Sett" }).click();
+  await expect(msg.getByRole("button", { name: "Sett" })).toHaveCount(0);
+
+  await reopen(kim.page);
+  await expect(K.getByText("Ingen meldinger.")).toBeVisible();
+  await expect(K.getByText("Møtes ved brua")).toHaveCount(0);
+
+  // 2. Help: Bo offers, Ada chooses Bo, then marks it done.
+  await A.getByRole("button", { name: "Be om hjelp" }).click();
+  await A.getByRole("checkbox", { name: "Bo" }).check();
+  await A.getByRole("textbox", { name: "Hva har skjedd? (valgfritt)" }).fill("Har vridd ankelen");
+  await shot(ada.page, "04-compose-help", p);
+  await A.locator("form").getByRole("button", { name: "Be om hjelp" }).click();
+  await expect(A.getByText("Du ba om hjelp")).toBeVisible();
+
+  await reopen(bo.page);
+  const help = B.locator("[data-comm-kind=help]").first();
+  await expect(B.locator(".comm-card").first()).toHaveAttribute("data-comm-kind", "help");
+  await expect(help).toContainText("Ada trenger hjelp");
+  await shot(bo.page, "05-recipient-help", p);
+  await help.getByRole("button", { name: "Jeg kan hjelpe" }).click();
+  await expect(help.getByText("Tilbud sendt")).toBeVisible();
+
+  await reopen(ada.page);
+  const mine = A.locator("[data-comm-kind=help]").first();
+  await expect(mine).toContainText("Kan hjelpe");
+  await mine.getByRole("button", { name: "Velg" }).click();
+  await expect(mine).toContainText("Bo hjelper");
+  await shot(ada.page, "06-sender-help-agreed", p);
+  await reopen(bo.page);
+  await expect(B.locator("[data-comm-kind=help]").first()).toContainText("Avtalt med deg");
+  await mine.getByRole("button", { name: "Ferdig" }).click();
+  await expect(A.locator("[data-comm-kind=help]").first()).toContainText("Løst");
+
+  // 3. Welfare check: Bo is delayed; the check stays open.
+  await A.getByRole("button", { name: "Be om innsjekk" }).click();
+  await A.getByRole("checkbox", { name: "Bo" }).check();
+  await A.getByRole("radio", { name: "Har du kommet fram?" }).check();
+  await A.locator("form").getByRole("button", { name: "Send", exact: true }).click();
+  await reopen(bo.page);
+  const check = B.locator("[data-comm-kind=check]").first();
+  await expect(check).toContainText("Ada: Har du kommet fram?");
+  await expect(check.getByRole("button")).toHaveText(["Jeg er framme", "Jeg er forsinket", "Kontakt meg", "Jeg trenger hjelp"]);
+  await shot(bo.page, "07-recipient-check", p);
+  await check.getByRole("button", { name: "Jeg er forsinket" }).click();
+  await expect(check).toContainText("Du svarte: Jeg er forsinket");
+  await reopen(ada.page);
+  await expect(A.locator("[data-comm-kind=check]").first()).toContainText("Jeg er forsinket");
+
+  // 4. Agreed check-in: Ada arranges, Bo accepts being told, Ada checks in.
+  await A.getByRole("button", { name: "Avtal innsjekk" }).click();
+  await A.getByRole("checkbox", { name: "Bo" }).check();
+  await expect(A.locator(".comm-consequence")).toContainText("Bo får beskjed hvis det ikke er svart innen");
+  await shot(ada.page, "08-compose-plan", p);
+  await A.locator("form").getByRole("button", { name: "Avtal" }).click();
+  const plan = A.locator("[data-comm-kind=plan]").first();
+  await expect(plan).toContainText("Framme innen");
+  await expect(plan).toContainText("Bo (ikke svart på invitasjonen)");
+
+  await reopen(bo.page);
+  const invite = B.locator("[data-comm-kind=plan]").first();
+  await expect(invite).toContainText("Ada vil at du skal få beskjed");
+  await invite.getByRole("button", { name: "Godta" }).click();
+  await expect(B.locator("[data-comm-kind=plan]").first()).toContainText("Ada: Framme innen");
+
+  await reopen(ada.page);
+  await shot(ada.page, "09-subject-plan", p);
+  await A.locator("[data-comm-kind=plan]").first().getByRole("button", { name: "Jeg er framme" }).click();
+  await expect(A.locator("[data-comm-kind=plan]").first()).toContainText("Fullført");
+  await reopen(bo.page);
+  await expect(B.locator("[data-comm-kind=plan]").first()).toContainText("Fullført");
+  await expect(B.locator("[data-comm-kind=plan]").first()).toContainText("Jeg er framme");
+
+  // Kim never saw any of it.
+  await reopen(kim.page);
+  await expect(K.locator(".comm-card")).toHaveCount(0);
+
+  // Layout and naming in the open panel.
+  for (const page of [ada.page, bo.page]) {
+    const overflow = await horizontalOverflow(page);
+    expect(overflow.scrollWidth, overflow.offenders.join("; ")).toBeLessThanOrEqual(overflow.vw);
+    expect(await brokenAriaRefs(page)).toEqual([]);
+    expect(await labelInNameViolations(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+  }
+  await shot(bo.page, "10-recipient-history", p);
+  for (const x of [ada, bo, kim]) await x.ctx.close();
+  await anna.dispose();
+});
+
+test("a removed member loses the group's messages at the next refresh", async ({ browser }, info) => {
+  const p = info.project.name;
+  const mail = (n: string) => `${p}-rm-${n}@example.test`;
+  const anna = await api("anna@example.test", "Anna");
+  const ws = (await (await anna.post("/api/workspaces", { data: { name: "Fjerning " + p, kind: "shared" } })).json()).id;
+  for (const n of ["ada", "bo"]) await anna.post(`/api/workspaces/${ws}/invitations`, { data: { email: mail(n), role: "member" } });
+  const adaApi = await api(mail("ada"), "Ada");
+  await (await api(mail("bo"), "Bo")).dispose();
+  const dir = await (await adaApi.get(`/api/workspaces/${ws}/comm/people`)).json();
+  const boRef = dir.people.find((x: any) => x.name === "Bo");
+  expect((await adaApi.post(`/api/workspaces/${ws}/comm/commands`, { data: { op: crypto.randomUUID(), record: crypto.randomUUID(), validUntil: Date.now() + 60_000, action: "message", to: [{ id: boRef.id, gen: boRef.gen }], text: "Hemmelig plan", important: false } })).ok()).toBe(true);
+  const bo = await person(browser, mail("bo"), p);
+  await reopen(bo.page);
+  await expect(dialog(bo.page).getByText("Hemmelig plan")).toBeVisible();
+  expect((await anna.delete(`/api/workspaces/${ws}/members/${boRef.id}`)).status()).toBe(204);
+  await reopen(bo.page);
+  await expect(dialog(bo.page).getByText("Hemmelig plan")).toHaveCount(0);
+  await bo.ctx.close(); await adaApi.dispose(); await anna.dispose();
+});
