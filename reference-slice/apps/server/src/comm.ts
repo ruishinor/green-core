@@ -5,7 +5,7 @@
 import type pg from "pg";
 import { createHash } from "node:crypto";
 import {
-  CommCommand, type CommResult, type RejectCode, type RecordView, type InboxResponse, type Prompt, type Answer,
+  CommCommand, type CommResult, type RejectCode, type RecordView, type InboxResponse, type AttentionResponse, type Prompt, type Answer,
   LIMITS, allowedAnswers, isDoneAnswer, parseZoned, isCreate,
 } from "@gc/domain";
 
@@ -136,8 +136,8 @@ async function createRecord(db: Db, ws: string, user: string, gen: number, cmd: 
     for (const id of ids) { await party(id, "recipient"); await push(db, ws, cmd.record, 0, id, cmd.important ? "important" : "message", now, 60); }
   } else if (cmd.action === "help") {
     await insert({ text, state: "open", location: cmd.location, context: cmd.context });
+    // A help request stays open until the sender resolves or cancels it; time alone never closes it.
     for (const id of ids) { await party(id, "recipient"); await push(db, ws, cmd.record, 0, id, "help", now, 20); }
-    await ageJob();
   } else if (cmd.action === "check") {
     await insert({ prompt: cmd.prompt, state: "open" });
     for (const id of ids) { await party(id, "recipient"); await push(db, ws, cmd.record, 0, id, "check", now, 60); }
@@ -338,10 +338,35 @@ async function change(db: Db, ws: string, user: string, rec: Row, cmd: Exclude<C
 
 const ACTIVE = `((r.kind <> 'message' and r.state <> 'closed') or (r.kind = 'message' and r.important and p.user_id is not null and p.seen_at is null))`;
 
-export async function inbox(db: Db, ws: string, user: string, before: string | null, now = Date.now()): Promise<InboxResponse> {
-  const active = await db.query(`select r.*, gc_comm_role(r.workspace_id, r.id) as my_role, p.seen_at as my_seen from comm_records r
+function activeRows(db: Db, ws: string, user: string) {
+  return db.query(`select r.*, gc_comm_role(r.workspace_id, r.id) as my_role, p.seen_at as my_seen from comm_records r
       left join comm_parties p on p.workspace_id=r.workspace_id and p.record_id=r.id and p.user_id=$2
       where r.workspace_id=$1 and ${ACTIVE} order by r.created_at desc, r.id desc limit 200`, [ws, user]);
+}
+
+/**
+ * What needs this account across all its shared groups: counts per group and the first record to open.
+ * Uses the same bounded active query as the inbox, never history, and only groups the account is in.
+ */
+export async function attention(db: Db, user: string, now = Date.now()): Promise<AttentionResponse> {
+  const groups = (await db.query(`select w.id, w.name, w.icon from memberships m join workspaces w on w.id = m.workspace_id
+    where m.user_id = $1 and w.kind = 'shared' order by w.created_at`, [user])).rows;
+  const out: AttentionResponse["groups"] = [];
+  for (const g of groups) {
+    const views = (await project(db, g.id, user, (await activeRows(db, g.id, user)).rows, now)).filter(v => v.needsAction).sort((a, b) => rank(a) - rank(b));
+    out.push({
+      id: g.id, name: g.name, icon: g.icon,
+      help: views.filter(v => v.kind === "help").length,
+      checks: views.filter(v => v.kind === "check" || v.kind === "plan").length,
+      messages: views.filter(v => v.kind === "message").length,
+      total: views.length, first: views[0]?.id ?? null,
+    });
+  }
+  return { now: new Date(now).toISOString(), groups: out };
+}
+
+export async function inbox(db: Db, ws: string, user: string, before: string | null, now = Date.now()): Promise<InboxResponse> {
+  const active = await activeRows(db, ws, user);
   let cursor: [Date, string] | null = null;
   if (before) {
     const [t, id] = before.split("|");
@@ -363,9 +388,10 @@ export async function inbox(db: Db, ws: string, user: string, before: string | n
   };
 }
 
-/** Help first, then agreements that are due, then anything waiting for this person, then the rest. */
+/** Help first, then agreements that are due, then anything waiting for this person, then the rest.
+ *  A help request open for more than a day moves below current items but stays in the list. */
 function rank(v: RecordView): number {
-  if (v.kind === "help") return v.needsAction ? 0 : 1;
+  if (v.kind === "help") return v.needsAction ? 0 : v.aged ? 4 : 1;
   if (v.kind === "plan" && (v.phase === "overdue" || v.phase === "due") && v.needsAction) return 2;
   if (v.needsAction) return 3;
   if (v.kind === "message") return 4;
@@ -403,7 +429,8 @@ async function project(db: Db, ws: string, user: string, rows: Row[], now: numbe
     const subjectDone = !!(subject?.answer && isDoneAnswer(r.prompt, subject.answer));
     let needsAction = false;
     if (r.state !== "closed") {
-      if (r.kind === "help") needsAction = role === "recipient" ? mine?.offer !== "offered" && !r.helper
+      // A recipient has answered a help request once they have seen it ("Sett") or offered help.
+      if (r.kind === "help") needsAction = role === "recipient" ? !mine?.seen_at && mine?.offer !== "offered" && !r.helper
         : role === "sender" && !r.helper && own.some(p => p.offer === "offered");
       else if (r.kind === "check") needsAction = role === "recipient" && !(mine?.answer && isDoneAnswer(r.prompt, mine.answer));
       else if (r.kind === "plan") needsAction = invited || (role === "subject" && (mine?.consent === "invited" || ((phase === "due" || phase === "overdue") && !subjectDone)))
@@ -430,6 +457,7 @@ async function project(db: Db, ws: string, user: string, rows: Row[], now: numbe
       location: invited ? null : r.location, context: invited ? null : r.context,
       followUp: !invited && r.follow_up_by ? person(r.follow_up_by) : null,
       needsAction, unseen: !!mine && !mine.seen_at && r.created_by !== user,
+      aged: r.kind === "help" && r.state !== "closed" && now - new Date(r.created_at).getTime() > LIMITS.ageMs,
     };
   });
 }

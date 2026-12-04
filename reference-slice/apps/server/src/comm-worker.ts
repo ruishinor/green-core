@@ -4,6 +4,7 @@
 // a newer attempt.
 import type pg from "pg";
 import { sendPush, type VapidKeys, type PushOutcome } from "./webpush.ts";
+import type { CommConfig } from "./config.ts";
 
 const URGENT = new Set(["help", "answer_help", "missed", "offer", "confirmed"]);
 
@@ -35,8 +36,16 @@ export async function deliverPushes(pool: pg.Pool, send: Send, limit = 50, lease
   return { jobs: jobs.size, sent };
 }
 
-export function startWorker(pool: pg.Pool, vapid: VapidKeys | null, intervalMs: number): () => void {
-  let running = false;
+/** Retention (owner defaults, configurable server-side). Bounded: at most `limit` rows per table per call. */
+export async function purge(pool: pg.Pool, r: CommConfig["retention"], limit = 500): Promise<number> {
+  const q = await pool.query("select gc_comm_purge($1,$2,$3,$4,$5,$6,$7) as n",
+    [limit, r.messageDays, r.checkDays, r.planDays, r.helpDays, r.jobDays, r.receiptDays]);
+  return Number(q.rows[0].n);
+}
+
+export function startWorker(pool: pg.Pool, vapid: VapidKeys | null, intervalMs: number, comm: CommConfig): () => void {
+  if (comm.mode === "off") return () => undefined;
+  let running = false, lastPurge = 0;
   const send: Send = vapid ? (e, ttl, u) => sendPush(e, vapid, ttl, u) : async () => "failed";
   const tick = async () => {
     if (running) return;
@@ -44,6 +53,11 @@ export function startWorker(pool: pg.Pool, vapid: VapidKeys | null, intervalMs: 
     try {
       await runDueJobs(pool);
       await deliverPushes(pool, send); // without keys there are no subscriptions, so jobs are skipped
+      if (Date.now() - lastPurge >= comm.purgeEveryMs) {
+        lastPurge = Date.now();
+        // Repeat while a batch comes back full, so a backlog clears without one long transaction.
+        for (let i = 0; i < 20 && (await purge(pool, comm.retention)) >= 500; i++);
+      }
     } catch (e) { console.error("communication worker:", (e as Error).message); }
     finally { running = false; }
   };

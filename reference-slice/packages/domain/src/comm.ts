@@ -141,6 +141,8 @@ export const RecordView = z.object({
   helper: Person.nullable(), location: Point.nullable(), context: Context.nullable(),
   followUp: Person.nullable(),
   needsAction: z.boolean(), unseen: z.boolean(),
+  /** An open help request older than a day: still open, shown lower and with its age. */
+  aged: z.boolean(),
 }).strict();
 export type RecordView = z.infer<typeof RecordView>;
 
@@ -154,6 +156,17 @@ export const DirectoryResponse = z.object({
   people: z.array(z.object({ id: z.string(), name: z.string(), gen: z.number().int() })),
 }).strict();
 export type DirectoryResponse = z.infer<typeof DirectoryResponse>;
+
+/** What needs the account across its groups: counts only, plus the first record to open. */
+export const AttentionResponse = z.object({
+  now: z.string(),
+  groups: z.array(z.object({
+    id: z.uuid(), name: z.string(), icon: z.enum(["people", "home", "shield"]),
+    help: z.number().int(), checks: z.number().int(), messages: z.number().int(), total: z.number().int(), first: z.uuid().nullable(),
+  }).strict()),
+}).strict();
+export type AttentionResponse = z.infer<typeof AttentionResponse>;
+export type GroupIcon = AttentionResponse["groups"][number]["icon"];
 
 /**
  * Converts a local date-time ("2026-03-29T02:30") in an IANA zone to every instant

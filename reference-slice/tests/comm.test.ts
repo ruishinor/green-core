@@ -13,6 +13,7 @@ process.env.GC_VAPID_PUBLIC_KEY = keys.publicKey;
 process.env.GC_VAPID_PRIVATE_KEY = keys.privateKey;
 process.env.GC_VAPID_SUBJECT = "mailto:test@example.invalid";
 process.env.GC_ALLOW_LOCAL_PUSH = "1";
+process.env.GC_COMM = "synthetic";
 
 const BASE = "http://localhost:8799";
 const MIN = 60_000;
@@ -36,6 +37,12 @@ class Person {
     if (!r.ok) r = await this.req("/api/auth/sign-up/email", { method: "POST", json: { email: this.email, password: "correct horse battery", name: this.name } });
     expect(r.ok).toBe(true);
     this.id = (await (await this.req("/api/account/access")).json()).account.id;
+  }
+  /** An existing account joins a group only by accepting the invitation. */
+  async acceptInvitations() {
+    const list = await (await this.req("/api/invitations")).json() as { id: string }[];
+    for (const i of list) expect((await this.req(`/api/invitations/${i.id}/accept`, { method: "POST" })).status).toBe(200);
+    return list.length;
   }
   async people(ws: string): Promise<DirectoryResponse> { return (await this.req(`/api/workspaces/${ws}/comm/people`)).json(); }
   async inbox(ws: string, before?: string): Promise<InboxResponse> {
@@ -193,6 +200,8 @@ describe("audience changes (GC-COM-AUD-03)", () => {
     expect((await anna.req(`/api/workspaces/${W}/members/${kim.id}`, { method: "DELETE" })).status).toBe(204);
     expect((await kim.req(`/api/workspaces/${W}/comm`)).status).toBe(404);
     expect((await anna.req(`/api/workspaces/${W}/invitations`, { method: "POST", json: { email: kim.email, role: "member" } })).status).toBe(201);
+    expect((await kim.req(`/api/workspaces/${W}/comm`)).status).toBe(404); // invited is not a member yet
+    expect(await kim.acceptInvitations()).toBe(1);
     await refreshGens();
     expect(gen[kim.id]).not.toBe(stale.gen);
     const r = await ada.send(W, { record: newId(), action: "message", to: [stale], text: "Etter", important: false });
@@ -226,13 +235,16 @@ describe("assistance", () => {
     expect((await ada.view(W, help))!.helper).toBeNull();
     expect(await bo.send(W, { record: help, action: "offer" })).toMatchObject({ status: "accepted" });
   });
-  it("is not resolved by time passing; it ages, stays resolvable, and only the sender can resolve (GC-COM-AUD-04)", async () => {
+  it("is never closed by time: after a day it stays open, marked aged and below current items, until the sender resolves it (GC-COM-AUD-04)", async () => {
     await elapse(help, 30);
     expect((await ada.view(W, help))!.phase).toBe("open");
     expect(await bo.send(W, { record: help, action: "resolve" })).toMatchObject({ code: "not_allowed" });
     await elapse(help, 24 * 60);
     await worker.runDueJobs(dbmod.pool);
-    expect((await ada.view(W, help))!).toMatchObject({ phase: "closed", outcome: "aged" });
+    const aged = (await ada.view(W, help))!;
+    expect(aged).toMatchObject({ phase: "open", outcome: null, aged: true });
+    expect(aged.parties.find(p => p.id === bo.id)?.offer).toBe("offered"); // the offer is still there
+    expect((await bo.inbox(W)).active.some(v => v.id === help)).toBe(true);
     expect(await ada.send(W, { record: help, action: "resolve" })).toMatchObject({ status: "accepted" });
     expect((await bo.view(W, help))!).toMatchObject({ phase: "closed", outcome: "resolved" });
     expect(await bo.send(W, { record: help, action: "offer" })).toMatchObject({ code: "closed" });
@@ -478,5 +490,63 @@ describe("Web Push (generic, no content)", () => {
     const out = await worker.deliverPushes(dbmod.pool, async () => "sent");
     expect(out.jobs).toBe(0);
     expect(received.length).toBe(n);
+  });
+});
+
+describe("attention across groups", () => {
+  it("counts what needs the account in every group it is in, and nothing from groups it is not in", async () => {
+    // Anna owns both groups; Eli is only in the second.
+    const help = newId();
+    const d2 = await anna.people(W2);
+    const eliRef = { id: eli.id, gen: d2.people.find(p => p.id === eli.id)!.gen };
+    expect(await eli.send(W2, { record: help, action: "help", to: [{ id: anna.id, gen: d2.self.gen }], text: "", location: null, context: null })).toMatchObject({ status: "accepted" });
+    const a = await (await anna.req("/api/comm/attention")).json() as import("@gc/domain").AttentionResponse;
+    const second = a.groups.find(g => g.id === W2)!;
+    expect(second).toMatchObject({ name: "Annet lag", help: 1, first: help });
+    expect(a.groups.map(g => g.id).sort()).toEqual([W, W2].sort());
+    const b = await (await bo.req("/api/comm/attention")).json() as import("@gc/domain").AttentionResponse;
+    expect(b.groups.map(g => g.id)).toEqual([W]);
+    expect(JSON.stringify(b)).not.toContain("Annet lag");
+    // Seeing it ("Sett") is an answer: it no longer counts, but stays open for the sender.
+    expect(await anna.send(W2, { record: help, action: "seen" })).toMatchObject({ status: "accepted" });
+    expect((await (await anna.req("/api/comm/attention")).json()).groups.find((g: { id: string }) => g.id === W2).help).toBe(0);
+    expect((await eli.view(W2, help))!.phase).toBe("open");
+    expect(eliRef.id).toBe(eli.id);
+  });
+});
+
+describe("retention", () => {
+  it("removes old messages, closed items and finished jobs, keeps open help and agreements, and keeps receipts long enough to answer retries", async () => {
+    const r = { messageDays: 30, checkDays: 30, planDays: 30, helpDays: 90, jobDays: 7, receiptDays: 30 };
+    const oldMsg = newId(), newMsg = newId(), openHelp = newId(), closedHelp = newId(), closedCheck = newId();
+    const op = randomUUID();
+    const d2 = await anna.people(W2);
+    const toEli = [{ id: eli.id, gen: d2.people.find(p => p.id === eli.id)!.gen }];
+    expect((await anna.req(`/api/workspaces/${W2}/comm/commands`, { method: "POST", json: { op, validUntil: Date.now() + 5 * MIN, record: oldMsg, action: "message", to: toEli, text: "Gammel", important: false } })).status).toBe(200);
+    expect(await anna.send(W2, { record: newMsg, action: "message", to: toEli, text: "Ny", important: false })).toMatchObject({ status: "accepted" });
+    await liv.send(W, { record: openHelp, action: "help", to: [ref(bo)], text: "", location: null, context: null });
+    await bo.send(W, { record: closedHelp, action: "help", to: [ref(liv)], text: "", location: null, context: null });
+    await bo.send(W, { record: closedHelp, action: "resolve" });
+    await ada.send(W, { record: closedCheck, action: "check", to: [ref(bo)], prompt: "ok" });
+    await ada.send(W, { record: closedCheck, action: "resolve" });
+    await owner.query("update comm_records set created_at = now() - interval '31 days' where id = $1", [oldMsg]);
+    await owner.query("update comm_records set created_at = now() - interval '200 days' where id = $1", [openHelp]);
+    await owner.query("update comm_records set closed_at = now() - interval '31 days' where id = any($1)", [[closedHelp, closedCheck]]);
+    await owner.query("update comm_jobs set settled_at = now() - interval '8 days' where record_id = $1 and settled_at is not null", [newMsg]);
+    const left = async (id: string) => (await owner.query("select 1 from comm_records where id=$1", [id])).rowCount;
+    const n = await worker.purge(dbmod.pool, r);
+    expect(n).toBeGreaterThan(0);
+    expect(await left(oldMsg)).toBe(0);
+    expect(await left(closedCheck)).toBe(0);
+    expect(await left(newMsg)).toBe(1);
+    expect(await left(openHelp)).toBe(1);   // open help is never removed, however old
+    expect(await left(closedHelp)).toBe(1); // resolved help is kept for 90 days
+    expect((await owner.query("select 1 from comm_jobs where record_id=$1 and settled_at < now() - interval '7 days'", [newMsg])).rowCount).toBe(0);
+    expect((await anna.req(`/api/workspaces/${W2}/comm/receipts/${op}`)).status).toBe(200); // receipt outlives the message
+    await owner.query("update comm_receipts set created_at = now() - interval '31 days' where op_id = $1", [op]);
+    await worker.purge(dbmod.pool, r);
+    expect((await anna.req(`/api/workspaces/${W2}/comm/receipts/${op}`)).status).toBe(404);
+    // Bounded: a limit of 1 removes at most one row per table.
+    expect(await worker.purge(dbmod.pool, r, 1)).toBeLessThanOrEqual(3);
   });
 });

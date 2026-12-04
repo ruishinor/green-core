@@ -6,8 +6,8 @@ import { auth } from "./auth.ts";
 import { asUser, databaseReady } from "./db.ts";
 import { applyOp, pull } from "./sync.ts";
 import { PushRequest, Role, canManageMembers, ItemFields } from "@gc/domain";
-import { config } from "./config.ts";
-import { applyCommand, receipt, inbox, one, directory } from "./comm.ts";
+import { config, commAllowed } from "./config.ts";
+import { applyCommand, receipt, inbox, one, directory, attention } from "./comm.ts";
 import { allowedEndpoint } from "./webpush.ts";
 
 type Vars = { user: { id: string; email: string } };
@@ -51,7 +51,7 @@ app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 // This is a request boundary, not a substitute for session and role checks.
 app.use("/api/*", async (c, next) => {
   const path = c.req.path;
-  const workspace = path === "/api/workspaces" || path.startsWith("/api/workspaces/");
+  const workspace = path === "/api/workspaces" || path.startsWith("/api/workspaces/") || path.startsWith("/api/invitations");
   if (workspace && !["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
     const origin = c.req.header("origin");
     if (!origin || !config.trustedOrigins.includes(origin)) {
@@ -91,16 +91,24 @@ async function readJson(c: Context<{ Variables: Vars }>): Promise<unknown> {
 }
 
 const uuid = z.uuid();
+async function requireSession(c: Context<{ Variables: Vars }>, next: () => Promise<void>) {
+  const s = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!s) return c.json({ error: "unauthenticated" }, 401);
+  const expectedAccount = c.req.header("x-gc-account-id");
+  if (expectedAccount !== undefined && expectedAccount !== s.user.id) return c.json({ error: "account changed" }, 409);
+  c.set("user", { id: s.user.id, email: s.user.email });
+  await next();
+}
 async function roleOf(c: import("pg").PoolClient, ws: string): Promise<Role | null> {
   const r = await c.query("select gc_role($1) as role", [ws]);
   return r.rows[0]?.role ?? null;
 }
 
 app.post("/api/workspaces", async (c) => {
-  const body = z.object({ name: z.string().min(1).max(120), kind: z.enum(["personal", "shared", "exercise"]) }).parse(await readJson(c));
+  const body = z.object({ name: z.string().trim().min(1).max(120), kind: z.enum(["personal", "shared", "exercise"]), icon: z.enum(["people", "home", "shield"]).optional() }).parse(await readJson(c));
   const u = c.get("user");
   const ws = await asUser(u.id, async (db) => {
-    const r = await db.query("insert into workspaces (name, kind, created_by) values ($1,$2,$3) returning id", [body.name, body.kind, u.id]);
+    const r = await db.query("insert into workspaces (name, kind, created_by, icon) values ($1,$2,$3,$4) returning id", [body.name, body.kind, u.id, body.icon ?? "people"]);
     await db.query("insert into memberships (workspace_id, user_id, role, added_by) values ($1,$2,'owner',$2)", [r.rows[0].id, u.id]);
     return r.rows[0].id as string;
   });
@@ -109,7 +117,10 @@ app.post("/api/workspaces", async (c) => {
 
 app.get("/api/workspaces", async (c) => {
   const u = c.get("user");
-  const rows = await asUser(u.id, (db) => db.query("select w.id, w.name, w.kind, gc_role(w.id) as role from workspaces w order by w.created_at"));
+  // Members read only the memberships of their own groups (RLS), so the count never reveals other groups.
+  const rows = await asUser(u.id, (db) => db.query(`select w.id, w.name, w.kind, w.icon, gc_role(w.id) as role,
+    (select count(*)::int from memberships m where m.workspace_id = w.id) as members
+    from workspaces w where gc_is_member(w.id) order by w.created_at`));
   return c.json(rows.rows);
 });
 
@@ -123,6 +134,12 @@ app.post("/api/workspaces/:ws/invitations", async (c) => {
     const role = await roleOf(db, ws);
     if (!role) return c.json({ error: "not found" }, 404); // do not reveal existence
     if (!canManageMembers(role)) return c.json({ error: "forbidden" }, 403);
+    // A declined invitation, or an accepted one whose member has since left or been removed, becomes a new
+    // open invitation: the person answers again.
+    await db.query(`update invitations i set accepted_at = null, declined_at = null, expires_at = now() + interval '14 days', invited_by = $3
+      where i.workspace_id = $1 and lower(i.email) = lower($2) and (i.declined_at is not null or (i.accepted_at is not null and not exists
+        (select 1 from memberships m join "user" u on u.id = m.user_id where m.workspace_id = i.workspace_id and lower(u.email) = lower(i.email))))`,
+      [ws, body.email, u.id]);
     await db.query(`insert into invitations (workspace_id, email, role, invited_by) values ($1,$2,$3,$4)
       on conflict (workspace_id, (lower(email))) do update set role = excluded.role,
       expires_at = case when invitations.accepted_at is null and invitations.expires_at <= now()
@@ -130,9 +147,8 @@ app.post("/api/workspaces/:ws/invitations", async (c) => {
       invited_by = case when invitations.accepted_at is null and invitations.expires_at <= now()
         then excluded.invited_by else invitations.invited_by end`,
       [ws, body.email, body.role, u.id]);
-    // Existing users are added immediately; new users get the membership on sign-up.
-    await db.query(`insert into memberships (workspace_id, user_id, role, added_by)
-                    select $1, u.id, $3, $4 from "user" u where lower(u.email) = lower($2) on conflict do nothing`, [ws, body.email, body.role, u.id]);
+    // An existing account accepts or declines in the app (GET /api/invitations); a new account joins by
+    // signing up through the invitation. A declined invitation can be sent again.
     return c.json({ invited: body.email }, 201);
   });
 });
@@ -184,6 +200,35 @@ app.delete("/api/workspaces/:ws/members/:member", async (c) => {
       (select lower(email) from "user" where id=$2)`, [ws, member]);
     return c.body(null, 204);
   });
+});
+
+// ---------- Groups (GC-ADR-005 amendment 1) ----------
+// Members of a shared group see each other's display names and roles, never e-mail addresses.
+app.get("/api/workspaces/:ws/people", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  const u = c.get("user");
+  return asUser(u.id, async db => {
+    const role = await roleOf(db, ws);
+    if (!role) return c.json({ error: "not found" }, 404);
+    const rows = (await db.query(`select m.user_id, m.role, u.name from memberships m left join "user" u on u.id = m.user_id
+      join workspaces w on w.id = m.workspace_id and w.kind = 'shared' where m.workspace_id = $1`, [ws])).rows;
+    return c.json({
+      self: { id: u.id, role },
+      people: rows.map(r => ({ id: r.user_id, name: r.name || "—", role: r.role, me: r.user_id === u.id }))
+        .sort((a, b) => Number(b.me) - Number(a.me) || a.name.localeCompare(b.name, "nb") || a.id.localeCompare(b.id)),
+    });
+  });
+});
+app.delete("/api/workspaces/:ws/membership", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  const r = await asUser(c.get("user").id, db => db.query("select gc_leave_workspace($1) as r", [ws]));
+  const out = r.rows[0].r as string;
+  return out === "left" ? c.body(null, 204) : out === "owner" ? c.json({ error: "owner" }, 409) : c.json({ error: "not found" }, 404);
+});
+app.delete("/api/workspaces/:ws", async (c) => {
+  const ws = uuid.parse(c.req.param("ws"));
+  const r = await asUser(c.get("user").id, db => db.query("select gc_delete_workspace($1) as ok", [ws]));
+  return r.rows[0].ok ? c.body(null, 204) : c.json({ error: "not found" }, 404);
 });
 
 // Recent committed membership changes only; current owners only.
@@ -338,7 +383,41 @@ app.get("/api/account/access", async (c) => {
   });
 });
 
+// Invitations addressed to the signed-in account: accept or decline.
+app.use("/api/invitations", requireSession);
+app.use("/api/invitations/*", requireSession);
+app.get("/api/invitations", async (c) => {
+  const r = await asUser(c.get("user").id, db => db.query("select * from gc_my_invitations()"));
+  return c.json(r.rows.map(i => ({ id: i.id, workspace: { id: i.workspace_id, name: i.workspace_name, icon: i.workspace_icon }, from: i.invited_by_name, expiresAt: i.expires_at })));
+});
+app.post("/api/invitations/:id/:answer{accept|decline}", async (c) => {
+  const id = uuid.parse(c.req.param("id"));
+  const accept = c.req.param("answer") === "accept";
+  const r = await asUser(c.get("user").id, db => db.query("select gc_answer_invitation($1, $2) as ws", [id, accept]));
+  const ws = r.rows[0].ws as string | null;
+  return ws ? c.json({ workspace: ws }) : c.json({ error: "not found" }, 404);
+});
+
 // ---------- Communication (GC-ADR-005) ----------
+// The server decides who may use it (config.comm): off answers 404 everywhere, synthetic admits only
+// reserved test domains. The web build's VITE_COMM only decides whether the envelope is drawn.
+const commGate = async (c: Context<{ Variables: Vars }>, next: () => Promise<void>) => {
+  if (!commAllowed(config.comm, c.get("user")?.email)) return c.json({ error: "not found" }, 404);
+  await next();
+};
+app.use("/api/workspaces/:ws/comm", commGate);
+app.use("/api/workspaces/:ws/comm/*", commGate);
+app.use("/api/comm/*", requireSession, commGate);
+app.get("/api/comm/attention", async (c) => {
+  const u = c.get("user");
+  return c.json(await asUser(u.id, db => attention(db, u.id)));
+});
+// Whether this account can use messages here; never an error, so the app can quietly hide the envelope.
+app.get("/api/comm-status", async (c) => {
+  const user = await sessionUser(c);
+  const enabled = commAllowed(config.comm, user?.email);
+  return c.json({ enabled, push: enabled && !!config.vapid, signedIn: !!user });
+});
 // Every route is scoped to one workspace the account belongs to. A record that is not addressed to the
 // account answers exactly like one that does not exist.
 app.get("/api/workspaces/:ws/comm/people", async (c) => {
@@ -396,12 +475,12 @@ async function sessionUser(c: Context<{ Variables: Vars }>) {
   return s.user;
 }
 const trusted = (c: Context<{ Variables: Vars }>) => { const o = c.req.header("origin"); return !!o && config.trustedOrigins.includes(o); };
-app.get("/api/push/key", (c) => config.vapid ? c.json({ publicKey: config.vapid.publicKey }) : c.json({ error: "not configured" }, 404));
+app.get("/api/push/key", (c) => config.vapid && config.comm.mode !== "off" ? c.json({ publicKey: config.vapid.publicKey }) : c.json({ error: "not configured" }, 404));
 app.post("/api/push/subscriptions", async (c) => {
   if (!trusted(c)) return c.json({ error: "untrusted origin" }, 403);
   const user = await sessionUser(c);
   if (!user) return c.json({ error: "unauthenticated" }, 401);
-  if (!config.vapid) return c.json({ error: "not configured" }, 404);
+  if (!config.vapid || !commAllowed(config.comm, user.email)) return c.json({ error: "not configured" }, 404);
   const sub = z.object({ endpoint: z.string().max(1000), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) }).parse(await readJson(c));
   if (!allowedEndpoint(sub.endpoint, config.allowLocalPush)) return c.json({ error: "invalid" }, 400);
   // One device subscription belongs to one account: signing in as someone else on the device moves it.
@@ -424,6 +503,7 @@ app.delete("/api/push/subscriptions", async (c) => {
 app.get("/api/push/summary", async (c) => {
   const user = await sessionUser(c);
   if (!user) return c.json({ error: "unauthenticated" }, 401);
+  if (!commAllowed(config.comm, user.email)) return c.json({ error: "not found" }, 404);
   const r = await asUser(user.id, db => db.query("select * from gc_comm_push_summary()"));
   return c.json({ help: r.rows[0]?.help ?? 0, other: r.rows[0]?.other ?? 0 });
 });

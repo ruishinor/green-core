@@ -293,10 +293,42 @@ language sql stable security definer set search_path = public as $$
     and (p.role in ('recipient','subject') or p.consent in ('accepted','invited'))
 $$;
 
+-- ---------- Retention ----------
+-- Bounded cleanup called by the worker. Never touches an open help request, an open check or an open
+-- agreement. Events, parties and jobs of a deleted record go with it (cascade).
+create index comm_records_closed on comm_records (closed_at) where state = 'closed';
+create index comm_records_messages on comm_records (created_at) where kind = 'message';
+create index comm_receipts_created on comm_receipts (created_at);
+create function gc_comm_purge(p_limit integer, p_message_days integer, p_check_days integer, p_plan_days integer,
+  p_help_days integer, p_job_days integer, p_receipt_days integer) returns integer
+language plpgsql volatile security definer set search_path = public as $$
+declare n integer := 0; c integer;
+begin
+  delete from comm_records where (workspace_id, id) in (
+    select r.workspace_id, r.id from comm_records r
+    where (r.kind = 'message' and r.created_at < now() - make_interval(days => p_message_days))
+       or (r.state = 'closed' and r.kind = 'check' and r.closed_at < now() - make_interval(days => p_check_days))
+       or (r.state = 'closed' and r.kind = 'plan' and r.closed_at < now() - make_interval(days => p_plan_days))
+       or (r.state = 'closed' and r.kind = 'help' and r.closed_at < now() - make_interval(days => p_help_days))
+    limit p_limit for update skip locked);
+  get diagnostics c = row_count; n := n + c;
+  delete from comm_jobs where id in (
+    select j.id from comm_jobs j where j.state in ('done','suppressed','expired','failed')
+      and j.settled_at < now() - make_interval(days => p_job_days) limit p_limit for update skip locked);
+  get diagnostics c = row_count; n := n + c;
+  delete from comm_receipts where (actor, op_id) in (
+    select x.actor, x.op_id from comm_receipts x where x.created_at < now() - make_interval(days => p_receipt_days)
+    limit p_limit for update skip locked);
+  get diagnostics c = row_count; n := n + c;
+  return n;
+end $$;
+
 revoke all on function gc_comm_run_jobs(integer), gc_comm_claim_push(integer, integer),
-  gc_comm_settle_push(bigint, integer, text, text[], text[]), gc_comm_push_summary() from public;
+  gc_comm_settle_push(bigint, integer, text, text[], text[]), gc_comm_push_summary(),
+  gc_comm_purge(integer, integer, integer, integer, integer, integer, integer) from public;
 grant execute on function gc_comm_run_jobs(integer), gc_comm_claim_push(integer, integer),
-  gc_comm_settle_push(bigint, integer, text, text[], text[]), gc_comm_push_summary() to gc_app;
+  gc_comm_settle_push(bigint, integer, text, text[], text[]), gc_comm_push_summary(),
+  gc_comm_purge(integer, integer, integer, integer, integer, integer, integer) to gc_app;
 
 -- Revision bump after a command. Allowed for the sender and anyone the record names, whatever their
 -- consent, so that declining or leaving still advances the revision everyone else reads.

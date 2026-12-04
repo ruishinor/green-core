@@ -7,7 +7,7 @@ import { closeAuth } from "./auth.ts";
 
 const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: config.port }, (i) => console.log(`green-core research server on 127.0.0.1:${i.port}`));
 
-const stopWorker = startWorker(pool, config.vapid, config.commTickMs);
+const stopWorker = startWorker(pool, config.vapid, config.commTickMs, config.comm);
 
 // Graceful stop (GC-ADR-003): refuse new connections, let in-flight requests and
 // their transactions finish, then close the database pools. A request that
