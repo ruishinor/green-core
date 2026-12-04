@@ -1,5 +1,6 @@
 import { closeCardIfOpen } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
+import { chooseFromAddMenu } from "./open-add-menu";
 import { test, expect } from "@playwright/test";
 
 test("overlapping map items are explicitly selectable without changing their geometry", async ({ page, isMobile }) => {
@@ -26,8 +27,7 @@ test("overlapping map items are explicitly selectable without changing their geo
   };
   const editor = page.getByRole("region", { name: "Valgt objekt" });
   for (const [name, title] of [["Punkt", "Møteplass"], ["Oppgave på kartet", "Sjekk adkomst"]]) {
-    await page.getByRole("button", { name: "Legg til", exact: true }).click();
-    await page.getByRole("menuitem", { name, exact: true }).click();
+    await chooseFromAddMenu(page, name);
     await tap();
     await selectPlacedMarking(page, name === "Punkt" ? "point" : "task", isMobile);
     await expect(editor).toBeVisible();
