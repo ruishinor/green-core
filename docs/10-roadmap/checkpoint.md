@@ -1,5 +1,11 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Architecture and infrastructure phase — 4 December 2026
+
+Owner scope restriction: architecture, infrastructure, persistence, sync, security, reliability, recoverability and portability only; no user-facing change. [PR #152](https://github.com/ruishinor/green-core/pull/152) (draft), base `c207440` (main, #151 merge), implements [GC-ADR-003](../04-decisions/GC-ADR-003.md): validated server settings, bounded DB pool timeouts and idle-error handling, `/livez` plus 503-capable `/healthz`, graceful SIGTERM/SIGINT stop, 413 body limit, API defensive headers, size-bounded push batches, and one host-neutral web header/cache policy mirrored in `vercel.json`.
+
+Evidence: local (Node 26.14.0, PostgreSQL 16 + PostGIS 3, not CI's 18) at `5e68310`: typecheck, 255 vitest, 112 desktop and 103 mobile Chromium browser passes; WebKit not run locally. Hosted [47242444291](https://github.com/ruishinor/green-core/actions/runs/47242444291) at `5e68310` failed the component probes (sandbox has no `TextEncoder`); fixed at `349993d`. Hosted [47242836901](https://github.com/ruishinor/green-core/actions/runs/47242836901) at `349993d`: 9/9 probes, 256 vitest, 317 browser passed, 21 skipped, 1 failed: mobile-webkit `overlap-selection.spec.ts:5` timeout at line 30. The same test fails identically on main post-merge [47231228462](https://github.com/ruishinor/green-core/actions/runs/47231228462) at `c207440`; pre-existing, not caused by #152 (no UI change). Required docs gate therefore red on main and on #152 until that test is fixed against main. WebKit install and artifact download unavailable in this session. No deployment; the next Vercel deployment will serve the new headers and needs the production readback before promotion.
+
 ## Usability handbook programme, continued — 3 December 2026
 
 PR #150 merged into main at `21e4208` (with #148). Branch `claude/project-thread-327mcn` restarted from that main.
