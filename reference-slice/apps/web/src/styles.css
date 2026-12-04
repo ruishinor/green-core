@@ -574,3 +574,10 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
 .settings-workspace .ws-name {max-width:none;display:flex;align-items:center;gap:6px;}
 .home-focus {display:grid;gap:8px;border-top:1px solid var(--line);padding-top:8px;}
 .home-focus h3 {margin:0;}
+.home-focus {padding-bottom:8px;border-bottom:1px solid var(--line);}
+@media (max-width:480px){
+ .brand {gap:6px;padding-right:4px;}
+ .brand-icon {flex-basis:28px;width:28px;height:28px;}
+ .brand-name {font-size:15px;overflow:visible;}
+ .brand-tagline {font-size:10.5px;white-space:normal;overflow:visible;}
+}
