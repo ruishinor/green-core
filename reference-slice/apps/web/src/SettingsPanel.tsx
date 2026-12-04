@@ -18,8 +18,9 @@ export function SettingsPanel({appearance,language,languageFailed,changeLanguage
   <Popover placement="bottom end"><Dialog className="details settings-panel" aria-label={t.settings}>
    {({close})=><>
     <div className="dialog-head"><h2>{t.settings}</h2><CloseButton onPress={close}/></div>
-    {workspace&&<section className="settings-workspace" aria-label={t.workspaceName}>{workspace}</section>}
+    {workspace&&<section className="gc-section settings-workspace" aria-labelledby="settings-workspace-title"><div className="section-head"><h3 id="settings-workspace-title">{t.workspaceMenuHeading}</h3></div>{workspace}</section>}
     {homeFocus}
+    <section className="gc-section settings-look" aria-labelledby="settings-look-title"><div className="section-head"><h3 id="settings-look-title">{t.languageAndLook}</h3></div>
     <label>{t.language}<select aria-label={t.language} value={language} onChange={e=>changeLanguage(e.target.value as Language)}><option value="nb" lang="nb">Norsk bokmål</option><option value="en" lang="en">English</option></select></label>
     {languageFailed&&<p role="alert">{t.languageFailed}</p>}
     <HelpHint label={t.appearance} text={t.appearanceScope}>
@@ -28,9 +29,11 @@ export function SettingsPanel({appearance,language,languageFailed,changeLanguage
      </select></label>
     </HelpHint>
     {appearance.failed&&<p role="alert">{t.appearanceFailed}</p>}
-    <h3>{t.faq}</h3>
+    </section>
+    <section className="gc-section settings-faq" aria-labelledby="settings-faq-title"><div className="section-head"><h3 id="settings-faq-title">{t.faq}</h3></div>
     {t.faqEntries.map(([question,answer])=><details key={question}><summary>{question}</summary><p>{answer}</p></details>)}
     <details open={aboutOpen} onToggle={e=>setAboutOpen(e.currentTarget.open)}><summary>{t.aboutApp}</summary><p>{t.aboutDescription}</p><p className="about-build"><BuildInfo/></p>{onSources&&<Button onPress={()=>{setAboutOpen(true);onSources();}}>{t.officialSources}</Button>}</details>
+    </section>
    </>}
   </Dialog></Popover>
  </DialogTrigger>;

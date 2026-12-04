@@ -6,8 +6,8 @@ import { parsePointCoordinates, type CoordinatePair } from "./point-coordinates.
 
 // C-07 search (handbook Part 6, D-06): one combobox searches addresses and place names together.
 // Suggestions start at 3 characters after a 300 ms pause; only the latest request may render.
-export function SearchPanel({ online, onSelect, onCoordinate, pick }: { online:boolean; onSelect:(result:SearchResult)=>void; onCoordinate:(point:CoordinatePair)=>void; pick:boolean }) {
-  const id=useId();
+/** Shared suggestion state for every place field: 3 characters, 300 ms pause, latest request wins. */
+export function useLocationSuggestions(online:boolean){
   const [query,setQuery]=useState("");
   const [results,setResults]=useState<SearchResult[]>([]);
   const [state,setState]=useState<"idle"|"busy"|"done"|"failed"|"limited">("idle");
@@ -17,14 +17,11 @@ export function SearchPanel({ online, onSelect, onCoordinate, pick }: { online:b
   const [active,setActive]=useState(-1);
   const current=useRef<AbortController|null>(null);
   const scheduled=useRef<number|undefined>(undefined);
-  const [latitude,setLatitude]=useState("");
-  const [longitude,setLongitude]=useState("");
-  const [coordinateError,setCoordinateError]=useState(false);
   const cancel=useCallback(()=>{
     window.clearTimeout(scheduled.current);scheduled.current=undefined;
     current.current?.abort();current.current=null;
   },[]);
-  const reset=()=>{cancel();setResults([]);setDiscarded(0);setPartial(false);setState("idle");setActive(-1);};
+  const reset=useCallback(()=>{cancel();setResults([]);setDiscarded(0);setPartial(false);setState("idle");setActive(-1);},[cancel]);
   const submit=useCallback(async(suggestion=false)=>{
     window.clearTimeout(scheduled.current);scheduled.current=undefined;
     if(!online || query.trim().length<(suggestion?3:2) || query.length>100) return;
@@ -45,6 +42,15 @@ export function SearchPanel({ online, onSelect, onCoordinate, pick }: { online:b
     else if(query.trim().length>=3) scheduled.current=window.setTimeout(()=>{void submit(true);},300);
     return cancel;
   },[online,query,submit,cancel]);
+  return {query,setQuery,results,state,partial,discarded,open,setOpen,active,setActive,reset,submit};
+}
+
+export function SearchPanel({ online, onSelect, onCoordinate, pick }: { online:boolean; onSelect:(result:SearchResult)=>void; onCoordinate:(point:CoordinatePair)=>void; pick:boolean }) {
+  const id=useId();
+  const {query,setQuery,results,state,partial,discarded,open,setOpen,active,setActive,reset,submit}=useLocationSuggestions(online);
+  const [latitude,setLatitude]=useState("");
+  const [longitude,setLongitude]=useState("");
+  const [coordinateError,setCoordinateError]=useState(false);
   const choose=(result:SearchResult)=>{setOpen(false);onSelect(result);};
   const kindLabel=(result:SearchResult)=>result.kind==="address"?t.address:t.placeName;
   const detailText=(result:SearchResult)=>[kindLabel(result),result.detail].filter(Boolean).join(" · ");

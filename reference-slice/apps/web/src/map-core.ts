@@ -15,10 +15,13 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { Geometry, Item, Style } from "@gc/domain";
 import type { ShelterReferenceSnapshot } from "./shelter-reference.ts";
 import { GeometryPointerHandles } from "./geometry-pointer-handles.ts";
-import { KARTVERKET_LAYER, KARTVERKET_SOURCE, kartverketTiles, type MapMode } from "./map-sources.ts";
+import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, esriImageryTiles, esriLabelTiles, KARTVERKET_LAYER, KARTVERKET_SOURCE, kartverketTiles, type MapMode } from "./map-sources.ts";
+const LABEL_SOURCE = "gc-imagery-labels";
 import { FIXTURE_REGION, EXTRA_OFFLINE_REGIONS, NORWAY_REGION, coverageFor, type Coverage, type OfflineRegion } from "./region-catalog.ts";
 
 const NORWAY_RASTER = "gc-norway-offline";
+const ROUTE_SOURCE = "gc-route";
+const ROUTE_STOPS = "gc-route-stops";
 
 export type DrawKind = "area" | "line" | "point" | "task" | "note" | "resource";
 const MODE: Record<DrawKind, string> = { area: "polygon", line: "linestring", point: "point", task: "point", note: "point", resource: "point" };
@@ -39,6 +42,7 @@ export function basemapStyle(pmtilesUrl: string, theme: "light" | "dark" = "ligh
 
 export type { Coverage } from "./region-catalog.ts";
 export interface MapCoreEvents {
+  routeSelect: (index: number) => void;
   drawn: (kind: DrawKind, geometry: Geometry) => void;
   select: (id: string | null) => void;
   selectOverlaps: (ids: string[]) => void;
@@ -78,7 +82,7 @@ export class MapCore {
     this.map.on("moveend", () => this.emitCoverage());
     this.map.on("error", event => {
       const e = event as typeof event & {sourceId?: string; error: Error & {url?: string}};
-      if (this.basemapMode !== "local" && (e.sourceId === KARTVERKET_SOURCE || e.error?.url?.startsWith("https://cache.kartverket.no/"))) this.handlers.onlineMapError?.();
+      if (this.basemapMode !== "local" && (e.sourceId === KARTVERKET_SOURCE || e.error?.url?.startsWith("https://cache.kartverket.no/") || e.error?.url?.startsWith("https://ibasemaps-api.arcgis.com/"))) this.handlers.onlineMapError?.();
     });
     this.ready = new Promise((resolve, reject) => this.map.once("load", () => {
       try { this.localLayers = this.map.getStyle().layers.map(l => ({id:l.id,visibility:this.map.getLayoutProperty(l.id,"visibility")==="none"?"none":"visible"})); this.setupLayers(); this.setupDraw(); resolve(); }
@@ -123,18 +127,31 @@ export class MapCore {
   setBasemap(mode: MapMode, retry = false) {
     if (mode === this.basemapMode && !(retry && mode !== "local")) return;
     const m = this.map;
+    const clear = () => {
+      for (const id of [LABEL_SOURCE, KARTVERKET_LAYER]) if (m.getLayer(id)) m.removeLayer(id);
+      for (const id of [LABEL_SOURCE, KARTVERKET_SOURCE]) if (m.getSource(id)) m.removeSource(id);
+    };
     try {
-      if (m.getLayer(KARTVERKET_LAYER)) m.removeLayer(KARTVERKET_LAYER);
-      if (m.getSource(KARTVERKET_SOURCE)) m.removeSource(KARTVERKET_SOURCE);
+      clear();
       if (mode !== "local") {
-        m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: [kartverketTiles(mode)], tileSize: 256, maxzoom: 18, attribution: "© Kartverket" });
-        m.addLayer({ id: KARTVERKET_LAYER, type: "raster", source: KARTVERKET_SOURCE, paint: { "raster-fade-duration": 0 } }, m.getLayer("gc-shelter-reference") ? "gc-shelter-reference" : "gc-fill");
+        const before = m.getLayer("gc-shelter-reference") ? "gc-shelter-reference" : "gc-fill";
+        if (mode === "satellite") {
+          const key = arcgisKey();
+          if (!key) throw new Error("Satellite map needs an ArcGIS key");
+          m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: [esriImageryTiles(key)], tileSize: 256, maxzoom: 19, attribution: ESRI_IMAGERY_ATTRIBUTION });
+          m.addLayer({ id: KARTVERKET_LAYER, type: "raster", source: KARTVERKET_SOURCE, paint: { "raster-fade-duration": 0 } }, before);
+          // Place names on top of the photo, as in Google Maps. Missing labels never fail the map.
+          m.addSource(LABEL_SOURCE, { type: "raster", tiles: [esriLabelTiles(key)], tileSize: 512, maxzoom: 18 });
+          m.addLayer({ id: LABEL_SOURCE, type: "raster", source: LABEL_SOURCE, paint: { "raster-fade-duration": 0 } }, before);
+        } else {
+          m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: [kartverketTiles(mode)], tileSize: 256, maxzoom: 18, attribution: "© Kartverket" });
+          m.addLayer({ id: KARTVERKET_LAYER, type: "raster", source: KARTVERKET_SOURCE, paint: { "raster-fade-duration": 0 } }, before);
+        }
       }
       this.setOfflineVisibility(mode === "local");
       this.basemapMode = mode;
     } catch (error) {
-      if (m.getLayer(KARTVERKET_LAYER)) m.removeLayer(KARTVERKET_LAYER);
-      if (m.getSource(KARTVERKET_SOURCE)) m.removeSource(KARTVERKET_SOURCE);
+      clear();
       this.setOfflineVisibility(true);
       this.basemapMode = "local";
       throw error;
@@ -202,12 +219,49 @@ export class MapCore {
     this.emitCoverage();
   }
 
+  /** Draw planned routes and their lettered stops. Never touches workspace items. */
+  setRoute(view: { options: { geometry: [number, number][]; transit?: { paths: { mode: string; geometry: [number, number][] }[] } }[]; selected: number; stops: { lon: number; lat: number }[] } | null) {
+    const lines = this.map.getSource(ROUTE_SOURCE) as GeoJSONSource | undefined;
+    const points = this.map.getSource(ROUTE_STOPS) as GeoJSONSource | undefined;
+    if (!lines || !points) return;
+    const features: GeoJSON.Feature[] = [];
+    view?.options.forEach((o, index) => {
+      if (index === view.selected) return;
+      features.push({ type: "Feature", properties: { role: "alt", index }, geometry: { type: "LineString", coordinates: o.geometry } });
+    });
+    const chosen = view?.options[view.selected];
+    if (chosen?.transit) for (const path of chosen.transit.paths) { if (path.geometry.length > 1) features.push({ type: "Feature", properties: { role: path.mode === "foot" ? "walk" : "main" }, geometry: { type: "LineString", coordinates: path.geometry } }); }
+    else if (chosen) features.push({ type: "Feature", properties: { role: "main" }, geometry: { type: "LineString", coordinates: chosen.geometry } });
+    lines.setData({ type: "FeatureCollection", features });
+    const stops = view?.stops ?? [];
+    points.setData({ type: "FeatureCollection", features: stops.map((p, i) => ({ type: "Feature", properties: { letter: String.fromCharCode(65 + i), last: i === stops.length - 1 && stops.length > 1 }, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })) });
+  }
+  /** Fit the chosen route (or the stops) in the part of the map not covered by the panel. */
+  fitRoute(coords: [number, number][], panel?: HTMLElement) {
+    if (!coords.length) return;
+    let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+    for (const [x, y] of coords) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+    const canvas = this.map.getContainer().getBoundingClientRect();
+    const box = panel?.getBoundingClientRect();
+    const wide = canvas.width > 700;
+    const padding = { top: 60 + (box && !wide ? Math.max(0, box.bottom - canvas.top) : 0), bottom: 60, left: 40 + (box && wide ? Math.max(0, box.right - canvas.left) : 0), right: 70 };
+    if (padding.top + padding.bottom >= canvas.height - 40 || padding.left + padding.right >= canvas.width - 40) { this.map.jumpTo({ center: [(w + e) / 2, (s + n) / 2] }); return; }
+    if (w === e && s === n) { this.map.jumpTo({ center: [w, s], zoom: Math.max(this.map.getZoom(), 14), padding }); return; }
+    this.map.fitBounds([[w, s], [e, n]], { padding, maxZoom: 16, duration: 0 });
+  }
+
   private setupLayers() {
     const m = this.map;
     // Independently controlled reference source, below authored objects. Never selectable as an item.
     m.addSource("gc-shelter-reference", {type:"geojson", data:{type:"FeatureCollection",features:[]}});
     m.addLayer({id:"gc-shelter-reference",type:"circle",source:"gc-shelter-reference",layout:{visibility:"none"},paint:{"circle-color":"#65439b","circle-radius":8,"circle-stroke-color":"#ffffff","circle-stroke-width":2}});
     m.addLayer({id:"gc-shelter-reference-label",type:"symbol",source:"gc-shelter-reference",layout:{visibility:"none","text-field":"S","text-font":["sans-serif"],"text-size":11,"text-allow-overlap":true},paint:{"text-color":"#ffffff"}});
+    // Route planning: alternatives grey, the chosen route blue, walking legs dotted.
+    m.addSource(ROUTE_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    m.addLayer({ id: "gc-route-alt", type: "line", source: ROUTE_SOURCE, filter: ["==", ["get", "role"], "alt"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#8c9aa8", "line-width": 6, "line-opacity": 0.9 } });
+    m.addLayer({ id: "gc-route-casing", type: "line", source: ROUTE_SOURCE, filter: ["==", ["get", "role"], "main"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0d47a1", "line-width": 10 } });
+    m.addLayer({ id: "gc-route-line", type: "line", source: ROUTE_SOURCE, filter: ["==", ["get", "role"], "main"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#1a73e8", "line-width": 6 } });
+    m.addLayer({ id: "gc-route-walk", type: "line", source: ROUTE_SOURCE, filter: ["==", ["get", "role"], "walk"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#1a73e8", "line-width": 5, "line-dasharray": [0.1, 1.6] } });
     m.addSource("gc-items", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id" });
     const isPoly = ["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]] as any;
     m.addLayer({ id: "gc-fill", type: "fill", source: "gc-items", filter: isPoly, paint: { "fill-color": ["get", "fill"], "fill-opacity": ["get", "fillOpacity"] } });
@@ -243,6 +297,11 @@ export class MapCore {
     m.addSource("gc-geometry-preview", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     m.addLayer({ id: "gc-geometry-preview-line", type: "line", source: "gc-geometry-preview", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": "#1b6cdb", "line-width": 4, "line-dasharray": [2, 1] } });
     m.addLayer({ id: "gc-geometry-preview-vertices", type: "circle", source: "gc-geometry-preview", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": ["case", ["boolean", ["get", "active"], false], 11, 7], "circle-color": ["case", ["boolean", ["get", "active"], false], "#1b6cdb", "#ffffff"], "circle-stroke-color": "#17345a", "circle-stroke-width": 2 } });
+    m.addSource(ROUTE_STOPS, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    m.addLayer({ id: "gc-route-stops", type: "circle", source: ROUTE_STOPS, paint: { "circle-radius": 11, "circle-color": ["case", ["get", "last"], "#d93025", "#ffffff"], "circle-stroke-color": ["case", ["get", "last"], "#ffffff", "#202124"], "circle-stroke-width": 2 } });
+    m.addLayer({ id: "gc-route-stop-labels", type: "symbol", source: ROUTE_STOPS, layout: { "text-field": ["get", "letter"], "text-font": ["sans-serif"], "text-size": 12, "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": ["case", ["get", "last"], "#ffffff", "#202124"] } });
+    m.on("mouseenter", "gc-route-alt", () => { if (!this.drawing && !this.geometryEdit) m.getCanvas().style.cursor = "pointer"; });
+    m.on("mouseleave", "gc-route-alt", () => { if (!this.drawing && !this.geometryEdit) m.getCanvas().style.cursor = ""; });
     const selectableLayers = () => ["gc-fill", "gc-outline", "gc-point", "gc-task-markers", "gc-note-labels", "gc-resource-markers"].filter(id => !!m.getLayer(id));
     for (const id of selectableLayers()) {
       m.on("mouseenter", id, () => { if (!this.drawing && !this.geometryEdit) m.getCanvas().style.cursor = "pointer"; });
@@ -261,6 +320,8 @@ export class MapCore {
         this.geometryEdit([p.lng,p.lat], typeof index === "number" && Number.isInteger(index) ? index : null);
         return;
       }
+      const alt = m.queryRenderedFeatures([[x-6,y-6],[x+6,y+6]], { layers: ["gc-route-alt"] })[0]?.properties?.index;
+      if (typeof alt === "number" && this.handlers.routeSelect) { this.handlers.routeSelect(alt); return; }
       const layers = selectableLayers();
       if (!layers.length) { this.handlers.select?.(null); return; }
       const hits = m.queryRenderedFeatures([[x-12,y-12],[x+12,y+12]], {layers});

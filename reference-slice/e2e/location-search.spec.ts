@@ -20,22 +20,21 @@ test("one search box finds addresses and places together, works with the keyboar
   await context.route("https://cache.kartverket.no/**",route=>route.abort());
   await page.goto("/");
   await page.waitForFunction(()=>(window as any).__gc?.ready===true);
-  const open=page.getByRole("button",{name:"Søk sted eller adresse"});
-  const dialog=page.getByRole("dialog",{name:"Søk sted eller adresse"});
-  await open.click();
-  const field=dialog.getByRole("combobox",{name:"Stedsnavn eller adresse"});
-  // No kind selector: one box searches both (handbook C-07).
-  await expect(dialog.getByRole("combobox")).toHaveCount(1);
+  // One search bar on the map, as in Google Maps; no kind selector (handbook C-07).
+  const bar=page.getByRole("search");
+  const field=bar.getByRole("combobox",{name:"Søk sted eller adresse"});
+  await expect(bar.getByRole("combobox")).toHaveCount(1);
   await field.fill("Ås");
   await page.waitForTimeout(400);
   expect(requests).toHaveLength(0); // suggestions start at three characters
   await field.press("Enter");
-  // The address service fails; place names still show, and the status says some results are missing.
-  await expect(dialog.getByRole("option",{name:"Vis på Norgeskart: Ås · Sted · Kommune A"})).toBeVisible();
-  await expect(dialog.locator(".location-search-status")).toHaveText("2 treff. Noen treff kunne ikke hentes.");
+  // The address service fails; place names still show, with a note that some are missing.
+  await expect(bar.getByRole("option",{name:/^Ås.*Sted · Kommune A$/})).toBeVisible();
+  await expect(bar.getByText("Noen treff kunne ikke hentes.")).toBeVisible();
   await expect(field).toHaveAttribute("aria-expanded","true");
-  await dialog.getByRole("option",{name:"Vis på Norgeskart: Ås · Sted · Kommune B"}).click();
-  await expect(dialog).not.toBeVisible();
+  await bar.getByRole("option",{name:/^Ås.*Sted · Kommune B$/}).click();
+  await expect(field).toHaveValue("Ås, Kommune B");
+  await expect(field).toHaveAttribute("aria-expanded","false");
   expect(requests.map(u=>u.hostname).sort()).toEqual(["api.kartverket.no","ws.geonorge.no"]);
   expect(requests.every(u=>u.searchParams.get("sok")==="Ås"&&u.searchParams.get("treffPerSide")==="5")).toBe(true);
   expect(await page.evaluate(()=>(window as any).__gc.core.map.getCenter().toArray())).toEqual([11,61]);
@@ -44,56 +43,42 @@ test("one search box finds addresses and places together, works with the keyboar
 
   // Suggestions follow typing; addresses come first; arrows and Enter choose.
   failAddress=false;
-  await open.click();
   await field.fill("Testgata 1");
-  await expect(dialog.getByRole("option")).toHaveCount(3);
-  await expect(dialog.getByRole("option").first()).toHaveAccessibleName("Vis på Norgeskart: Testgata 1 · Adresse · Testkommune");
+  await expect(bar.getByRole("option")).toHaveCount(3);
+  await expect(bar.getByRole("option").first()).toHaveAccessibleName(/^Testgata 1.*Adresse · Testkommune$/);
   await field.press("ArrowDown");
-  await expect(dialog.getByRole("option").first()).toHaveAttribute("aria-selected","true");
-  await expect(field).toHaveAttribute("aria-activedescendant",await dialog.getByRole("option").first().getAttribute("id") as string);
+  await expect(bar.getByRole("option").first()).toHaveAttribute("aria-selected","true");
+  await expect(field).toHaveAttribute("aria-activedescendant",await bar.getByRole("option").first().getAttribute("id") as string);
   await field.press("Enter");
-  await expect(dialog).not.toBeVisible();
+  await expect(field).toHaveValue("Testgata 1, Testkommune");
   const center=await page.evaluate(()=>(window as any).__gc.core.map.getCenter().toArray());
   expect(center[0]).toBeCloseTo(5.3,5);expect(center[1]).toBeCloseTo(60.4,5);
   expect(requests).toHaveLength(4);
 
-  // Escape closes the list, then clears the text, then closes the dialog.
-  await open.click();
+  // Escape closes the list, then clears the text.
   await field.fill("Testgata 1");
-  await expect(dialog.getByRole("option")).toHaveCount(3);
+  await expect(bar.getByRole("option")).toHaveCount(3);
   await field.press("Escape");
   await expect(field).toHaveAttribute("aria-expanded","false");
-  await expect(dialog).toBeVisible();
   await field.press("Escape");
-  await expect(field).toHaveValue("");
-  await expect(dialog).toBeVisible();
-  await field.press("Escape");
-  await expect(dialog).not.toBeVisible();
+  await expect(field).toHaveValue("Testgata 1, Testkommune");
 
   // Both services failing is an error the person can see.
   failAddress=true;failPlace=true;
-  await open.click();
   await field.fill("Feilgata");
-  await expect(dialog.getByRole("alert")).toContainText("Kunne ikke hente treff");
-  await page.keyboard.press("Escape");await page.keyboard.press("Escape");
-  await expect(dialog).not.toBeVisible();
+  await expect(bar.getByRole("status")).toContainText("Kunne ikke hente treff");
+  await field.press("Escape");
   const sent=requests.length;
 
-  // Without network the box stays usable, says what is missing, and sends nothing.
+  // Without network the box stays usable, says what is missing, and coordinates still work.
   await context.setOffline(true);
-  await open.click();
   await expect(field).toBeEnabled();
   await field.fill("Oslo");
-  await expect(dialog.locator(".location-search-status")).toHaveText("Adressesøk trenger nett. Du kan søke med koordinater.");
-  await expect(dialog.getByLabel("Breddegrad (WGS84)")).not.toBeVisible();
-  await dialog.getByText("Søk med koordinater",{exact:true}).click();
-  await dialog.getByLabel("Breddegrad (WGS84)").fill("90");
-  await dialog.getByLabel("Lengdegrad (WGS84)").fill("11.05");
-  await dialog.getByRole("button",{name:"Vis på kart",exact:true}).click();
-  await expect(dialog.getByRole("alert")).toBeVisible();
-  await dialog.getByLabel("Breddegrad (WGS84)").fill("59,95");
-  await dialog.getByRole("button",{name:"Vis på kart",exact:true}).click();
-  await expect(dialog).not.toBeVisible();
+  await expect(bar.getByRole("status")).toHaveText("Adressesøk trenger nett. Du kan søke med koordinater.");
+  await field.fill("90 11.05");
+  await expect(bar.getByRole("option")).toHaveCount(0);
+  await field.fill("59,95 11,05");
+  await bar.getByRole("option",{name:/59\.95000, 11\.05000/}).click();
   expect(requests).toHaveLength(sent);
   await expect.poll(()=>page.evaluate(()=>(window as any).__gc.core.map.getCenter().toArray())).toEqual([11.05,59.95]);
   await context.setOffline(false);
@@ -124,13 +109,12 @@ test("debounced address suggestions never replace a newer search with a stale re
   try{
     await page.goto("/");
     await page.waitForFunction(()=>(window as any).__gc?.ready===true);
-    await page.getByRole("button",{name:"Søk sted eller adresse"}).click();
-    const dialog=page.getByRole("dialog",{name:"Søk sted eller adresse"});
+    const dialog=page.getByRole("search");
     const field=dialog.getByRole("combobox");
     await field.fill("Gamle");
     await expect.poll(()=>requests.slice()).toEqual(["Gamle*"]);
     await field.fill("Nyga");
-    await expect(dialog.getByRole("option",{name:"Vis på Norgeskart: Nygata 1 · Adresse · Testkommune"})).toBeVisible();
+    await expect(dialog.getByRole("option",{name:/^Nygata 1.*Adresse · Testkommune$/})).toBeVisible();
     releaseFirst();
     await finished;
     await expect(dialog.getByRole("option",{name:/Gamlegata/})).toHaveCount(0);

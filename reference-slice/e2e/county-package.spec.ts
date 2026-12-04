@@ -24,7 +24,7 @@ test.skip(process.env.VITE_E2E_COUNTY!=="1","Dedicated county package build");
 const county=catalog.counties[0]!;
 const fixture=readFileSync(new URL("../apps/web/public/basemap/lillestrom.pmtiles",import.meta.url));
 const CACHE=`gc-basemap-parts-v1-${county.sha256}`;
-const ACTION=/^Last ned eller vis Testfylke · 4,62 MB$/;
+const ACTION=/^Testfylke · 4,62 MB$/;
 
 test("county package downloads in verified parts, resumes, renders and survives offline restart",async({page,context})=>{
   test.setTimeout(120000);
@@ -61,22 +61,25 @@ test("county package downloads in verified parts, resumes, renders and survives 
     await page.goto(origin);
     await page.waitForFunction(()=>(window as any).__gc?.ready===true);
     await page.waitForFunction(()=>!!navigator.serviceWorker?.controller);
-    const trigger=page.locator(".map-switch").getByRole("button",{name:/^Kart/});
-    const dialog=page.getByRole("dialog",{name:"Kart",exact:true});
+    const trigger=page.getByRole("button",{name:"Kartlag",exact:true});
+    const dialog=page.getByRole("dialog",{name:"Kartlag",exact:true});
     expect(requests.size).toBe(0);
     // A wrong part fails the download; parts verified before it are kept.
+    const detailUrl=()=>page.evaluate(()=>String((window as any).__gc.core.map.getSource("protomaps")?.serialize().url));
     await trigger.click();
+    await dialog.getByText("Last ned kart",{exact:true}).click();
     await dialog.getByRole("button",{name:ACTION}).click();
     await expect(dialog.locator("[data-regional-state]")).toHaveAttribute("data-regional-state","failed");
     expect(await cachedParts()).toEqual([0,1]);
-    await expect(trigger).toContainText("Detaljkart Lillestrøm (uten nett)");
+    expect(await detailUrl()).toContain("/basemap/lillestrom.pmtiles");
     // Retrying fetches only the missing parts.
     corruptPart=null;
     await dialog.getByRole("button",{name:ACTION}).click();
-    await expect(dialog).toHaveCount(0,{timeout:30000});
+    await expect(dialog.getByRole("button",{name:ACTION})).toHaveAttribute("aria-pressed","true",{timeout:30000});
     expect(await cachedParts()).toEqual([0,1,2,3,4]);
     expect([...requests.entries()].sort()).toEqual([[0,1],[1,1],[2,2],[3,1],[4,1]]);
-    await expect(trigger).toContainText("Detaljkart Testfylke (uten nett)");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
     await expect.poll(countyRendered,{timeout:20000}).toBe(true);
     // The overview export reads the same verified parts.
     const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
@@ -99,7 +102,6 @@ test("county package downloads in verified parts, resumes, renders and survives 
     deny=true;await context.setOffline(true);
     await page.reload();
     await page.waitForFunction(()=>(window as any).__gc?.ready===true);
-    await expect(trigger).toContainText("Detaljkart Testfylke (uten nett)",{timeout:20000});
     await expect.poll(countyRendered,{timeout:20000}).toBe(true);
     expect([...requests.values()].reduce((a,b)=>a+b,0)).toBe(before);
     // A lost part is reported on restart, never repaired implicitly.

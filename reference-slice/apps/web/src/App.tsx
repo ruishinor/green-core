@@ -3,9 +3,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } fr
 import { Button, Menu, MenuItem, MenuSection, Header, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider, GridList, GridListItem, DropIndicator, useDragAndDrop } from "react-aria-components";
 import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry, newItemFields, ItemFields as ItemFieldsSchema } from "@gc/domain";
 import { type Coverage, MapCore, type DrawKind } from "./map-core.ts";
-import { LOCAL_REGION, type MapMode } from "./map-sources.ts";
+import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, LOCAL_REGION, type MapMode } from "./map-sources.ts";
+const SATELLITE = arcgisKey() !== null;
 import { EXTRA_OFFLINE_REGIONS, NORWAY_REGION, type OfflineRegion } from "./region-catalog.ts";
-import { LocationSearch } from "./LocationSearch.tsx";
+import { RoutePlanner, DirectionsIcon, type RouteView } from "./RoutePlanner.tsx";
+import { PlaceField } from "./PlaceField.tsx";
+import type { RoutePoint } from "./route-planning.ts";
 import type { SearchResult } from "./location-search.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
 import { sortItems, isSorted } from "./ordering.ts";
@@ -156,7 +159,12 @@ export function App() {
   const [sheltersVisible, setSheltersVisible] = useState(false);
   const [coverage, setCoverage] = useState<Coverage>("detail");
   const [overviewLoaded, setOverviewLoaded] = useState(false);
-  const [mapSheetFocus, setMapSheetFocus] = useState<"online" | null>(null);
+  const [routeOpen, setRouteOpen] = useState(false);
+  const [routeDestination, setRouteDestination] = useState<RoutePoint | null>(null);
+  const [routeMapSelect, setRouteMapSelect] = useState<{ index: number; at: number } | null>(null);
+  const routePanel = useRef<HTMLDivElement>(null);
+  const lastRouteOptions = useRef<unknown>(null);
+  const [searchPlace, setSearchPlace] = useState<RoutePoint | null>(null);
   const [pickingLocation, setPickingLocation] = useState<((point: [number, number] | null) => void) | null>(null);
   const [mapMode, setMapMode] = useState<MapMode>("local");
   const [regionChecking,setRegionChecking]=useState(false);
@@ -311,7 +319,7 @@ export function App() {
     if (!visibilityOpen || !visibilityDialog.current || visibilityDialog.current.open) return;
     visibilityDialog.current.showModal();
     // "Use online map" from the coverage pill lands on the Online group; it never switches by itself.
-    ((mapSheetFocus === "online" ? visibilityDialog.current.querySelector<HTMLElement>("#map-group-online") : null) ?? visibilityDialog.current.querySelector("h2"))?.focus();
+    visibilityDialog.current.querySelector<HTMLElement>("h2")?.focus();
   }, [visibilityOpen]);
   useEffect(() => {
     if (transferChoice && transferDialog.current && !transferDialog.current.open) transferDialog.current.showModal();
@@ -457,6 +465,7 @@ export function App() {
     c.on("selectOverlaps", ids => { setSelectedId(null); setPreview(false); setOverlapIds(ids); });
     c.on("coverage", setCoverage);
     c.on("onlineMapError", () => setOnlineMapFailed(true));
+    c.on("routeSelect", index => setRouteMapSelect({ index, at: Date.now() }));
     c.on("drawingProgress", setPoints);
     c.on("drawingValidity", valid => setInvalidDrawing(!valid));
     c.on("drawn", (kind, geometry) => queueCompletedDrawing(kind, geometry, false));
@@ -482,9 +491,8 @@ export function App() {
     if (mapState !== "ready" || EXERCISE) return;
     const was = lastOnline.current; lastOnline.current = online;
     if (!online || was === true || mapMode !== "local") return;
-    let chosenOffline = false;
-    try { chosenOffline = !!localStorage.getItem(OFFLINE_MAP_PREFERENCE) || !!localStorage.getItem(OFFLINE_DETAIL_PREFERENCE); } catch { /* storage unavailable */ }
-    const mode = preferredMapMode(chosenOffline ? "local" : readMapPreference(localStorage), online, EXERCISE, ONLINE_MAP_BY_DEFAULT);
+    // Only an explicit "Uten nett" choice keeps the offline map; a download does not.
+    const mode = preferredMapMode(readMapPreference(localStorage), online, EXERCISE, ONLINE_MAP_BY_DEFAULT, SATELLITE);
     if (mode !== "local") chooseMap(mode, false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online, mapState]);
@@ -509,26 +517,7 @@ export function App() {
     core.current.pointPick = point => finish(point);
     setPickingLocation(() => finish);
   };
-  const focusOfflineRegion = async () => {
-    const map=core.current;
-    if(!map || regionCheckLock.current || mapState!=="ready")return false;
-    regionCheckLock.current=true;setRegionChecking(true);
-    try{
-      // Recheck the whole pinned file; a prior ready status can become stale.
-      const cached=await basemapCached(BASEMAP_URL);
-      if(!cached){setBasemap("failed");return false;}
-      if(core.current!==map)return false;
-      map.setBasemap("local");map.setOfflineRegion(LOCAL_REGION);setActiveRegion(LOCAL_REGION);setMapMode("local");setOnlineMapFailed(false);setBasemap("ready");
-      setMapFocus(null);setSelectedId(null);setPreview(false);setOverlapIds([]);
-      try{localStorage.removeItem(OFFLINE_MAP_PREFERENCE);localStorage.removeItem(OFFLINE_DETAIL_PREFERENCE);}catch{/* current session still works */}
-      saveMapPreference(localStorage,"local");
-      setOfflineRestoreFailed(false);setCountyRestoreFailed(null);
-      centerOfflineMap(map,LOCAL_REGION);
-      return true;
-    }catch{setBasemap("failed");return false;}
-    finally{regionCheckLock.current=false;setRegionChecking(false);}
-  };
-  const focusExtraRegion=useCallback(async(region:OfflineRegion,allowDownload:boolean)=>{
+  const focusExtraRegion=useCallback(async(region:OfflineRegion,allowDownload:boolean,show=true)=>{
     const map=core.current;
     if(EXERCISE||!map||mapState!=="ready"||regionCheckLock.current||!EXTRA_OFFLINE_REGIONS.includes(region))return false;
     // A controlling worker is needed for the verified cache-only range path.
@@ -537,11 +526,13 @@ export function App() {
     try{
       const ready=await ensureRegionalPack(region,allowDownload,setRegionalState);
       if(ready!=="ready"||core.current!==map)return false;
-      map.setBasemap("local");setMapMode("local");setOnlineMapFailed(false);
+      if(show){map.setBasemap("local");setMapMode("local");setOnlineMapFailed(false);}
       map.setOfflineRegion(region);setActiveRegion(region);if(region===NORWAY_REGION)setOverviewLoaded(true);
-      if(allowDownload)saveMapPreference(localStorage,"local");
-      setMapFocus(null);setSelectedId(null);setPreview(false);setOverlapIds([]);
-      centerOfflineMap(map,region);
+      if(show){
+        if(allowDownload)saveMapPreference(localStorage,"local");
+        setMapFocus(null);setSelectedId(null);setPreview(false);setOverlapIds([]);
+        centerOfflineMap(map,region);
+      }
       if(region===NORWAY_REGION){try{localStorage.setItem(OFFLINE_MAP_PREFERENCE,region.id);}catch{/* current session still works */}setOfflineRestoreFailed(false);}
       else if(region.parts){try{localStorage.setItem(OFFLINE_DETAIL_PREFERENCE,region.id);}catch{/* current session still works */}setCountyRestoreFailed(null);}
       return true;
@@ -554,8 +545,8 @@ export function App() {
     try{restore=localStorage.getItem(OFFLINE_MAP_PREFERENCE)===NORWAY_REGION.id;const id=localStorage.getItem(OFFLINE_DETAIL_PREFERENCE);detail=EXTRA_OFFLINE_REGIONS.find(region=>region.parts&&region.id===id);}catch{/* storage unavailable */}
     if(!restore&&!detail)return;
     void (async()=>{
-      const overview=restore?await focusExtraRegion(NORWAY_REGION,false):true;
-      const county=detail?await focusExtraRegion(detail,false):true;
+      const overview=restore?await focusExtraRegion(NORWAY_REGION,false,false):true;
+      const county=detail?await focusExtraRegion(detail,false,false):true;
       setOfflineRestoreFailed(!overview);setCountyRestoreFailed(county?null:detail!.name!);
     })();
   },[focusExtraRegion,mapState]);
@@ -604,6 +595,31 @@ export function App() {
     // issue a tile request for the previously viewed private map extent.
     core.current.map.jumpTo({center:[result.lon,result.lat],zoom:result.kind==="address"?16:13});
     if (mapMode === "local") chooseMap("topo", false);
+  };
+  const downloadMap = (region: OfflineRegion) => { void focusExtraRegion(region, true, false); };
+  const isDownloaded = (region: OfflineRegion) => region === NORWAY_REGION ? overviewLoaded : activeRegion === region;
+  const pickRoutePoint = (done: (point: [number, number] | null) => void) => {
+    if (!core.current || mapState !== "ready" || drawing || pendingDrawing || graphicalEdit) { done(null); return; }
+    const finish = (point: [number, number] | null) => { if (core.current) core.current.pointPick = null; setPickingLocation(null); done(point); };
+    core.current.pointPick = point => finish(point);
+    setPickingLocation(() => finish);
+  };
+  const showRoutes = (route: RouteView | null) => {
+    const map = core.current; if (!map) return;
+    map.setRoute(route);
+    if (!route) { lastRouteOptions.current = null; return; }
+    const chosen = route.options[route.selected];
+    // Fit once for new results (or new stops), not when another option is chosen.
+    if (route.options !== lastRouteOptions.current || !chosen) {
+      lastRouteOptions.current = route.options;
+      const coords: [number, number][] = [...(chosen?.geometry ?? []), ...route.stops.map(p => [p.lon, p.lat] as [number, number])];
+      if (route.options.length || route.stops.length) map.fitRoute(coords, routePanel.current ?? undefined);
+    }
+  };
+  const openDirections = (destination: RoutePoint | null = null) => {
+    if (EXERCISE || mapState !== "ready") return;
+    setRouteDestination(destination); setRouteOpen(true);
+    setSelectedId(null); setPreview(false); setOverlapIds([]);
   };
   const closeMapSelection = () => {
     setSelectedId(null);
@@ -865,7 +881,6 @@ export function App() {
     <span>{toast.message??(toast.key==="deleted"&&toast.title?t.deletedNamed(toast.title):toast.key==="statusChanged"?"":t[toast.key])}</span>{toast.undo&&<Button onPress={toast.undo}>{t.undo}</Button>}
     <CloseButton onPress={()=>setToast(null)}/></div>:null;
 
-  const currentBasemapName = mapMode === "local" ? (activeRegion===NORWAY_REGION?t.norwayOfflineName:activeRegion===LOCAL_REGION?t.localMap:activeRegion.name?t.countyOfflineName(activeRegion.name):t.regionalPilotName) : mapMode === "topo" ? t.onlineTopo : t.onlineGray;
   const statusMessages = [workspaceState==="loading" && t.workspaceLoading, workspaceState!=="loading" && workspaceState!=="ready" && t.storageUnavailableShort, !online && t.offlineShort, updateWaiting && t.updateWaitingShort, basemap==="failed" && t.basemapMissingShort, view==="map" && mapItems.length<geographicItems.length && t.hiddenMapItems, view==="map" && sheltersVisible && shelterSnapshot && t.sheltersLegend].filter(Boolean);
   return (
     <I18nProvider locale={language === "en" ? "en-GB" : "nb-NO"}><div className="app">
@@ -923,8 +938,8 @@ export function App() {
           </Menu></Popover>
         </MenuTrigger>
         <SettingsPanel workspace={EXERCISE?<p className="ws-name"><strong>{t.workspaceExercise}</strong></p>:<WorkspaceName name={workspaceName} disabled={workspaceState!=="ready"||!!selected||!!drawing||!!graphicalEdit} onSave={async value=>setWorkspaceName(await saveWorkspaceName(db,value))}/>}
-          homeFocus={EXERCISE?undefined:<section className="home-focus" aria-labelledby="home-focus-title">
-            <h3 id="home-focus-title">{t.homeFocusHeading}</h3>
+          homeFocus={EXERCISE?undefined:<section className="gc-section home-focus" aria-labelledby="home-focus-title">
+            <div className="section-head"><h3 id="home-focus-title">{t.homeFocusHeading}</h3></div>
             <p>{homeFocus?homeFocus.label:t.homeFocusNone}</p>
             <SearchPanel online={online} pick onSelect={result=>chooseHomeFocus({lon:result.lon,lat:result.lat,zoom:result.kind==="address"?16:13,label:[result.title,result.detail].filter(Boolean).join(", ")})}
               onCoordinate={point=>chooseHomeFocus({lon:point[0],lat:point[1],zoom:14,label:t.homeFocusPicked(point[1].toFixed(4),point[0].toFixed(4))})}/>
@@ -948,24 +963,36 @@ export function App() {
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="m3 10 9-7 9 7M5 9v12h14V9m-10 12v-7h6v7"/></svg>
           </Button>}
         {view === "map" && mapState === "ready" && workspaceState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && !selected && !overlapIds.length && <div className="map-switch">
-          <div className="map-switch-actions">
-            {/* WP-E3 (GC-UX-309): one Map button opens one sheet with Background map and Show on map. The name starts with the visible text. */}
-            <Button ref={visibilityTrigger} className="map-sheet-trigger" isDisabled={regionChecking} onPress={()=>{setMapSheetFocus(null);setVisibilityOpen(true);}}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></svg>
-              {t.mapSheet}{!EXERCISE && <span className="map-sheet-current">{currentBasemapName}</span>}
-            </Button>
-            {!EXERCISE && <>
-            <LocationSearch online={online} disabled={regionChecking} onSelect={showLocation} onCoordinate={point=>{if(!core.current||regionChecking||EXERCISE||mapState!=="ready")return;core.current.map.jumpTo({center:point,zoom:mapMode==="local"?Math.min(16,activeRegion.maxZoom):16});}}/></>}
-          </div>
+          {!EXERCISE && !routeOpen && <div className="map-searchbar" role="search">
+            <svg className="map-searchbar-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+            <PlaceField label={t.locationSearch} placeholder={t.searchMapPlaceholder} online={online} value={searchPlace?.label ?? ""}
+              onChoose={place=>{
+                if(!core.current||regionChecking||mapState!=="ready")return;
+                setSearchPlace({lon:place.lon,lat:place.lat,label:place.label});
+                if(place.kind==="coordinates"){core.current.map.jumpTo({center:[place.lon,place.lat],zoom:mapMode==="local"?Math.min(16,activeRegion.maxZoom):16});return;}
+                showLocation({title:place.label,detail:"",lon:place.lon,lat:place.lat,kind:place.kind==="address"?"address":"place"});
+              }}/>
+            <Button className="map-searchbar-directions" aria-label={t.directions} data-tip={t.directions}
+              onPress={()=>openDirections(searchPlace)}><DirectionsIcon/></Button>
+          </div>}
           {/* C-16 coverage pill (WP-E2): on the map, never in the header. It never switches to an online map by itself. */}
           {!EXERCISE && mapMode === "local" && coverage !== "detail" && <div className="map-coverage-pill">
             <span role="status">{coverage === "none" ? t.localOutside : t.overviewLessDetail}</span>
-            {online && <Button className="quiet" onPress={() => { setMapSheetFocus("online"); setVisibilityOpen(true); }}>{t.useOnlineMap}</Button>}
+            {online && <Button className="quiet" onPress={() => chooseMap("topo")}>{t.useOnlineMap}</Button>}
           </div>}
           {!EXERCISE && mapMode==="local"&&offlineRestoreFailed&&<p className="map-coverage-warning" role="status">{t.norwayOfflineMissing}</p>}
           {!EXERCISE && mapMode==="local"&&countyRestoreFailed&&<p className="map-coverage-warning" role="status">{t.countyOfflineMissing(countyRestoreFailed)}</p>}
           {!EXERCISE && onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
         </div>}
+        {!EXERCISE && routeOpen && mapState === "ready" && <div ref={routePanel} className="route-panel-host" hidden={view !== "map" || !!drawing || !!pendingDrawing || !!graphicalEdit}>
+          <RoutePlanner online={online} homeFocus={homeFocus} initial={routeDestination} selectFromMap={routeMapSelect}
+            onClose={() => { setRouteOpen(false); setRouteDestination(null); }} onRoutes={showRoutes} pickOnMap={pickRoutePoint}/>
+        </div>}
+        {view === "map" && mapState === "ready" && workspaceState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && !selected && !overlapIds.length &&
+          <Button ref={visibilityTrigger} className="layers-button" data-map-mode={mapMode} aria-label={t.layers} isDisabled={regionChecking} onPress={() => setVisibilityOpen(true)}>
+            <span className={`layers-thumb layers-thumb-${mapMode}`} aria-hidden="true"/>
+            <span className="layers-label"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 18l9 5 9-5"/></svg>{t.layers}</span>
+          </Button>}
         {pickingLocation && <div className="map-pick-banner" role="status">{t.pickOnMapPrompt} <Button autoFocus onPress={() => pickingLocation(null)}>{t.cancel}</Button></div>}
         {view==="map"&&mapState==="ready"&&(showPlaces||showExercise)&&<div className="preview-legend" role="status">
           {overlayFailed?t.preparednessOverlayFailed:<>{showPlaces&&(EXERCISE?t.exercisePreviewLegend:t.preparednessLegend)}{showPlaces&&showExercise?" · ":""}{showExercise&&t.exercisePreviewLegend}</>}
@@ -1268,7 +1295,7 @@ export function App() {
         </div>
       </main>
       <footer className="map-attribution" aria-label={t.mapAttribution}><span className="footer-build"><BuildInfo/></span><span className="footer-map-credit">
-        {t.mapAttribution}: {mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>{overviewLoaded && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a></>}</> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
+        {t.mapAttribution}: {mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>{overviewLoaded && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a></>}</> : mapMode === "satellite" ? <>Powered by <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> · {ESRI_IMAGERY_ATTRIBUTION}</> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
       </span></footer>
       {!EXERCISE && transferChoice && <dialog ref={transferDialog} className="save-dialog transfer-choice" aria-labelledby="transfer-choice-title" {...transferBackdrop}
         onClose={() => { setTransferChoice(null); moreTrigger.current?.focus(); }}>
@@ -1291,28 +1318,26 @@ export function App() {
             }}>KML / GPX</Button>
         </div>
       </dialog>}
-      {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility" aria-labelledby="map-visibility-title" {...visibilityBackdrop} onClose={() => { setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
-        <div className="dialog-head"><h2 id="map-visibility-title" tabIndex={-1}>{t.mapVisibilityTitle}</h2><CloseButton onPress={() => visibilityDialog.current?.close()}/></div>
+      {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility layers-panel" aria-labelledby="map-visibility-title" {...visibilityBackdrop} onClose={() => { setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
+        <div className="dialog-head"><h2 id="map-visibility-title" tabIndex={-1}>{t.layers}</h2><CloseButton onPress={() => visibilityDialog.current?.close()}/></div>
         <div className="map-visibility-body">
-        {!EXERCISE && <section className="map-background" aria-labelledby="map-background-title"><h3 id="map-background-title">{t.backgroundMap}</h3>
-                {/* WP-E3: offline maps first (nothing is sent), then online maps with their disclosure. */}
-                <section className="map-choice-group" aria-labelledby="map-group-offline"><h4 id="map-group-offline">{t.mapGroupOffline}</h4>
-                <Button aria-pressed={mapMode === "local"} isDisabled={regionChecking} onPress={() => {chooseMap("local"); visibilityDialog.current?.close();}}>{t.localMap}</Button>
-                <p role="status">{regionChecking?t.basemap.checking:t.basemap[basemap]}</p>
-                <Button isDisabled={regionChecking || basemap==="checking" || basemap==="downloading"} onPress={()=>{void focusOfflineRegion().then(ok=>{if(ok)visibilityDialog.current?.close();});}}>{t.focusOfflineRegion}</Button>
-                {EXTRA_OFFLINE_REGIONS.map(region=><Button key={region.id} isDisabled={regionChecking} onPress={()=>{void focusExtraRegion(region,online).then(ok=>{if(ok)visibilityDialog.current?.close();});}}>{region===NORWAY_REGION?t.norwayOfflineAction:region.name?t.countyOfflineAction(region.name,packageSize(region.size)):t.regionalPilotAction}</Button>)}
-                {EXTRA_OFFLINE_REGIONS.some(region=>region.id==="bergen-detail")&&<HelpHint label={t.regionalPilotName} text={t.regionalPilotDisclosure}/>}
-                {regionalState!==null&&<p role="status" data-regional-state={regionalState}>{t.basemap[regionalState]}</p>}
-                <HelpHint label={t.norwayOfflineName} text={t.norwayOfflineDetails}/>
-                {activeRegion!==NORWAY_REGION&&<HelpHint label={t.localMap} text={activeRegion===LOCAL_REGION?t.localMapDetails:regionDetails(activeRegion)}/>}
-                </section>
-                <section className="map-choice-group" aria-labelledby="map-group-online"><h4 id="map-group-online" tabIndex={-1}>{t.mapGroupOnline}</h4>
-                <p>{t.mapNetworkDisclosure}</p>
-                <Button aria-pressed={mapMode === "topo"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topo"); visibilityDialog.current?.close();}}>{t.onlineTopo}</Button>
-                <Button aria-pressed={mapMode === "topograatone"} isDisabled={!online || regionChecking} onPress={() => {chooseMap("topograatone"); visibilityDialog.current?.close();}}>{t.onlineGray}</Button>
-                </section>
+        {!EXERCISE && <section className="gc-section map-type" aria-labelledby="map-type-title">
+          <div className="section-head"><HelpHint label={t.mapTypeHeading} text={SATELLITE ? `${t.mapNetworkDisclosure} ${t.satelliteNetworkDisclosure}` : t.mapNetworkDisclosure}><h3 id="map-type-title">{t.mapTypeHeading}</h3></HelpHint></div>
+          <div className="map-type-tiles">
+            {([["topo",t.mapTypeTopo],...(SATELLITE?[["satellite",t.mapTypeSatellite]] as const:[]),["topograatone",t.mapTypeGray],["local",t.mapTypeOffline]] as const).map(([mode,label])=>
+              <Button key={mode} className="map-type-tile" aria-pressed={mapMode===mode} isDisabled={regionChecking||(mode!=="local"&&!online)}
+                onPress={()=>{chooseMap(mode);visibilityDialog.current?.close();}}><span className={`layers-thumb layers-thumb-${mode}`} aria-hidden="true"/>{label}</Button>)}
+          </div>
+          {EXTRA_OFFLINE_REGIONS.length===1
+            ? <Button className="download-map" isDisabled={regionChecking||!online||isDownloaded(NORWAY_REGION)} onPress={()=>downloadMap(NORWAY_REGION)}><DownloadIcon/>{isDownloaded(NORWAY_REGION)?t.downloadMapDone:t.downloadMap}</Button>
+            : <details className="download-choices"><summary><DownloadIcon/>{t.downloadMap}</summary>
+              {EXTRA_OFFLINE_REGIONS.map(region=><Button key={region.id} isDisabled={regionChecking} aria-pressed={isDownloaded(region)} onPress={()=>downloadMap(region)}>
+                {region===NORWAY_REGION?t.downloadNorway(packageSize(region.size)):region.name?t.countyOfflineAction(region.name,packageSize(region.size)):t.regionalPilotAction}</Button>)}
+            </details>}
+          {regionalState!==null&&regionalState!=="ready"&&<p role="status" className="section-lead" data-regional-state={regionalState}>{t.basemap[regionalState]}</p>}
         </section>}
-        <h3 className="map-show-heading">{t.showOnMapHeading}</h3>
+        <section className="gc-section map-show" aria-labelledby="map-show-title">
+        <div className="section-head"><h3 id="map-show-title" className="map-show-heading">{t.showOnMapHeading}</h3></div>
         <fieldset className="map-item-visibility authored-visibility" aria-label={t.visibleMapItems}>
           <legend>{t.authoredObjectsHeading}</legend>
           {(["area", "line", "point", "task", "note", "resource"] as const).map(kind => <label key={kind}><input type="checkbox" checked={!hiddenKinds.includes(kind)} onChange={e => {
@@ -1325,14 +1350,14 @@ export function App() {
           <legend>{t.referenceLayers}</legend>
           <label><input type="checkbox" checked={showPlaces} onChange={e=>setShowPlaces(e.target.checked)}/><KindIcon kind="point"/>{t.preparednessPlacesLayer}</label>
           {!EXERCISE && <label><input type="checkbox" checked={showExercise} onChange={e=>setShowExercise(e.target.checked)}/><KindIcon kind="area"/>{t.exerciseGeometryLayer}</label>}
-          <label><input type="checkbox" disabled={!shelterSnapshot} checked={sheltersVisible && !!shelterSnapshot} onChange={e => setSheltersVisible(e.target.checked)}/>{t.publicShelters}</label>
-          {shelterSnapshot ? <p>{shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : t.shelterSnapshot(shelterSnapshot.sourceDate, shelterSnapshot.rows.length)}</p> : <p>{t.shelterUnavailable}</p>}
-          {sheltersVisible&&shelterSnapshot?.source==="dsb-public-shelters-geonorge"&&<ShelterSearch rows={shelterSnapshot.rows} language={language} onSelect={showShelter}/>}
-          <HelpHint label={t.publicShelters} text={t.shelterMeaning}/>
-          <a href="https://www.dsb.no/sikkerhverdag/egenberedskap/verdt-a-vite-om-tilfluktsrom/" target="_blank" rel="noopener noreferrer">{t.shelterOfficial}</a>
+          <div className="layer-row"><label><input type="checkbox" disabled={!shelterSnapshot} checked={sheltersVisible && !!shelterSnapshot} onChange={e => setSheltersVisible(e.target.checked)}/>{t.publicShelters}</label>
+            <HelpHint label={t.publicShelters} text={`${t.shelterMeaning} ${shelterSnapshot ? (shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : t.shelterSnapshot(shelterSnapshot.sourceDate, shelterSnapshot.rows.length)) : t.shelterUnavailable}`}/></div>
+          {sheltersVisible&&shelterSnapshot?.source==="dsb-public-shelters-geonorge"&&<><ShelterSearch rows={shelterSnapshot.rows} language={language} onSelect={showShelter}/>
+            <a href="https://www.dsb.no/sikkerhverdag/egenberedskap/verdt-a-vite-om-tilfluktsrom/" target="_blank" rel="noopener noreferrer">{t.shelterOfficial}</a></>}
         </fieldset>
+        </section>
         </div>
-        <div className="row-buttons visibility-actions"><Button onPress={() => {setHiddenKinds([]);setHiddenIds([]);setRevealedItems([]);}}>{t.showAllMapItems}</Button></div>
+        {(hiddenKinds.length>0||hiddenIds.length>0)&&<div className="row-buttons visibility-actions"><Button onPress={() => {setHiddenKinds([]);setHiddenIds([]);setRevealedItems([]);}}>{t.showAllMapItems}</Button></div>}
       </dialog>}
       {!EXERCISE && sourcesOpen && <dialog ref={sourcesDialog} className="save-dialog source-directory" aria-labelledby="official-source-title"
         onCancel={e=>{if(sourceRecordLock.current)e.preventDefault();else sourceReturnToSettings.current=false;}}
