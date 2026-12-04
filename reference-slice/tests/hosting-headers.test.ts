@@ -34,9 +34,9 @@ describe("static hosting header policy", () => {
   });
   it("does not switch off browser features the app uses", () => {
     const permissions = headersFor(policy.rules, "/")["Permissions-Policy"];
-    // Deliberate copy buttons use the clipboard; the app never asks for location.
+    // Deliberate copy buttons use the clipboard; "Din posisjon" in directions asks for location on this site only.
     expect(permissions).not.toMatch(/clipboard/);
-    expect(permissions).toContain("geolocation=()");
+    expect(permissions).toContain("geolocation=(self)");
     // A script-src or connect-src here would block map, search and source requests.
     expect(headersFor(policy.rules, "/")["Content-Security-Policy"]).not.toMatch(/default-src|script-src|connect-src/);
   });

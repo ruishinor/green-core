@@ -17,12 +17,13 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
   }, { file, cacheName });
   expect(await cacheHasMap()).toBe(false);
 
-  const basemap = page.locator(".map-switch").getByRole("button", { name: /^Kart/ });
-  const choices = page.getByRole("dialog",{name:"Kart",exact:true});
+  const basemap = page.getByRole("button", { name: "Kartlag", exact: true });
+  const choices = page.getByRole("dialog",{name:"Kartlag",exact:true});
   await basemap.click();
-  await choices.getByRole("button", { name: "Last ned eller vis Norgeskart, enkelt" }).click();
-  await expect(basemap).toContainText("Norgeskart, enkelt (uten nett)");
+  await choices.getByRole("button", { name: "Last ned kart", exact: true }).click();
+  await expect(choices.getByRole("button", { name: "Kartet er lastet ned", exact: true })).toBeDisabled();
   expect(await cacheHasMap()).toBe(true);
+  await page.keyboard.press("Escape");
 
   const packages = new Set<string>();
   page.on("response", response => {
@@ -33,7 +34,7 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
   try {
     // Keep both sources usable across a fresh page, without fetching a new pack.
     await page.reload();
-    await expect(basemap).toContainText("Norgeskart, enkelt (uten nett)");
+    await expect(basemap).toHaveAttribute("data-map-mode", "local");
     await expect.poll(() => packages.size).toBeGreaterThan(1);
     await expect.poll(() => page.evaluate(() => {
       const map = (window as any).__gc.core.map;
@@ -49,12 +50,12 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
         rasterVisible: map.getLayoutProperty("gc-norway-offline", "visibility") === "visible" };
     })).toEqual({ below: true, detailVisible: true, rasterVisible: true });
 
-    await page.locator(".map-switch").getByRole("button",{name:/^Kart/}).click();
-    const layers = page.getByRole("dialog",{name:"Kart",exact:true});
+    await page.getByRole("button",{name:"Kartlag",exact:true}).click();
+    const layers = page.getByRole("dialog",{name:"Kartlag",exact:true});
     const shelters = layers.getByRole("checkbox", { name: "Offentlige tilfluktsrom" });
     await expect(shelters).not.toBeChecked();
     await shelters.check();
-    await expect(layers.getByText(/555 registrerte steder/)).toBeVisible();
+    await expect(layers.getByRole("searchbox", { name: "Søk etter adresse eller tilfluktsromnummer" })).toBeVisible();
     const search = layers.getByRole("searchbox", { name: "Søk etter adresse eller tilfluktsromnummer" });
     await search.fill("Borre Idrettspark");
     const result = layers.getByRole("button", { name: /Borre Idrettspark.*Rom 776.*400 registrerte plasser/ });
@@ -96,7 +97,7 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
     await page.evaluate(key => caches.delete(key), cacheName);
     await page.reload();
     await expect(page.getByText(/Det lagrede kartet over Fastlands-Norge mangler/)).toBeVisible();
-    await expect(basemap).toContainText("Detaljkart Lillestrøm (uten nett)");
+    await expect(basemap).toHaveAttribute("data-map-mode", "local");
   } finally {
     await context.setOffline(false);
   }

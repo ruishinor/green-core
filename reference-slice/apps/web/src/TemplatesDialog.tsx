@@ -97,6 +97,7 @@ export function TemplatesDialog({ db, items, start, onClose, onApplied, onApplyS
     <div className="dialog-head"><h2 id="templates-title" ref={heading} tabIndex={-1}>{title}</h2><CloseButton onPress={close} isDisabled={busy}/></div>
 
     {step.kind === "list" && <>
+      <section className="gc-section"><div className="section-head"><h3>{t.savedTemplates}</h3></div>
       {templates.length === 0 ? <p>{t.noTemplates}</p> : <ul className="template-list">{templates.map(tpl => <li key={tpl.id} data-template={tpl.name}>
         <strong>{tpl.name}</strong> <span className="row-kind">{t.templateEntryCount(tpl.entries.length)}</span>
         <div className="row-buttons">
@@ -111,10 +112,9 @@ export function TemplatesDialog({ db, items, start, onClose, onApplied, onApplyS
           <button disabled={busy} onClick={() => setConfirmDelete(undefined)}>{t.cancel}</button>
         </div>}
       </li>)}</ul>}
-      <div className="row-buttons">
+      <div className="row-buttons template-actions">
         <button disabled={busy} onClick={() => newTemplate(true)}>{t.newTemplate}</button>
-      </div>
-      <label>{t.templateImport}<input type="file" accept=".json,application/json" disabled={busy} onChange={e => {
+      <label className="file-button" data-disabled={busy || undefined}>{t.templateImport}<input type="file" className="visually-hidden-input" accept=".json,application/json" disabled={busy} onChange={e => {
         const file = e.currentTarget.files?.[0], input = e.currentTarget;
         if (!file) return;
         void run(async () => {
@@ -122,6 +122,8 @@ export function TemplatesDialog({ db, items, start, onClose, onApplied, onApplyS
           finally { input.value = ""; }
         }, t.templateImportFailed);
       }}/></label>
+      </div>
+      </section>
       {suggestions.length > 0 && <section className="gc-section"><div className="section-head"><h3>{t.templateSuggestions}</h3></div>
       <ul className="template-list">{suggestions.map(id => <li key={id} data-suggestion={t.activityTemplates[id].title}>
         <strong>{t.activityTemplates[id].title}</strong> <span className="row-kind">{t.templateEntryCount(templateTasks(id).length)}</span>

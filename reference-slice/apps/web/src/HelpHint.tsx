@@ -109,7 +109,8 @@ export function HelpHint({ label, text, children }: { label: string; text: strin
     {children}
     <button type="button" ref={anchor} className="help-trigger" aria-label={t.helpAbout(label)}
       aria-expanded={open} aria-describedby={open ? id : undefined}
-      onPointerEnter={event => { if (event.pointerType === "mouse") show(); }}
+      // Move, not enter: a dialog opening under a resting cursor must not pop its hints open.
+      onPointerMove={event => { if (event.pointerType === "mouse" && !open) show(); }}
       onPointerLeave={leave}
       onFocus={event => {
         keyboardFocus.current = event.currentTarget.matches(":focus-visible");

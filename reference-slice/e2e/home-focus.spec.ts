@@ -36,18 +36,18 @@ test("a remembered online map opens on start when connected and nothing goes onl
   await context.route("https://cache.kartverket.no/**", async route => { requests.push(route.request().url()); await route.fulfill({ status: 200, contentType: "image/png", body: tile, headers: { "Access-Control-Allow-Origin": "*" } }); });
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  const trigger = page.locator(".map-switch").getByRole("button", { name: /^Kart/ });
-  await expect(trigger).toContainText("Detaljkart Lillestrøm (uten nett)");
+  const layers = page.getByRole("button", { name: "Kartlag", exact: true });
+  await expect(layers).toHaveAttribute("data-map-mode", "local");
   expect(requests).toHaveLength(0);
   await page.evaluate(() => localStorage.setItem("gc-map-mode-v1", "topo"));
   await page.reload();
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await expect(trigger).toContainText("Norgeskart (på nett)");
+  await expect(layers).toHaveAttribute("data-map-mode", "topo");
   await expect.poll(() => requests.length).toBeGreaterThan(0);
   // Choosing the offline map is remembered across a reload.
-  await trigger.click();
-  await page.getByRole("dialog", { name: "Kart", exact: true }).getByRole("button", { name: "Detaljkart Lillestrøm (uten nett)", exact: true }).click();
+  await layers.click();
+  await page.getByRole("dialog", { name: "Kartlag", exact: true }).getByRole("button", { name: "Uten nett", exact: true }).click();
   await page.reload();
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await expect(trigger).toContainText("Detaljkart Lillestrøm (uten nett)");
+  await expect(layers).toHaveAttribute("data-map-mode", "local");
 });
