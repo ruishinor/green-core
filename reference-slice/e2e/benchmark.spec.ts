@@ -1,3 +1,4 @@
+import { chooseFromAddMenu } from "./open-add-menu";
 import { saveEditor, editFromCard } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -28,8 +29,7 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   await page.reload(); await ready(page);
 
   // 1. Start drawing an area
-  await page.getByRole("button", { name: "Legg til" }).click();
-  await page.getByRole("menuitem", { name: "Område" }).click();
+  await chooseFromAddMenu(page, "Område");
   await expect(page.getByRole("region", { name: "Tegning" })).toBeVisible();
 
   // 2. Place three corners, PAN the map mid-drawing, place a fourth, then Finish
@@ -228,8 +228,7 @@ test("benchmark: draw area → style → note → keep using map → reload → 
 test("accessible alternative: list perspective reaches and edits items without the map", async ({ page }) => {
   await page.goto("/"); await ready(page);
   // Each test runs in a fresh browser context, so seed one area by drawing it (keyboard-free path is the list itself).
-  await page.getByRole("button", { name: "Legg til" }).click();
-  await page.getByRole("menuitem", { name: "Område" }).click();
+  await chooseFromAddMenu(page, "Område");
   for (const [x, y] of [[0.4, 0.4], [0.6, 0.4], [0.5, 0.6]]) await tapMap(page, x, y, false);
   await page.getByRole("button", { name: "Ferdig" }).click();
   await selectPlacedMarking(page, "area", false);
@@ -250,8 +249,7 @@ test("accessible alternative: list perspective reaches and edits items without t
 
 test("failed local draft write remains visible and can be retried", async ({ page, isMobile }) => {
   await page.goto("/"); await ready(page);
-  await page.getByRole("button", { name: "Legg til" }).click();
-  await page.getByRole("menuitem", { name: "Punkt" }).click();
+  await chooseFromAddMenu(page, "Punkt");
   await tapMap(page, 0.45, 0.45, isMobile);
   await selectPlacedMarking(page, "point", isMobile);
   const sheet = page.getByRole("region", { name: "Valgt objekt" });

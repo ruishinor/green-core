@@ -1,3 +1,4 @@
+import { chooseFromAddMenu } from "./open-add-menu";
 import { test, expect } from "@playwright/test";
 
 test("failed geometry creation retains the completed drawing for one retry or explicit discard", async ({ page, isMobile }) => {
@@ -22,8 +23,7 @@ test("failed geometry creation retains the completed drawing for one retry or ex
     return { items: await db.items.count(), outbox: await db.outbox.count() };
   });
   const start = async (name: string) => {
-    await page.getByRole("button", { name: "Legg til" }).click();
-    await page.getByRole("menuitem", { name, exact: true }).click();
+    await chooseFromAddMenu(page, name);
   };
   const pending = page.getByRole("region", { name: "Ulagret tegning" });
   await start("Område");

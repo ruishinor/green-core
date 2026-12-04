@@ -1,3 +1,4 @@
+import { chooseFromAddMenu } from "./open-add-menu";
 import { closeCardIfOpen } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
@@ -6,8 +7,7 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
   const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
-  await page.getByRole("button",{name:"Legg til",exact:true}).click();
-  await page.getByRole("menuitem",{name:"Oppgave på kartet",exact:true}).click();
+  await chooseFromAddMenu(page, "Oppgave på kartet");
   const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
   const x=box.x+box.width*0.45, y=box.y+box.height*0.45;
   if(isMobile) await page.touchscreen.tap(x,y); else await page.mouse.click(x,y);
@@ -87,8 +87,7 @@ test("hide a selected marking without deleting it or hiding its type", async ({p
   const rows=()=>page.evaluate(async()=>{const db=(window as any).__gcWorkspace.db;return {items:await db.items.toArray(),outbox:await db.outbox.toArray()};});
   const card=page.getByRole("region",{name:"Objektinformasjon"});
   const add=async(fx:number)=>{
-    await page.getByRole("button",{name:"Legg til",exact:true}).click();
-    await page.getByRole("menuitem",{name:"Punkt",exact:true}).click();
+    await chooseFromAddMenu(page, "Punkt");
     const b=(await page.locator(".maplibregl-canvas").boundingBox())!;
     if(isMobile)await page.touchscreen.tap(b.x+b.width*fx,b.y+b.height*.44);
     else await page.mouse.click(b.x+b.width*fx,b.y+b.height*.44);

@@ -1,3 +1,4 @@
+import { chooseFromAddMenu } from "./open-add-menu";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
 
@@ -6,8 +7,7 @@ test("geographic task is found, viewed and updated without full editing", async 
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
   const nav = page.getByRole("navigation", { name: "Visninger i arbeidsområdet" });
-  await page.getByRole("button", { name: "Legg til", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Oppgave på kartet", exact: true }).click();
+  await chooseFromAddMenu(page, "Oppgave på kartet");
   const canvas = page.locator(".maplibregl-canvas"), box = (await canvas.boundingBox())!;
   const x = box.x + box.width * 0.45, y = box.y + box.height * 0.45;
   if (isMobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);

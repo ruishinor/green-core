@@ -1,3 +1,4 @@
+import { chooseFromAddMenu } from "./open-add-menu";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { saveEditor } from "./editor-save";
 import { test, expect } from "@playwright/test";
@@ -7,8 +8,7 @@ import { test, expect } from "@playwright/test";
 test("failed Save keeps the text, offers Retry and survives reload as a draft", async ({ page, isMobile }) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  await page.getByRole("button", { name: "Legg til" }).click();
-  await page.getByRole("menuitem", { name: "Punkt" }).click();
+  await chooseFromAddMenu(page, "Punkt");
   const box = (await page.locator(".maplibregl-canvas").boundingBox())!;
   const x = box.x + box.width * 0.45, y = box.y + box.height * 0.45;
   if (isMobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);

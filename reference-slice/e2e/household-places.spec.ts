@@ -1,10 +1,10 @@
+import { chooseFromAddMenu } from "./open-add-menu";
 import { selectPlacedMarking } from "./select-placed-marking";
 import {test,expect} from "@playwright/test";
 test("link a private map point to a household task without creating another location",async({page,isMobile})=>{
  await page.goto("/");await page.waitForFunction(()=> (window as any).__gc?.ready===true);
  await page.waitForFunction(()=> (window as any).__gc.core.map.areTilesLoaded());
- await page.getByRole("button",{name:"Legg til",exact:true}).click();
- await page.getByRole("menuitem",{name:"Punkt",exact:true}).click();
+ await chooseFromAddMenu(page, "Punkt");
  const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
  const x=box.x+box.width*.45,y=box.y+box.height*.4;
  if(isMobile)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);

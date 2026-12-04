@@ -1,3 +1,4 @@
+import { chooseFromAddMenu } from "./open-add-menu";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
 import { saveEditor } from "./editor-save";
@@ -6,8 +7,7 @@ test("personal deleted item can be recovered after reload, including a failed re
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
-  await page.getByRole("button", { name: "Legg til" }).click();
-  await page.getByRole("menuitem", { name: "Punkt" }).click();
+  await chooseFromAddMenu(page, "Punkt");
   const box = (await page.locator(".maplibregl-canvas").boundingBox())!;
   const x = box.x + box.width * 0.45, y = box.y + box.height * 0.5;
   if (isMobile) await page.touchscreen.tap(x,y); else await page.mouse.click(x,y);

@@ -1,11 +1,11 @@
+import { chooseFromAddMenu } from "./open-add-menu";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
 test("personal route reorders waypoints and survives reload", async ({ page, isMobile }) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
-  await page.getByRole("button", { name: "Legg til", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Linje", exact: true }).click();
+  await chooseFromAddMenu(page, "Linje");
   const box = (await page.locator(".maplibregl-canvas").boundingBox())!;
   for (const [x,y] of [[0.30,0.40],[0.50,0.50],[0.65,0.38]] as const) {
     if (isMobile) await page.touchscreen.tap(box.x+box.width*x,box.y+box.height*y);
