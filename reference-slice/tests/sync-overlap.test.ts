@@ -53,3 +53,12 @@ describe("push batch bounds (GC-ADR-003)", () => {
     expect(pushBatch([entry(0, 10), { id: 1, op: { note: "ø".repeat(60) } }], 200, 100).map(e => e.id)).toEqual([0]);
   });
 });
+describe("push batch byte counting", () => {
+  it("counts encoded UTF-8 bytes exactly, including astral characters", () => {
+    for (const note of ["abc", "æøå", "€", "🗺️ kart", "\u0000", "x\ud800y"]) {
+      const bytes = new TextEncoder().encode(JSON.stringify({ note })).length + 1;
+      expect(pushBatch([{ op: { note } }, { op: {} }], 200, bytes).length).toBe(1);
+      expect(pushBatch([{ op: { note } }, { op: {} }], 200, bytes + 3).length).toBe(2);
+    }
+  });
+});

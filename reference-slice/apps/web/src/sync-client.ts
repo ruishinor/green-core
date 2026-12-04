@@ -44,13 +44,25 @@ export async function syncOnce(db: GreenCoreDB, workspaceId: string, deps: SyncD
 // and the first entry is always sent, so one large edit cannot stall the rest.
 export const PUSH_BATCH_MAX_OPS = 200;
 export const PUSH_BATCH_MAX_BYTES = 2 * 1024 * 1024;
-const encoder = new TextEncoder();
+// UTF-8 length without TextEncoder, so the module also loads in the
+// dependency-light probe sandbox (scripts/intake-probes.cjs).
+function utf8Length(text: string): number {
+  let n = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 0x80) n += 1;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c <= 0xdbff && i + 1 < text.length && (text.charCodeAt(i + 1) & 0xfc00) === 0xdc00) { n += 4; i++; }
+    else n += 3;
+  }
+  return n;
+}
 export function pushBatch<T extends { op: unknown }>(ordered: T[], maxOps = PUSH_BATCH_MAX_OPS, maxBytes = PUSH_BATCH_MAX_BYTES): T[] {
   const out: T[] = [];
   let bytes = 0;
   for (const entry of ordered) {
     if (out.length >= maxOps) break;
-    const size = encoder.encode(JSON.stringify(entry.op)).length + 1;
+    const size = utf8Length(JSON.stringify(entry.op)) + 1;
     if (out.length && bytes + size > maxBytes) break;
     out.push(entry);
     bytes += size;
