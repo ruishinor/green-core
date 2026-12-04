@@ -76,7 +76,7 @@ export function ItemEditor(props: {
   showOnMap?: (item: LocalItem) => void; geometryControls?: ReactNode;
   /** Position readback; may offer a nearby address as the location label (WP-D2). */
   locationReadback?: (useAsLabel: ((label: string) => void) | undefined) => ReactNode; allowLocationLabel?: boolean;
-  /** Owner decision 3 Dec 2026: search and "Velg i kartet" in the editor move a point, saved with Save. */
+  /** Owner decision 3 Dec 2026: search and "Velg på kartet" in the editor move a point, saved with Save. */
   online?: boolean; onPickOnMap?: (done: (point: [number, number] | null) => void) => void;
   panelRef?: React.Ref<HTMLElement>; hidden?: boolean;
 }) {
@@ -98,7 +98,7 @@ export function ItemEditor(props: {
   const [picking, setPicking] = useState(false);
   const pickButton = useRef<HTMLButtonElement>(null);
   const wasPicking = useRef(false);
-  // Back from the map: focus returns to "Velg i kartet" once the editor is shown again.
+  // Back from the map: focus returns to "Velg på kartet" once the editor is shown again.
   useEffect(() => { if (wasPicking.current && !picking && !props.hidden) pickButton.current?.focus(); wasPicking.current = picking; }, [picking, props.hidden]);
   const dirty = Object.keys(changed).length > 0 || movedTo !== null;
   const canLabel = !!props.allowLocationLabel && !!record.geometry;

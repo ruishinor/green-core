@@ -2,16 +2,21 @@ import {test,expect} from "@playwright/test";
 import {readFile} from "node:fs/promises";
 test("workspace name is deliberate, survives reload and appears in the exported text",async({page})=>{
  await page.goto("/");await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
+ // The workspace name lives in Settings; the top left shows the product name.
+ await expect(page.locator(".topbar .brand")).toContainText("CoRe Awareness");
+ const settings=()=>page.getByRole("button",{name:"Innstillinger",exact:true}).click();
+ await settings();
  const rename=page.getByRole("button",{name:"Endre navn på arbeidsområdet",exact:true});
  await rename.click();
- const dialog=page.getByRole("dialog",{name:"Endre navn på arbeidsområdet"});
+ const dialog=page.getByRole("form",{name:"Endre navn på arbeidsområdet"});
  await dialog.getByLabel("Navn på arbeidsområdet").fill("Testhytte");
  await dialog.getByRole("button",{name:"Avbryt",exact:true}).click();
  await expect(page.locator(".workspace-name")).toContainText("Mitt område");
  await rename.click();await dialog.getByLabel("Navn på arbeidsområdet").fill("Testhytte");
  await dialog.getByRole("button",{name:"Lagre",exact:true}).click();
  await expect(page.locator(".workspace-name")).toContainText("Testhytte");
- await page.reload();await expect(page.locator(".workspace-name")).toContainText("Testhytte");
+ await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);await settings();await expect(page.locator(".workspace-name")).toContainText("Testhytte");
+ await page.keyboard.press("Escape");
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  await nav.getByRole("tab",{name:"Oversikt",exact:true}).click();
  const waiting=page.waitForEvent("download");

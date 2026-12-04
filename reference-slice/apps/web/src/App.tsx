@@ -45,6 +45,10 @@ import { ImportDialog } from "./ImportDialog.tsx";
 import { ExportXmlDialog } from "./ExportXmlDialog.tsx";
 import { BuildInfo } from "./BuildInfo.tsx";
 import { SettingsPanel, ThemeIcon } from "./SettingsPanel.tsx";
+import { SearchPanel } from "./LocationSearch.tsx";
+import { preferredMapMode, readMapPreference, saveMapPreference } from "./map-preference.ts";
+import { readHomeFocus, saveHomeFocus, type HomeFocus } from "./home-focus.ts";
+import { BrandMark } from "./BrandMark.tsx";
 import { useAppearance } from "./appearance.ts";
 import { workspaceMode, workspaceDbName, workspaceModeUrl, journalNamespace } from "./workspace-mode.ts";
 import { ExerciseDataDialog } from "./ExerciseDataDialog.tsx";
@@ -77,6 +81,8 @@ const JOURNAL_WS = journalNamespace(MODE, PERSONAL_WS);
 const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
 const OFFLINE_MAP_PREFERENCE = "gc-offline-basemap";
 const OFFLINE_DETAIL_PREFERENCE = "gc-offline-detail-region";
+// Test builds keep the offline map first so browser tests never reach Kartverket by accident.
+const ONLINE_MAP_BY_DEFAULT = import.meta.env.VITE_E2E !== "1";
 const packageSize=(bytes:number)=>`${new Intl.NumberFormat(getLanguage()==="en"?"en-GB":"nb-NO",{maximumSignificantDigits:3}).format(bytes/1e6)} MB`;
 const packageDate=(date:string)=>new Intl.DateTimeFormat(getLanguage()==="en"?"en-GB":"nb-NO",getLanguage()==="en"?{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}:{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"UTC"}).format(new Date(`${date}T00:00:00Z`));
 const regionDetails=(region:OfflineRegion)=>region.name?t.countyOfflineDetails(region.name,packageDate(region.sourceDate)):t.regionalPilotDetails;
@@ -161,6 +167,9 @@ export function App() {
   const [countyRestoreFailed,setCountyRestoreFailed]=useState<string|null>(null);
   const triedOfflineRestore=useRef(false);
   const [onlineMapFailed, setOnlineMapFailed] = useState(false);
+  const [homeFocus, setHomeFocus] = useState<HomeFocus|null>(() => readHomeFocus(localStorage));
+  const [homeFocusFailed, setHomeFocusFailed] = useState(false);
+  const lastOnline = useRef<boolean|null>(null);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [settingsOpen,setSettingsOpen]=useState(false);
   const sourcesDialog = useRef<HTMLDialogElement>(null);
@@ -453,9 +462,10 @@ export function App() {
     c.on("drawn", (kind, geometry) => queueCompletedDrawing(kind, geometry, false));
   }, [queueCompletedDrawing]);
 
-  const chooseMap = (mode: MapMode) => {
+  const chooseMap = (mode: MapMode, remember = true) => {
     if (mapState !== "ready" || !core.current || (mode !== "local" && (!online || EXERCISE))) return;
     setOnlineMapFailed(false);
+    if (remember && !EXERCISE) saveMapPreference(localStorage, mode);
     try { core.current.setBasemap(mode, onlineMapFailed); setMapMode(mode); }
     catch { setMapMode("local"); setOnlineMapFailed(true); }
   };
@@ -466,6 +476,39 @@ export function App() {
       setMapMode("local");
     }
   }, [online, mapMode]);
+  // With a connection, show the full online map unless the person chose an
+  // offline map. Runs once the map is ready and again when the connection returns.
+  useEffect(() => {
+    if (mapState !== "ready" || EXERCISE) return;
+    const was = lastOnline.current; lastOnline.current = online;
+    if (!online || was === true || mapMode !== "local") return;
+    let chosenOffline = false;
+    try { chosenOffline = !!localStorage.getItem(OFFLINE_MAP_PREFERENCE) || !!localStorage.getItem(OFFLINE_DETAIL_PREFERENCE); } catch { /* storage unavailable */ }
+    const mode = preferredMapMode(chosenOffline ? "local" : readMapPreference(localStorage), online, EXERCISE, ONLINE_MAP_BY_DEFAULT);
+    if (mode !== "local") chooseMap(mode, false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online, mapState]);
+  useEffect(() => {
+    if (mapState !== "ready" || !homeFocus || !core.current) return;
+    core.current.map.jumpTo({center:[homeFocus.lon,homeFocus.lat],zoom:homeFocus.zoom,bearing:0,pitch:0});
+  // Only the first view; later changes move the map from where they are made.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapState]);
+  const chooseHomeFocus = (focus: HomeFocus | null) => {
+    if (!saveHomeFocus(localStorage, focus)) { setHomeFocusFailed(true); return; }
+    setHomeFocusFailed(false); setHomeFocus(focus);
+    if (focus && core.current && mapState === "ready") core.current.map.jumpTo({center:[focus.lon,focus.lat],zoom:focus.zoom,bearing:0,pitch:0});
+  };
+  const pickHomeOnMap = () => {
+    if (!core.current || mapState !== "ready" || regionChecking || drawing || pendingDrawing || graphicalEdit) return;
+    setSettingsOpen(false); setSelectedId(null); setPreview(false); setOverlapIds([]); setView("map");
+    const finish = (point: [number, number] | null) => {
+      if (core.current) core.current.pointPick = null; setPickingLocation(null);
+      if (point && core.current) chooseHomeFocus({lon:point[0],lat:point[1],zoom:Math.min(16,Math.max(10,Math.round(core.current.map.getZoom()))),label:t.homeFocusPicked(point[1].toFixed(4),point[0].toFixed(4))});
+    };
+    core.current.pointPick = point => finish(point);
+    setPickingLocation(() => finish);
+  };
   const focusOfflineRegion = async () => {
     const map=core.current;
     if(!map || regionCheckLock.current || mapState!=="ready")return false;
@@ -478,6 +521,7 @@ export function App() {
       map.setBasemap("local");map.setOfflineRegion(LOCAL_REGION);setActiveRegion(LOCAL_REGION);setMapMode("local");setOnlineMapFailed(false);setBasemap("ready");
       setMapFocus(null);setSelectedId(null);setPreview(false);setOverlapIds([]);
       try{localStorage.removeItem(OFFLINE_MAP_PREFERENCE);localStorage.removeItem(OFFLINE_DETAIL_PREFERENCE);}catch{/* current session still works */}
+      saveMapPreference(localStorage,"local");
       setOfflineRestoreFailed(false);setCountyRestoreFailed(null);
       centerOfflineMap(map,LOCAL_REGION);
       return true;
@@ -495,6 +539,7 @@ export function App() {
       if(ready!=="ready"||core.current!==map)return false;
       map.setBasemap("local");setMapMode("local");setOnlineMapFailed(false);
       map.setOfflineRegion(region);setActiveRegion(region);if(region===NORWAY_REGION)setOverviewLoaded(true);
+      if(allowDownload)saveMapPreference(localStorage,"local");
       setMapFocus(null);setSelectedId(null);setPreview(false);setOverlapIds([]);
       centerOfflineMap(map,region);
       if(region===NORWAY_REGION){try{localStorage.setItem(OFFLINE_MAP_PREFERENCE,region.id);}catch{/* current session still works */}setOfflineRestoreFailed(false);}
@@ -550,6 +595,7 @@ export function App() {
   const resetMapView=()=>{
     if(!core.current||mapState!=="ready"||drawing||pendingDrawing||graphicalEdit||regionChecking)return;
     setMapFocus(null);setSelectedId(null);setPreview(false);setOverlapIds([]);
+    if(homeFocus){core.current.map.jumpTo({center:[homeFocus.lon,homeFocus.lat],zoom:homeFocus.zoom,bearing:0,pitch:0,padding:{top:0,bottom:0,left:0,right:0}});return;}
     centerOfflineMap(core.current,activeRegion);
   };
   const showLocation = (result: SearchResult) => {
@@ -557,7 +603,7 @@ export function App() {
     // Focus the deliberately selected result before enabling a provider; do not
     // issue a tile request for the previously viewed private map extent.
     core.current.map.jumpTo({center:[result.lon,result.lat],zoom:result.kind==="address"?16:13});
-    if (mapMode === "local") chooseMap("topo");
+    if (mapMode === "local") chooseMap("topo", false);
   };
   const closeMapSelection = () => {
     setSelectedId(null);
@@ -824,7 +870,7 @@ export function App() {
   return (
     <I18nProvider locale={language === "en" ? "en-GB" : "nb-NO"}><div className="app">
       <header className="topbar">
-        {EXERCISE?<strong className="ws-name">{t.workspaceExercise}</strong>:<WorkspaceName name={workspaceName} disabled={workspaceState!=="ready"||!!selected||!!drawing||!!graphicalEdit} onSave={async value=>setWorkspaceName(await saveWorkspaceName(db,value))}/> }
+        <BrandMark/>
         <DialogTrigger>
           <Button className={`status-chip ${statusMessages.length ? "has-status" : "normal-status"} ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`} aria-label={t.statusDetails}>
             <span role="status" aria-live="polite" data-basemap={basemap}>
@@ -876,7 +922,17 @@ export function App() {
             </MenuSection>
           </Menu></Popover>
         </MenuTrigger>
-        <SettingsPanel triggerRef={settingsTrigger} isOpen={settingsOpen} onOpenChange={setSettingsOpen} onSources={EXERCISE ? undefined : () => {sourceOrigin.current="settings";setSettingsOpen(false);setSourcesOpen(true);}} disabled={!!graphicalEdit || regionChecking} appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
+        <SettingsPanel workspace={EXERCISE?<p className="ws-name"><strong>{t.workspaceExercise}</strong></p>:<WorkspaceName name={workspaceName} disabled={workspaceState!=="ready"||!!selected||!!drawing||!!graphicalEdit} onSave={async value=>setWorkspaceName(await saveWorkspaceName(db,value))}/>}
+          homeFocus={EXERCISE?undefined:<section className="home-focus" aria-labelledby="home-focus-title">
+            <h3 id="home-focus-title">{t.homeFocusHeading}</h3>
+            <p>{homeFocus?homeFocus.label:t.homeFocusNone}</p>
+            <SearchPanel online={online} pick onSelect={result=>chooseHomeFocus({lon:result.lon,lat:result.lat,zoom:result.kind==="address"?16:13,label:[result.title,result.detail].filter(Boolean).join(", ")})}
+              onCoordinate={point=>chooseHomeFocus({lon:point[0],lat:point[1],zoom:14,label:t.homeFocusPicked(point[1].toFixed(4),point[0].toFixed(4))})}/>
+            <div className="row-buttons"><Button isDisabled={mapState!=="ready"||regionChecking||!!drawing||!!pendingDrawing||!!graphicalEdit} onPress={pickHomeOnMap}>{t.pickOnMap}</Button>
+            {homeFocus&&<Button onPress={()=>chooseHomeFocus(null)}>{t.homeFocusClear}</Button>}</div>
+            {homeFocusFailed&&<p role="alert">{t.actionFailed}</p>}
+          </section>}
+          triggerRef={settingsTrigger} isOpen={settingsOpen} onOpenChange={setSettingsOpen} onSources={EXERCISE ? undefined : () => {sourceOrigin.current="settings";setSettingsOpen(false);setSourcesOpen(true);}} disabled={!!graphicalEdit || regionChecking} appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
       </header>
       {EXERCISE && <p className="exercise-banner">{t.exerciseDisclosure}</p>}
       <PerspectiveTabs label={t.perspectives} view={view} labels={{ map: t.map, list: t.list, plan: t.plan, brief: t.brief, library: t.library }}

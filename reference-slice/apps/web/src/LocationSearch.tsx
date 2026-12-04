@@ -6,7 +6,7 @@ import { parsePointCoordinates, type CoordinatePair } from "./point-coordinates.
 
 // C-07 search (handbook Part 6, D-06): one combobox searches addresses and place names together.
 // Suggestions start at 3 characters after a 300 ms pause; only the latest request may render.
-function SearchPanel({ online, onSelect, onCoordinate, pick }: { online:boolean; onSelect:(result:SearchResult)=>void; onCoordinate:(point:CoordinatePair)=>void; pick:boolean }) {
+export function SearchPanel({ online, onSelect, onCoordinate, pick }: { online:boolean; onSelect:(result:SearchResult)=>void; onCoordinate:(point:CoordinatePair)=>void; pick:boolean }) {
   const id=useId();
   const [query,setQuery]=useState("");
   const [results,setResults]=useState<SearchResult[]>([]);
