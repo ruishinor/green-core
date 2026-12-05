@@ -1,22 +1,14 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
-## Post-merge reconciliation of #163: WebKit workers, failure snapshots — 5 December 2026
-
-PR #163 merged as `46d9e1e`. Main's first run after the merge ([47559482754](https://github.com/ruishinor/green-core/actions/runs/47559482754)) failed one mobile WebKit test, which had never failed before. Repeated whole-suite runs showed that mobile WebKit at 3 workers fails about 1 % of tests under load, while 1 and 2 workers had no failure in 216 runs each. On branch `ccr-dc980c87-ium4h9` (follow-up PR), mobile WebKit now uses 2 workers, and two test races are fixed (the Add-menu helper and the resource-library search). Each failure's page snapshot is now in the job summary, and the diagnostic workflow takes a `workers` input. Evidence: [test execution](../08-assurance/test-execution.md#after-merge-webkit-at-3-workers-was-not-reliable). No product behaviour changed.
-
-Limits: the closed route waypoint list (`route-waypoints.spec.ts:40`, one occurrence) has no established mechanism. Deleting `claude/diag-webkit-route` was refused for this session, both through the API and as a push. Its evidence is on main, so the owner can delete it. The template transfer was reviewed: `ruishinor/engineering-template` PR #2, merged by the owner, already carries the generic lessons.
-
-Next: merge the follow-up once its checks pass, then confirm main's run. The owner deletes `claude/diag-webkit-route`.
-
 ## Engineering effectiveness: parallel CI, measured workers, preflight — 5 December 2026
 
 Owner brief, 5 December 2026: consolidated engineering-effectiveness, testing and CI milestone from the PR #162 findings. Branch `ccr-dc980c87-ium4h9`, PR #163, base main `3cafd88`, merged with main `e91628c` (#162). No product behaviour, wording or deployment change.
 
 Done: the application CI is split into parallel jobs, and the whole run drops from 27.8–36.6 to 6.9 min with the same coverage ([run 47557643967](https://github.com/ruishinor/green-core/actions/runs/47557643967)). The jobs are `checks`, one `e2e` job per browser profile, and `comm` with its own database. Playwright workers are measured at 3 (`GC_PW_WORKERS`); `workers: 1` had no recorded reason. Superseded PR runs are cancelled. e2e jobs skip for server-only changes. A parallel-run race on the journeys' owner account is fixed with a setup project. The new commands are `npm run preflight`, `npm run sweep` (unchanged users of touched exports) and `npm run probes`, which now load the real domain exports and check that routed specs block service workers. A dispatchable `browser-diagnostic` workflow, per-job failure summaries and annotations are added. Skills are amended only at the gaps PR #162 showed. Measurements, the test-family audit and the preserved `claude/diag-webkit-route` evidence: [test execution](../08-assurance/test-execution.md). Guidance classification: [lessons learned](../08-assurance/lessons-learned.md#engineering-effectiveness-milestone-5-december-2026). GC-Q01, Q02 and Q06 observations are recorded; none is closed.
 
-Limits: the agent environment cannot download WebKit or Actions artifacts. `ruishinor/engineering-template` is not accessible to this session, so the transfer is listed on PR #163, not applied. Hosted runner times vary by about ±25 %.
+#162 landed at `e91628c` and passed full post-merge CI. #163 landed at `46d9e1e`. Its [post-merge CI](https://github.com/ruishinor/green-core/actions/runs/47559482754) failed in mobile WebKit despite a matching green PR tree. The recovered trace supports a focus handoff race in the resource-library test. Focused local WebKit execution is available with host libraries supplied. [Exact-revision evidence, limits and follow-up](../08-assurance/test-execution.md#post-merge-readback-and-webkit-diagnosis). No production step.
 
-Next: merge #163, then confirm main's post-merge run and delete `claude/diag-webkit-route`. Optionally, use Playwright's clock for the seven time-based waits.
+Portable controls landed in [engineering-template #2](https://github.com/ruishinor/engineering-template/pull/2) at `9a3829b`. Fresh review observations for two tasks are in the [field pilot](../../agents/field-pilot.md#recurrence-prevention-pilot-5-december-2026). Verify the current main run and use the load-matched diagnostic if another browser failure surfaces.
 
 ## Shared-content audit reconciliation (SC-01–SC-08) — 5 December 2026
 

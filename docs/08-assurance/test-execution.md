@@ -68,7 +68,7 @@ After the fix, all 17 passed at 1–4 workers. No other serial dependency
 was observed. `fullyParallel` stays off, so tests within one file still run
 in order.
 
-**Decision.** CI uses 3 workers for the Chromium profiles and the communication suite, and 2 for mobile WebKit (`GC_PW_WORKERS`; WebKit was changed after merge, see below). Locally, Playwright's
+**Decision.** CI uses 3 workers per job (`GC_PW_WORKERS`). Locally, Playwright's
 default is half the CPU cores, and `GC_PW_WORKERS` overrides it.
 ProgressPal measured the same shape on a 2-vCPU runner: three workers gave
 the best throughput and each test ran up to 1.4× slower (`docs/ci.md` at
@@ -98,43 +98,17 @@ per browser job (checkout, Node, fixture, install, browser) takes 0.5–1.5 min.
 That is the price of the parallel jobs. A failure now shows in its own job,
 with its first error in the step summary.
 
-## After merge: WebKit at 3 workers was not reliable
+## Post-merge readback and WebKit diagnosis
 
-The first post-merge run on main (`46d9e1e`,
-[run 47559482754](https://github.com/ruishinor/green-core/actions/runs/47559482754))
-failed one mobile WebKit test of 108. That test had never failed before
-and passed 30 of 30 in series on WebKit
-([run 47560743624](https://github.com/ruishinor/green-core/actions/runs/47560743624)).
-The benchmark ran each setting once or twice, which cannot show a failure
-rate of about 1 % per test. The full mobile WebKit suite was rerun twice per
-setting with the [browser diagnostic](../../.github/workflows/browser-diagnostic.yml)
-workflow (216 test runs each):
+PR #163's [latest PR run](https://github.com/ruishinor/green-core/actions/runs/47558437829) passed on virtual merge `62f0cd2`. Its tracked tree equals landed `46d9e1e` (`4448b7c5`). Both WebKit jobs reported runner `2.338.2` and image `20261129.15.1`. The [push run #509](https://github.com/ruishinor/green-core/actions/runs/47559482754) finished in 9.1 min and 31.3 summed job minutes, versus 10.0 and 30.0 for the latest PR run, and 36.0 and 36.1 for the [serial #162 push](https://github.com/ruishinor/green-core/actions/runs/47554645999). Job minutes are summed wall times, excluding queue time and billing rounding. Different runs sample different runner contention.
 
-| Workers | Failed | Time for both passes | Run |
-| --- | --- | --- | --- |
-| 1 | 0 | 1176 s | [47570282715](https://github.com/ruishinor/green-core/actions/runs/47570282715) (main) |
-| 2 | 0 | 994 s | [47570284971](https://github.com/ruishinor/green-core/actions/runs/47570284971) |
-| 3 | 2 | 975 s | [47560848673](https://github.com/ruishinor/green-core/actions/runs/47560848673) |
-| 3, after the two test fixes below | 3 | 728 s | [47568530817](https://github.com/ruishinor/green-core/actions/runs/47568530817) |
+- [The failed job](https://github.com/ruishinor/green-core/actions/runs/47559482754/job/145797270122) reported 107 passes, 11 skips and one failure. After `fill("unmatched")`, `workspace-ownership.spec.ts:43` still found one `Testressurs` button after 5 s. Checks, communication and both Chromium jobs passed. Application and `docs` failed as required. The retained trace was retrieved from [artifact 15949142990](https://github.com/ruishinor/green-core/actions/runs/47559482754/artifacts/15949142990) using a fresh download reference after earlier requests returned HTTP 503.
+- [Same landed revision, isolated](https://github.com/ruishinor/green-core/actions/runs/47560743624): 30/30 passes at one worker. [Diagnostic-only successor `08e81c5`](https://github.com/ruishinor/green-core/actions/runs/47560848673): two whole mobile WebKit repetitions at three workers, 214 passed, 22 skipped, two failures in `item-visibility` and `route-waypoints`, and both resource-library repetitions passed. The 1.48 GB artifact is a cost of tracing every test. Earlier mobile WebKit map interaction failures existed before the CI split, including #152. These observations cannot isolate a worker-count effect from suite composition, trace overhead or runner variation.
+- The trace shows the second fill returned without error and the input still held `Testressurs` immediately afterward and at failure. The saved resource row was focused at failure. `App.tsx` restores focus to that row after two animation frames following Save. This supports a race between the test's next search action and the scheduled focus handoff. The trace does not capture the focus event at the instant of text insertion. The test now waits for post-save focus, checks the unmatched value and excludes the resource, then verifies that restoring the matching query returns it. The product and its existing focus behaviour are untouched. Local WebKit 27.2 ran on Debian 13 with extracted host libraries; the hosted runner uses a different OS image.
 
-Each failure was in a different test, and all were map placement and
-selection steps or a step just after Save. They waited 5 s for something
-that the contended WebKit renderer had not yet done. Mobile WebKit now uses
-2 workers. The Chromium profiles had no failure at 3 workers in any hosted
-run, and neither had the communication suite (which includes WebKit and
-gives each test 90 s), so they keep 3.
+Keep the split jobs, profile coverage, zero retries and required aggregate. The diagnostic workflow can match the failing worker count and keeps traces only on failure unless explicitly requested for a small run. If the symptom recurs, compare the same suite and runner class at one and three workers and capture focus, input value and list state. Repeated runs in isolation alone cannot clear a failed full gate.
 
-Two test defects found on the way are fixed. The Add-menu helper judged
-success by a click that returned, not by its result. Under load a forced
-WebKit click took effect and still timed out, so every retry then waited for
-an Add button that drawing hides. It now treats the Drawing bar as success.
-The resource-library test typed into the search box while Save was still
-about to move focus to the saved row. It now waits for that focus first.
-That mechanism is likely but not proven: the failure did not repeat
-afterwards. One WebKit failure, the route waypoint list found closed after
-being opened (`route-waypoints.spec.ts:40`), has no established mechanism
-and is not changed. Each failure's page snapshot is now in the job summary,
-because artifacts cannot be downloaded from the agent environment.
+PR #164's [required run #511](https://github.com/ruishinor/green-core/actions/runs/47565790465) on candidate `2c4c4831` passed the resource-library test but failed the historical overlapping-items journey. The [trace and error context](https://github.com/ruishinor/green-core/actions/runs/47565790465/artifacts/15951484331) show the Add button received a mouse click in phone emulation and note drawing began before any intended task menu item action. The retries waited for a trigger intentionally absent while drawing. The installed React Aria trigger opens on mouse down and on touch completion, and its menu supports releasing the mouse over an item after pressing down on the trigger. This supports an unintended menu action during the mouse click. The shared test helper now uses ordinary touch taps in touch profiles and ordinary clicks on desktop. Workspace search and overlap assertions, product interaction and browser coverage stay in place.
 
 ## Test families: what each protects, where it runs, what it costs
 

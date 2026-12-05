@@ -1,5 +1,5 @@
 name: Browser diagnostic
-# Run one spec in one browser profile on a hosted runner, with full traces and optional Playwright API
+# Run a spec or spec directory in one browser profile on a hosted runner, with traces and optional Playwright API
 # logging, when a failure cannot be reproduced locally (for example WebKit, which the agent environment
 # cannot download). Not a required check. Read the result in the job log and step summary.
 on:
@@ -28,9 +28,14 @@ on:
         type: number
         default: 1
       workers:
-        description: Playwright workers (1 isolates the test; 3 matches CI load, for failures that appear only under contention)
-        type: number
-        default: 1
+        description: Worker count (1 for isolation; set to the failing job's count for load comparisons)
+        type: choice
+        options: ['1', '2', '3', '4']
+        default: '1'
+      trace_all:
+        description: Trace passing tests too (only for a small targeted diagnostic)
+        type: boolean
+        default: false
       api_log:
         description: Log every Playwright API call (DEBUG=pw:api)
         type: boolean
@@ -68,7 +73,8 @@ jobs:
       SPEC: ${{ inputs.spec || 'e2e/home-focus.spec.ts' }}
       GREP: ${{ inputs.grep }}
       REPEAT: ${{ inputs.repeat || 1 }}
-      WORKERS: ${{ inputs.workers || 1 }}
+      WORKERS: ${{ inputs.workers || '1' }}
+      TRACE: ${{ inputs.trace_all && 'on' || 'retain-on-failure' }}
       DEBUG: ${{ inputs.api_log && 'pw:api' || '' }}
     defaults:
       run:
@@ -88,10 +94,11 @@ jobs:
           set -o pipefail
           config=playwright.config.ts; report=e2e-results.json
           if [[ "$SUITE" == comm ]]; then config=playwright.comm.config.ts; report=e2e-comm-results.json; fi
+          if [[ "$SPEC" == -* ]]; then echo 'Expected a spec path or directory'; exit 2; fi
           echo "REPORT=$report" >> "$GITHUB_ENV"
-          args=(-c "$config" --project="$PROJECT" --repeat-each="$REPEAT" --trace=on --workers="$WORKERS" "$SPEC")
+          args=(-c "$config" --project="$PROJECT" --repeat-each="$REPEAT" --trace="$TRACE" --workers="$WORKERS")
           [[ -n "$GREP" ]] && args+=(--grep "$GREP")
-          npx --no-install playwright test "${args[@]}" 2>&1 | tee validation-output/diagnostic.log
+          npx --no-install playwright test "${args[@]}" "$SPEC" 2>&1 | tee validation-output/diagnostic.log
       - name: Summarize
         if: ${{ !cancelled() }}
         run: node scripts/pw-summary.mjs "$REPORT" "Diagnostic $SPEC ($PROJECT)"
