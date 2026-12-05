@@ -6,7 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
 import type { GroupIcon } from "@gc/domain";
 import * as api from "./comm-client.ts";
-import { useAccount, accountState, reloadGroups, signOut } from "./comm-account.ts";
+import { useAccount, accountState, accountDeleted, reloadGroups, signOut } from "./comm-account.ts";
+import { announce } from "./ui/announce.tsx";
+import { t } from "./i18n.ts";
 import { ct } from "./comm-i18n.ts";
 import { CommIcon, groupIcon } from "./comm-icons.tsx";
 import { SignIn } from "./CommPanel.tsx";
@@ -21,8 +23,10 @@ export function AccountSettings() {
     <section className="gc-section settings-account" aria-labelledby={id}><div className="section-head"><h3 id={id}>{title}</h3></div>{body}</section>;
   if (!acc.session) return section("settings-account-title", w.account, <SignIn onDone={() => undefined}/>);
   return <>
-    {section("settings-account-title", w.account, <p className="settings-who"><CommIcon name="person"/><span>{acc.session.name}</span>
-      <Button className="link-button" onPress={() => void signOut()}>{w.signOut}</Button></p>)}
+    {section("settings-account-title", w.account, <>
+      <p className="settings-who"><CommIcon name="person"/><span>{acc.session.name}</span>
+        <Button className="link-button" onPress={() => void signOut()}>{w.signOut}</Button></p>
+      <DeleteAccount accountId={acc.session.id}/></>)}
     {section("settings-groups-title", w.groups, <Groups/>)}
     {acc.status?.enabled && section("settings-notices-title", w.notifications, <Notices push={acc.status.push}/>)}
   </>;
@@ -137,11 +141,21 @@ function GroupPage({ g, onBack }: { g: api.Group; onBack: () => void }) {
       <Button className="ghost settings-back" aria-label={w.back} autoFocus onPress={onBack}><CommIcon name="chevron" size={18} className="settings-back-icon"/></Button>
       <CommIcon name={groupIcon(g.icon)}/><h4>{g.name}</h4>
     </div>
-    {people && <ul className="settings-members" aria-label={w.members(people.length)}>{people.map(p => <li key={p.id}>
-      <span>{p.name}{p.role === "owner" ? ` · ${w.owner}` : p.role === "coordinator" ? ` · ${w.coordinator}` : ""}</span>
-      {g.role === "owner" && !p.me && p.role !== "owner" && <Button className="link-button" aria-label={w.removeMember(p.name)}
-        onPress={() => void guard(async () => { await api.removeMember(g.id, p.id); await load(); await reloadGroups(); })}>{w.remove}</Button>}
-    </li>)}</ul>}
+    {people && <ul className="settings-members" aria-label={w.members(people.length)}>{people.map(p => {
+      // Only the owner changes roles (A31); the server checks it again and refuses anyone else.
+      const editable = g.role === "owner" && !p.me && p.role !== "owner";
+      return <li key={p.id}>
+        <span>{p.name}{p.role === "owner" ? ` · ${w.owner}` : !editable && p.role === "coordinator" ? ` · ${w.coordinator}` : ""}</span>
+        {editable && <span className="settings-member-actions">
+          <select className="settings-role" aria-label={w.roleFor(p.name)} value={p.role} onChange={e => {
+            const role = e.target.value as "coordinator" | "member" | "viewer";
+            void guard(async () => { try { await api.changeRole(g.id, p.id, role); } finally { await load(); } }, w.roleChanged(p.name, w.roles[role] ?? role));
+          }}>{(["coordinator", "member", "viewer"] as const).map(r => <option key={r} value={r}>{w.roles[r]}</option>)}</select>
+          <Button className="link-button" aria-label={w.removeMember(p.name)}
+            onPress={() => void guard(async () => { await api.removeMember(g.id, p.id); await load(); await reloadGroups(); })}>{w.remove}</Button>
+        </span>}
+      </li>;
+    })}</ul>}
     {manage && (inviting
       ? <form className="settings-invite-form" onSubmit={e => { e.preventDefault(); const to = email.trim(); if (!to) return;
           void guard(async () => { await api.invite(g.id, to); setEmail(""); setInviting(false); }, w.invited(to)); }}>
@@ -172,6 +186,57 @@ function GroupPage({ g, onBack }: { g: api.Group; onBack: () => void }) {
       </>}</Dialog>
     </Modal></ModalOverlay>
   </div>;
+}
+
+/** Deleting the account (GC-ADR-005 A30): what is in the way first, then the password. Nothing is cleared
+ * on this device until the server has deleted the account; the personal map is never touched. */
+function DeleteAccount({ accountId }: { accountId: string }) {
+  const w = ct();
+  const [open, setOpen] = useState(false);
+  const [blockers, setBlockers] = useState<api.DeletionBlockers | null>(null);
+  const [unsent, setUnsent] = useState(0);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const start = async () => {
+    setError(null); setPassword(""); setBlockers(null); setOpen(true);
+    const db = createAccountDatabase(accountId);
+    try { setUnsent(await db.outbox.count()); } catch { setUnsent(0); } finally { db.close(); }
+    try { setBlockers(await api.deletionBlockers()); } catch { setError(w.groupFailed); }
+  };
+  const blocked = !!blockers && (blockers.ownedGroups.length > 0 || blockers.active > 0);
+  const submit = async () => {
+    if (busy || !password) return;
+    setBusy(true); setError(null);
+    try {
+      const r = await api.deleteAccount(password);
+      if (r === "password") setError(w.wrongPassword);
+      else if (r !== "deleted") setBlockers(r);
+      else { setOpen(false); await accountDeleted(accountId); announce(w.accountDeleted); }
+    } catch { setError(w.groupFailed); }
+    finally { setBusy(false); }
+  };
+  return <>
+    <Button className="link-button settings-delete-account" onPress={() => void start()}>{w.deleteAccount}</Button>
+    <ModalOverlay className="gc-modal-overlay" isDismissable={!busy} isOpen={open} onOpenChange={o => { if (!busy) setOpen(o); }}><Modal className="gc-modal">
+      <Dialog role="alertdialog" aria-labelledby="delete-account-title" className="gc-dialog settings-delete-dialog">{({ close }) => <>
+        <h2 id="delete-account-title">{w.deleteAccountTitle}</h2>
+        <p>{w.deleteAccountEffects}</p>
+        <p className="meta-line">{w.deleteAccountNotErased}</p>
+        {blockers && blockers.ownedGroups.length > 0 && <p className="gc-field-error" role="alert">{w.deleteBlockedOwner(blockers.ownedGroups.map(g => g.name).join(", "))}</p>}
+        {blockers && blockers.active > 0 && <p className="gc-field-error" role="alert">{w.deleteBlockedActive(blockers.active)}</p>}
+        {!blocked && unsent > 0 && <p className="gc-field-error">{w.deleteUnsent(unsent)}</p>}
+        {!blocked && <form onSubmit={e => { e.preventDefault(); void submit(); }} className="gc-stack">
+          <label className="gc-field">{w.password}<input type="password" autoComplete="current-password" required autoFocus value={password}
+            aria-invalid={error === w.wrongPassword || undefined} onChange={e => setPassword(e.target.value)}/></label>
+          {error && <p className="gc-field-error" role="alert">{error}</p>}
+          <div className="gc-cluster"><Button className="primary" isDisabled={busy} onPress={close}>{w.keep}</Button>
+            <Button type="submit" className="danger" isDisabled={busy || !password || !blockers} aria-busy={busy || undefined}>{w.deleteAccount}</Button></div>
+        </form>}
+        {blocked && <div className="gc-cluster"><Button autoFocus className="primary" onPress={close}>{t.close}</Button></div>}
+      </>}</Dialog>
+    </Modal></ModalOverlay>
+  </>;
 }
 
 function Notices({ push }: { push: boolean }) {

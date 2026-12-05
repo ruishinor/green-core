@@ -90,6 +90,49 @@ export async function importPersonalItems(db: GreenCoreDB, input: ItemFields[]):
   });
 }
 
+/**
+ * "Kopier til Mitt kart" (GC-ADR-005 A32): independent personal copies of chosen items from a group's map.
+ * Copy, not link: the group's originals are unchanged and later edits on either side stay apart. Each copy
+ * carries what the group's item shows (the same fields a share may carry, A20); links are kept only to
+ * items copied in the same go and point to their new personal copies. Who added or changed the item in the
+ * group (account identifiers), its version and its group identity are never copied. One transaction.
+ */
+export async function copyGroupItemsToPersonal(db: GreenCoreDB, groupId: string, source: readonly LocalItem[]): Promise<LocalItem[]> {
+  if (isExerciseDatabase(db.name)) throw new Error("Not into an exercise");
+  const chosen = source.filter(i => !i.deleted && i.workspaceId === groupId && groupId !== PERSONAL_WORKSPACE_ID);
+  if (!chosen.length || chosen.length > MAX_IMPORT_ITEMS) throw new Error("Invalid copy count");
+  const ids = new Map(chosen.map(i => [i.id, uuid()]));
+  const fields = chosen.map(item => {
+    const out: Record<string, unknown> = {};
+    for (const key of ["kind", "geometry", "title", "note", "style", "verification", "sourceType", "workStatus", "observedAt", "validUntil",
+      "priority", "dueAt", "locationLabel", "waypointNames"] as const) if (item[key] !== undefined) out[key] = structuredClone(item[key]);
+    if (item.kind !== "task") { delete out.priority; delete out.dueAt; }
+    if (item.kind === "task") {
+      const related = item.relatedItemId ? ids.get(item.relatedItemId) : undefined;
+      if (related) out.relatedItemId = related;
+      const before = (item.prerequisiteTaskIds ?? []).map(id => ids.get(id)).filter((id): id is string => !!id);
+      if (before.length) out.prerequisiteTaskIds = [...new Set(before)];
+    }
+    const parsed = ItemFieldsSchema.parse(out);
+    assertWaypointNames(parsed);
+    return parsed;
+  });
+  const now = iso();
+  return db.transaction("rw", db.items, db.outbox, async () => {
+    if (await db.items.count() + fields.length > 5000) throw new Error("Workspace record limit for import");
+    const start = Date.parse(await queueTime(db, PERSONAL_WORKSPACE_ID, now));
+    const rows: LocalItem[] = chosen.map((item, i) => ({ ...fields[i]!, id: ids.get(item.id)!, workspaceId: PERSONAL_WORKSPACE_ID, version: 0, deleted: false,
+      createdBy: "local-user", createdAt: now, updatedBy: "local-user", updatedAt: now, syncState: "pending" }));
+    const ops: OutboxEntry[] = rows.map((row, index) => {
+      const op: Op = { type: "create", opId: uuid(), itemId: row.id, fields: fields[index]!, clientTime: now };
+      return { opId: op.opId, workspaceId: PERSONAL_WORKSPACE_ID, op, createdAt: new Date(start + index).toISOString(), attempts: 0 };
+    });
+    await db.items.bulkAdd(rows);
+    await db.outbox.bulkAdd(ops);
+    return rows;
+  });
+}
+
 // A completed personal drawing has an immutable identity before its first save.
 // Retrying after a lost acknowledgement never creates a second item.
 /** Where a write goes and who makes it: the personal map on this device, or one group's map for the signed-in account. */

@@ -67,6 +67,18 @@ export const groupPeople = (ws: string) => json(`/api/workspaces/${ws}/people`, 
 async function ok(path: string, init: RequestInit) { const r = await call(path, init); if (!r.ok) throw new HttpError(r.status); }
 export const invite = (ws: string, email: string) => ok(`/api/workspaces/${ws}/invitations`, { method: "POST", body: JSON.stringify({ email, role: "member" }) });
 export const removeMember = (ws: string, id: string) => ok(`/api/workspaces/${ws}/members/${encodeURIComponent(id)}`, { method: "DELETE" });
+export const changeRole = (ws: string, id: string, role: "coordinator" | "member" | "viewer") =>
+  ok(`/api/workspaces/${ws}/members/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ role }) });
+export interface DeletionBlockers { ownedGroups: { id: string; name: string }[]; active: number }
+export const deletionBlockers = () => json("/api/account/deletion", v => v as DeletionBlockers);
+/** Deletes the signed-in account. "blocked" carries what is in the way; "password" means it was wrong. */
+export async function deleteAccount(password: string): Promise<"deleted" | "password" | DeletionBlockers> {
+  const r = await call("/api/account/deletion", { method: "POST", body: JSON.stringify({ password }) });
+  if (r.status === 403) return "password";
+  if (r.status === 409) return (await r.json()) as DeletionBlockers;
+  if (!r.ok) throw new HttpError(r.status);
+  return "deleted";
+}
 export const leaveGroup = (ws: string) => ok(`/api/workspaces/${ws}/membership`, { method: "DELETE" });
 export const deleteGroup = (ws: string) => ok(`/api/workspaces/${ws}`, { method: "DELETE" });
 export const people = (ws: string) => json(`/api/workspaces/${ws}/comm/people`, v => DirectoryResponse.parse(v));

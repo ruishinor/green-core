@@ -63,3 +63,16 @@ describe("account-scoped shared IndexedDB cache", () => {
     }
   });
 });
+
+describe("after the account is deleted (GC-ADR-005 A30)", () => {
+  it("clears only that account's browser storage, never the personal map's or another account's", async () => {
+    const { forgetAccountStorage } = await import("../apps/web/src/comm-account.ts");
+    const data = new Map<string, string>();
+    const storage = { get length() { return data.size; }, key: (i: number) => [...data.keys()][i] ?? null, getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k), clear: () => data.clear() } as Storage;
+    for (const k of ["gc-comm-pending-v1:acc-1:ws", "gc-comm-group-v1:acc-1", "gc-comm-help-to-v1:acc-1:ws", "gc-draft-v1:account:acc-1:ws:point",
+      "gc-comm-pending-v1:acc-10:ws", "gc-draft-v1:personal:point", "gc-map-mode-v1", "gc-comm-group-v1:acc-2", "gc-comm-group-v1:acc-10"]) storage.setItem(k, "x");
+    expect(forgetAccountStorage(storage, "acc-1")).toBe(4);
+    expect([...data.keys()].sort()).toEqual(["gc-comm-group-v1:acc-10", "gc-comm-group-v1:acc-2", "gc-comm-pending-v1:acc-10:ws", "gc-draft-v1:personal:point", "gc-map-mode-v1"]);
+  });
+});

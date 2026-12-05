@@ -50,6 +50,10 @@ const nb = {
   backToMyMap: "Til Mitt kart",
   loadingGroup: "Åpner kartet …",
   changesToReview: "Velg endring",
+  copyToMyMap: "Kopier til Mitt kart", copy: "Kopier",
+  willCopy: (n: number) => n === 1 ? "1 element kopieres til Mitt kart" : `${n} elementer kopieres til Mitt kart`,
+  copiedToMyMap: (n: number) => n === 1 ? "1 element kopiert til Mitt kart." : `${n} elementer kopiert til Mitt kart.`,
+  copyFailed: "Fikk ikke kopiert. Prøv igjen.", openMyMap: "Åpne Mitt kart",
   earlierChangesDropped: (n: number) => n === 1 ? "1 endring fra før du ble lagt til på nytt ble ikke sendt." : `${n} endringer fra før du ble lagt til på nytt ble ikke sendt.`,
 };
 type ShareWords = typeof nb;
@@ -101,6 +105,10 @@ const en: ShareWords = {
   backToMyMap: "Back to My map",
   loadingGroup: "Opening the map …",
   changesToReview: "Choose a version",
+  copyToMyMap: "Copy to My map", copy: "Copy",
+  willCopy: (n) => n === 1 ? "1 item will be copied to My map" : `${n} items will be copied to My map`,
+  copiedToMyMap: (n) => n === 1 ? "1 item copied to My map." : `${n} items copied to My map.`,
+  copyFailed: "Couldn't copy. Try again.", openMyMap: "Open My map",
   earlierChangesDropped: (n) => n === 1 ? "1 change from before you were added again wasn't sent." : `${n} changes from before you were added again weren't sent.`,
 };
 
