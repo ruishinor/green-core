@@ -925,5 +925,6 @@ p.workspace-bar.workspace-notice { padding:8px 12px; }
 .share-trigger, .share-context { display:inline-flex; align-items:center; gap:6px; }
 .review-dialog { width:min(520px, calc(100vw - 24px)); }
 .review-dialog .recovery-review ul { list-style:none; padding:0; margin:0; display:grid; gap:var(--space-2); }
-.review-dialog .recovery-review summary { padding:10px 0; cursor:pointer; }
+.review-dialog .recovery-review summary { display:list-item; list-style:disclosure-closed inside; padding:10px 0; cursor:pointer; }
+.review-dialog .recovery-review details[open] > summary { list-style-type:disclosure-open; }
 .review-dialog .recovery-review button { display:inline-flex; margin:4px 8px 4px 0; }
