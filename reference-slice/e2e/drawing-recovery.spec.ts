@@ -42,7 +42,7 @@ test("failed geometry creation retains the completed drawing for one retry or ex
   await expect(pending.getByRole("alert")).toContainText("Tegningen ble ikke lagret");
   expect(await counts()).toEqual({ items: 0, outbox: 0 });
   await pending.getByRole("button", { name: "Prøv igjen" }).click();
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   await expect(sheet).toBeVisible();
   await expect(pending).toHaveCount(0);
   expect(await counts()).toEqual({ items: 1, outbox: 1 });

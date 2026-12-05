@@ -6,7 +6,7 @@ test("printable brief downloads committed records offline without interpreting u
   const nav = page.getByRole("navigation", { name: "Visninger i arbeidsområdet" });
   await nav.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
-  const editor = page.getByRole("region", { name: "Valgt objekt" });
+  const editor = page.getByRole("region", { name: "Valgt element" });
   const note = '<img src="https://example.invalid/x"> Æ ø å';
   await editor.getByRole("textbox", { name: "Tittel" }).fill("Kontroller møteplass");
   await editor.getByRole("textbox", { name: "Notat" }).fill(note);

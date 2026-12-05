@@ -7,7 +7,7 @@ test("system appearance, direct toggle and preferences persist without altering 
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  await nav.getByRole("tab",{name:"Plan",exact:true}).click();
  await page.getByRole("button",{name:"Legg til oppgave"}).click();
- const editor=page.getByRole("region",{name:"Valgt objekt"});
+ const editor=page.getByRole("region",{name:"Valgt element"});
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Bevar oppgaven");
  const items=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
  // Changing the appearance keeps the unsaved form and writes nothing.

@@ -28,7 +28,7 @@ test("import, link, plan, save, brief and preference persistence work across an 
     const target=(await rows())[0].id;
     const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
     await nav.getByRole("tab",{name:"Plan",exact:true}).click();
-    const editor=page.getByRole("region",{name:"Valgt objekt"});
+    const editor=page.getByRole("region",{name:"Valgt element"});
     await page.getByRole("button",{name:"Legg til oppgave"}).click();
     await editor.getByRole("textbox",{name:"Tittel"}).fill("Forbered øvelse");
     await saveEditor(page);

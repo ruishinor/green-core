@@ -19,7 +19,7 @@ test("one workspace supports task creation, status changes, list and local brief
   await expect(map).toHaveJSProperty("inert", true);
   expect(await canFocusMapControl()).toBe(false);
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Kontroller møteplass");
   await sheet.getByRole("radiogroup", { name: "Oppgavestatus" }).getByText("Gjort", { exact: true }).click();
   await sheet.getByRole("textbox", { name: "Notat" }).fill("Sjekk at alle har kommet fram.");
@@ -85,7 +85,7 @@ test("320 CSS pixel workspace supports long text and keyboard navigation without
   await expect(page.getByRole("button", { name: "Arbeidsområde og filer", exact: true })).toBeInViewport();
   await keyboard(page.getByRole("tab", { name: "Plan", exact: true }));
   await keyboard(page.getByRole("button", { name: "Legg til oppgave" }));
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   const title = "Møteplass" + "X".repeat(100), note = "Observasjon" + "Y".repeat(110);
   await sheet.getByRole("textbox", { name: "Tittel" }).fill(title);
   await sheet.getByRole("textbox", { name: "Notat" }).fill(note);
@@ -146,7 +146,7 @@ test("Save reports the committed result inline, refuses false success and permit
   const list = page.getByRole("region", { name: "Liste" });
   await list.getByRole("button", { name: "Gå til plan" }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Bekreftet lagring");
   await page.evaluate(() => {
     const db = (window as any).__gcWorkspace.db;
@@ -180,7 +180,7 @@ test("a status chosen in the editor is committed only by Save, with the other fi
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Status i skjema");
   await sheet.getByRole("radiogroup", { name: "Oppgavestatus" }).getByText("Gjort", { exact: true }).click();
   expect(await page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).length)).toBe(0);

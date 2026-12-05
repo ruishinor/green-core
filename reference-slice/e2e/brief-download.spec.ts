@@ -7,7 +7,7 @@ test("brief downloads committed text locally", async ({ page }) => {
   const nav = page.getByRole("navigation", { name: "Visninger i arbeidsområdet" });
   await nav.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
-  const editor = page.getByRole("region", { name: "Valgt objekt" });
+  const editor = page.getByRole("region", { name: "Valgt element" });
   const titleField=editor.getByRole("textbox",{name:"Tittel"});
   expect(await titleField.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector(".sheet-body textarea")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   await titleField.fill("Kontroller møteplass");

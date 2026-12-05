@@ -1,5 +1,15 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Product completion: GC-PROD findings, account lifecycle, qualification procedure — 5 December 2026
+
+Owner package "Green Core Product Completion v2" (independent findings GC-PROD-01, 01b, 02, 03; outstanding stage-5 and lifecycle scope; UI residuals UX-01–08; one owner qualification procedure). Branch `claude/project-thread-cs6mbx`, base main `67bc2aa`, merged with main after #166. Decisions: [GC-ADR-005 Amendment 4](../04-decisions/GC-ADR-005.md) (A29–A32).
+
+Implemented: membership generation required (428 without, 412 stale or malformed; browser refuses to sync without one) (GC-PROD-02); a repeated share replaces an unsent copy or resends a possibly delivered one unchanged, said in preview and result, ids allocated in one IndexedDB transaction so two tabs make one copy (GC-PROD-01, 01b); preview shows colour, source, confirmation and times, read from the copy (GC-PROD-03); deleting one's own account (`009_account_deletion.sql`, password, inline confirmation, refused while owning a group or with open help); owner role control; Kopier til Mitt kart; group Plan overview checked; "Sikkerhetskopi" heading, Norwegian file picker, import notes behind (i), "element" wording, square dialog ×. Group export, recovery and withdrawal were verified again, not changed.
+
+Red on base, green after: server accepted a push without generation (200); a second share kept the first values; two tabs made two copies. Local evidence (Node 26.14, PostgreSQL 18 + PostGIS 3.6 in Docker, Playwright Chromium; WebKit in CI only): `npm run preflight` all passed (typecheck, probes, 77 files / 368 tests, build, docs links); `playwright.comm.config.ts` shared-map and lifecycle journeys on desktop and phone Chromium; personal archive, import, exercise and planning specs on both; the server restore rehearsal; a third `qual.sh` rehearsal through Caddy (generation 428/412/200, role change, account deletion, backup, restore, stop, start, destroy; no tunnel).
+
+Open owner decisions: ownership handover, open help on account deletion, origin of items copied to Mitt kart (ADR Amendment 4). Open qualification: handbook §8 A–F on real phones, Windows WSL2 run of `qual.sh`, the M1 baseline on a device. Holds unchanged: no production deploy, no real participants, satellite imagery off, no tunnel opened.
+
 ## Mobile WebKit at 2 workers; failure snapshots in job summaries — 5 December 2026
 
 Follow-up to #163 and #164 on branch `ccr-dc980c87-ium4h9`, PR #166. Since #164, mobile WebKit at 3 workers has failed 1 in 432 test runs. In the failure, a tap on an Add-menu item started a different kind of drawing. At 1 and 2 workers there was no failure in 216 runs each. Mobile WebKit now uses 2 workers; Chromium and the communication suite keep 3. Each failure's page snapshot is now written to the job summary. Evidence and limits: [worker comparison](../08-assurance/test-execution.md#mobile-webkit-worker-comparison-after-164). Main's red run at `67bc2aa` failed only because the npm advisory endpoint returned 403 Forbidden. The same audit passed on PR #166 shortly afterwards.

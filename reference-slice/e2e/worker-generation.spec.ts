@@ -142,7 +142,7 @@ test("failed shell update preserves A; complete B waits for A clients to close",
     denyMapNetwork = true;
     await page.getByRole("tab", { name: "Plan", exact: true }).click();
     await page.getByRole("button", { name: "Legg til oppgave" }).click();
-    const sheet = page.getByRole("region", { name: "Valgt objekt" });
+    const sheet = page.getByRole("region", { name: "Valgt element" });
     await sheet.getByRole("textbox", { name: "Tittel" }).fill("Bevart ved oppdatering");
     await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
     await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Bevart ved oppdatering");

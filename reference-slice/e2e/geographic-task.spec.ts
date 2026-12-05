@@ -12,7 +12,7 @@ test("geographic task is found, viewed and updated without full editing", async 
   const x = box.x + box.width * 0.45, y = box.y + box.height * 0.45;
   if (isMobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
   await selectPlacedMarking(page, "task", isMobile);
-  const editor = page.getByRole("region", { name: "Valgt objekt" });
+  const editor = page.getByRole("region", { name: "Valgt element" });
   await expect(editor).toBeVisible();
   await editor.getByRole("textbox", { name: "Tittel" }).fill("Kontroller møteplass");
   await editor.getByRole("textbox", { name: "Notat" }).fill("Sjekk adkomst.");

@@ -112,8 +112,8 @@ async function sameGeneration(c: import("pg").PoolClient, ws: string, expected: 
   const r = await c.query("select gc_member_generation($1, gc_current_user())::text as generation", [ws]);
   return r.rows[0]?.generation === expected ? "ok" : "changed";
 }
-const generationRefusal = (check: Exclude<GenerationCheck, "ok">) => check === "missing"
-  ? [{ error: "membership generation required" }, 428] as const : [{ error: "membership changed" }, 412] as const;
+const generationRefusal = (c: Context, check: Exclude<GenerationCheck, "ok">) => check === "missing"
+  ? c.json({ error: "membership generation required" }, 428) : c.json({ error: "membership changed" }, 412);
 async function roleOf(c: import("pg").PoolClient, ws: string): Promise<Role | null> {
   const r = await c.query("select gc_role($1) as role", [ws]);
   return r.rows[0]?.role ?? null;
@@ -283,7 +283,7 @@ app.post("/api/workspaces/:ws/push", async (c) => {
       return applyOp(db, ws, u.id, role, op);
     });
     if (r === null) return c.json({ error: "not found" }, 404);
-    if (r === "missing" || r === "changed") return c.json(...generationRefusal(r));
+    if (r === "missing" || r === "changed") return generationRefusal(c, r);
     results.push(r);
   }
   if (config.enableFaults && c.req.header("x-gc-fault") === "drop-response") {
@@ -370,7 +370,7 @@ app.get("/api/workspaces/:ws/pull", async (c) => {
   return asUser(u.id, async (db) => {
     if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
     const check = await sameGeneration(db, ws, c.req.header("x-gc-member-generation"));
-    if (check !== "ok") return c.json(...generationRefusal(check));
+    if (check !== "ok") return generationRefusal(c, check);
     return c.json(await pull(db, ws, since));
   });
 });

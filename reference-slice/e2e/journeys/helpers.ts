@@ -18,7 +18,7 @@ export async function openView(page: Page, view: keyof typeof PERSPECTIVES) {
   await target.click();
 }
 export const planRegion = (page: Page) => page.getByRole("region", { name: "Plan" });
-export const editor = (page: Page) => page.getByRole("region", { name: "Valgt objekt" });
+export const editor = (page: Page) => page.getByRole("region", { name: "Valgt element" });
 export const taskRows = (page: Page) => planRegion(page).locator(".task-row");
 export const taskTitles = (page: Page) => taskRows(page).locator("[id^=task-title-]");
 

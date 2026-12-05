@@ -90,7 +90,7 @@ test("county package downloads in verified parts, resumes, renders and survives 
     await point.getByLabel("Breddegrad (WGS84)").fill("59.95");
     await point.getByLabel("Lengdegrad (WGS84)").fill("11.05");
     await point.getByRole("button",{name:"Lagre",exact:true}).click();
-    await page.getByRole("region",{name:"Valgt objekt"}).getByRole("button",{name:"Lukk",exact:true}).click();
+    await page.getByRole("region",{name:"Valgt element"}).getByRole("button",{name:"Lukk",exact:true}).click();
     await nav.getByRole("tab",{name:"Oversikt",exact:true}).click();
     const pending=page.waitForEvent("download");
     await page.getByRole("button",{name:"Last ned",exact:true}).click();await page.getByRole("menuitem",{name:"Oversikt med kart (.html)"}).click();

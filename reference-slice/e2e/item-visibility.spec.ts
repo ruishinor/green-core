@@ -12,7 +12,7 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   const x=box.x+box.width*0.45, y=box.y+box.height*0.45;
   if(isMobile) await page.touchscreen.tap(x,y); else await page.mouse.click(x,y);
   await selectPlacedMarking(page, "task", isMobile);
-  const editor=page.getByRole("region",{name:"Valgt objekt"});
+  const editor=page.getByRole("region",{name:"Valgt element"});
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Sjekk møteplass");
   const rows=()=>page.evaluate(async()=> (await (window as any).__gc.db.items.toArray()).filter((i:any)=>!i.deleted));
   await editor.getByRole("button",{name:"Lagre", exact: true}).click();
@@ -97,7 +97,7 @@ test("hide a selected marking without deleting it or hiding its type", async ({p
   };
   await add(.35);
   await selectPlacedMarking(page,"point",isMobile);
-  const editor=page.getByRole("region",{name:"Valgt objekt"});
+  const editor=page.getByRole("region",{name:"Valgt element"});
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Første punkt");
   await editor.getByRole("button",{name:"Lagre", exact: true}).click();
   await expect.poll(async()=> (await rows()).items[0]?.title).toBe("Første punkt");

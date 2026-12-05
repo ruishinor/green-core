@@ -19,7 +19,7 @@ test("keyboard area creation, correction and cancellation preserve one object of
   const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
   expect(await rows()).toHaveLength(0);
   await text.fill("11.05 59.95\n11.06 59.95\n11.06 59.96");await dialog.getByRole("button",{name:"Lagre koordinater"}).click();
-  const sheet=page.getByRole("region",{name:"Valgt objekt"});
+  const sheet=page.getByRole("region",{name:"Valgt element"});
   await expect(sheet).toBeVisible();
   const original=(await rows())[0];
   expect(original.geometry).toEqual({type:"Polygon",coordinates:[[[11.05,59.95],[11.06,59.95],[11.06,59.96],[11.05,59.95]]]});
@@ -83,7 +83,7 @@ test("coordinate area survives a failed creation and reload, then accepts vertex
   await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
   await expect(pending.getByRole("alert")).toBeVisible();
   await pending.getByRole("button",{name:"Prøv igjen"}).click();
-  const editor=page.getByRole("region",{name:"Valgt objekt"});
+  const editor=page.getByRole("region",{name:"Valgt element"});
   await expect(editor).toBeVisible();
   const before=await read();
   expect(before.items).toHaveLength(1);

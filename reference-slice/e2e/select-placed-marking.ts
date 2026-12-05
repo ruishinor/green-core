@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 /** Click a visible, freshly committed marking using the ordinary map interaction. */
 export async function selectPlacedMarking(page: Page, kind: string, mobile: boolean, edit = true) {
-  const editor = page.getByRole("region", {name:"Valgt objekt"});
+  const editor = page.getByRole("region", {name:"Valgt element"});
   const card = page.getByRole("region", {name:"Objektinformasjon"});
   const locate = () => page.evaluate(async k => {
     const w = window as any;

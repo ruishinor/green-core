@@ -12,7 +12,7 @@ test("personal archive interface restores into fresh browser and refuses overwri
   if (isMobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
   await selectPlacedMarking(page, "point", isMobile);
   await page.getByRole("textbox", { name: "Tittel" }).fill("Arkivprøve");
-  await page.getByRole("region", { name: "Valgt objekt" }).getByRole("button", { name: "Lagre", exact: true }).click();
+  await page.getByRole("region", { name: "Valgt element" }).getByRole("button", { name: "Lagre", exact: true }).click();
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Arkivprøve");
   await closeCardIfOpen(page);
   async function open(p: typeof page) {

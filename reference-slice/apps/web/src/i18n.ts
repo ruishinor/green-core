@@ -237,7 +237,7 @@ export const nb = {
   savedLocal: "Bare på denne enheten",
   offline: "Frakoblet – bare på denne enheten",
   storageBestEffort: "Nettleseren kan slette lokale data ved plassmangel",
-  selected: "Valgt objekt",
+  selected: "Valgt element",
   title: "Tittel", note: "Notat", colour: "Farge", opacity: "Gjennomsiktighet",
   save: "Lagre", saving: "Lagrer …", saveConfirmed: "Endringene er lagret",
   saveLocalConfirmed: "Lagret på denne enheten",

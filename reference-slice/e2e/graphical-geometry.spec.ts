@@ -13,7 +13,7 @@ test("graphical point correction stages, cancels, saves and survives offline rel
   await d.getByLabel("Breddegrad (WGS84)").fill("59.95");
   await d.getByLabel("Lengdegrad (WGS84)").fill("11.05");
   await d.getByRole("button",{name:"Lagre",exact:true}).click();
-  const sheet=page.getByRole("region",{name:"Valgt objekt"});
+  const sheet=page.getByRole("region",{name:"Valgt element"});
   const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
   await expect(sheet).toBeVisible();
   const before=(await rows())[0];
@@ -69,7 +69,7 @@ test("line vertex insertion, removal, undo and failed save keep committed data u
   await d.getByRole("combobox").selectOption("LineString");
   await d.getByRole("textbox",{name:"Koordinater (lengdegrad breddegrad)"}).fill("11.03 59.95\n11.05 59.95\n11.07 59.95");
   await d.getByRole("button",{name:"Lagre koordinater"}).click();
-  const sheet=page.getByRole("region",{name:"Valgt objekt"});
+  const sheet=page.getByRole("region",{name:"Valgt element"});
   await expect(sheet).toBeVisible();
   const read=()=>page.evaluate(async()=>{const db=(window as any).__gcWorkspace.db;return {items:await db.items.toArray(),outbox:await db.outbox.toArray()};});
   const before=await read();
@@ -122,7 +122,7 @@ test("graphical area removal and keyboard cancellation preserve the original rin
  await d.getByRole("combobox").selectOption("Polygon");
  await d.getByRole("textbox",{name:"Koordinater (lengdegrad breddegrad)"}).fill("11.03 59.945\n11.07 59.945\n11.07 59.955\n11.03 59.955");
  await d.getByRole("button",{name:"Lagre koordinater"}).click();
- const sheet=page.getByRole("region",{name:"Valgt objekt"});
+ const sheet=page.getByRole("region",{name:"Valgt element"});
  await expect(sheet).toBeVisible();
  const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
  const before=await rows();

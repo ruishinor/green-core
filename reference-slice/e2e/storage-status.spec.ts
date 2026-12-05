@@ -24,7 +24,7 @@ test("storage status distinguishes local estimate, persistence and backup remind
   await page.keyboard.press("Escape");
   await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
   await page.getByRole("button", { name: "Legg til notat" }).click();
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   await expect(sheet).toBeVisible();
   await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
   await expect(sheet).toHaveCount(0);

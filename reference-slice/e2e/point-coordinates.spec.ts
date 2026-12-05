@@ -28,7 +28,7 @@ test("coordinate-only creation and correction without map input, cancellation an
   await create();
   await fill(form, "59,95", "11.05");
   await form.getByRole("button", { name: "Lagre", exact: true }).click();
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   await expect(sheet).toBeVisible();
   const before = await read();
   expect(before.items).toHaveLength(1);

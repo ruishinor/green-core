@@ -17,7 +17,7 @@ test("explicit nationwide map switch preserves local objects and returns offline
   expect(requests).toHaveLength(0);
   await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
-  const editor = page.getByRole("region",{name:"Valgt objekt"});
+  const editor = page.getByRole("region",{name:"Valgt element"});
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Privat testoppgave");
   const rows = () => page.evaluate(async () => (window as any).__gc.db.items.toArray());
   await editor.getByRole("button",{name:"Lagre", exact: true}).click();

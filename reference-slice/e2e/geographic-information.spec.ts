@@ -9,7 +9,7 @@ test("geographic notes and resources use one model, recover completed drawings a
  const tap=async(fx:number,fy:number)=>{const b=(await canvas.boundingBox())!;if(isMobile)await page.touchscreen.tap(b.x+b.width*fx,b.y+b.height*fy);else await page.mouse.click(b.x+b.width*fx,b.y+b.height*fy);};
  const start=async(name:string)=>{await chooseFromAddMenu(page, name);};
  const rows=()=>page.evaluate(async()=>await (window as any).__gc.db.items.toArray());
- const editor=page.getByRole("region",{name:"Valgt objekt"});
+ const editor=page.getByRole("region",{name:"Valgt element"});
  await start("Notat på kartet");
  await page.evaluate(()=>{const db=(window as any).__gc.db;const original=db.transaction;db.transaction=function(){db.transaction=original;return Promise.reject(new Error("synthetic"));};});
  await tap(.38,.40);

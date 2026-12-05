@@ -25,7 +25,7 @@ test("overlapping map items are explicitly selectable without changing their geo
       lastMapTap = performance.now();
     } else await page.mouse.click(x, y);
   };
-  const editor = page.getByRole("region", { name: "Valgt objekt" });
+  const editor = page.getByRole("region", { name: "Valgt element" });
   for (const [name, title] of [["Punkt", "Møteplass"], ["Oppgave på kartet", "Sjekk adkomst"]]) {
     await chooseFromAddMenu(page, name);
     await tap();

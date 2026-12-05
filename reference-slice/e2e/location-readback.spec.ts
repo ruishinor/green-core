@@ -43,7 +43,7 @@ test("stored point readback, explicit copy, fallback and unchanged local rows", 
   await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
   await list.getByRole("button", { name: /Testpunkt/ }).click();
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   await sheet.getByText("Posisjon", { exact: true }).click();
   const input = sheet.getByRole("textbox", { name: "Breddegrad, lengdegrad (WGS84)" });
   await expect(input).toHaveValue("59.9876543, 11.1234567");

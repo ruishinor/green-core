@@ -10,7 +10,7 @@ test("link a private map point to a household task without creating another loca
  const x=box.x+box.width*.45,y=box.y+box.height*.4;
  if(isMobile)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
   await selectPlacedMarking(page, "point", isMobile);
- const editor=page.getByRole("region",{name:"Valgt objekt"});
+ const editor=page.getByRole("region",{name:"Valgt element"});
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Avtalt møtested");
  const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
  await editor.getByRole("button",{name:"Lagre",exact:true}).click();

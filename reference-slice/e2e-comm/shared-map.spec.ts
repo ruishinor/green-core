@@ -46,7 +46,7 @@ async function navigates(page: Page, action: () => Promise<void>) {
 }
 const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name, exact: true }).click();
 const list = (page: Page) => page.getByRole("region", { name: "Liste" });
-const editor = (page: Page) => page.getByRole("region", { name: "Valgt objekt" });
+const editor = (page: Page) => page.getByRole("region", { name: "Valgt element" });
 const shareDialog = (page: Page) => page.getByRole("dialog", { name: "Del med gruppe" });
 const bar = (page: Page) => page.locator(".workspace-bar");
 async function pulled(owner: APIRequestContext, ws: string) {

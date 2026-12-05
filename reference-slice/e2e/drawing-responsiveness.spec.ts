@@ -20,7 +20,7 @@ test("line counts intended first taps, supports undo and commits exactly once", 
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
   const rows = () => page.evaluate(async () => (await (window as any).__gc.db.items.toArray()).filter((i: any) => !i.deleted));
   const toolbar = page.getByRole("region", { name: "Tegning" });
-  const editor = page.getByRole("region", { name: "Valgt objekt" });
+  const editor = page.getByRole("region", { name: "Valgt element" });
   const samples: Record<string, number> = {};
   await chooseFromAddMenu(page, "Linje");
   await expect(toolbar.getByText(/0 punkter/)).toBeVisible();
@@ -53,7 +53,7 @@ test("point accepts one ordinary tap and commits exactly once", async ({ page, i
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.waitForFunction(() => (window as any).__gc.core.map.areTilesLoaded());
   const toolbar = page.getByRole("region", { name: "Tegning" });
-  const editor = page.getByRole("region", { name: "Valgt objekt" });
+  const editor = page.getByRole("region", { name: "Valgt element" });
   await chooseFromAddMenu(page, "Punkt");
   await expect(toolbar).toBeVisible();
   const start = await tap(page, isMobile, 0.48, 0.62);
@@ -90,6 +90,6 @@ test("crossing area gives feedback without committing and can be corrected", asy
   await expect(toolbar.getByText(/3 punkter/)).toBeVisible();
   await toolbar.getByRole("button", { name: "Ferdig", exact: true }).click();
   await expect.poll(rows).toHaveLength(1);
-  await expect(page.getByRole("region", { name: "Valgt objekt" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Valgt element" })).toHaveCount(0);
   expect((await rows())[0].geometry.coordinates[0]).toHaveLength(4);
 });

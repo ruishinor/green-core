@@ -12,7 +12,7 @@ test("a personal task links to an existing point without duplicating it",async({
  const x=box.x+box.width*.45,y=box.y+box.height*.45;
  if(isMobile)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
   await selectPlacedMarking(page, "point", isMobile);
- const editor=page.getByRole("region",{name:"Valgt objekt"});
+ const editor=page.getByRole("region",{name:"Valgt element"});
  await expect(editor).toBeVisible();
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Møteplass");
  const rows=()=>page.evaluate(async()=> (await (window as any).__gc.db.items.toArray()).filter((i:any)=>!i.deleted));

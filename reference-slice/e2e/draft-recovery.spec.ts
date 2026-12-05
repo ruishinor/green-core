@@ -13,7 +13,7 @@ test("failed Save keeps the text, offers Retry and survives reload as a draft", 
   const x = box.x + box.width * 0.45, y = box.y + box.height * 0.45;
   if (isMobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
   await selectPlacedMarking(page, "point", isMobile);
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   await sheet.getByRole("textbox", { name: "Notat" }).fill("Ulagret etter omstart");
   await page.evaluate(() => {
     const db = (window as any).__gc.db, original = db.transaction;
@@ -62,7 +62,7 @@ test("earlier per-field drafts are offered once and damaged entries are kept", a
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("region", { name: "Plan" }).locator("[data-item-row]").filter({ hasText: /Oppgave uten navn/ }).click();
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   await expect(sheet.getByRole("group", { name: "Ulagrede endringer" })).toBeVisible();
   // Offered, not applied, and not committed.
   await expect(sheet.getByRole("textbox", { name: "Notat" })).toHaveValue("");
@@ -80,7 +80,7 @@ test("unsaved changes from another tab are offered without being applied", async
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Felles");
   await saveEditor(page);
   const second = await page.context().newPage();
@@ -89,7 +89,7 @@ test("unsaved changes from another tab are offered without being applied", async
     await second.waitForFunction(() => (window as any).__gc?.ready === true);
     await second.getByRole("tab", { name: "Plan", exact: true }).click();
     await second.getByRole("region", { name: "Plan" }).locator("[data-item-row]").filter({ hasText: "Felles" }).click();
-    await second.getByRole("region", { name: "Valgt objekt" }).getByRole("textbox", { name: "Notat" }).fill("Utkast fra en annen fane");
+    await second.getByRole("region", { name: "Valgt element" }).getByRole("textbox", { name: "Notat" }).fill("Utkast fra en annen fane");
     await expect.poll(() => second.evaluate(async () => (await (window as any).__gc.db.drafts.toArray()).length)).toBe(1);
     await page.getByRole("region", { name: "Plan" }).locator("[data-item-row]").filter({ hasText: "Felles" }).click();
     await expect(sheet.getByText(/Det finnes ulagrede endringer fra .* i en annen fane/)).toBeVisible();

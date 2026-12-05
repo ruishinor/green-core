@@ -129,6 +129,8 @@ stateDiagram-v2
 - `gc_answer_invitation(id, accept)` takes the workspace lock, re-reads the invitation, and either adds the membership (with a fresh generation) or marks it declined. Someone else's invitation id answers 404.
 - Signing up with an invited address still joins straight away: the invitation is the reason the account exists.
 - The owner cannot leave (they would leave a group with nobody to manage it); they delete the group, which deletes its messages for everyone, behind a confirmation dialog.
+- **Roles** (GC-ADR-005 A31). In Settings → Grupper → the group, the owner has a "Rolle for …" choice beside each other member: Koordinator, Medlem or Bare lesing (`PATCH /api/workspaces/:ws/members/:id`, owner only, audited). It takes effect at once on the server; the member's open map follows at the next poll (A21). The generation does not change, so nothing the member could read before is hidden.
+- **Deleting one's own account** (A30). Settings → Konto → Slett konto opens an inline confirmation that says what happens ("Du logges ut på alle enheter og går ut av gruppene dine. Det du har delt, blir i gruppene. Mitt kart på denne enheten beholdes.") and what is not erased (downloaded files, offline devices), and asks for the password. The server (`gc_delete_account()`, migration `009_account_deletion.sql`) refuses while the account owns a group ("Du eier …. Slett gruppen først") or has an open help request or check-in, because handing over ownership and closing open help are not decided (see the ADR). Otherwise it removes push subscriptions, memberships, sessions, the account and its personal server workspaces, and expires invitations to its address; what the person added to a group's map and the group's records stay with the group. The browser then forgets the account's group copies, drafts and remembered groups.
 
 What each person can see:
 
@@ -141,6 +143,7 @@ What each person can see:
 | You ask for help | You and the people you chose. |
 | You keep private contacts or places | Private unless you deliberately attach a place to something you send. |
 | You leave or are removed | Your access ends at the next refresh; joining again starts a new generation that cannot read the old records. |
+| You delete your account | You are signed out everywhere and leave every group. What you shared stays with the groups under your former display name being gone from the member list; Mitt kart on your device is untouched. |
 | You share map items with a group | The group gets a copy of exactly the items you ticked, without your personal fields. Your own items stay private and unchanged. |
 
 ## 3b. Sharing map content: copies, the map selector and the group's map
@@ -162,9 +165,11 @@ flowchart LR
 - **On the group's map** everything you add, edit or delete goes to that group, written as your account. Tasks have deadline, priority, status, dependencies and a link like on Mitt kart; routes have stop names. Personal tools are not offered there: import, personal archive, deleted-items list, templates, household places, manual order, private links, the exercise area and the map picture in the brief. Export (GeoJSON, XML, brief text) exports the group's items under the group's name. A viewer sees "Bare lesing" and no add, edit or delete.
 - **Keeping it up to date** (`group-sync.ts`, `sync-client.ts`): a change is sent about 1.5 seconds after you stop; every 15 seconds, when the window comes back into focus and when the connection returns, the map fetches what others changed. A deletion waits 11 seconds inside the sync itself, whatever starts it, so Angre still works. The bar shows one state: Oppdatert (the time of the last update in its tooltip), "2 endringer ikke sendt", Uten nett or Får ikke oppdatert. Offline or failing, one line under it says "Sist oppdatert 13:18 · 2 endringer ikke sendt".
 - **When two people change the same thing** while one of them is offline, the server keeps the first change and records the second as a conflict. The bar shows "1 endring trenger valg"; "Velg endring" shows the item and, for each field, "Din versjon" and "Gruppens versjon" with nothing chosen. Pick one per field and press "Behold valgt". A changed shape is drawn twice in a small map with the distance between them. A change the group did not take (for example after you became a viewer) is closed with OK; a refused new item disappears from your copy of the map, because it never reached the group.
-- **Membership and role.** Every sync carries your membership generation; if you were removed and invited again, the server answers 412 and this browser deletes everything from the old membership, including changes not sent, and tells you how many ("1 endring fra før du ble lagt til på nytt ble ikke sendt."). A role change (for example to viewer) reloads the group's map; with a form open you see "Rollen din er endret" and the reload waits until nothing is lost.
+- **Sharing again before the first share is confirmed** (A24, corrected by A29b). If the earlier copy was never handed to the network, sharing again replaces it with what you chose now: still one copy, with the new values. If it may already have reached the server (sent, no answer), it is sent again exactly as it was; the details say "Forrige deling er ikke bekreftet ennå. Den sendes på nytt slik den var.", the tick boxes are fixed and the result says "1 element sendt slik det var første gang". Two tabs sharing the same item at once still make one copy (the id is chosen inside the same IndexedDB transaction).
+- **Copying back: Kopier til Mitt kart** (A32). On a group's map, Liste has "Kopier til Mitt kart", and a selected item has the same action as an icon. Tick items, "N elementer kopieres til Mitt kart", Kopier. The copies are new, private items on this device's Mitt kart, with links between copied items kept and links to items not copied dropped. Nothing goes to the server and the group's items do not change. The group's name and authors are not carried over.
+- **Membership and role.** Every sync carries your membership generation; without one the server answers 428 and the browser sends nothing (A29). If you were removed and invited again, the server answers 412 and this browser deletes everything from the old membership, including changes not sent, and tells you how many ("1 endring fra før du ble lagt til på nytt ble ikke sendt."). A role change (for example to viewer) reloads the group's map; with a form open you see "Rollen din er endret" and the reload waits until nothing is lost.
 - **Leaving, removal, another account.** When the server no longer knows you in that group (the account list refreshes, or the next update gets 404), everything of that group in this browser is deleted, including changes not yet sent and unsaved drawings, and the page goes back to Mitt kart with "Du er ikke lenger med i Hytta." Forlat gruppen asks first when there are changes not yet sent. What you contributed stays with the group. A phone that stays offline keeps its copy until it next reaches the server. Signing out or signing in as someone else also leaves the group's map; its stored copy stays in that account's own database for when that account signs in again, and no other account can open it.
-- **Recovery.** The group's content is recovered from the server's backups; each member can export the group's map. Nothing is restored from a browser into a group. Deleting an account is not built yet.
+- **Recovery.** The group's content is recovered from the server's backups; each member can export the group's map. Nothing is restored from a browser into a group. Deleting an account is described in §3a.
 
 ## 4. One command, start to finish
 
@@ -328,6 +333,26 @@ The browser can have several requests in flight when the person switches group o
 
 Not done yet; needs real phones and a person. This is the one procedure for the owner; it replaces earlier lists. Automated browser runs (Chromium and WebKit on Linux) do not count for any step here.
 
+**How to record.** Copy the table at the end of this section into a private note or spreadsheet. One row per step: step id (for example D3), device and OS version, browser or Home Screen app, result (**pass**, **differs**, **fails**, or **skipped: reason**), push delay where relevant, and what was unclear in the tester's own words. A step you cannot do (no iPhone, no second person, push service unreachable) is recorded as *skipped* with the reason, never as pass. Record no real names, messages or places.
+
+**Exact commands (Windows 11 with WSL2 and Docker Desktop, or Linux).** On Windows, install Docker Desktop with the WSL2 backend and Ubuntu from the Microsoft Store, turn on Docker Desktop → Settings → Resources → WSL integration for Ubuntu, then open the Ubuntu terminal and run everything there (clone inside Ubuntu, not under `/mnt/c`):
+
+```sh
+git clone https://github.com/ruishinor/green-core.git ~/green-core
+cd ~/green-core/reference-slice/deploy/qualification
+./qual.sh setup          # expected: "qualification.env written", images built (first time several minutes)
+./qual.sh start          # expected: "Running on this computer only: http://localhost:8080"
+./qual.sh seed 3         # expected: accounts.local.txt with owner and person1–3
+./qual.sh status         # expected: three containers Up, "Mode: local"
+# First rehearse on the computer alone (http://localhost:8080 in a desktop browser): steps B1–B9, D1–D8, E1–E4.
+./qual.sh start --tunnel # only when you decide to: asks first, prints https://<random>.trycloudflare.com
+./qual.sh backup         # before and after the session
+./qual.sh stop           # ends the tunnel; data stays
+./qual.sh destroy --all  # when finished: removes containers, database, secrets and backups (type yes)
+```
+
+Troubleshooting: "Cannot connect to the Docker daemon" → start Docker Desktop and check WSL integration; `setup` fails in `npm ci` → the network needs a proxy certificate (not needed on a normal home network); `status` says the tunnel is not running or has another address → `./qual.sh start --tunnel` again and sign in again on each phone (§ tunnel lifecycle in the [host page](../09-operations/synthetic-qualification-host.md)); sign-in works on the computer but not on the phone → the phone must use the printed https address, not localhost; no push → Settings → Varsler on the phone, and on iPhone the app must be opened from the Home Screen. `./qual.sh logs` shows the server's log without message content.
+
 **Before:** a host on HTTPS with push keys: on your own computer `./qual.sh setup`, `./qual.sh start --tunnel` and `./qual.sh seed 3` in `reference-slice/deploy/qualification` (Linux, or the Ubuntu terminal in WSL2 on Windows; details in [synthetic qualification host](../09-operations/synthetic-qualification-host.md)). Three synthetic accounts in `accounts.local.txt`, one Android phone with Chrome, one iPhone with iOS 16.4 or newer, and optionally a laptop. Write results in a copy of the table at the end; record no real names, messages or places.
 
 **A. Push on the phones**
@@ -360,12 +385,31 @@ Not done yet; needs real phones and a person. This is the one procedure for the 
 4. As A: both changes arrive within about 15 seconds. Switch to Mitt kart: A's own point still has the old title and the task its own deadline. Check that it is clear which map you are on.
 5. As A, flight mode on. Expected: only "Uten nett" (no second offline mark) and "Sist oppdatert …"; change the note of the point: "· 1 endring ikke sendt". As B, change the same note. As A, flight mode off. Expected: "1 endring trenger valg"; open it: Velg endring with Din versjon and Gruppens versjon, nothing chosen; choose one, Behold valgt.
 6. As A, delete the point and press Angre within 10 seconds. Expected: as B, the point never disappeared.
-7. As the owner, remove B from Hytta (Settings → Grupper → Hytta). As B: within about 15 seconds the map switches to Mitt kart with "Du er ikke lenger med i Hytta." (Changing a role has no button in Settings yet; the switch to "Bare lesing" is covered by the browser journey only.)
+7. As the owner, Settings → Grupper → Hytta → "Rolle for B" → Bare lesing. As B, on Hytta's map: within about 15 seconds the map reloads with "Bare lesing" and no add, edit or delete. Owner: set B back to Medlem. Then remove B from Hytta. As B: within about 15 seconds the map switches to Mitt kart with "Du er ikke lenger med i Hytta."
 8. Record whether the share details, the outcome lines and Velg endring were understood without help, in the person's own words.
+
+**E. Lifecycle (one phone and the computer, about 10 minutes):**
+
+1. Interrupted share: as A on Mitt kart, flight mode on, Del med gruppe → Hytta, one task, Del kopi. Expected: "1 element venter". Still offline, open Del med gruppe again for the same task, untick Prioritet, Del kopi. Flight mode off. Expected: Hytta's map has **one** copy of the task, without priority.
+2. As B on Hytta's map: select an item → the person icon "Kopier til Mitt kart" (or Liste → Kopier til Mitt kart), Kopier, Åpne Mitt kart. Expected: the copy on B's own map; changing it does not change the group's item.
+3. As person3 (an account that owns no group): Settings → Konto → Slett konto. Type a wrong password: "Feil passord." Then the right one. Expected: "Kontoen er slettet.", signed out; signing in again fails; as A, person3 is gone from Hytta's members but what person3 added is still there.
+4. As the owner: Slett konto. Expected: "Du eier Hytta. Slett gruppen først, eller behold kontoen." Press Lukk; do **not** delete the group.
+
+**F. Private use stays first (M1 baseline, one phone, about 15 minutes; no account):** the [integrated M1 benchmark](../10-roadmap/product-milestones.md) in short. Signed out, on the phone's browser or Home Screen app:
+
+1. Search a Norwegian place outside Lillestrøm; then choose a map that works without network (map type "Uten nett": "Norgeskart, enkelt (uten nett)" or a regional map such as "Kart Bergen sentrum (uten nett)"). Flight mode on, close the app fully, open it again. Expected: the map and your items appear; search says it needs network.
+2. Draw a point, a line and a semi-transparent area with your finger; give them notes, a source and an observed time; correct a shape.
+3. Add a task linked to the area, change its status, find it with Liste → Søk, and make the brief (Oversikt).
+4. Delete an item and use Angre. Then the folder icon (Arbeidsområde og filer) → Sikkerhetskopi av arbeidsområdet: download a backup, delete another item, open Sikkerhetskopi again, "Velg sikkerhetskopi (JSON)", pick the file, "Gjenopprett fra valgt fil". Expected: the dialog's heading is "Sikkerhetskopi", the picker shows "Ingen fil valgt" and then the file's name in Norwegian (the phone's own file chooser may still be in the phone's language), and the item is back.
+5. Use the app normally for a week (the archive's proposal) and note any lost data or slow screens. Record sustained use separately; it is not part of one session.
 
 **C. Screen readers:** repeat B4 to B6 with TalkBack on Android and VoiceOver on iPhone, once in dark mode. Expected: every button has a name; the help card is read first; a new help request is announced; an ordinary message is announced without interrupting.
 
-**Record per step:** device and OS version, browser, pass / differs / fails, delay for push, and what was unclear in the person's own words.
+**Record per step** (copy this table):
+
+| Step | Device and OS | Browser or Home Screen app | Result (pass / differs / fails / skipped: reason) | Push delay | Unclear, in the tester's words |
+| --- | --- | --- | --- | --- | --- |
+| A1 | | | | | |
 
 ## 9. The interface rules this follows
 

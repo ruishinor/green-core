@@ -27,7 +27,7 @@ async function openShape(page:Page,type:"Point"|"Polygon",coords:string) {
     await dialog.getByRole("textbox", { name: "Koordinater (lengdegrad breddegrad)" }).fill(coords);
     await dialog.getByRole("button", { name: "Lagre koordinater" }).click();
   }
-  const sheet=page.getByRole("region",{name:"Valgt objekt"});
+  const sheet=page.getByRole("region",{name:"Valgt element"});
   await expect(sheet).toBeVisible();
   const original=await committed(page);
   await sheet.getByRole("button",{name:"Rediger på kartet"}).click();

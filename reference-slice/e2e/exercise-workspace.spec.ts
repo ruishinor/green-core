@@ -6,7 +6,7 @@ test("exercise workspace is explicit, isolated and cannot transfer data",async({
   const ready=(exercise=false)=>page.waitForFunction(name=>(window as any).__gcWorkspace?.db?.name===name,exercise?"green-core-exercise-v1":"green-core");
   const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
   const plan=page.getByRole("region",{name:"Plan"});
-  const editor=page.getByRole("region",{name:"Valgt objekt"});
+  const editor=page.getByRole("region",{name:"Valgt element"});
   const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
   const addTask=async(title:string)=>{
     await nav.getByRole("tab",{name:"Plan",exact:true}).click();
@@ -70,7 +70,7 @@ test("offline exercise route, stable tasks and overview remain isolated from per
  }
  await page.getByRole("button",{name:"Ferdig",exact:true}).click();
   await selectPlacedMarking(page, "line", isMobile);
- const editor=page.getByRole("region",{name:"Valgt objekt"});
+ const editor=page.getByRole("region",{name:"Valgt element"});
  await expect(editor).toBeVisible();
  const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
  const before=(await rows())[0];

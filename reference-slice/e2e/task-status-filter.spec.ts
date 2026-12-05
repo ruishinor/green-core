@@ -7,7 +7,7 @@ test("status filters preserve tasks and portable brief across perspectives", asy
   await nav.getByRole("tab",{name:"Plan",exact:true}).click();
   const plan=page.getByRole("region",{name:"Plan"});
   await plan.getByRole("button",{name:"Legg til oppgave"}).click();
-  const editor=page.getByRole("region",{name:"Valgt objekt"});
+  const editor=page.getByRole("region",{name:"Valgt element"});
   await expect(editor).toBeVisible();
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Sjekk adkomst");
   const rows=()=>page.evaluate(async()=> (await (window as any).__gcWorkspace.db.items.toArray()).filter((i:any)=>!i.deleted));
