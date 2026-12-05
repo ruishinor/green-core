@@ -1012,3 +1012,5 @@ p.workspace-bar.workspace-notice { padding:8px 12px; }
 .settings-delete-account { justify-self:start; color:var(--danger); }
 .settings-delete-dialog { border:1px solid var(--line); border-radius:var(--radius); padding:12px; }
 .settings-delete-dialog p, .settings-delete-dialog h4 { margin:0; }
+.file-choice { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.file-choice-name { overflow-wrap:anywhere; }

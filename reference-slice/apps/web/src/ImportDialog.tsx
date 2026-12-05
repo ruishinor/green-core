@@ -4,6 +4,8 @@ import type { GreenCoreDB, LocalItem } from "./local-db.ts";
 import { previewGeoJSON, previewMapXML, MAX_IMPORT_BYTES } from "./import-preview.ts";
 import { DialogHead, useBackdropClose } from "./ui/CloseButton.tsx";
 import { t } from "./i18n.ts";
+import { HelpHint } from "./HelpHint.tsx";
+import { FileChoice } from "./ui/FileChoice.tsx";
 export function ImportDialog({db,onClose,onImported,format="geojson"}:{db:GreenCoreDB;onClose:()=>void;onImported:(rows:LocalItem[])=>void;format?:"geojson"|"xml"}) {
   const dialog=useRef<HTMLDialogElement>(null), lock=useRef(false);
   const [preview,setPreview]=useState<ReturnType<typeof previewGeoJSON>|null>(null);
@@ -27,10 +29,11 @@ export function ImportDialog({db,onClose,onImported,format="geojson"}:{db:GreenC
   };
   const backdrop=useBackdropClose(onClose,()=>!lock.current);
   return <dialog ref={dialog} className="archive-dialog" aria-labelledby="import-title" {...backdrop} onCancel={e=>{e.preventDefault();if(!lock.current)onClose();}}>
-    <DialogHead id="import-title" title={format==="xml"?t.importXml:t.importGeoJSON} onClose={onClose} isDisabled={busy}/>
-    <p>{t.importDisclosure}</p><p>{t.importLimits}</p>{format==="xml"&&<p>{t.importXmlDisclosure}</p>}
-    <label>{format==="xml"?t.importXmlFile:t.importFile}<input type="file" accept={format==="xml"?".kml,.gpx,application/vnd.google-earth.kml+xml,application/gpx+xml":".geojson,.json,application/geo+json,application/json"} disabled={busy}
-      onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void read(file);}}/></label>
+    {/* What import does and its limits are behind (i); the preview below shows what will actually be added. */}
+    <DialogHead id="import-title" title={format==="xml"?t.importXml:t.importGeoJSON} onClose={onClose} isDisabled={busy}>
+      <HelpHint label={format==="xml"?t.importXml:t.importGeoJSON} text={[t.importDisclosure,t.importLimits,format==="xml"?t.importXmlDisclosure:""].filter(Boolean).join(" ")}/></DialogHead>
+    <FileChoice label={format==="xml"?t.importXmlFile:t.importFile} accept={format==="xml"?".kml,.gpx,application/vnd.google-earth.kml+xml,application/gpx+xml":".geojson,.json,application/geo+json,application/json"} disabled={busy}
+      onFile={(file,input)=>{input.value="";if(file)void read(file);}}/>
     {preview&&<section aria-label={t.importPreview}>
       <h3>{t.importPreview}</h3><p>{t.importCount(preview.fields.length,preview.skipped.length)}</p>
       {preview.unresolvedLinks>0&&<p>{t.importLinksLost(preview.unresolvedLinks)}</p>}

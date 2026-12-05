@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { GreenCoreDB } from "./local-db.ts";
 import { exportExerciseArchive, restoreExerciseArchive, MAX_ARCHIVE_BYTES } from "./workspace-archive.ts";
 import { eraseExerciseData } from "./exercise-data.ts";
+import { FileChoice } from "./ui/FileChoice.tsx";
 import { t } from "./i18n.ts";
 import {PreparednessDB} from "./preparedness.ts";
 import {readExerciseRetention,saveExerciseRetention,retentionDue} from "./exercise-lifecycle.ts";
@@ -60,7 +61,7 @@ export function ExerciseDataDialog({ db, onClose, onChanged }: { db: GreenCoreDB
     <section className="gc-section" aria-labelledby="exercise-recovery-title">
       <div className="section-head"><HelpHint label={t.exerciseRecoveryHeading} text={t.exerciseDataDisclosure}><h3 id="exercise-recovery-title">{t.exerciseRecoveryHeading}</h3></HelpHint></div>
       <button disabled={busy||reloadRequired} onClick={()=>void run("backup")}>{t.exerciseBackup}</button>
-      <div className="inline-row"><label>{t.exerciseBackupFile}<input type="file" accept=".json,application/json" disabled={busy||reloadRequired} onChange={event=>setFile(event.currentTarget.files?.[0]??null)}/></label>
+      <div className="inline-row"><FileChoice label={t.exerciseBackupFile} accept=".json,application/json" disabled={busy||reloadRequired} onFile={f=>setFile(f)}/>
       <button disabled={busy||reloadRequired||!file} onClick={()=>void run("restore")}>{t.exerciseRestore}</button></div>
     </section>
     <section className="gc-section" aria-labelledby="exercise-history-title">

@@ -102,7 +102,7 @@ test("style preference failure does not misreport a saved item style", async ({ 
     };
   });
   await sheet.locator("label").filter({ has: page.getByRole("radio", { name: "Blå" }) }).click();
-  await expect(page.getByText("Fargen eller gjennomsiktigheten er lagret på objektet, men ikke som standardvalg.")).toBeVisible();
+  await expect(page.getByText("Fargen eller gjennomsiktigheten er lagret på elementet, men ikke som standardvalg.")).toBeVisible();
   await expect(sheet.getByRole("radio", { name: "Blå" })).toBeChecked();
   const stored = await page.evaluate(async () => {
     const db = (window as any).__gc.db;

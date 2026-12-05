@@ -22,7 +22,7 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   await expect.poll(rendered).toBeGreaterThan(0);
   await page.getByRole("button",{name:"Arbeidsområde og filer",exact:true}).click();
   await expect(page.getByRole("menuitem",{name:"Kart"})).toHaveCount(0);
-  await expect(page.getByRole("menuitem",{name:"Vis objekttyper på kartet"})).toHaveCount(0);
+  await expect(page.getByRole("menuitem",{name:"Vis elementtyper på kartet"})).toHaveCount(0);
   await page.keyboard.press("Escape");
   const trigger = page.getByRole("button",{name:"Kartlag",exact:true});
   await trigger.click();

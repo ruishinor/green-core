@@ -42,7 +42,7 @@ test("overlapping map items are explicitly selectable without changing their geo
     const m = (window as any).__gc.core.map;
     return new Set(m.queryRenderedFeatures({ layers: ["gc-point"] }).map((f: any) => f.id)).size;
   })).toBe(2);
-  const chooser = page.getByRole("region", { name: "Velg kartobjekt" });
+  const chooser = page.getByRole("region", { name: "Velg kartelement" });
   const card = page.getByRole("region", { name: "Objektinformasjon" });
   await tap();
   await expect(chooser).toBeVisible();
