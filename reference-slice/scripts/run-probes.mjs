@@ -10,7 +10,7 @@ const tools = join(root, "node_modules/.cache/gc-probe-tools");
 const ts = process.env.GC_TYPESCRIPT_PATH || join(tools, "node_modules/typescript");
 if (!process.env.GC_TYPESCRIPT_PATH && !existsSync(join(ts, "package.json")))
   // The app compiles with TypeScript 7, which has no JS compiler API; the probes transpile with 5.8.
-  execFileSync("npm", ["install", "--prefix", tools, "--no-save", "--ignore-scripts", "--no-audit", "--no-fund", "typescript@5.8.3"], { stdio: "inherit" });
+  execFileSync(process.platform === "win32" ? "npm.cmd" : "npm", ["install", "--prefix", tools, "--no-save", "--ignore-scripts", "--no-audit", "--no-fund", "typescript@5.8.3"], { stdio: "inherit", shell: process.platform === "win32" });
 const r = spawnSync(process.execPath, ["--test", "scripts/intake-probes.cjs", "scripts/check-e2e-conventions.test.mjs"],
   { cwd: root, stdio: "inherit", env: { ...process.env, GC_TYPESCRIPT_PATH: ts } });
 process.exit(r.status ?? 1);

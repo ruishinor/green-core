@@ -10,6 +10,8 @@ The [qualification register](qualification-register.md) tracks unclosed
 engineering and product acceptance. The
 [lessons-learned transfer](lessons-learned.md) records reusable controls
 without importing another product's release policy.
+[Test execution](test-execution.md) records what each test family costs and
+protects, and the measured worker counts behind the CI layout.
 The [usability, device and screen-reader session pack](ux-sessions-2026-12.md)
 prepares the human sessions the December 2026 usability handbook requires; it
 holds no results until people run them.

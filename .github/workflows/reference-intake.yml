@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       affected: ${{ steps.scope.outputs.affected }}
+      browser: ${{ steps.scope.outputs.browser }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,13 +41,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          inputs=(reference-slice ':!reference-slice/*.md' .github/actions .github/workflows/reference-intake.yml .github/workflows/docs.yml)
+          # Changes the browser e2e suite cannot see (it builds the web app without the API server).
+          no_e2e=(':!reference-slice/apps/server' ':!reference-slice/tests' ':!reference-slice/e2e-comm' ':!reference-slice/playwright.comm.config.ts' ':!reference-slice/scripts/comm-e2e-server.ts')
           if [[ "$EVENT" == workflow_dispatch ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo "affected=true" >> "$GITHUB_OUTPUT"
-          elif git diff --quiet "$BASE" HEAD -- reference-slice .github/actions .github/workflows/reference-intake.yml .github/workflows/docs.yml; then
-            echo "affected=false" >> "$GITHUB_OUTPUT"
+            echo "affected=true" >> "$GITHUB_OUTPUT"; echo "browser=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$BASE" HEAD -- "${inputs[@]}"; then
+            echo "affected=false" >> "$GITHUB_OUTPUT"; echo "browser=false" >> "$GITHUB_OUTPUT"
             echo "Application inputs unchanged relative to $BASE; no new application run."
           else
             echo "affected=true" >> "$GITHUB_OUTPUT"
+            if git diff --quiet "$BASE" HEAD -- "${inputs[@]}" "${no_e2e[@]}"; then
+              echo "browser=false" >> "$GITHUB_OUTPUT"
+              echo "Only server, integration-test or communication-journey inputs changed; e2e browser jobs not required."
+            else
+              echo "browser=true" >> "$GITHUB_OUTPUT"
+            fi
           fi
   # Install, probes, typecheck, integration tests against a disposable database, build and audits.
   checks:
@@ -139,15 +149,15 @@ jobs:
   e2e:
     name: e2e (${{ matrix.project }})
     needs: scope
-    if: needs.scope.outputs.affected == 'true'
+    if: needs.scope.outputs.browser == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { project: desktop-chromium, browser: chromium, workers: 4 }
-          - { project: mobile-chromium, browser: chromium, workers: 4 }
+          - { project: desktop-chromium, browser: chromium, workers: 3 }
+          - { project: mobile-chromium, browser: chromium, workers: 3 }
           - { project: mobile-webkit, browser: webkit, workers: 3 }
     env:
       CI: 'true'
@@ -205,7 +215,7 @@ jobs:
       GC_TEST_ADMIN_URL: postgres://postgres:gc_ci_only@127.0.0.1:5432/postgres
       GC_ALLOW_TEST_DB_RESET: '1'
       CI: 'true'
-      GC_PW_WORKERS: 4
+      GC_PW_WORKERS: 3
     defaults:
       run:
         working-directory: reference-slice
@@ -245,6 +255,7 @@ jobs:
     env:
       SCOPE: ${{ needs.scope.result }}
       AFFECTED: ${{ needs.scope.outputs.affected }}
+      BROWSER: ${{ needs.scope.outputs.browser }}
       CHECKS: ${{ needs.checks.result }}
       E2E: ${{ needs.e2e.result }}
       COMM: ${{ needs.comm.result }}
@@ -255,8 +266,8 @@ jobs:
           set -euo pipefail
           if [[ "$SCOPE" != success ]]; then
             echo "Application scope detection failed"; exit 1
-          elif [[ "$AFFECTED" == true && "$CHECKS/$E2E/$COMM" == success/success/success ]]; then
-            echo "Affected application validation passed."
+          elif [[ "$AFFECTED" == true && "$CHECKS/$COMM" == success/success ]] && [[ "$E2E" == success || ( "$BROWSER" == false && "$E2E" == skipped ) ]]; then
+            echo "Affected application validation passed (e2e: $E2E)."
           elif [[ "$AFFECTED" == false && "$CHECKS/$E2E/$COMM" == skipped/skipped/skipped ]]; then
             echo "Application inputs unchanged; full application suite not required."
           else

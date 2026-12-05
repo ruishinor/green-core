@@ -1,0 +1,140 @@
+# Test execution: cost, workers and test families
+
+Measured 5 December 2026 for the engineering effectiveness milestone.
+This record holds the measurements behind the CI layout in
+[reference intake](../../.github/workflows/reference-intake.yml). It adds
+no procedure. Re-measure when the suite or the runner changes materially.
+
+## Baseline before the change
+
+Hosted runner: `ubuntu-latest`, 4 vCPU, 16 GB (public repository; Intel Xeon
+Platinum 8573C observed). One job ran everything in series:
+
+| Run | Revision | Whole job | Browser e2e step | Communication step | Everything else |
+| --- | --- | --- | --- | --- | --- |
+| [47510866771](https://github.com/ruishinor/green-core/actions/runs/47510866771) (main) | `3cafd88` | 27.8 min | 21.2 min | 5.5 min | 1.1 min |
+| [47507662116](https://github.com/ruishinor/green-core/actions/runs/47507662116) (PR) | `7df3af7` | 36.6 min | 28.9 min | 6.4 min | 1.3 min |
+
+Hosted PR runs on 4–5 December took 25–37 minutes. Install, probes,
+typecheck, 345 integration tests, build and audits took about a minute
+together. The browser suites were 95 % of the time. They ran with one
+Playwright worker (sum of test durations equals wall time).
+
+Of 13 failed runs on 4–5 December, 11 failed in a browser step and
+2 in the probes. Every failed browser run included a WebKit failure.
+WebKit cannot be downloaded in the agent environment, so none of those
+failures could be reproduced there.
+
+## Why `workers: 1`, and what replaced it
+
+`workers: 1` came with the first imported tree (PR #17, `da423e3`) and was
+copied into the communication configuration (`61dbdf6`). No commit, decision,
+failure or measurement records a reason. Each e2e test has its own browser
+context; spec servers and browser profiles use free ports and temporary
+folders. No spec writes shared state outside `e2e-artifacts/<project>`.
+
+Hosted benchmark (temporary workflow on this branch, one runner per cell,
+runs [47553521985](https://github.com/ruishinor/green-core/actions/runs/47553521985),
+[47554189522](https://github.com/ruishinor/green-core/actions/runs/47554189522) and
+[47555028395](https://github.com/ruishinor/green-core/actions/runs/47555028395)).
+Wall time of the Playwright run in seconds; two values are two repetitions:
+
+| Profile | 1 worker | 2 workers | 3 workers | 4 workers |
+| --- | --- | --- | --- | --- |
+| desktop-chromium (117 tests) | 537 | 353, 414 | 422, 343 | 469 |
+| mobile-chromium (108) | 477 | 527, 432 | 301, 376 | 414 |
+| mobile-webkit (108) | 440 | 317, 432 | 294, 428 | 444 |
+| communication, 4 profiles (16 + setup) | 357, 334 | 230 | 155 | 159 |
+
+- Different runners vary by about ±25 %, so single cells are not
+  comparable to the second. The pattern held across both repetitions.
+- At 2 or more workers the CPU is saturated: 2–9 % idle, run queue 8–20.
+  The map renders through software WebGL. Memory was never short
+  (at least 3.3 GB free).
+- 4 workers was slower than 3 in every e2e profile. The slowest test
+  reached 55 s of its 60 s budget (`geometry-drag.spec.ts:44`), so
+  contention timeouts would follow. At 3 workers the slowest e2e test
+  took 38 s and the slowest communication test 48 s of 90 s.
+- Local check (this container, 4 CPUs, Chromium 158; desktop and mobile
+  Chromium in one run, 225 tests): 4 workers 400 s, 3 workers 427 s,
+  2 workers 530 s, 1 worker 905 s. All runs passed.
+
+**Serial dependency found and fixed.** With 2–4 workers, the first
+communication journeys failed in about 0.3 s with `FAILED_TO_CREATE_USER`.
+Each journey signed up the shared owner account if it was missing, so the
+first journeys in each worker raced. A setup project now creates that
+account once ([`owner.setup.ts`](../../reference-slice/e2e-comm/owner.setup.ts)).
+After the fix, all 17 passed at 1–4 workers. No other serial dependency
+was observed. `fullyParallel` stays off, so tests within one file still run
+in order.
+
+**Decision.** CI uses 3 workers per job (`GC_PW_WORKERS`). Locally, Playwright's
+default is half the CPU cores, and `GC_PW_WORKERS` overrides it.
+ProgressPal measured the same shape on a 2-vCPU runner: three workers gave
+the best throughput and each test ran up to 1.4× slower (`docs/ci.md` at
+`0e8ab4c`). Green Core keeps its own measured value, not that number.
+
+Most of the gain comes from sharding, not workers. Each browser profile
+and the communication suite run as separate jobs, in parallel with the
+fast checks. Workers add 1.2–2.2× within a job.
+
+## After the change
+
+RESULT_AFTER
+
+## Test families: what each protects, where it runs, what it costs
+
+Hosted cost is the serial baseline (run 47510866771), per profile.
+
+| Family | Protects | Overlap | Profiles | Tier | Cost |
+| --- | --- | --- | --- | --- | --- |
+| Component probes and browser-test conventions (`npm run probes`) | Sync cursor and conflict invariants, CAP cancellation, production config fails closed, server version guard and idempotency; routed specs block service workers | Partly covered by integration tests through real schemas; the probes isolate the guard order cheaply | none | every application change, local preflight | 1 s |
+| Typecheck, build, publication inventory | Compile errors, the published file set and map identity | none | none | every application change | 5 s |
+| Integration (Vitest, 75 files, 345 tests, disposable PostGIS) | Server, RLS and roles, auth, communication, sync protocol, recovery, exports | Unique: only layer with the real database | none | every application change | 20–30 s |
+| Dependency audits | Known high advisories, production and full tree | none | none | every application change and release (fresh) | 2 s |
+| Browser e2e (`e2e/`, 79 tests per profile) | Map editing and drawing, recovery (drafts, deleted, drawings), offline and worker lifecycle, import and export, privacy of the source directory, keyboard and focus journeys, accessibility structure and contrast | Desktop and mobile Chromium share an engine. Width-only checks already run on desktop only | desktop and mobile Chromium, mobile WebKit | changes the web app can see (server-only changes skip it) | 7–9 min per profile serial; 5–7 min per job now |
+| Communication journeys (`e2e-comm/`, 4 tests) | Messages, help, checks, check-ins, removal, groups, sharing to a group's map, with three real accounts and the API | Unique end-to-end path through the API | 4 (adds desktop WebKit) | application changes | 5.5 min serial; 2.5 min now |
+| Rendering benchmarks (`perf.spec.ts`) | Indicative timings | none | opt-in input | targeted | off by default |
+| County and regional package specs | Dedicated package builds | none | own workflows, path-scoped | targeted | skipped in the main suite |
+| Specialist workflows (restore rehearsal, regional runtime, county packages, source probes, production readback) | Their own inputs | none | none | path-scoped or dispatch | only when their paths change |
+
+**Profiles.** No browser profile was removed. Every failed browser run on
+4–5 December included a WebKit failure. Desktop and mobile Chromium
+overlap for checks that do not depend on viewport or touch, but no per-spec
+equivalence has been shown. Each profile now runs on its own runner, so the
+overlap costs runner minutes, not waiting time.
+
+**Removed or consolidated.** Nothing: no family was shown to be redundant
+by equivalent meaningful protection.
+
+**Fixed waits.** Seven `waitForTimeout` sites, about 19 s per profile.
+They prove time-based behaviour, such as the Undo notice lasting 10 s and
+pausing on focus, or a journal delay. They are not readiness guesses.
+They could use Playwright's clock instead. That was not done here.
+
+**Repeated validation.** A newer push to a pull request now cancels the
+older run. Pushes to main still run the full suite: that run is the
+post-merge evidence the shipping playbook asks for. It costs runner time,
+and nobody waits for it.
+
+**Caching.** `npm ci` takes 4–9 s and needs no cache. Browser download and
+system dependencies take about 30–40 s per job. A cache would still need
+the system packages, so it is not worth the extra moving part.
+
+## Preserved diagnostic evidence (branch `claude/diag-webkit-route`)
+
+The temporary branch (head `9b4bf8d`, on top of PR #162's `d402be2`) added
+request logging to the shared-map lost-answer journey. It ran it with
+service workers allowed and blocked in
+[run 47550429142](https://github.com/ruishinor/green-core/actions/runs/47550429142).
+Condensed log:
+
+```text
+allow  desktop-chromium  controller sw.js; route handler drop; fetched 200; aborted; reached true; server copies 3; retry continue 200
+allow  mobile-webkit     controller sw.js; push finished 200 (no route handler); reached false; server copies 3
+allow  desktop-webkit    controller sw.js; push finished 200 (no route handler); reached false; server copies 3
+block  all three         controller null; route handler drop; fetched 200; aborted; reached true; server copies 3; retry 200; journey passed
+```
+
+The [browser diagnostic](../../.github/workflows/browser-diagnostic.yml)
+workflow now does this kind of run without a temporary branch.

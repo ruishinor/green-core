@@ -13,7 +13,7 @@ Read [standing rules](../../../AGENTS.md), [knowledge authority](../../../docs/0
 
 Identify expected versus observed behaviour and revision. Reproduce on the relevant surface using synthetic fixtures. Form competing hypotheses and narrow with observations. Establish a regression test or equivalent observable failure before fixing where practical; record why otherwise. Change only the supported cause. Verify original symptom and relevant negative cases, including save/reload, sync or permissions if touched. Revert unsupported experiments; continue independent tasks if the reproducer is blocked.
 
-Inspect first failed step, run and tested revision before editing. Distinguish an actual product defect from a stale test oracle, generator, asynchronous readiness, environment or permission failure. Search the affected family before another push; after two avoidable failures in that family use [candidate preflight](../../playbooks/candidate-preflight.md). Do not add blind waits or weaken a meaningful assertion.
+Inspect first failed step, run and tested revision before editing. Distinguish an actual product defect from a stale test oracle, generator, asynchronous readiness, environment or permission failure. Before pushing a correction for a failure you cannot reproduce locally (for example WebKit), get an observation that tells the competing hypotheses apart: run the [browser diagnostic](../../../.github/workflows/browser-diagnostic.yml) workflow on the branch for that spec and profile. Search the affected family before another push; after two avoidable failures in that family use [candidate preflight](../../playbooks/candidate-preflight.md). Do not add blind waits or weaken a meaningful assertion.
 
 ## Completion
 

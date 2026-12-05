@@ -21,7 +21,8 @@ function step(name, cmd, args, { skip, advisory = false, env = {} } = {}) {
   if (skip) { results.push({ name, outcome: "not run", note: skip }); return; }
   console.log(`\n── ${name}: ${[cmd, ...args].join(" ")}`);
   const started = Date.now();
-  const r = spawnSync(cmd, args, { cwd: root, stdio: "inherit", env: { ...process.env, ...env } });
+  // Windows runs npm and npx through their .cmd shims, which need a shell.
+  const r = spawnSync(cmd, args, { cwd: root, stdio: "inherit", env: { ...process.env, ...env }, shell: process.platform === "win32" });
   const ok = r.status === 0;
   results.push({ name, outcome: ok ? "passed" : advisory ? "advisory" : "FAILED", seconds: (Date.now() - started) / 1000 });
 }
@@ -37,7 +38,7 @@ step("Build", npm, ["run", "--silent", "build"]);
 step("Build inventory", process.execPath, ["--test", "scripts/check-web-publication.test.mjs"]);
 step("Documentation links", python ? (process.platform === "win32" ? "py" : "python3") : "python3", ["../tests/check_docs.py"],
   { skip: python && existsSync(`${root}../tests/check_docs.py`) ? undefined : "Python 3 not found" });
-if (e2eArgs) step("Browser tests (Chromium)", "npx", ["--no-install", "playwright", "test", "--project=desktop-chromium", ...e2eArgs]);
+if (e2eArgs) step("Browser tests (Chromium)", process.platform === "win32" ? "npx.cmd" : "npx", ["--no-install", "playwright", "test", "--project=desktop-chromium", ...e2eArgs]);
 
 console.log("\nPreflight summary");
 for (const r of results) console.log(`  ${r.outcome.padEnd(9)} ${r.name}${r.seconds !== undefined ? ` (${r.seconds.toFixed(1)} s)` : ""}${r.note ? ` — ${r.note}` : ""}`);
