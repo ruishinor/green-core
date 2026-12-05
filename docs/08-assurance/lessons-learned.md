@@ -98,6 +98,7 @@ are in [test execution](test-execution.md).
 | Misleading second failure (communication journeys after a probe failure, no database) | None | Missing | Communication journeys run in their own job with their own database bootstrap |
 | Failure detail only in artifacts the agent cannot download | None | Missing | Step summary per job (failed test, first error, slowest tests) and `github` reporter annotations |
 | Superseded PR runs kept running (two 33-minute runs in parallel on 5 December) | None | Missing | `concurrency` cancels a PR's older run |
+| Worker count chosen from one or two runs per setting; WebKit at 3 workers then failed intermittently after merge | Benchmark compared time and timeout headroom | Ineffective: too few runs to see a failure in about 1 of 400 test runs | Before changing concurrency, repeat the whole suite per setting with the diagnostic workflow's `workers` input. Mobile WebKit now uses 2 ([comparison](test-execution.md#mobile-webkit-worker-comparison-after-164)) |
 
 Not transferred into new written rules: these controls replace prose.
 Remaining limits: the agent environment still cannot download Playwright
