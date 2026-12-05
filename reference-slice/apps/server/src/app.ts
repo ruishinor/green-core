@@ -9,6 +9,7 @@ import { PushRequest, Role, canManageMembers, ItemFields } from "@gc/domain";
 import { config, commAllowed } from "./config.ts";
 import { applyCommand, receipt, inbox, one, directory, attention } from "./comm.ts";
 import { allowedEndpoint } from "./webpush.ts";
+import { verifyPassword } from "better-auth/crypto";
 
 type Vars = { user: { id: string; email: string } };
 export const app = new Hono<{ Variables: Vars }>();
@@ -402,6 +403,31 @@ app.get("/api/account/access", async (c) => {
     account: { id: session.user.id, email: session.user.email, name: session.user.name, emailVerified: session.user.emailVerified },
     memberships,
   });
+});
+
+// ---------- Deleting one's own account (GC-ADR-005 A30) ----------
+// GET says what stands in the way (groups the account owns, open help requests and check-ins); POST, with
+// the current password, deletes the sign-in, sessions, notification subscriptions and memberships in one
+// transaction (gc_delete_account). Shared contributions stay with each group under its retention rules.
+// The personal map on the device is never touched by the server; the client clears only account data.
+app.use("/api/account/deletion", requireSession);
+app.get("/api/account/deletion", async (c) => {
+  const r = await asUser(c.get("user").id, db => db.query("select gc_account_deletion_blockers() as b"));
+  return c.json(r.rows[0].b);
+});
+app.post("/api/account/deletion", async (c) => {
+  if (!trusted(c)) return c.json({ error: "untrusted origin" }, 403);
+  const body = z.object({ password: z.string().min(1).max(256) }).strict().parse(await readJson(c));
+  const u = c.get("user");
+  const cred = await asUser(u.id, db => db.query(`select password from "account" where "userId" = $1 and "providerId" = 'credential' and password is not null`, [u.id]));
+  const hash = cred.rows[0]?.password as string | undefined;
+  if (!hash || !(await verifyPassword({ hash, password: body.password }))) return c.json({ error: "wrong password" }, 403);
+  const r = await asUser(u.id, db => db.query("select gc_delete_account() as r"));
+  const out = r.rows[0].r as { result: string; ownedGroups?: unknown[]; active?: number };
+  if (out.result === "blocked") return c.json(out, 409);
+  if (out.result !== "deleted") return c.json({ error: "not found" }, 404);
+  // Every session row is gone, so the browser's cookie no longer signs anyone in.
+  return c.json({ result: "deleted" });
 });
 
 // Invitations addressed to the signed-in account: accept or decline.
