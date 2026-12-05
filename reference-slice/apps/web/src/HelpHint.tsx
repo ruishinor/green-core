@@ -2,6 +2,15 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { createPortal } from "react-dom";
 import { t } from "./i18n.ts";
 
+// Whether the last input was a key rather than a pointer. Browsers decide `:focus-visible` for focus
+// moved by the app itself (a dialog placing focus) with their own rules, and WebKit's differ from
+// Chromium's; this keeps "show the hint when reached by keyboard" the same everywhere.
+let keyboardLast = false;
+if (typeof document !== "undefined") {
+  document.addEventListener("keydown", event => { if (!event.metaKey && !event.ctrlKey && !event.altKey) keyboardLast = true; }, true);
+  document.addEventListener("pointerdown", () => { keyboardLast = false; }, true);
+}
+
 export function HelpHint({ label, text, children }: { label: string; text: string; children?: ReactNode }) {
   const id = useId();
   const anchor = useRef<HTMLButtonElement>(null);
@@ -113,7 +122,7 @@ export function HelpHint({ label, text, children }: { label: string; text: strin
       onPointerMove={event => { if (event.pointerType === "mouse" && !open) show(); }}
       onPointerLeave={leave}
       onFocus={event => {
-        keyboardFocus.current = event.currentTarget.matches(":focus-visible");
+        keyboardFocus.current = keyboardLast || event.currentTarget.matches(":focus-visible");
         if (keyboardFocus.current) show();
       }}
       onBlur={() => { keyboardFocus.current = false; close(); }}
