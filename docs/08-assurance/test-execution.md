@@ -68,7 +68,7 @@ After the fix, all 17 passed at 1–4 workers. No other serial dependency
 was observed. `fullyParallel` stays off, so tests within one file still run
 in order.
 
-**Decision.** CI uses 3 workers per job (`GC_PW_WORKERS`). Locally, Playwright's
+**Decision.** CI uses 3 workers for the Chromium profiles and the communication suite, and 2 for mobile WebKit (`GC_PW_WORKERS`; WebKit changed after merge, see [worker comparison](#mobile-webkit-worker-comparison-after-164)). Locally, Playwright's
 default is half the CPU cores, and `GC_PW_WORKERS` overrides it.
 ProgressPal measured the same shape on a 2-vCPU runner: three workers gave
 the best throughput and each test ran up to 1.4× slower (`docs/ci.md` at
@@ -109,6 +109,48 @@ PR #163's [latest PR run](https://github.com/ruishinor/green-core/actions/runs/4
 Keep the split jobs, profile coverage, zero retries and required aggregate. The diagnostic workflow can match the failing worker count and keeps traces only on failure unless explicitly requested for a small run. If the symptom recurs, compare the same suite and runner class at one and three workers and capture focus, input value and list state. Repeated runs in isolation alone cannot clear a failed full gate.
 
 PR #164's [required run #511](https://github.com/ruishinor/green-core/actions/runs/47565790465) on candidate `2c4c4831` passed the resource-library test but failed the historical overlapping-items journey. The [trace and error context](https://github.com/ruishinor/green-core/actions/runs/47565790465/artifacts/15951484331) show the Add button received a mouse click in phone emulation and note drawing began before any intended task menu item action. The retries waited for a trigger intentionally absent while drawing. The installed React Aria trigger opens on mouse down and on touch completion, and its menu supports releasing the mouse over an item after pressing down on the trigger. This supports an unintended menu action during the mouse click. The shared test helper now uses ordinary touch taps in touch profiles and ordinary clicks on desktop. Workspace search and overlap assertions, product interaction and browser coverage stay in place.
+
+## Mobile WebKit worker comparison after #164
+
+The failure came back after #164 at 3 workers, with #164's fixes in
+place. PR #166's [run 47572532404](https://github.com/ruishinor/green-core/actions/runs/47572532404)
+at `a8ad52e` (main `67bc2aa` plus the job-summary change) failed
+`item-visibility.spec.ts:86`. A tap on "Punkt" in the Add menu started note
+drawing (page snapshot: "Trykk på kartet der notatet hører til", 0 points),
+and the helper then waited for an Add button that drawing hides. The touch
+taps from #164 did not prevent this choice of the wrong menu item.
+
+Full mobile WebKit suite, two passes (216 test runs) per row, with the
+[browser diagnostic](../../.github/workflows/browser-diagnostic.yml):
+
+| Code | Workers | Failed | Time | Run |
+| --- | --- | --- | --- | --- |
+| main `67bc2aa` (with #164) | 1 | 0 | 1176 s | [47570282715](https://github.com/ruishinor/green-core/actions/runs/47570282715) |
+| main `67bc2aa` (with #164) | 3 | 0 | 749 s | [47572483312](https://github.com/ruishinor/green-core/actions/runs/47572483312) |
+| `859aade` (before #164) | 2 | 0 | 994 s | [47570284971](https://github.com/ruishinor/green-core/actions/runs/47570284971) |
+| `decb0bd` (this change, with #164) | 2 | 0 | 748 s | [47573940271](https://github.com/ruishinor/green-core/actions/runs/47573940271) |
+| `08e81c5` (before #164) | 3 | 2 | 975 s | [47560848673](https://github.com/ruishinor/green-core/actions/runs/47560848673) |
+
+`859aade` and its 3-worker run 47568530817 (3 failures) used an Add-menu
+change that accepted any drawing. That change was withdrawn, because it
+would also accept the wrong kind. The 2-worker row is still valid: a wrong
+kind would have failed the next selection step, and none did.
+
+Since #164, 3 workers gave 1 failure in 432 WebKit test runs. Single jobs
+run 108 tests with no retries, so that rate fails about one WebKit job in
+five. Every wrong-item choice and the focus race occurred at 3 workers.
+None occurred in 216 runs at 1 worker or in 540 at 2 workers (the rows
+above and the required run [47573944363](https://github.com/ruishinor/green-core/actions/runs/47573944363)).
+These samples cannot prove that 2 workers removes the failure, but 2 is
+the fastest setting without an observed failure. It cost no measurable time
+here: 748 s against 749 s at 3, and the WebKit job (6.4 min) finished before
+desktop Chromium (8.4 min). Mobile WebKit therefore uses 2 workers. Chromium and the communication
+suite stay at 3, with no failure in any hosted run.
+
+Open question for the owner: whether a tap that opens the Add menu can
+also choose an item on a real touch device, or only in WebKit's phone
+emulation under load. That needs a device check and is a product
+question, outside this engineering change.
 
 ## Test families: what each protects, where it runs, what it costs
 

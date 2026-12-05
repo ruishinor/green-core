@@ -1,5 +1,11 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Mobile WebKit at 2 workers; failure snapshots in job summaries — 5 December 2026
+
+Follow-up to #163 and #164 on branch `ccr-dc980c87-ium4h9`, PR #166. Since #164, mobile WebKit at 3 workers has failed 1 in 432 test runs. In the failure, a tap on an Add-menu item started a different kind of drawing. At 1 and 2 workers there was no failure in 216 runs each. Mobile WebKit now uses 2 workers; Chromium and the communication suite keep 3. Each failure's page snapshot is now written to the job summary. Evidence and limits: [worker comparison](../08-assurance/test-execution.md#mobile-webkit-worker-comparison-after-164). Main's red run at `67bc2aa` failed only because the npm advisory endpoint returned 403 Forbidden. The same audit passed on PR #166 shortly afterwards.
+
+Open: whether that wrong-item choice also happens on a real touch device; this needs an owner device check. Deleting `claude/diag-webkit-route` was refused for this session (API and push), and its evidence is on main. The engineering-template transfer was reviewed: the owner's template PR #2 already carries the generic lessons.
+
 ## Engineering effectiveness: parallel CI, measured workers, preflight — 5 December 2026
 
 Owner brief, 5 December 2026: consolidated engineering-effectiveness, testing and CI milestone from the PR #162 findings. Branch `ccr-dc980c87-ium4h9`, PR #163, base main `3cafd88`, merged with main `e91628c` (#162). No product behaviour, wording or deployment change.
