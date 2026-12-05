@@ -52,7 +52,9 @@ jobs:
     needs: scope
     if: needs.scope.outputs.affected == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    # The messages journeys now also run in WebKit (12 instead of 6). Runs on this PR took 25-30 minutes
+    # and one slower runner was cut off at 35 while every test had passed so far.
+    timeout-minutes: 45
     services:
       postgres:
         image: postgis/postgis:18-3.6
