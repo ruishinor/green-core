@@ -39,7 +39,8 @@ test("resource library reads existing resources and copies content only on reque
  expect(await page.evaluate(()=>(window as any).__copiedValue)).toBeUndefined();
  const search=library.getByRole("searchbox");
  const resource=library.getByRole("button",{name:"Testressurs",exact:true});
- await expect(resource).toBeVisible();
+ // Save returns focus to the new row on a later frame. Begin searching after that handoff.
+ await expect(resource).toBeFocused();
  await search.fill("Testressurs");
  await expect(resource).toBeVisible();
  await search.fill("unmatched");
