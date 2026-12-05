@@ -8,6 +8,8 @@ Implemented: membership generation required (428 without, 412 stale or malformed
 
 Red on base, green after: server accepted a push without generation (200); a second share kept the first values; two tabs made two copies. Local evidence (Node 26.14, PostgreSQL 18 + PostGIS 3.6 in Docker, Playwright Chromium; WebKit in CI only): `npm run preflight` all passed (typecheck, probes, 77 files / 368 tests, build, docs links); `playwright.comm.config.ts` shared-map and lifecycle journeys on desktop and phone Chromium; personal archive, import, exercise and planning specs on both; the server restore rehearsal; a third `qual.sh` rehearsal through Caddy (generation 428/412/200, role change, account deletion, backup, restore, stop, start, destroy; no tunnel).
 
+CI on #167: desktop WebKit stopped responding right after account deletion (comm job; reproduced in [browser diagnostic 47579493605](https://github.com/ruishinor/green-core/actions/runs/47579493605)). The new code asked the push manager for a subscription without the notification-permission check the existing push paths had; one helper now checks first, and the same diagnostic passed ([47580010732](https://github.com/ruishinor/green-core/actions/runs/47580010732)). The lifecycle journey is not repeat-safe (`--repeat-each` reuses its accounts); use one run per diagnostic.
+
 Open owner decisions: ownership handover, open help on account deletion, origin of items copied to Mitt kart (ADR Amendment 4). Open qualification: handbook §8 A–F on real phones, Windows WSL2 run of `qual.sh`, the M1 baseline on a device. Holds unchanged: no production deploy, no real participants, satellite imagery off, no tunnel opened.
 
 ## Mobile WebKit at 2 workers; failure snapshots in job summaries — 5 December 2026
