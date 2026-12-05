@@ -158,7 +158,7 @@ jobs:
         include:
           - { project: desktop-chromium, browser: chromium, workers: 3 }
           - { project: mobile-chromium, browser: chromium, workers: 3 }
-          - { project: mobile-webkit, browser: webkit, workers: 3 }
+          - { project: mobile-webkit, browser: webkit, workers: 2 } # 3 gave intermittent failures; see test-execution.md
     env:
       CI: 'true'
       GC_PW_WORKERS: ${{ matrix.workers }}
