@@ -1,0 +1,10 @@
+# A temporary Cloudflare Quick Tunnel to Caddy (https://<random>.trycloudflare.com). No account, no
+# DNS, no open port on this computer or router: cloudflared connects out. The address changes on
+# every start, has no uptime guarantee and stops with the container. Testing only, never production.
+services:
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.0
+    restart: "no"
+    network_mode: "service:web"
+    depends_on: [web]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:80"]

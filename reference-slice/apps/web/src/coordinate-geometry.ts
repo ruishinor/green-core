@@ -64,14 +64,14 @@ export function parseCoordinates(type:EditableShape,text:string): Shape {
 
 /** Compare and commit within the same write transaction; unrelated fields
  * are merged by patchItem. No stale geometry or deleted/shared item writes. */
-export async function replacePersonalGeometry(db:GreenCoreDB,id:string,expected:Shape,next:Shape) {
+export async function replacePersonalGeometry(db:GreenCoreDB,id:string,expected:Shape,next:Shape,scope:{workspaceId:string;actor:string}={workspaceId:PERSONAL_WORKSPACE_ID,actor:"local-user"}) {
   if(expected.type!==next.type || coordinateText(expected)===null || coordinateText(next)===null || next.type==="MultiPolygon") throw new Error("unsupported geometry edit");
   const validated=parseCoordinates(next.type,coordinateText(next)!);
   return db.transaction("rw",db.items,db.outbox,db.meta,async()=>{
     const row=await db.items.get(id);
-    if(!row||row.deleted||row.workspaceId!==PERSONAL_WORKSPACE_ID||JSON.stringify(row.geometry)!==JSON.stringify(expected))
+    if(!row||row.deleted||row.workspaceId!==scope.workspaceId||JSON.stringify(row.geometry)!==JSON.stringify(expected))
       throw new Error("geometry no longer current");
     if (JSON.stringify(row.geometry) === JSON.stringify(validated)) return row;
-    return patchItem(db,id,"local-user",{geometry:validated});
+    return patchItem(db,id,scope.actor,{geometry:validated});
   });
 }

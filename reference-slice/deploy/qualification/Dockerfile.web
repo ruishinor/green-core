@@ -1,0 +1,21 @@
+# The web app built with messages on, served by Caddy with the project's header policy.
+# Built inside Docker, so the qualification computer needs no Node.js.
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY apps/server/package.json apps/server/
+COPY apps/web/package.json apps/web/
+COPY packages/domain/package.json packages/domain/
+COPY packages/sources/package.json packages/sources/
+RUN npm ci --ignore-scripts
+COPY tsconfig.json ./
+COPY packages packages
+COPY apps/web apps/web
+COPY scripts/hosting-headers.mjs scripts/assemble-basemap.mjs scripts/
+COPY test-assets/basemap test-assets/basemap
+RUN VITE_COMM=1 npm run build -w @gc/web && node scripts/hosting-headers.mjs caddy > /app/headers.caddy
+
+FROM caddy:2.11
+COPY deploy/qualification/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/headers.caddy /etc/caddy/headers.caddy
+COPY --from=build /app/apps/web/dist /srv/web

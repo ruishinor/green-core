@@ -79,6 +79,10 @@ export function ItemEditor(props: {
   /** Owner decision 3 Dec 2026: search and "Velg på kartet" in the editor move a point, saved with Save. */
   online?: boolean; onPickOnMap?: (done: (point: [number, number] | null) => void) => void;
   panelRef?: React.Ref<HTMLElement>; hidden?: boolean;
+  /** A group's map: personal planning fields (reference, priority, deadline, dependencies, link) stay on the personal map only. */
+  shared?: boolean;
+  /** View only (a viewer on a group's map): nothing can be changed or saved. */
+  readOnly?: boolean;
 }) {
   const { db, workspaceId, record, isNew, language } = props;
   const key = draftKey(workspaceId, record.id);
@@ -195,14 +199,16 @@ export function ItemEditor(props: {
   const describedBy = (name: keyof Values) => errors[name] ? `${fieldId(name)}-e` : undefined;
   const fieldError = (name: keyof Values) => errors[name] ? <p id={`${fieldId(name)}-e`} className="gc-field-error">{errors[name]}</p> : null;
   const isTask = record.kind === "task";
+  const personal = !props.shared;
+  const Body = props.readOnly ? "fieldset" : "div";
   const locale = language === "en" ? "en-GB" : "nb-NO";
   const linked = values.relatedItemId ? props.items.find(item => item.id === values.relatedItemId && !item.deleted) ?? null : null;
   const summary = [
-    values.referenceName.trim() && `${t.nameOrReferenceShort}: ${values.referenceName.trim()}`,
-    isTask && values.priority && `${t.priority}: ${t.priorities[values.priority]}`,
-    isTask && values.dueAt && `${t.deadline}: ${values.dueAt.replace("T", " ")}`,
-    isTask && values.prerequisiteTaskIds.length && t.prerequisiteCount(values.prerequisiteTaskIds.length),
-    isTask && linked && `${t.relatedObject}: ${linked.title || t.untitled(linked.kind)}`,
+    personal && values.referenceName.trim() && `${t.nameOrReferenceShort}: ${values.referenceName.trim()}`,
+    personal && isTask && values.priority && `${t.priority}: ${t.priorities[values.priority]}`,
+    personal && isTask && values.dueAt && `${t.deadline}: ${values.dueAt.replace("T", " ")}`,
+    personal && isTask && values.prerequisiteTaskIds.length && t.prerequisiteCount(values.prerequisiteTaskIds.length),
+    personal && isTask && linked && `${t.relatedObject}: ${linked.title || t.untitled(linked.kind)}`,
     values.verification !== "unverified" && catalogLabel(t.verifications, values.verification),
     values.observedAt && t.observedAtLocal,
     values.validUntil && t.validUntilLocal,
@@ -212,14 +218,14 @@ export function ItemEditor(props: {
   return <section ref={props.panelRef} tabIndex={-1} className="sheet item-editor" hidden={props.hidden} role="region" aria-label={t.selected} data-editor-mode={isNew ? "create" : "edit"}>
     <div className="sheet-head">
       <span className="sheet-kind">{isNew ? t.newItem(t.kindName(record.kind)) : t.kindName(record.kind)}</span>
-      {!isNew && <Button className="danger" isDisabled={props.deleting || status === "saving"} onPress={props.onDelete}>{t.delete}</Button>}
-      <Button className="primary" isDisabled={props.deleting} aria-busy={status === "saving" || undefined} onPress={() => void save()}>{t.save}</Button>
+      {!isNew && !props.readOnly && <Button className="danger" isDisabled={props.deleting || status === "saving"} onPress={props.onDelete}>{t.delete}</Button>}
+      {!props.readOnly && <Button className="primary" isDisabled={props.deleting} aria-busy={status === "saving" || undefined} onPress={() => void save()}>{t.save}</Button>}
       <CloseButton onPress={props.onClose} isDisabled={status === "saving"}/>
     </div>
     <p className="form-status" data-form-status={status === "idle" ? (dirty ? "dirty" : "clean") : status} aria-hidden={!statusText}>
       {statusText}{(status === "failed") && <> <Button className="quiet" onPress={() => void save()}>{t.retry}</Button></>}
     </p>
-    <div className="sheet-body gc-stack" style={{ "--stack-gap": "var(--space-3)" } as React.CSSProperties}>
+    <Body className="sheet-body gc-stack" disabled={props.readOnly || undefined} style={{ "--stack-gap": "var(--space-3)", ...(props.readOnly ? { border: 0, margin: 0, minInlineSize: 0 } : {}) } as React.CSSProperties}>
       {recoverable && <div className="draft-banner" role="group" aria-label={t.unsavedChanges}>
         <p>{recoverable.tabId !== tabId() ? t.draftFromOtherTab(new Date(recoverable.savedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })) : t.draftFrom(new Date(recoverable.savedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }))}</p>
         <div className="gc-cluster"><Button onPress={restore}>{t.draftRestore}</Button><Button onPress={() => void discardRecoverable()}>{t.draftDiscard}</Button></div>
@@ -260,15 +266,15 @@ export function ItemEditor(props: {
       </div>}
       {props.locationReadback?.(canLabel ? label => set("locationLabel", label.slice(0, 200)) : undefined)}
       {props.geometryControls}
-      {!isNew && <p className="meta-line">{t.lastChanged} <time dateTime={record.updatedAt}>{new Date(record.updatedAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</time> {t.byMe}</p>}
+      {!isNew && <p className="meta-line">{t.lastChanged} <time dateTime={record.updatedAt}>{new Date(record.updatedAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</time>{(personal || record.updatedBy === props.actor) && <> {t.byMe}</>}</p>}
       <details className="more-details" open={moreOpen} onToggle={e => { const open = (e.currentTarget as HTMLDetailsElement).open; setMoreOpen(open); writeMoreOpen(record.kind, open); }}>
         <summary><span className="more-details-label">{t.moreDetails}</span>{summary && <span className="more-details-summary">{summary}</span>}</summary>
         <div className="gc-stack" style={{ "--stack-gap": "var(--space-3)" } as React.CSSProperties}>
-          <div className="gc-field">
+          {personal && <div className="gc-field">
             <label htmlFor={fieldId("referenceName")}>{t.nameOrReference}</label>
             <input id={fieldId("referenceName")} type="text" maxLength={120} value={values.referenceName} onChange={e => set("referenceName", e.target.value)}/>
-          </div>
-          {isTask && <>
+          </div>}
+          {personal && isTask && <>
             <div className="gc-field">
               <label htmlFor={fieldId("priority")}>{t.priority}</label>
               <select id={fieldId("priority")} value={values.priority} onChange={e => set("priority", e.target.value as Values["priority"])}>
@@ -329,6 +335,6 @@ export function ItemEditor(props: {
           {!isNew && <p className="meta-line">{t.createdAt}: <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</time></p>}
         </div>
       </details>
-    </div>
+    </Body>
   </section>;
 }

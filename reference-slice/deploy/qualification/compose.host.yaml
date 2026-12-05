@@ -1,0 +1,4 @@
+# A server with a public DNS name in GC_SITE: Caddy answers on 80/443 and obtains the certificate.
+services:
+  web:
+    ports: ["80:80", "443:443"]

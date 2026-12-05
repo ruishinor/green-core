@@ -4,7 +4,7 @@ import { keyBetween, keysAfter } from "./sort-key.ts";
 import { isTemplateSeedId } from "./template-identities.ts";
 // Write path: every user change = (1) update local item, (2) append an op to the outbox,
 // in ONE IndexedDB transaction. The UI never waits for the network.
-import { type ItemFields, type Op, type Geometry, type Style, newItemFields, PERSONAL_WORKSPACE_ID, ItemFields as ItemFieldsSchema, assertWaypointNames } from "@gc/domain";
+import { type ItemFields, type Op, type Geometry, type Style, newItemFields, PERSONAL_WORKSPACE_ID, PERSONAL_PLANNING_FIELDS, ItemFields as ItemFieldsSchema, assertWaypointNames } from "@gc/domain";
 import type { GreenCoreDB, LocalItem, OutboxEntry } from "./local-db.ts";
 import {assertTaskGraph,hasSchedule} from "./task-planning.ts";
 import { validCoordinatePair, type CoordinatePair } from "./point-coordinates.ts";
@@ -92,8 +92,43 @@ export async function importPersonalItems(db: GreenCoreDB, input: ItemFields[]):
 
 // A completed personal drawing has an immutable identity before its first save.
 // Retrying after a lost acknowledgement never creates a second item.
-export function commitPersonalDrawing(db: GreenCoreDB, id: string, kind: "area" | "line" | "point" | "task" | "note" | "resource", geometry: Geometry, style: Style): Promise<LocalItem> {
-  return writeNewItem(db, PERSONAL_WORKSPACE_ID, "local-user", kind, geometry, style, id);
+/** Where a write goes and who makes it: the personal map on this device, or one group's map for the signed-in account. */
+export type WriteScope = { workspaceId: string; actor: string };
+export const PERSONAL_SCOPE: WriteScope = { workspaceId: PERSONAL_WORKSPACE_ID, actor: "local-user" };
+
+export function commitPersonalDrawing(db: GreenCoreDB, id: string, kind: "area" | "line" | "point" | "task" | "note" | "resource", geometry: Geometry, style: Style, scope: WriteScope = PERSONAL_SCOPE): Promise<LocalItem> {
+  return writeNewItem(db, scope.workspaceId, scope.actor, kind, geometry, style, id);
+}
+
+/**
+ * Share copies with a group: one new record with a fresh identity per input, written with its create
+ * operation in one transaction to the group's map in the account database. The caller passes only
+ * fields from `shareableFields()`; personal planning fields are refused here as on the server. The
+ * personal originals are not read or changed.
+ */
+export async function createSharedCopies(db: GreenCoreDB, scope: WriteScope, input: readonly ItemFields[]): Promise<LocalItem[]> {
+  if (scope.workspaceId === PERSONAL_WORKSPACE_ID) throw new Error("Copies go to a group");
+  if (!input.length || input.length > MAX_IMPORT_ITEMS) throw new Error("Invalid share count");
+  const fields = input.map(value => {
+    if (PERSONAL_PLANNING_FIELDS.some(key => Object.hasOwn(value, key))) throw new Error("Personal fields are not shared");
+    return ItemFieldsSchema.parse(value);
+  });
+  const now = iso();
+  return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+    const identity = await replica(db, scope.workspaceId);
+    let queued = await queueTime(db, scope.workspaceId, now);
+    const out: LocalItem[] = [];
+    for (const f of fields) {
+      const item: LocalItem = { ...f, id: uuid(), workspaceId: scope.workspaceId, version: 0, deleted: false,
+        createdBy: scope.actor, createdAt: now, updatedBy: scope.actor, updatedAt: now, syncState: "pending" };
+      const op: Op = { type: "create", opId: uuid(), itemId: item.id, fields: f, clientTime: now, ...identity };
+      await db.items.add(item);
+      await db.outbox.add({ opId: op.opId, workspaceId: scope.workspaceId, op, createdAt: queued, attempts: 0 });
+      queued = new Date(Date.parse(queued) + 1).toISOString();
+      out.push(item);
+    }
+    return out;
+  });
 }
 
 async function writeNewItem(db: GreenCoreDB, workspaceId: string, actor: string, kind: ItemFields["kind"], geometry: Geometry | null, style?: Style, stableId?: string): Promise<LocalItem> {
@@ -208,16 +243,16 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
 
 // Compare the original geometry in the same transaction as the existing patch
 // path. A second tab may have changed or deleted the selected record.
-export async function movePersonalPoint(db: GreenCoreDB, id: string, expected: CoordinatePair, next: CoordinatePair): Promise<LocalItem> {
+export async function movePersonalPoint(db: GreenCoreDB, id: string, expected: CoordinatePair, next: CoordinatePair, scope: WriteScope = PERSONAL_SCOPE): Promise<LocalItem> {
   if (!validCoordinatePair(expected) || !validCoordinatePair(next)) throw new Error("Invalid point");
   return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
     const cur = await db.items.get(id);
-    if (!cur || cur.deleted || cur.workspaceId !== PERSONAL_WORKSPACE_ID ||
+    if (!cur || cur.deleted || cur.workspaceId !== scope.workspaceId ||
         cur.geometry?.type !== "Point" || cur.geometry.coordinates.length !== 2 ||
         cur.geometry.coordinates[0] !== expected[0] || cur.geometry.coordinates[1] !== expected[1])
       throw new Error("Point is unavailable or changed");
     if (expected[0] === next[0] && expected[1] === next[1]) return cur;
-    return patchItem(db, id, "local-user", { geometry: { type: "Point", coordinates: next } });
+    return patchItem(db, id, scope.actor, { geometry: { type: "Point", coordinates: next } });
   });
 }
 

@@ -9,6 +9,8 @@ COPY packages/sources/package.json packages/sources/
 RUN npm ci --ignore-scripts --omit=dev --workspace @gc/server --include-workspace-root=false
 COPY apps/server apps/server
 COPY packages packages
+# Synthetic accounts are created from inside the container (./qual.sh seed).
+COPY scripts/qual-seed.ts scripts/
 USER node
 # Migrations first (they refuse an edited, already applied migration), then the server and its worker.
 CMD ["sh", "-c", "node apps/server/src/migrate.ts && exec node apps/server/src/main.ts"]

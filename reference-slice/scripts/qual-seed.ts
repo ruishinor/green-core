@@ -2,6 +2,9 @@
 // Usage: node scripts/qual-seed.ts https://<origin> [people=3] [group name]
 // Signs up the bootstrap owner, creates one group, invites and signs up person1..N at example.test, and
 // writes the e-mail addresses and generated passwords to accounts.local.txt (owner-readable only, git-ignored).
+// GC_SEED_VIA=http://127.0.0.1:8787 sends the requests there while still naming <origin> as their origin
+// (used by deploy/qualification/qual.sh inside the API container). GC_SEED_OUT=- prints the accounts
+// file to standard output instead, for the caller to store; the summary then goes to standard error.
 // Only reserved test domains: the server refuses any other address while GC_COMM=synthetic.
 import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
@@ -19,7 +22,7 @@ class Session {
   async req(path: string, init: { method?: string; json?: unknown } = {}) {
     const headers: Record<string, string> = { origin: base, "content-type": "application/json" };
     if (this.cookie) headers.cookie = this.cookie;
-    const res = await fetch(base + path, { method: init.method ?? "GET", headers, body: init.json === undefined ? undefined : JSON.stringify(init.json) });
+    const res = await fetch((process.env.GC_SEED_VIA ?? base) + path, { method: init.method ?? "GET", headers, body: init.json === undefined ? undefined : JSON.stringify(init.json) });
     const set = res.headers.getSetCookie();
     if (set.length) this.cookie = set.map(c => c.split(";")[0]).join("; ");
     return res;
@@ -48,6 +51,9 @@ for (let i = 1; i <= people; i++) {
   await signUp(email, names[(i - 1) % names.length] + (i > names.length ? ` ${i}` : ""), pw);
   lines.push(`${email}\t${pw}`);
 }
-writeFileSync("accounts.local.txt", lines.join("\n") + "\n", { mode: 0o600 });
-console.log(`Group "${group}" with ${people + 1} synthetic accounts. Addresses and passwords are in accounts.local.txt:`);
-for (const l of lines) console.log("  " + l.split("\t")[0]);
+const toStdout = process.env.GC_SEED_OUT === "-";
+if (toStdout) process.stdout.write(lines.join("\n") + "\n");
+else writeFileSync("accounts.local.txt", lines.join("\n") + "\n", { mode: 0o600 });
+const say = toStdout ? console.error : console.log;
+say(`Group "${group}" with ${people + 1} synthetic accounts. Addresses and passwords are in accounts.local.txt:`);
+for (const l of lines) say("  " + l.split("\t")[0]);

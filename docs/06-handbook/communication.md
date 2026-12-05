@@ -140,6 +140,27 @@ What each person can see:
 | You ask for help | You and the people you chose. |
 | You keep private contacts or places | Private unless you deliberately attach a place to something you send. |
 | You leave or are removed | Your access ends at the next refresh; joining again starts a new generation that cannot read the old records. |
+| You share map items with a group | The group gets a copy of exactly the items you ticked, without your personal fields. Your own items stay private and unchanged. |
+
+## 3b. Sharing map content: copies, the map selector and the group's map
+
+**In one sentence:** your own map ("Mitt kart") never leaves the device; *Del med gruppe* sends a copy of the items you tick to one group's map, which every member of that group can see and, unless they only view, change. Decision: [GC-ADR-005 Amendment 2](../04-decisions/GC-ADR-005.md); plan and limits: [shared content milestone](../10-roadmap/shared-content-milestone.md).
+
+```mermaid
+flowchart LR
+  P["Mitt kart<br/>(this device only)"] -- "Del med gruppe: tick items, pick one group, Del kopi" --> C1["Copy on Familie's map"]
+  P -- "the same item again, another group" --> C2["Separate copy on Hytta's map"]
+  C1 -. "no link back" .- P
+```
+
+- **Copy, not move or link.** Each shared item gets a new id. Changing the copy does not change your original, and the copies in two groups do not know about each other. `apps/web/src/share.ts` builds the copy from `shareableFields()` only; `createSharedCopies()` in `repo.ts` refuses any personal planning field, and the server refuses them again.
+- **What a copy carries:** kind, position or shape, title, note, colour, status, source type, confirmation, observed time and valid-until. **What stays home:** priority, deadline, dependencies, the link to another item, stop names on a route, reference name, place name and list order. The dialog shows "Deles ikke: …" under each ticked item that has any of these, before anything is sent.
+- **Nothing before "Del kopi".** Opening the dialog, ticking, changing group and Avbryt write nothing and send nothing. The copies and their `create` operations are written in one IndexedDB transaction to the account's own browser database (`account-db.ts`), then sent with the ordinary sync. The result line tells what actually happened: "Delt med Hytta." (the server confirmed every copy), "Lagret. Sendes til Hytta når du er på nett." (stored, sent when the connection returns, also from Mitt kart), or "Fikk ikke delt." (the group refused; the refused copies are removed again).
+- **Which map you are on.** The bar under the header shows Mitt kart (lock) or the group (its icon and name, tinted background) and is the only way to switch. Switching loads the page again with `?gc-group=<id>`, so an open form, a drawing or a queued change can never follow you into the other map. `main.tsx` opens a group's map only after the server confirms the signed-in account is a member; offline, only for the account and groups this browser last confirmed (forgotten on sign-out). Without an account or a group the bar is not there at all.
+- **On the group's map** everything you add, edit or delete goes to that group, written as your account. Personal tools are not offered there: import, personal archive, deleted-items list, templates, household places, manual order, stop names, the exercise area and the map picture in the brief. Export (GeoJSON, XML, brief text) exports the group's items under the group's name. A viewer sees "Bare lesing" and no add, edit or delete.
+- **Keeping it up to date** (`group-sync.ts`): a change is sent about 1.5 seconds after you stop; every 15 seconds, when the window comes back into focus and when the connection returns, the map fetches what others changed. A deletion waits 11 seconds so Angre still works. The bar says Oppdatert, "2 endringer ikke sendt", Uten nett or Får ikke oppdatert.
+- **When two people change the same thing** while one of them is offline, the server keeps the first change and records the second as a conflict. The bar shows "1 endring trenger valg"; the window lists the item, your version and the group's, and you choose "Behold gruppens versjon" or "Send min endring på nytt". A change the group did not take (for example after you became a viewer) is closed with OK; a refused new item disappears from your copy of the map, because it never reached the group.
+- **Leaving, removal, another account.** When the server no longer knows you in that group (the account list refreshes, or the next update gets 404), everything of that group in this browser is deleted, including changes not yet sent and unsaved drawings, and the page goes back to Mitt kart with "Du er ikke lenger med i Hytta." Signing out or signing in as someone else also leaves the group's map; its stored copy stays in that account's own database for when that account signs in again, and no other account can open it.
 
 ## 4. One command, start to finish
 
@@ -303,7 +324,7 @@ The browser can have several requests in flight when the person switches group o
 
 Not done yet; needs real phones and a person. This is the one procedure for the owner; it replaces earlier lists. Automated browser runs (Chromium and WebKit on Linux) do not count for any step here.
 
-**Before:** a host from [synthetic qualification host](../09-operations/synthetic-qualification-host.md) on HTTPS with push keys, three synthetic accounts from `qual-seed.ts`, one Android phone with Chrome, one iPhone with iOS 16.4 or newer, and optionally a laptop. Write results in a copy of the table at the end; record no real names, messages or places.
+**Before:** a host on HTTPS with push keys: on your own computer `./qual.sh setup`, `./qual.sh start --tunnel` and `./qual.sh seed 3` in `reference-slice/deploy/qualification` (Linux, or the Ubuntu terminal in WSL2 on Windows; details in [synthetic qualification host](../09-operations/synthetic-qualification-host.md)). Three synthetic accounts in `accounts.local.txt`, one Android phone with Chrome, one iPhone with iOS 16.4 or newer, and optionally a laptop. Write results in a copy of the table at the end; record no real names, messages or places.
 
 **A. Push on the phones**
 
@@ -324,8 +345,17 @@ Not done yet; needs real phones and a person. This is the one procedure for the 
 7. With A in two groups and something waiting in the other one: the row "… venter" appears; pressing it switches group.
 8. As B: Settings → Grupper → Hytta → Forlat gruppen. Expected: the group and its messages are gone for B.
 9. In a new message, type a few words, close the panel, open it again: the text is still there. Press × : "Forkaste endringene?" appears; Fortsett å redigere keeps it.
-10. Ny innsjekk or Flytt frist: the date and time show in Norwegian form (day.month, 24-hour). On a phone set to English the system picker may show AM/PM; the line under the field shows the time as the app reads it. Record what each phone showed.
+10. Avtal innsjekk or Flytt frist: pick a date next week and a time in the evening. The phone's own picker may show AM/PM or month-first on a phone set to English; the line under the field always says the chosen day and time in the app's words (for example "Fredag 11. desember, 18:30"). Check that the line matches what you meant, on each phone, once with the phone in Norwegian and once in English. Record what the picker and the line showed.
 11. With the keyboard open on each phone, the send button and × stay reachable.
+
+**D. Sharing map content with the group (two phones, about 10 minutes):**
+
+1. As A on Mitt kart: draw a point and add a task with a deadline. Liste → Del med gruppe. Choose Hytta, tick both. Expected: the task line says "Deles ikke: frist"; the line at the bottom says "2 elementer deles med Hytta". Press Avbryt. As B: nothing new on Hytta's map.
+2. As A: Del med gruppe again, Del kopi. Expected: "Delt med Hytta." Then Åpne Hytta: the bar under the header shows Hytta and Oppdatert.
+3. As B: the map selector (Mitt kart ▾) → Hytta. Expected: both items, without A's deadline. Change the point's title.
+4. As A: the title changes within about 15 seconds. Switch to Mitt kart: A's own point still has the old title and the task its deadline.
+5. As A, flight mode on: change the note of the point. Expected: "Uten nett". As B, change the same note. As A, flight mode off. Expected: "1 endring trenger valg"; open it, see both versions, choose one.
+6. As the owner, remove B from Hytta. As B: within about 15 seconds the map switches to Mitt kart with "Du er ikke lenger med i Hytta."
 
 **C. Screen readers:** repeat B4 to B6 with TalkBack on Android and VoiceOver on iPhone, once in dark mode. Expected: every button has a name; the help card is read first; a new help request is announced; an ordinary message is announced without interrupting.
 
@@ -339,7 +369,7 @@ Not done yet; needs real phones and a person. This is the one procedure for the 
 - Group: its icon and name always; a switcher only with several groups.
 - Settings → Grupper: one compact row per group (icon, name, number of people, chevron). The row opens the group's page with Tilbake, members, Inviter (the e-mail field appears only then), and leave or delete with a confirmation. Tilbake returns focus to the row. After Godta, focus moves to the group just joined; after leaving or deleting, to the first remaining row, so the keyboard and screen readers keep their place and Escape still closes Settings.
 - Drafts: a started message, help request or check-in is kept, per account, group and form, while the panel is closed and the page stays open; it is dropped on sign-out. × in a changed form asks "Forkaste endringene?" with Fortsett å redigere as the default.
-- Dates and times use the device's own picker, which follows the phone's language. When that differs from the app's language a short line under the field shows the chosen time in the app's form (for example "Fredag, 18:15").
+- Dates and times use the device's own picker, which follows the phone's language and settings. A short line under the field always repeats the chosen day and time in the app's words ("I morgen, 18:15", "Fredag 11. desember, 18:30"), so the deadline never depends on how the picker formats it.
 - Order: help that needs you and your own due check-in as expanded cards; the four actions with icons; then compact rows in Venter på deg, Pågår, Avtalte innsjekker, Tidligere, and "Vis eldre". A row opens into a card.
 - Answers: one primary answer with a check icon; Forsinket and Kontakt meg small with icons; "Jeg trenger hjelp" outlined in red; Flytt frist, Avlys, Trekk meg and Avslutt under ⋯ ("Flere valg").
 - Blue is the main action, red marks help, green is never a button colour.

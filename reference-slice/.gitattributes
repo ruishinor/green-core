@@ -1,2 +1,4 @@
 # Preserve exact offline fixture parts across checkouts.
 test-assets/basemap/*.part-* binary
+# Shell scripts run inside WSL2 on Windows too: keep Unix line endings in every checkout.
+*.sh text eol=lf
