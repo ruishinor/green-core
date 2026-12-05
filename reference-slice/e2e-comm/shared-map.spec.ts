@@ -212,6 +212,15 @@ test("share copies with a group and keep working on the group's map", async ({ b
   expect((await pulled(anna, g2))[0].title).toBe("Møteplass");
   await shot(ada.page, "24-group-list", p);
   await checkLayout(ada.page);
+  // The group's ordinary Plan overview (binding reference "shared planning"): one compact row per task
+  // with its status, priority and deadline, not only the editor.
+  await tab(ada.page, "Plan");
+  const planRow = ada.page.locator('[data-perspective="plan"] .task-row').filter({ hasText: "Ta med kart" });
+  await expect(planRow).toContainText("Prioritet: Høy");
+  await expect(planRow).toContainText("Frist:");
+  await expect(planRow.getByRole("button", { name: /Ta med kart/ }).first()).toBeVisible();
+  await shot(ada.page, "24b-group-plan", p);
+  await tab(ada.page, "Liste");
 
   // 5. Bo, also in the group, sees it and adds a note; Ada gets it.
   const bo = await person(browser, mail("bo"), p);

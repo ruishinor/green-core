@@ -862,7 +862,7 @@ export function App() {
   const scheduleSummary=(item:LocalItem)=><>
     {item.locationLabel&&<span className="row-kind row-location">{item.locationLabel}</span>}
     {item.priority&&<span className="row-kind">{t.priority}: {t.priorities[item.priority]}</span>}
-    {item.dueAt&&<span className="row-kind">{t.deadline}: <time dateTime={item.dueAt}>{new Date(item.dueAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></span>}
+    {item.dueAt&&<span className="row-kind">{t.deadline}: <time dateTime={item.dueAt}>{new Date(item.dueAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO", { weekday: "short", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}</time></span>}
     {!!pendingPrerequisites(item,items).length&&<span className="row-kind">{t.pendingPrerequisites(pendingPrerequisites(item,items).length)}</span>}
   </>;
   const briefRow = (i: LocalItem) => <li key={i.id} className="brief-item">
