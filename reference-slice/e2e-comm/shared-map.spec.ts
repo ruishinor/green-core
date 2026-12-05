@@ -35,6 +35,12 @@ async function person(browser: Browser, email: string, project: string): Promise
   return { ctx, page };
 }
 const ready = (page: Page) => page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
+// Switching maps loads a new page; wait for that page, not the one being left (it is ready too).
+async function navigates(page: Page, action: () => Promise<void>) {
+  await page.evaluate(() => { (window as any).__gcLeaving = true; });
+  await action();
+  await page.waitForFunction(() => !(window as any).__gcLeaving && !!(window as any).__gcWorkspace?.db);
+}
 const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name, exact: true }).click();
 const list = (page: Page) => page.getByRole("region", { name: "Liste" });
 const editor = (page: Page) => page.getByRole("region", { name: "Valgt objekt" });
@@ -157,13 +163,11 @@ test("share copies with a group and keep working on the group's map", async ({ b
   expect(originals).not.toContain(g1Point.id);
 
   // 4. Open the group's map from the result. Its personal fields are not offered; edits go to the group.
-  await D.getByRole("link", { name: `Åpne ${hytta}` }).click();
-  await ready(ada.page);
+  await navigates(ada.page, () => D.getByRole("link", { name: `Åpne ${hytta}` }).click());
   await expect(bar(ada.page)).toHaveAttribute("data-workspace", "group");
   await expect(bar(ada.page).getByRole("button", { name: `Velg kart: ${hytta}` })).toBeVisible();
   await bar(ada.page).getByRole("button", { name: `Velg kart: ${hytta}` }).click();
-  await ada.page.getByRole("menuitemradio", { name: turlag }).click();
-  await ready(ada.page);
+  await navigates(ada.page, () => ada.page.getByRole("menuitemradio", { name: turlag }).click());
   await expect(bar(ada.page).getByRole("button", { name: `Velg kart: ${turlag}` })).toBeVisible();
   await expect(bar(ada.page).locator(".workspace-sync")).toContainText("Oppdatert");
   await ada.page.waitForFunction(() => !!(window as any).__gc?.ready);
@@ -243,13 +247,11 @@ test("share copies with a group and keep working on the group's map", async ({ b
   await kim.page.evaluate(() => fetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }));
   await kim.page.reload();
   await expect(kim.page.getByText("Logg inn for å se gruppens kart.")).toBeVisible();
-  await kim.page.getByRole("link", { name: "Til Mitt kart" }).click();
-  await ready(kim.page);
+  await navigates(kim.page, () => kim.page.getByRole("link", { name: "Til Mitt kart" }).click());
 
   // 10. Ada's own map is as it was: the original title, deadline and priority are still there.
   await bar(ada.page).getByRole("button", { name: `Velg kart: ${turlag}` }).click();
-  await ada.page.getByRole("menuitemradio", { name: "Mitt kart" }).click();
-  await ready(ada.page);
+  await navigates(ada.page, () => ada.page.getByRole("menuitemradio", { name: "Mitt kart" }).click());
   await expect(bar(ada.page)).toHaveAttribute("data-workspace", "personal");
   const mine = await ada.page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).map((i: any) => [i.title, i.priority ?? null, i.dueAt ?? null, i.locationLabel ?? null]));
   expect(mine.sort()).toEqual([["Møteplass", null, null, "Brua"], ["Ta med kart", "high", "2027-01-10T08:00:00.000Z", null]]);

@@ -175,6 +175,19 @@ test("contextual help stays in the viewport and can be dismissed without closing
     await help.click();
   }
   await page.screenshot({path:`e2e-artifacts/layers-help-320-${info.project.name}.png`});
+  // The button starts below the fold, so focus scrolls it into view (WebKit may do that a frame later);
+  // scrolling it out of view again closes the hint.
+  const hidden = await help.evaluate(element => {
+    for (let node = element.parentElement; node; node = node.parentElement) {
+      if (node.scrollHeight <= node.clientHeight || getComputedStyle(node).overflowY === "visible") continue;
+      node.scrollTop = 0;
+      const box = element.getBoundingClientRect(), clip = node.getBoundingClientRect();
+      return { hidden: box.top >= clip.bottom || box.bottom <= clip.top };
+    }
+    return null;
+  });
+  expect(hidden?.hidden).toBe(true);
+  await expect(tooltip).toHaveCount(0);
   await dialog.getByRole("heading",{name:"Kartlag",exact:true}).click();
   await expect(tooltip).toHaveCount(0);
   await expect(dialog).toBeVisible();
