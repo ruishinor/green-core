@@ -316,15 +316,20 @@ test("partial outcomes, undo, a new membership while offline, role changes and a
   await tab(eva.page, "Liste");
   await list(eva.page).getByRole("button", { name: "Del med gruppe" }).click();
   await D.getByRole("button", { name: "Velg alle" }).click();
-  let drop = true;
+  // The first push reaches the server and its answer is lost. WebKit's network stack may resend a
+  // request whose connection was reset, so every push is answered with a lost connection until the retry.
+  let drop = true, reached = false;
   await eva.page.route("**/api/workspaces/*/push", async route => {
     if (!drop) return route.continue();
-    await route.fetch(); drop = false; await route.abort("connectionreset");
+    if (!reached) { reached = true; await route.fetch(); }
+    await route.abort("connectionreset");
   });
   await D.getByRole("button", { name: "Del kopi" }).click();
   await expect(D.getByRole("status")).toContainText("3 elementer ikke bekreftet");
+  expect(reached).toBe(true);
   await shot(eva.page, "27-share-not-confirmed", p);
   await checkLayout(eva.page);
+  drop = false;
   await D.getByRole("button", { name: "Prøv igjen med 3 elementer" }).click();
   await expect(D.getByRole("status")).toHaveText(`Delt med ${lag}.`);
   await eva.page.unroute("**/api/workspaces/*/push");
