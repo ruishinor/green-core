@@ -27,6 +27,10 @@ on:
         description: Repeat each test this many times (intermittent failures)
         type: number
         default: 1
+      workers:
+        description: Playwright workers (1 isolates the test; 3 matches CI load, for failures that appear only under contention)
+        type: number
+        default: 1
       api_log:
         description: Log every Playwright API call (DEBUG=pw:api)
         type: boolean
@@ -64,6 +68,7 @@ jobs:
       SPEC: ${{ inputs.spec || 'e2e/home-focus.spec.ts' }}
       GREP: ${{ inputs.grep }}
       REPEAT: ${{ inputs.repeat || 1 }}
+      WORKERS: ${{ inputs.workers || 1 }}
       DEBUG: ${{ inputs.api_log && 'pw:api' || '' }}
     defaults:
       run:
@@ -84,7 +89,7 @@ jobs:
           config=playwright.config.ts; report=e2e-results.json
           if [[ "$SUITE" == comm ]]; then config=playwright.comm.config.ts; report=e2e-comm-results.json; fi
           echo "REPORT=$report" >> "$GITHUB_ENV"
-          args=(-c "$config" --project="$PROJECT" --repeat-each="$REPEAT" --trace=on --workers=1 "$SPEC")
+          args=(-c "$config" --project="$PROJECT" --repeat-each="$REPEAT" --trace=on --workers="$WORKERS" "$SPEC")
           [[ -n "$GREP" ]] && args+=(--grep "$GREP")
           npx --no-install playwright test "${args[@]}" 2>&1 | tee validation-output/diagnostic.log
       - name: Summarize
