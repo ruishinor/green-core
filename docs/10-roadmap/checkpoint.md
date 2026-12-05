@@ -1,5 +1,13 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Post-merge reconciliation of #163: WebKit workers, failure snapshots — 5 December 2026
+
+PR #163 merged as `46d9e1e`. Main's first run after the merge ([47559482754](https://github.com/ruishinor/green-core/actions/runs/47559482754)) failed one mobile WebKit test, which had never failed before. Repeated whole-suite runs showed that mobile WebKit at 3 workers fails about 1 % of tests under load, while 1 and 2 workers had no failure in 216 runs each. On branch `ccr-dc980c87-ium4h9` (follow-up PR), mobile WebKit now uses 2 workers, and two test races are fixed (the Add-menu helper and the resource-library search). Each failure's page snapshot is now in the job summary, and the diagnostic workflow takes a `workers` input. Evidence: [test execution](../08-assurance/test-execution.md#after-merge-webkit-at-3-workers-was-not-reliable). No product behaviour changed.
+
+Limits: the closed route waypoint list (`route-waypoints.spec.ts:40`, one occurrence) has no established mechanism. Deleting `claude/diag-webkit-route` was refused for this session, both through the API and as a push. Its evidence is on main, so the owner can delete it. The template transfer was reviewed: `ruishinor/engineering-template` PR #2, merged by the owner, already carries the generic lessons.
+
+Next: merge the follow-up once its checks pass, then confirm main's run. The owner deletes `claude/diag-webkit-route`.
+
 ## Engineering effectiveness: parallel CI, measured workers, preflight — 5 December 2026
 
 Owner brief, 5 December 2026: consolidated engineering-effectiveness, testing and CI milestone from the PR #162 findings. Branch `ccr-dc980c87-ium4h9`, PR #163, base main `3cafd88`, merged with main `e91628c` (#162). No product behaviour, wording or deployment change.
