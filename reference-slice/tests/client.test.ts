@@ -8,6 +8,7 @@ import { createAccountDatabase, eraseAccountDatabase } from "../apps/web/src/acc
 import { createItem, commitPersonalDrawing, patchItem, deleteItem, undeleteItem, liveItems } from "../apps/web/src/repo.ts";
 import { PushRequest, Geometry, DEFAULT_STYLE } from "@gc/domain";
 import { syncOnce, listSyncRecovery } from "../apps/web/src/sync-client.ts";
+import { adoptGeneration } from "../apps/web/src/group-cache.ts";
 import { toGeoJSON, fromGeoJSON, toKML, fromKML, toGPX, fromGPX } from "../apps/web/src/io.ts";
 import type { Item } from "@gc/domain";
 
@@ -123,6 +124,15 @@ describe("offline client -> server sync (fake-indexeddb + real server)", () => {
     W = (await (await f("anna")(`${BASE}/api/workspaces`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Klient-test", kind: "shared" }) })).json()).id;
   });
   afterAll(() => server?.close());
+  // A device's copy of a shared workspace belongs to one membership (GC-ADR-005 A21, GC-PROD-02).
+  const generationOf = async (who: string, ws: string) =>
+    ((await (await f(who)(`${BASE}/api/workspaces`)).json()) as { id: string; generation: string }[]).find(w => w.id === ws)!.generation;
+  const pullAs = async (who: string, ws: string) =>
+    f(who)(`${BASE}/api/workspaces/${ws}/pull?since=0`, { headers: { "x-gc-member-generation": await generationOf(who, ws) } });
+  const join = async (who: string, ws: string, ...dbs: GreenCoreDB[]) => {
+    const list = await (await f(who)(`${BASE}/api/workspaces`)).json() as { id: string; generation: string }[];
+    for (const db of dbs) await adoptGeneration(db, ws, list.find(w => w.id === ws)!.generation);
+  };
 
   it("does not send an account's pending intent under another account's valid session", async () => {
     const owner = await (await f("anna")(`${BASE}/api/auth/get-session`)).json();
@@ -141,18 +151,19 @@ describe("offline client -> server sync (fake-indexeddb + real server)", () => {
     expect(signup.ok).toBe(true);
     const otherSession = await (await other(`${BASE}/api/auth/get-session`)).json();
     expect(otherSession.user.id).not.toBe(owner.user.id);
-    expect((await other(`${BASE}/api/workspaces/${ws}/pull?since=0`)).status).toBe(200);
+    expect((await pullAs("account-switch", ws)).status).toBe(200);
     const db = createAccountDatabase(owner.user.id);
     try {
+      await join("anna", ws, db);
       const item = await createItem(db, ws, owner.user.id, "note", null);
       const stale = await syncOnce(db, ws, { baseUrl: BASE, fetch: other,
         headers: () => ({ "X-GC-Account-ID": otherSession.user.id }) });
       expect(stale.error).toBe("push HTTP 409");
       expect(await db.outbox.count()).toBe(1);
-      expect((await (await other(`${BASE}/api/workspaces/${ws}/pull?since=0`)).json()).items).toEqual([]);
+      expect((await (await pullAs("account-switch", ws)).json()).items).toEqual([]);
       expect((await syncOnce(db, ws, { baseUrl: BASE, fetch: f("anna") })).error).toBeUndefined();
       expect(await db.outbox.count()).toBe(0);
-      const same = await (await f("anna")(`${BASE}/api/workspaces/${ws}/pull?since=0`)).json();
+      const same = await (await pullAs("anna", ws)).json();
       expect(same.items.map((row: Item) => row.id)).toEqual([item.id]);
       expect((await syncOnce(db, ws, { baseUrl: BASE, fetch: other })).error).toBe("pull HTTP 409");
       expect((await liveItems(db, ws)).map(row => row.id)).toEqual([item.id]);
@@ -164,6 +175,7 @@ describe("offline client -> server sync (fake-indexeddb + real server)", () => {
 
   it("edits made offline are queued, survive an interrupted push, and arrive exactly once", async () => {
     const phone = new GreenCoreDB("phone"), laptop = new GreenCoreDB("laptop");
+    await join("anna", W, phone, laptop);
     const a = await createItem(phone, W, "anna", "area", { type: "Polygon", coordinates: [[[11.04, 59.95], [11.06, 59.95], [11.06, 59.96], [11.04, 59.95]]] });
     await patchItem(phone, a.id, "anna", { title: "Oversvømt kjeller", note: "Vann i kjelleren" });   // coalesced into the create
     expect(await phone.outbox.count()).toBe(1);
@@ -192,6 +204,7 @@ describe("offline client -> server sync (fake-indexeddb + real server)", () => {
     const two = new GreenCoreDB("replica-two-" + crypto.randomUUID());
     const deps = { baseUrl: BASE, fetch: f("anna") };
     try {
+      await join("anna", W, one, two);
       const item = await createItem(one, W, "anna", "note", null);
       expect((await syncOnce(one, W, deps)).error).toBeUndefined();
       expect((await syncOnce(two, W, deps)).error).toBeUndefined();
@@ -227,6 +240,7 @@ describe("offline client -> server sync (fake-indexeddb + real server)", () => {
 
   it("keystroke bursts coalesce into one op, and an edit made while a push is in flight is never lost", async () => {
     const phone = new GreenCoreDB("phone2"), laptop = new GreenCoreDB("laptop2");
+    await join("anna", W, phone, laptop);
     const a = await createItem(phone, W, "anna", "area", { type: "Polygon", coordinates: [[[11.04, 59.95], [11.06, 59.95], [11.06, 59.96], [11.04, 59.95]]] });
     expect((await syncOnce(phone, W, { baseUrl: BASE, fetch: f("anna") })).error).toBeUndefined();
     // a typing burst after the item reached the server: many patches, one outbox entry

@@ -13,7 +13,7 @@ test("personal route reorders waypoints and survives reload", async ({ page, isM
   }
   await page.getByRole("button", { name: "Ferdig", exact: true }).click();
   await selectPlacedMarking(page, "line", isMobile);
-  const editor = page.getByRole("region", { name: "Valgt objekt" });
+  const editor = page.getByRole("region", { name: "Valgt element" });
   await expect(editor).toBeVisible();
   const rows = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).filter((i:any) => !i.deleted));
   const original = (await rows())[0].geometry.coordinates;

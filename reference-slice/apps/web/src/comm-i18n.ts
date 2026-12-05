@@ -86,6 +86,16 @@ const nb = {
   groupFailed: "Det gikk ikke. Prøv igjen.", notificationsBlocked: "Varsler er blokkert for denne siden i nettleseren.",
   noPush: "Varsler når appen er lukket er ikke tilgjengelig her.",
   goToGroups: "Grupper", signInToUse: "Logg inn for å bruke meldinger og grupper.",
+  roleFor: (n: string) => `Rolle for ${n}`,
+  roles: { coordinator: "Koordinator", member: "Medlem", viewer: "Bare lesing" } as Record<string, string>,
+  roleChanged: (n: string, r: string) => `${n}: ${r.toLowerCase()}.`,
+  deleteAccount: "Slett konto", deleteAccountTitle: "Slette kontoen?",
+  deleteAccountEffects: "Du logges ut på alle enheter og går ut av gruppene dine. Det du har delt, blir i gruppene. Mitt kart på denne enheten beholdes.",
+  deleteAccountNotErased: "Filer du har lastet ned, og enheter som er uten nett, slettes ikke.",
+  deleteBlockedOwner: (g: string) => `Du eier ${g}. Slett gruppen først, eller behold kontoen.`,
+  deleteBlockedActive: (n: number) => n === 1 ? "Du har en åpen hjelpeforespørsel eller avtale. Avslutt den først." : `Du har ${n} åpne hjelpeforespørsler eller avtaler. Avslutt dem først.`,
+  deleteUnsent: (n: number) => n === 1 ? "1 endring på et gruppekart er ikke sendt og blir borte." : `${n} endringer på gruppekart er ikke sendt og blir borte.`,
+  wrongPassword: "Feil passord.", accountDeleted: "Kontoen er slettet.",
 };
 type CommWords = typeof nb;
 
@@ -170,6 +180,16 @@ const en: CommWords = {
   groupFailed: "That didn't work. Try again.", notificationsBlocked: "Notifications are blocked for this site in the browser.",
   noPush: "Notifications while the app is closed aren't available here.",
   goToGroups: "Groups", signInToUse: "Sign in to use messages and groups.",
+  roleFor: (n) => `Role for ${n}`,
+  roles: { coordinator: "Coordinator", member: "Member", viewer: "View only" },
+  roleChanged: (n, r) => `${n}: ${r.toLowerCase()}.`,
+  deleteAccount: "Delete account", deleteAccountTitle: "Delete your account?",
+  deleteAccountEffects: "You're signed out on every device and leave your groups. What you shared stays in the groups. My map on this device is kept.",
+  deleteAccountNotErased: "Files you downloaded, and devices that are offline, aren't erased.",
+  deleteBlockedOwner: (g) => `You own ${g}. Delete the group first, or keep the account.`,
+  deleteBlockedActive: (n) => n === 1 ? "You have an open help request or arrangement. Close it first." : `You have ${n} open help requests or arrangements. Close them first.`,
+  deleteUnsent: (n) => n === 1 ? "1 change on a group map wasn't sent and will be lost." : `${n} changes on group maps weren't sent and will be lost.`,
+  wrongPassword: "Wrong password.", accountDeleted: "Your account is deleted.",
 };
 
 export const ct = (): CommWords => getLanguage() === "en" ? en : nb;

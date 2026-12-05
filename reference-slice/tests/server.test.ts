@@ -27,8 +27,16 @@ class Client {
     return r.ok ? r : this.signUp();
   }
   signUp() { return this.req("/api/auth/sign-up/email", { method: "POST", json: { email: this.email, password: "correct horse battery", name: this.email.split("@")[0] } }); }
-  push(ws: string, ops: Op[], headers: Record<string, string> = {}) { return this.req(`/api/workspaces/${ws}/push`, { method: "POST", json: { ops }, headers }); }
-  async pull(ws: string, since = 0) { return this.req(`/api/workspaces/${ws}/pull?since=${since}`); }
+  // Every push and pull names the caller's current membership (GC-PROD-02), unless a test sets the header itself.
+  async generation(ws: string): Promise<string> {
+    const r = await this.req("/api/workspaces");
+    return r.ok ? ((await r.json()) as { id: string; generation: string }[]).find(w => w.id === ws)?.generation ?? "" : "";
+  }
+  private async member(ws: string, headers: Record<string, string>) {
+    return "x-gc-member-generation" in headers ? headers : { ...headers, "x-gc-member-generation": await this.generation(ws) };
+  }
+  async push(ws: string, ops: Op[], headers: Record<string, string> = {}) { return this.req(`/api/workspaces/${ws}/push`, { method: "POST", json: { ops }, headers: await this.member(ws, headers) }); }
+  async pull(ws: string, since = 0) { return this.req(`/api/workspaces/${ws}/pull?since=${since}`, { headers: await this.member(ws, {}) }); }
 }
 
 const anna = new Client("anna@example.test");   // bootstrap owner
@@ -604,6 +612,15 @@ describe("membership generation boundary (GC-ADR-005 A21)",()=>{
   expect(refused.status).toBe(412);
   expect((await member.req(`/api/workspaces/${ws}/pull?since=0`,{headers:{"x-gc-member-generation":first}})).status).toBe(412);
   expect((await (await anna.pull(ws)).json()).items.some((i:any)=>i.id===stale.itemId)).toBe(false);
+  // GC-PROD-02: an operation that names no membership (an older client, or a cache whose membership record
+  // is missing or damaged) is refused before it is applied, never taken as the current membership.
+  const unnamed=op();
+  const absent=await member.req(`/api/workspaces/${ws}/push`,{method:"POST",json:{ops:[unnamed]}});
+  expect(absent.status).toBe(428);
+  expect((await member.push(ws,[unnamed],{"x-gc-member-generation":""})).status).toBe(428);
+  expect((await member.push(ws,[unnamed],{"x-gc-member-generation":"12x"})).status).toBe(412);
+  expect((await member.req(`/api/workspaces/${ws}/pull?since=0`)).status).toBe(428);
+  expect((await (await anna.pull(ws)).json()).items.some((i:any)=>i.id===unnamed.itemId)).toBe(false);
   expect((await member.push(ws,[op()],{"x-gc-member-generation":second})).status).toBe(200);
   // The attention summary carries role and generation, so a change of either is noticed.
   const attention=await (await member.req("/api/comm/attention")).json();

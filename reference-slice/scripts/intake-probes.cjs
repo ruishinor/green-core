@@ -46,7 +46,7 @@ const modeFile = 'apps/web/src/workspace-mode.ts';
 const mode = fs.existsSync(path.join(root,modeFile)) ? load(modeFile,null,{}, {URL,URLSearchParams}) : undefined;
 const {syncOnce} = load('apps/web/src/sync-client.ts',null,{'@gc/domain':domain({PushResponse:fixtureSchema,PullResponse:fixtureSchema}), './account-db.ts':{AccountGreenCoreDB:ProbeAccountDB}, ...(mode ? {'./workspace-mode.ts':mode} : {})});
 const now = '2026-12-01T10:00:00Z';
-function mockDb() {return {items:table([{id:'i',workspaceId:'w',version:1,note:'initial',syncState:'synced'}],'id'),outbox:table([],'opId'),recovery:table([],'opId'),meta:table([],'key'),transaction:async(...args)=>args.at(-1)()};}
+function mockDb() {return {items:table([{id:'i',workspaceId:'w',version:1,note:'initial',syncState:'synced'}],'id'),outbox:table([],'opId'),recovery:table([],'opId'),meta:table([{key:'membership:w',value:'1'}],'key'),transaction:async(...args)=>args.at(-1)()};}
 if (mode) test('exercise database fails closed before any network or credential access',async()=>{
   const db=mockDb(); db.name=mode.EXERCISE_DATABASE_NAME;
   const report=await syncOnce(db,'w',{baseUrl:'http://fixture',headers:()=>{throw Error('credentials accessed');},fetch:async()=>{throw Error('network accessed');}});

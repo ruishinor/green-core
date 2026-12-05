@@ -5,7 +5,7 @@ test("committed local tasks remain editable when map initialization is unavailab
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
   await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   await sheet.getByRole("textbox", { name: "Tittel" }).fill("Oppgave uten kart");
   await sheet.getByRole("button", { name: "Lagre", exact: true }).click();
   await expect.poll(() => page.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.title)).toBe("Oppgave uten kart");

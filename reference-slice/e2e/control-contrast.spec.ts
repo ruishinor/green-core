@@ -5,7 +5,7 @@ test("interactive control boundaries, text and keyboard focus meet contrast targ
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  await nav.getByRole("tab",{name:"Liste",exact:true}).click();
  await page.getByRole("button",{name:"Legg til notat",exact:true}).click();
- const editor=page.getByRole("region",{name:"Valgt objekt"});
+ const editor=page.getByRole("region",{name:"Valgt element"});
  const title=editor.getByRole("textbox",{name:"Tittel"});
  const ratios=()=>title.evaluate(el=>{
    const rgba=(s:string)=>s.match(/[\d.]+/g)!.slice(0,3).map(Number);

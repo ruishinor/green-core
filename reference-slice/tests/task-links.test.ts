@@ -22,7 +22,7 @@ test("personal links preserve identity without copied geometry, survive deletion
     const committed=(await db.items.get(task.id))!;
     expect(committed.geometry).toBeNull();
     expect(linkTarget(committed,await liveItems(db,ws))?.title).toBe("Ny møteplass");
-    expect(toBriefText(await liveItems(db,ws),"2026-12-02T12:00:00Z")).toContain("Tilknyttet kartobjekt:\n  Ny møteplass");
+    expect(toBriefText(await liveItems(db,ws),"2026-12-02T12:00:00Z")).toContain("Tilknyttet kartelement:\n  Ny møteplass");
     const exchange=fromGeoJSON(toGeoJSON(await liveItems(db,ws),{workspaceName:"Test",exportedAt:"2026-12-02T12:00:00Z"}));
     expect(exchange.unresolvedLinks).toEqual([{index:(await liveItems(db,ws)).findIndex(i=>i.id===task.id),sourceItemId:target.id}]);
     expect(exchange.fields.every(i=>!i.relatedItemId)).toBe(true);

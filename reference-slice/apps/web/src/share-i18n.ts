@@ -23,6 +23,9 @@ const nb = {
   notConfirmedCount: (n: number) => n === 1 ? "1 element ikke bekreftet" : `${n} elementer ikke bekreftet`,
   waitingCount: (n: number) => n === 1 ? "1 element venter" : `${n} elementer venter`,
   sendsWhenOnline: "Sendes når du er på nett.",
+  earlierAttempt: "Venter på svar fra forrige deling",
+  earlierAttemptDetail: "Forrige deling er ikke bekreftet ennå. Den sendes på nytt slik den var.",
+  keptCount: (n: number) => n === 1 ? "1 element sendt slik det var første gang" : `${n} elementer sendt slik de var første gang`,
   retryCount: (n: number) => n === 1 ? "Prøv igjen med 1 element" : `Prøv igjen med ${n} elementer`,
   lastSynced: (when: string) => `Sist oppdatert ${when}`,
   syncNow: "Oppdater nå",
@@ -47,6 +50,10 @@ const nb = {
   backToMyMap: "Til Mitt kart",
   loadingGroup: "Åpner kartet …",
   changesToReview: "Velg endring",
+  copyToMyMap: "Kopier til Mitt kart", copy: "Kopier",
+  willCopy: (n: number) => n === 1 ? "1 element kopieres til Mitt kart" : `${n} elementer kopieres til Mitt kart`,
+  copiedToMyMap: (n: number) => n === 1 ? "1 element kopiert til Mitt kart." : `${n} elementer kopiert til Mitt kart.`,
+  copyFailed: "Fikk ikke kopiert. Prøv igjen.", openMyMap: "Åpne Mitt kart",
   earlierChangesDropped: (n: number) => n === 1 ? "1 endring fra før du ble lagt til på nytt ble ikke sendt." : `${n} endringer fra før du ble lagt til på nytt ble ikke sendt.`,
 };
 type ShareWords = typeof nb;
@@ -72,6 +79,9 @@ const en: ShareWords = {
   notConfirmedCount: (n) => n === 1 ? "1 item not confirmed" : `${n} items not confirmed`,
   waitingCount: (n) => n === 1 ? "1 item waiting" : `${n} items waiting`,
   sendsWhenOnline: "Sent when you're online.",
+  earlierAttempt: "Waiting for an answer to the last share",
+  earlierAttemptDetail: "The last share isn't confirmed yet. It's sent again as it was.",
+  keptCount: (n) => n === 1 ? "1 item sent as it was the first time" : `${n} items sent as they were the first time`,
   retryCount: (n) => n === 1 ? "Try again with 1 item" : `Try again with ${n} items`,
   lastSynced: (when) => `Last updated ${when}`,
   syncNow: "Update now",
@@ -95,6 +105,10 @@ const en: ShareWords = {
   backToMyMap: "Back to My map",
   loadingGroup: "Opening the map …",
   changesToReview: "Choose a version",
+  copyToMyMap: "Copy to My map", copy: "Copy",
+  willCopy: (n) => n === 1 ? "1 item will be copied to My map" : `${n} items will be copied to My map`,
+  copiedToMyMap: (n) => n === 1 ? "1 item copied to My map." : `${n} items copied to My map.`,
+  copyFailed: "Couldn't copy. Try again.", openMyMap: "Open My map",
   earlierChangesDropped: (n) => n === 1 ? "1 change from before you were added again wasn't sent." : `${n} changes from before you were added again weren't sent.`,
 };
 

@@ -45,13 +45,17 @@ export async function adoptGeneration(db: GreenCoreDB, workspaceId: string, gene
   return db.transaction("rw", [db.items, db.outbox, db.recovery, db.drafts, db.meta], async () => {
     const stored = await storedGeneration(db, workspaceId);
     if (stored === generation) return { reset: false, discarded: 0 };
+    // A copy with no readable membership (missing or damaged record, or written by an older version) cannot
+    // show that its waiting changes belong to this membership either: it is treated like an earlier one.
+    const unknown = stored === undefined && (await db.items.where("workspaceId").equals(workspaceId).count()
+      + await db.outbox.where("workspaceId").equals(workspaceId).count() + await db.recovery.where("workspaceId").equals(workspaceId).count()) > 0;
     let discarded = 0;
-    if (stored !== undefined) {
+    if (stored !== undefined || unknown) {
       discarded = await db.outbox.where("workspaceId").equals(workspaceId).count();
       await purgeGroup(db, workspaceId);
     }
     await db.meta.put({ key: generationKey(workspaceId), value: generation });
-    return { reset: stored !== undefined, discarded };
+    return { reset: stored !== undefined || unknown, discarded };
   });
 }
 

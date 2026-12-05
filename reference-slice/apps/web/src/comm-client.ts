@@ -67,6 +67,18 @@ export const groupPeople = (ws: string) => json(`/api/workspaces/${ws}/people`, 
 async function ok(path: string, init: RequestInit) { const r = await call(path, init); if (!r.ok) throw new HttpError(r.status); }
 export const invite = (ws: string, email: string) => ok(`/api/workspaces/${ws}/invitations`, { method: "POST", body: JSON.stringify({ email, role: "member" }) });
 export const removeMember = (ws: string, id: string) => ok(`/api/workspaces/${ws}/members/${encodeURIComponent(id)}`, { method: "DELETE" });
+export const changeRole = (ws: string, id: string, role: "coordinator" | "member" | "viewer") =>
+  ok(`/api/workspaces/${ws}/members/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ role }) });
+export interface DeletionBlockers { ownedGroups: { id: string; name: string }[]; active: number }
+export const deletionBlockers = () => json("/api/account/deletion", v => v as DeletionBlockers);
+/** Deletes the signed-in account. "blocked" carries what is in the way; "password" means it was wrong. */
+export async function deleteAccount(password: string): Promise<"deleted" | "password" | DeletionBlockers> {
+  const r = await call("/api/account/deletion", { method: "POST", body: JSON.stringify({ password }) });
+  if (r.status === 403) return "password";
+  if (r.status === 409) return (await r.json()) as DeletionBlockers;
+  if (!r.ok) throw new HttpError(r.status);
+  return "deleted";
+}
 export const leaveGroup = (ws: string) => ok(`/api/workspaces/${ws}/membership`, { method: "DELETE" });
 export const deleteGroup = (ws: string) => ok(`/api/workspaces/${ws}`, { method: "DELETE" });
 export const people = (ws: string) => json(`/api/workspaces/${ws}/comm/people`, v => DirectoryResponse.parse(v));
@@ -180,16 +192,20 @@ export async function renewPush(): Promise<void> {
   const key = await pushKey();
   if (key && !sameKey(sub.options.applicationServerKey, b64ToBytes(key))) await enablePush(key);
 }
-export async function disablePush(): Promise<void> {
-  if (!("serviceWorker" in navigator)) return;
+/** This device's push subscription, if it can have one. Without notification permission there is none, and
+ * asking anyway can stall the page in WebKit (desktop WebKit stopped responding after account deletion
+ * until the permission check was added, as pushActive already had). */
+export async function currentPushSubscription(): Promise<PushSubscription | null> {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || typeof Notification === "undefined" || Notification.permission !== "granted") return null;
   const reg = await navigator.serviceWorker.getRegistration();
-  const sub = await reg?.pushManager.getSubscription();
+  return (await reg?.pushManager.getSubscription()) ?? null;
+}
+export async function disablePush(): Promise<void> {
+  const sub = await currentPushSubscription();
   if (!sub) return;
   await call("/api/push/subscriptions", { method: "DELETE", body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => undefined);
   await sub.unsubscribe();
 }
 export async function pushActive(): Promise<boolean> {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window) || Notification.permission !== "granted") return false;
-  const reg = await navigator.serviceWorker.getRegistration();
-  return !!(await reg?.pushManager.getSubscription());
+  return !!(await currentPushSubscription());
 }

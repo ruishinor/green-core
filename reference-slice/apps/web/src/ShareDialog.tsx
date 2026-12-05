@@ -4,13 +4,13 @@
 // the copy), with a switch to leave out the note and planning values.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "react-aria-components";
-import type { GroupIcon, ItemFields, ShareOptionalField } from "@gc/domain";
+import { newItemFields, type GroupIcon, type ItemFields, type ShareOptionalField } from "@gc/domain";
 import type { LocalItem } from "./local-db.ts";
 import { DialogHead, useBackdropClose } from "./ui/CloseButton.tsx";
 import { KindIcon } from "./KindIcon.tsx";
 import { CommIcon, groupIcon } from "./comm-icons.tsx";
 import { createAccountDatabase } from "./account-db.ts";
-import { browserSync, copyFields, personalValues, retryShare, shareToGroup, shareable, tally, type ShareOutcome } from "./share.ts";
+import { browserSync, copyFields, pendingShares, personalValues, retryShare, shareToGroup, shareable, tally, type PendingCopy, type ShareOutcome } from "./share.ts";
 import { st } from "./share-i18n.ts";
 import { t, getLanguage } from "./i18n.ts";
 import { groupUrl } from "./workspace-context.ts";
@@ -43,8 +43,27 @@ export function ShareDialog({ accountId, groups, items, initial, onClose }: {
   const shown = query ? list.filter(i => (i.title || t.untitled(i.kind)).toLocaleLowerCase().includes(query.toLocaleLowerCase())) : list;
   const all = list.length > 0 && list.every(i => chosen.includes(i.id));
   const picked = list.filter(i => chosen.includes(i.id));
+  // Copies of these items still waiting for this group from an earlier share (GC-PROD-01). One that may
+  // already have reached the group is shown, and sent, exactly as it was then.
+  const [waiting, setWaiting] = useState<ReadonlyMap<string, PendingCopy>>(new Map());
+  const listKey = list.map(i => i.id).join();
+  useEffect(() => {
+    let live = true;
+    if (!groupId) { setWaiting(new Map()); return; }
+    const db = createAccountDatabase(accountId);
+    pendingShares(db, groupId, list.map(i => i.id)).then(m => { if (live) setWaiting(m); }, () => { if (live) setWaiting(new Map()); }).finally(() => db.close());
+    return () => { live = false; };
+  }, [accountId, groupId, listKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // The preview is the copy itself: the same fields, with links only to items chosen together.
-  const preview = useMemo(() => new Map(copyFields(picked, left).map((f, i) => [picked[i]!.id, f])), [picked, left]);
+  const preview = useMemo(() => new Map(copyFields(picked, left).map((f, i) => {
+    const id = picked[i]!.id, earlier = waiting.get(id);
+    return [id, earlier?.sent ? earlier.fields : f] as const;
+  })), [picked, left, waiting]);
+  // Names for links in a copy: the personal item (new copy) or the earlier copy's own identity.
+  const linkName = (ref: string) => {
+    const x = picked.find(i => i.id === ref || waiting.get(i.id)?.copyId === ref);
+    return x ? x.title || t.untitled(x.kind) : null;
+  };
 
   function toggleField(id: string, field: ShareOptionalField, include: boolean) {
     setLeft(old => { const next = new Map(old), set = new Set(next.get(id) ?? []); if (include) set.delete(field); else set.add(field); next.set(id, set); return next; });
@@ -80,8 +99,8 @@ export function ShareDialog({ accountId, groups, items, initial, onClose }: {
         <div className="comm-people-list">
           {shown.map(item => {
             const on = chosen.includes(item.id), expanded = open === item.id;
-            const copy = preview.get(item.id);
-            const title = item.title || t.untitled(item.kind);
+            const copy = preview.get(item.id), earlier = waiting.get(item.id)?.sent ? waiting.get(item.id) : undefined;
+            const title = (on && earlier ? earlier.fields.title : item.title) || t.untitled(item.kind);
             const summary = (on ? copy?.note : item.note) || geometryText(item.geometry, getLanguage() === "en" ? "en" : "nb");
             const detailId = `share-detail-${item.id}`;
             return <div key={item.id} className={`share-item${expanded ? " is-open" : ""}`} data-share-item={item.id}>
@@ -90,13 +109,14 @@ export function ShareDialog({ accountId, groups, items, initial, onClose }: {
                   <input type="checkbox" checked={on} onChange={e => setChosen(e.target.checked ? [...chosen, item.id] : chosen.filter(x => x !== item.id))}/>
                   <KindIcon kind={item.kind}/>
                   <span className="share-item-text"><span>{title}</span>
-                    {summary && <span className="meta-line share-item-summary">{summary}</span>}</span>
+                    {on && earlier ? <span className="meta-line share-item-earlier">{w.earlierAttempt}</span>
+                      : summary && <span className="meta-line share-item-summary">{summary}</span>}</span>
                 </label>
                 <Button className="share-item-expand" aria-expanded={expanded} aria-controls={expanded ? detailId : undefined}
                   aria-label={w.showDetails(title)} onPress={() => setOpen(expanded ? null : item.id)}>
                   <CommIcon name="chevron" size={18}/></Button>
               </div>
-              {expanded && <ShareDetail id={detailId} item={item} copy={on ? copy ?? null : null} picked={picked}
+              {expanded && <ShareDetail id={detailId} item={item} copy={on ? copy ?? null : null} fixed={on && !!earlier} name={linkName}
                 left={left.get(item.id) ?? new Set()} onToggle={(f, v) => toggleField(item.id, f, v)}/>}
             </div>;
           })}
@@ -112,23 +132,42 @@ export function ShareDialog({ accountId, groups, items, initial, onClose }: {
   </dialog>;
 }
 
-/** Everything the copy of one item carries. Optional values have a switch; what stays behind is named once. */
-function ShareDetail({ id, item, copy, picked, left, onToggle }: {
-  id: string; item: LocalItem; copy: ItemFields | null; picked: readonly LocalItem[];
+/**
+ * Everything the copy of one item carries, read from the copy itself (GC-PROD-03), so what is shown is
+ * what is sent. Optional values have a switch; a value left out stays visible, struck through. Values the
+ * person never set (the defaults for this kind of element) are not listed. What stays behind is named once.
+ */
+function ShareDetail({ id, item, copy, fixed, name, left, onToggle }: {
+  id: string; item: LocalItem; copy: ItemFields | null; fixed: boolean; name: (ref: string) => string | null;
   left: ReadonlySet<ShareOptionalField>; onToggle: (field: ShareOptionalField, include: boolean) => void;
 }) {
   const w = st(), lang = getLanguage() === "en" ? "en" : "nb";
-  const when = (iso: string) => new Date(iso).toLocaleString(lang === "en" ? "en-GB" : "nb-NO", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  const name = (pid: string) => { const x = picked.find(i => i.id === pid); return x ? x.title || t.untitled(x.kind) : null; };
+  const when = (iso: string) => new Date(iso).toLocaleString(lang === "en" ? "en-GB" : "nb-NO", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  // Shown values come from the copy; a value left out is shown from the personal item, struck through.
+  const src: ItemFields = copy ?? item;
+  const set = (v: unknown) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && v.length === 0);
+  // An earlier copy that is sent again unchanged shows only its own values.
+  const shown = <K extends keyof ItemFields>(k: K): ItemFields[K] | undefined => fixed ? copy?.[k] : (copy && set(copy[k]) ? copy[k] : item[k]);
+  const has = (k: keyof ItemFields) => set(shown(k));
+  const defaults = newItemFields(item.kind, null);
   const rows: { field?: ShareOptionalField; label: string; value: React.ReactNode }[] = [];
   const opt = (field: ShareOptionalField, label: string, has: boolean, value: React.ReactNode) => { if (has) rows.push({ field, label, value }); };
-  if (item.geometry) rows.push({ label: w.position, value: <span className="share-geo"><GeometryThumb shapes={[{ geometry: item.geometry, tone: "plain" }]} size={56}/>{geometryText(item.geometry, lang)}</span> });
-  opt("locationLabel", t.placeName, !!item.locationLabel && !!item.geometry, item.locationLabel);
-  opt("note", t.note, !!item.note, <span className="share-note">{item.note}</span>);
-  if (item.kind === "task") rows.push({ label: w.status, value: t.workStatuses[item.workStatus] });
-  opt("dueAt", t.deadline, item.kind === "task" && !!item.dueAt, item.dueAt ? when(item.dueAt) : null);
-  opt("priority", t.priority, item.kind === "task" && !!item.priority, item.priority ? t.priorities[item.priority] : null);
-  opt("waypointNames", w.stopNames, item.kind === "line" && !!item.waypointNames?.length, item.waypointNames?.map(n => n.name).join(", "));
+  const geometry = src.geometry;
+  if (geometry) rows.push({ label: w.position, value: <span className="share-geo"><GeometryThumb shapes={[{ geometry, tone: "plain" }]} size={56}/>{geometryText(geometry, lang)}</span> });
+  if (geometry && item.kind !== "task" && item.kind !== "note") {
+    const swatch = t.swatches.find(([hex]) => hex.toLowerCase() === src.style.stroke.toLowerCase());
+    rows.push({ label: t.colour, value: <span className="share-colour"><span className="share-swatch" style={{ background: src.style.stroke }} aria-hidden="true"/>{swatch?.[1] ?? src.style.stroke}</span> });
+  }
+  opt("locationLabel", t.placeName, has("locationLabel") && !!geometry, shown("locationLabel"));
+  opt("note", t.note, has("note"), <span className="share-note">{shown("note")}</span>);
+  if (item.kind === "task" || src.workStatus !== defaults.workStatus) rows.push({ label: w.status, value: t.workStatuses[src.workStatus] });
+  opt("dueAt", t.deadline, item.kind === "task" && has("dueAt"), shown("dueAt") ? when(shown("dueAt")!) : null);
+  opt("priority", t.priority, item.kind === "task" && has("priority"), shown("priority") ? t.priorities[shown("priority")!] : null);
+  opt("waypointNames", w.stopNames, item.kind === "line" && has("waypointNames"), shown("waypointNames")?.map(n => n.name).join(", "));
+  if (src.sourceType !== defaults.sourceType) rows.push({ label: t.sourceType, value: t.sources[src.sourceType] });
+  if (src.verification !== "unverified") rows.push({ label: t.verification, value: t.verifications[src.verification] });
+  if (src.observedAt) rows.push({ label: t.observedAtLocal, value: when(src.observedAt) });
+  if (src.validUntil) rows.push({ label: t.validUntilLocal, value: when(src.validUntil) });
   const linked = copy?.relatedItemId ? name(copy.relatedItemId) : null;
   if (linked) rows.push({ label: t.relatedObject, value: linked });
   const before = (copy?.prerequisiteTaskIds ?? []).map(name).filter(Boolean);
@@ -138,8 +177,9 @@ function ShareDetail({ id, item, copy, picked, left, onToggle }: {
     ...(item.relatedItemId && !linked ? [w.fieldNames.relatedItemId!] : []),
     ...((item.prerequisiteTaskIds?.length ?? 0) > before.length ? [w.fieldNames.prerequisiteTaskIds!] : [])];
   return <div id={id} className="share-detail">
-    <dl>{rows.map(r => <div key={r.label} className={`share-field${r.field && left.has(r.field) ? " is-left" : ""}`}>
-      <dt>{r.field ? <label><input type="checkbox" checked={!left.has(r.field)} disabled={!copy}
+    {fixed && <p className="meta-line share-earlier">{w.earlierAttemptDetail}</p>}
+    <dl>{rows.map(r => <div key={r.label} className={`share-field${r.field && left.has(r.field) && !fixed ? " is-left" : ""}`}>
+      <dt>{r.field && !fixed ? <label><input type="checkbox" checked={!left.has(r.field)} disabled={!copy}
         onChange={e => onToggle(r.field!, e.target.checked)}/>{r.label}</label> : r.label}</dt>
       <dd>{r.value}</dd>
     </div>)}</dl>
@@ -154,7 +194,8 @@ function ShareResult({ outcome, busy, onRetry, onClose }: { outcome: ShareOutcom
   const refused = outcome.copies.filter(c => c.state === "refused");
   const names = (xs: typeof refused) => xs.map(c => c.title || t.untitled(c.kind)).join(", ");
   const total = outcome.copies.length;
-  const simple = n.shared === total ? w.shared(g.name) : n.queued === total ? w.queued(g.name) : null;
+  const kept = outcome.copies.filter(c => c.kept && c.state !== "refused");
+  const simple = kept.length ? null : n.shared === total ? w.shared(g.name) : n.queued === total ? w.queued(g.name) : null;
   return <div className="share-outcome">
     {simple ? <p role="status" className="share-line">{n.shared === total ? <CommIcon name="done" size={20} className="ok"/> : <CommIcon name="clock" size={20}/>}{simple}</p> :
       <div className="share-lines" role={refused.length ? "alert" : "status"}>
@@ -162,6 +203,8 @@ function ShareResult({ outcome, busy, onRetry, onClose }: { outcome: ShareOutcom
         {waiting.length > 0 && <div className="share-line"><CommIcon name={n.uncertain ? "alert" : "clock"} size={20} className={n.uncertain ? "warn" : undefined}/>
           <div><strong>{n.uncertain ? w.notConfirmedCount(waiting.length) : w.waitingCount(waiting.length)}</strong>
             <span className="meta-line">{n.uncertain ? names(waiting) : w.sendsWhenOnline}</span></div></div>}
+        {kept.length > 0 && <div className="share-line"><CommIcon name="clock" size={20}/>
+          <div><strong>{w.keptCount(kept.length)}</strong><span className="meta-line">{names(kept)}</span></div></div>}
         {refused.length > 0 && <div className="share-line"><CommIcon name="alert" size={20} className="danger"/>
           <div><strong>{w.notSharedCount(refused.length)}</strong><span className="meta-line">{names(refused)}</span></div></div>}
         {waiting.length > 0 && <Button className="share-retry" isDisabled={busy} onPress={onRetry}>{busy ? w.sharing : w.retryCount(waiting.length)}</Button>}

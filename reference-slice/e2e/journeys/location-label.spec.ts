@@ -23,7 +23,7 @@ test("a point takes a nearby address as its location on Save, and lists show it"
   await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
   await list.getByRole("button", { name: /Møtepunkt/ }).click();
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   const field = sheet.getByRole("textbox", { name: "Sted", exact: true });
   await expect(field).toHaveValue("");
   await sheet.getByText("Posisjon", { exact: true }).click();
@@ -65,7 +65,7 @@ test("search and Pick on map in the editor move the point only on Save", async (
   await page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
   await list.getByRole("button", { name: /Møtepunkt/ }).click();
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   // Address search sets both the position and the words.
   await sheet.getByRole("button", { name: "Søk sted eller adresse" }).click();
   const search = page.getByRole("combobox").last();

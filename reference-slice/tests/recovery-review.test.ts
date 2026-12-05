@@ -12,6 +12,7 @@ const now = "2026-12-02T00:00:00Z";
 describe("shared recovery review", () => {
   it("does not show an optimistic rejected edit as an authoritative value after interrupted pull", async () => {
     const db = new GreenCoreDB("recovery-review-" + crypto.randomUUID()), ws = crypto.randomUUID();
+    await db.meta.put({ key: "membership:" + ws, value: "1" }); // GC-PROD-02: a group copy names its membership
     const row = { ...newItemFields("note", null), id: crypto.randomUUID(), workspaceId: ws,
       version: 1, deleted: false, createdBy: "fixture", createdAt: now, updatedBy: "fixture", updatedAt: now,
       note: "last server note", seq: 5 };
@@ -47,6 +48,7 @@ describe("shared recovery review", () => {
   });
   it("does not infer authority for an old unmarked recovery row", async () => {
     const db = new GreenCoreDB("legacy-review-" + crypto.randomUUID()), ws = crypto.randomUUID();
+    await db.meta.put({ key: "membership:" + ws, value: "1" }); // GC-PROD-02: a group copy names its membership
     try {
       const id = crypto.randomUUID(), opId = crypto.randomUUID();
       await db.items.add({ ...newItemFields("note", null), id, workspaceId: ws, version: 2, observedVersion: 2,

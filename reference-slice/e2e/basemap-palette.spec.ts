@@ -17,7 +17,7 @@ test("local map palette changes in place, preserving authored colour and drawing
  const tap=async(x:number,y:number)=>{if(isMobile)await page.touchscreen.tap(box.x+box.width*x,box.y+box.height*y);else await page.mouse.click(box.x+box.width*x,box.y+box.height*y);};
  await tap(.45,.45);
   await selectPlacedMarking(page, "point", isMobile);
- const editor=page.getByRole("region",{name:"Valgt objekt"});
+ const editor=page.getByRole("region",{name:"Valgt element"});
  await expect(editor).toBeVisible();
  await editor.getByRole("button",{name:"Lukk",exact:true}).click();
  const records=()=>page.evaluate(async()=>await (window as any).__gc.db.items.toArray());

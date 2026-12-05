@@ -9,7 +9,7 @@ test("observation and validity times are local-time fields committed only on Sav
   const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
   await nav.getByRole("tab",{name:"Liste",exact:true}).click();
   await page.getByRole("button",{name:"Legg til notat"}).click();
-  const editor=page.getByRole("region",{name:"Valgt objekt"});
+  const editor=page.getByRole("region",{name:"Valgt element"});
   await expect(editor).toBeVisible();
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Vannstand");
   const rows=()=>page.evaluate(async()=> (await (window as any).__gcWorkspace.db.items.toArray()).filter((i:any)=>!i.deleted));

@@ -6,7 +6,7 @@ test("plan with priority deadline and prerequisite survives reload and reflects 
  await page.goto("/");await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
  const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
  await nav.getByRole("tab",{name:"Plan",exact:true}).click();
- const plan=page.getByRole("region",{name:"Plan"}),editor=page.getByRole("region",{name:"Valgt objekt"});
+ const plan=page.getByRole("region",{name:"Plan"}),editor=page.getByRole("region",{name:"Valgt element"});
  const rows=()=>page.evaluate(async()=>await (window as any).__gcWorkspace.db.items.toArray());
  await plan.getByRole("button",{name:"Legg til oppgave"}).click();
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Åpne port");

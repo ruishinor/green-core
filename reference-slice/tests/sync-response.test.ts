@@ -16,6 +16,7 @@ function row(ws: string, seq: number) {
 describe("sync response integrity", () => {
   it("retains a queued create if a rejection acknowledgement is malformed", async () => {
     const db = new GreenCoreDB("ack-" + crypto.randomUUID()), ws = crypto.randomUUID();
+    await db.meta.put({ key: "membership:" + ws, value: "1" }); // GC-PROD-02: a group copy names its membership
     try {
       const item = await createItem(db, ws, "fixture", "task", null);
       const [entry] = await db.outbox.toArray();
@@ -28,6 +29,7 @@ describe("sync response integrity", () => {
   });
   it("rejects malformed and mismatched pages before any row or cursor is committed", async () => {
     const db = new GreenCoreDB("pull-" + crypto.randomUUID()), ws = crypto.randomUUID();
+    await db.meta.put({ key: "membership:" + ws, value: "1" }); // GC-PROD-02: a group copy names its membership
     const first = row(ws, 1), second = row(ws, 2);
     try {
       const cases = [
@@ -56,6 +58,7 @@ describe("sync response integrity", () => {
   });
   it("rejects a corrupt durable cursor before marking queued attempts or resolving credentials", async () => {
     const db = new GreenCoreDB("invalid-cursor-" + crypto.randomUUID()), ws = crypto.randomUUID();
+    await db.meta.put({ key: "membership:" + ws, value: "1" }); // GC-PROD-02: a group copy names its membership
     try {
       const item = await createItem(db, ws, "fixture", "task", null);
       const before = await db.outbox.toArray();
@@ -78,6 +81,7 @@ describe("sync response integrity", () => {
 describe("terminal sync outcome recovery", () => {
   it("retains submitted intent across server pull and database reopen, without replay", async () => {
     const name = "terminal-" + crypto.randomUUID(), db = new GreenCoreDB(name), ws = crypto.randomUUID();
+    await db.meta.put({ key: "membership:" + ws, value: "1" }); // GC-PROD-02: a group copy names its membership
     const other = crypto.randomUUID();
     let reopened: GreenCoreDB | undefined;
     try {
@@ -108,6 +112,7 @@ describe("terminal sync outcome recovery", () => {
 
   it("rolls back recovery and acknowledgement if queue removal fails", async () => {
     const db = new GreenCoreDB("terminal-rollback-" + crypto.randomUUID()), ws = crypto.randomUUID();
+    await db.meta.put({ key: "membership:" + ws, value: "1" }); // GC-PROD-02: a group copy names its membership
     try {
       const item = await createItem(db, ws, "fixture", "task", null);
       const [pending] = await db.outbox.toArray();
@@ -134,6 +139,7 @@ describe("terminal sync outcome recovery", () => {
 describe("durable outbox order", () => {
   it("preserves creation and deletion order when the clock moves backwards", async () => {
     const db = new GreenCoreDB("queue-clock-" + crypto.randomUUID()), ws = crypto.randomUUID();
+    await db.meta.put({ key: "membership:" + ws, value: "1" }); // GC-PROD-02: a group copy names its membership
     try {
       const item = await createItem(db, ws, "fixture", "task", null);
       const [create] = await db.outbox.toArray();
@@ -149,6 +155,7 @@ describe("durable outbox order", () => {
 
   it("sends a legacy tied create before its tombstone, irrespective of UUID order", async () => {
     const db = new GreenCoreDB("queue-tie-" + crypto.randomUUID()), ws = crypto.randomUUID();
+    await db.meta.put({ key: "membership:" + ws, value: "1" }); // GC-PROD-02: a group copy names its membership
     try {
       const item = await createItem(db, ws, "fixture", "task", null);
       await deleteItem(db, item.id, "fixture");
@@ -192,6 +199,7 @@ describe("private boundary and terminal rehydration", () => {
 
   it("revisits unchanged authoritative state after a rejected edit and interrupted pull", async () => {
     const db = new GreenCoreDB("terminal-rehydrate-" + crypto.randomUUID()), ws = crypto.randomUUID();
+    await db.meta.put({ key: "membership:" + ws, value: "1" }); // GC-PROD-02: a group copy names its membership
     try {
       const server = { ...row(ws, 12), note: "authoritative" };
       const pull = (async () => response({ items: [server], cursor: 12, more: false })) as typeof fetch;
@@ -219,6 +227,7 @@ describe("private boundary and terminal rehydration", () => {
 
 it("requests uncached shared push and pull responses", async () => {
   const db = new GreenCoreDB("http-cache-" + crypto.randomUUID()), ws = crypto.randomUUID();
+  await db.meta.put({ key: "membership:" + ws, value: "1" }); // GC-PROD-02: a group copy names its membership
   try {
     await createItem(db, ws, "fixture", "task", null);
     const [entry] = await db.outbox.toArray();

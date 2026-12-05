@@ -7,6 +7,7 @@ import * as api from "./comm-client.ts";
 import { ct } from "./comm-i18n.ts";
 import { announce } from "./ui/announce.tsx";
 import { forgetAccess, pruneGroups, purgeGroupJournal, rememberAccess } from "./group-cache.ts";
+import { eraseAccountDatabase } from "./account-db.ts";
 import { activeGroup, leaveNotice } from "./workspace-context.ts";
 import { st } from "./share-i18n.ts";
 
@@ -131,6 +132,31 @@ export async function signOut(): Promise<void> {
   // Forget the remembered access after the server has ended the session: other tabs react to the
   // change and ask the server again, which must then answer "signed out".
   try { await api.signOut(); } finally { forgetAccess(localStorage); }
+}
+/** Browser storage keys that belong to one account (messages waiting to be sent, the chosen message group,
+ * help drafts, unsaved drawings on group maps). The personal map and device settings are not among them. */
+export function forgetAccountStorage(storage: Storage, accountId: string): number {
+  const exact = `gc-comm-group-v1:${accountId}`;
+  const prefixes = [`gc-comm-pending-v1:${accountId}:`, `gc-comm-help-to-v1:${accountId}:`, `gc-draft-v1:account:${accountId}:`];
+  const keys: string[] = [];
+  try {
+    for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k && (k === exact || prefixes.some(p => k.startsWith(p)))) keys.push(k); }
+    for (const k of keys) storage.removeItem(k);
+  } catch { /* storage unavailable */ }
+  return keys.length;
+}
+/** The server deleted the account (GC-ADR-005 A30): clear what this browser holds for it — the groups'
+ * stored maps and unsent changes, remembered access, account drafts and this device's notification
+ * subscription — and show the signed-out state. The personal map is not touched. */
+export async function accountDeleted(accountId: string): Promise<void> {
+  set({ epoch: state.epoch + 1, ...signedOut });
+  seen = null;
+  try {
+    await (await api.currentPushSubscription())?.unsubscribe();
+  } catch { /* the server has already removed the subscription */ }
+  forgetAccess(localStorage);
+  forgetAccountStorage(localStorage, accountId);
+  await eraseAccountDatabase(accountId).catch(() => undefined);
 }
 /** After joining, leaving or creating a group. */
 export async function reloadGroups(): Promise<void> {

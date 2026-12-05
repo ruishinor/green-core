@@ -65,6 +65,7 @@ import { createAccountDatabase, type AccountGreenCoreDB } from "./account-db.ts"
 import { activeGroup, canEditGroup, groupUrl } from "./workspace-context.ts";
 import { WorkspaceBar, leaveNotice } from "./WorkspaceBar.tsx";
 import { ShareDialog } from "./ShareDialog.tsx";
+import { CopyToPersonalDialog } from "./CopyToPersonalDialog.tsx";
 import { useGroupSync, type GroupGone } from "./group-sync.ts";
 import { groupJournal, purgeGroup, purgeGroupJournal } from "./group-cache.ts";
 import { browserSync, shareable } from "./share.ts";
@@ -212,6 +213,8 @@ export function App() {
   const shareGroups = PERSONAL && !EXERCISE && COMM_ENABLED && account.session && account.status?.enabled ? account.groups.filter(g => canEditGroup(g.role)) : [];
   const canShare = shareGroups.length > 0;
   const [shareOpen, setShareOpen] = useState<string[] | null>(null);
+  // "Kopier til Mitt kart" on a group's map (A32); available to everyone who can see the group's map.
+  const [copyOpen, setCopyOpen] = useState<string[] | null>(null);
   const commMarker=useRef<Marker|null>(null);
   useEffect(()=>{
     if(!COMM_ENABLED||!("serviceWorker" in navigator))return;
@@ -859,7 +862,7 @@ export function App() {
   const scheduleSummary=(item:LocalItem)=><>
     {item.locationLabel&&<span className="row-kind row-location">{item.locationLabel}</span>}
     {item.priority&&<span className="row-kind">{t.priority}: {t.priorities[item.priority]}</span>}
-    {item.dueAt&&<span className="row-kind">{t.deadline}: <time dateTime={item.dueAt}>{new Date(item.dueAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO")}</time></span>}
+    {item.dueAt&&<span className="row-kind">{t.deadline}: <time dateTime={item.dueAt}>{new Date(item.dueAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO", { weekday: "short", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}</time></span>}
     {!!pendingPrerequisites(item,items).length&&<span className="row-kind">{t.pendingPrerequisites(pendingPrerequisites(item,items).length)}</span>}
   </>;
   const briefRow = (i: LocalItem) => <li key={i.id} className="brief-item">
@@ -1105,6 +1108,7 @@ export function App() {
               </div>
             </details></>}
             {canShare && items.length > 0 && <Button className="share-trigger" isDisabled={taskBusy || !!selected} onPress={() => openShare([])}><CommIcon name="share" size={18}/>{st().shareWithGroup}</Button>}
+            {GROUP && items.length > 0 && <Button className="share-trigger" isDisabled={taskBusy || !!selected} onPress={() => setCopyOpen([])}><CommIcon name="person" size={18}/>{st().copyToMyMap}</Button>}
             {items.length === 0 ? <div className="empty-list">
               <p>{t.empty}</p>
               <div className="row-buttons">
@@ -1306,6 +1310,7 @@ export function App() {
                 <Button isDisabled={deleting} onPress={() => {setHiddenIds(xs=>[...new Set([...xs,selected.id])]);setOverlapIds([]);closeMapSelection();}}>{t.hideMarking}</Button>
                 {!READ_ONLY && <Button className="danger" isDisabled={deleting} onPress={remove}>{t.delete}</Button>}
                 {canShare && <Button className="share-context" aria-label={st().shareWithGroup} data-tip={st().shareWithGroup} isDisabled={deleting} onPress={() => openShare([selected.id])}><CommIcon name="share" size={20}/></Button>}
+                {GROUP && <Button className="share-context" aria-label={st().copyToMyMap} data-tip={st().copyToMyMap} isDisabled={deleting} onPress={() => setCopyOpen([selected.id])}><CommIcon name="person" size={20}/></Button>}
                 {COMM_ENABLED&&!EXERCISE&&<MenuTrigger>
                   <Button className="comm-context" aria-label={ct().messages}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/></svg></Button>
                   <Popover placement="bottom end"><Menu aria-label={ct().messages} onAction={k=>{comm.open(k==="help"?"help":"plan",commContextFor(selected));setCommOpen(true);}}>
@@ -1496,6 +1501,7 @@ export function App() {
         setTemplatesOpen(null);
         requestAnimationFrame(() => { const opener = document.querySelector<HTMLElement>(".templates-trigger"); if (opener) opener.focus(); else focusRowOrHeading("plan", null); });
       }} onApplied={reload} onApplySuggestion={addTemplate}/>}
+      {copyOpen && GROUP && <CopyToPersonalDialog groupId={GROUP.id} items={items} initial={copyOpen} onClose={() => setCopyOpen(null)}/>}
       {shareOpen && account.session && <ShareDialog accountId={account.session.id} groups={shareGroups} items={shareable(items)} initial={shareOpen}
         onClose={() => setShareOpen(null)}/>}
       {!EXERCISE && archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); setWorkspaceName(await readWorkspaceName(db)); }} />}

@@ -56,8 +56,8 @@ test("explicit verified second region survives offline restart and rejects missi
     await point.getByLabel("Breddegrad (WGS84)").fill("59.95");
     await point.getByLabel("Lengdegrad (WGS84)").fill("11.05");
     await point.getByRole("button",{name:"Lagre",exact:true}).click();
-    await expect(page.getByRole("region",{name:"Valgt objekt"})).toBeVisible();
-    await page.getByRole("region",{name:"Valgt objekt"}).getByRole("button",{name:"Lukk",exact:true}).click();
+    await expect(page.getByRole("region",{name:"Valgt element"})).toBeVisible();
+    await page.getByRole("region",{name:"Valgt element"}).getByRole("button",{name:"Lukk",exact:true}).click();
     await nav.getByRole("tab",{name:"Kart",exact:true}).click();
     const before=await rows();
     expect(before.items).toHaveLength(1);
@@ -134,7 +134,7 @@ test("explicit verified second region survives offline restart and rejects missi
     // Deliberate coordinate edit creates a record inside the selected second region.
     await nav.getByRole("tab",{name:"Liste",exact:true}).click();
     await page.getByRole("region",{name:"Liste"}).getByRole("button",{name:/Punkt uten navn/}).click();
-    const editor=page.getByRole("region",{name:"Valgt objekt"});
+    const editor=page.getByRole("region",{name:"Valgt element"});
     await editor.getByRole("button",{name:"Endre punktets koordinater"}).click();
     const correction=page.getByRole("dialog",{name:"Endre punktets koordinater"});
     await correction.getByLabel("Breddegrad (WGS84)").fill("60.393");

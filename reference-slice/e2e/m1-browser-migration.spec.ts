@@ -6,7 +6,7 @@ test("native IndexedDB upgrade retains a personal task, its pending operation an
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
   await page.getByRole("tab", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Legg til oppgave" }).click();
-  const editor = page.getByRole("region", { name: "Valgt objekt" });
+  const editor = page.getByRole("region", { name: "Valgt element" });
   await editor.getByRole("textbox", { name: "Tittel" }).fill("Kontroller utstyr");
   await editor.getByRole("textbox", { name: "Notat" }).fill("Øvelse – æ, ø og å");
   await editor.getByRole("button", { name: "Lagre", exact: true }).click();

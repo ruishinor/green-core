@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 /** Click a visible, freshly committed marking using the ordinary map interaction. */
 export async function selectPlacedMarking(page: Page, kind: string, mobile: boolean, edit = true) {
-  const editor = page.getByRole("region", {name:"Valgt objekt"});
+  const editor = page.getByRole("region", {name:"Valgt element"});
   const card = page.getByRole("region", {name:"Objektinformasjon"});
   const locate = () => page.evaluate(async k => {
     const w = window as any;
@@ -38,7 +38,7 @@ export async function selectPlacedMarking(page: Page, kind: string, mobile: bool
   if (!target) throw new Error(`No rendered hit for ${kind}`);
   if (mobile) await page.touchscreen.tap(target.x,target.y);
   else await page.mouse.click(target.x,target.y);
-  const chooser = page.getByRole("region",{name:"Velg kartobjekt"});
+  const chooser = page.getByRole("region",{name:"Velg kartelement"});
   await expect(card.or(chooser)).toBeVisible();
   if(await chooser.isVisible()){
     const title:Record<string,string>={point:"Punkt uten navn",task:"Oppgave uten navn",area:"Område uten navn",line:"Linje uten navn",note:"Notat uten navn",resource:"Ressurs uten navn"};

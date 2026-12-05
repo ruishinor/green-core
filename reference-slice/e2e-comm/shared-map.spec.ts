@@ -46,11 +46,13 @@ async function navigates(page: Page, action: () => Promise<void>) {
 }
 const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name, exact: true }).click();
 const list = (page: Page) => page.getByRole("region", { name: "Liste" });
-const editor = (page: Page) => page.getByRole("region", { name: "Valgt objekt" });
+const editor = (page: Page) => page.getByRole("region", { name: "Valgt element" });
 const shareDialog = (page: Page) => page.getByRole("dialog", { name: "Del med gruppe" });
 const bar = (page: Page) => page.locator(".workspace-bar");
 async function pulled(owner: APIRequestContext, ws: string) {
-  const r = await owner.get(`/api/workspaces/${ws}/pull?since=0`);
+  // Every pull names the caller's current membership (GC-PROD-02).
+  const generation = ((await (await owner.get("/api/workspaces")).json()) as { id: string; generation: string }[]).find(w => w.id === ws)?.generation ?? "";
+  const r = await owner.get(`/api/workspaces/${ws}/pull?since=0`, { headers: { "x-gc-member-generation": generation } });
   expect(r.ok()).toBe(true);
   return (await r.json()).items as any[];
 }
@@ -210,6 +212,15 @@ test("share copies with a group and keep working on the group's map", async ({ b
   expect((await pulled(anna, g2))[0].title).toBe("Møteplass");
   await shot(ada.page, "24-group-list", p);
   await checkLayout(ada.page);
+  // The group's ordinary Plan overview (binding reference "shared planning"): one compact row per task
+  // with its status, priority and deadline, not only the editor.
+  await tab(ada.page, "Plan");
+  const planRow = ada.page.locator('[data-perspective="plan"] .task-row').filter({ hasText: "Ta med kart" });
+  await expect(planRow).toContainText("Prioritet: Høy");
+  await expect(planRow).toContainText("Frist:");
+  await expect(planRow.getByRole("button", { name: /Ta med kart/ }).first()).toBeVisible();
+  await shot(ada.page, "24b-group-plan", p);
+  await tab(ada.page, "Liste");
 
   // 5. Bo, also in the group, sees it and adds a note; Ada gets it.
   const bo = await person(browser, mail("bo"), p);

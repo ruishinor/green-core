@@ -29,7 +29,7 @@ test("resource library reads existing resources and copies content only on reque
  await page.getByRole("navigation").getByRole("tab",{name:"Ressurser",exact:true}).click();
  const library=page.getByRole("region",{name:"Ressurser",exact:true});
  await library.getByRole("button",{name:"Legg til ressurs",exact:true}).click();
- const editor=page.getByRole("region",{name:"Valgt objekt"});
+ const editor=page.getByRole("region",{name:"Valgt element"});
  await editor.getByRole("textbox",{name:"Tittel",exact:true}).fill("Testressurs");
  await editor.getByRole("textbox",{name:"Notat",exact:true}).fill("Fiktiv kontakt 123");
  // Copy buttons are not placed on form inputs (WP-C1); nothing is copied without a request.

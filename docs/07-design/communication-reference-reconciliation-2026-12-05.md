@@ -47,3 +47,40 @@ Accepted as built: visual direction, interaction order, optional groups, selecti
 | Drafts and × | Kept per account, group and form while the page is open; "Forkaste endringene?" on × in a changed form | `*-15-discard-draft-*` |
 
 Unchanged on purpose: the order of the panel, the answer hierarchy, compact rows, the side panel and sheet, and the four actions.
+
+## Third round — product completion, 5 December 2026
+
+Owner package "Product Completion v2": the approved illustrations are required outcomes; the earlier captures are a regression baseline. Base `67bc2aa`. Only changed or newly verified states were captured again (`desktop-chromium-` and `mobile-chromium-` prefixes, light and dark); nothing else was recaptured. Decisions: GC-ADR-005 Amendment 4.
+
+### Binding shared-content references
+
+| Reference (approved principle) | Outcome | Evidence | State |
+| --- | --- | --- | --- |
+| 163102 Shared planning | A group task has its own deadline, priority and status, and the ordinary Plan overview shows them compactly, not only the editor | New browser check and capture `*-24b-group-plan-*`; deadline now "lør. 9.1.2027, 08:00" (weekday, no seconds) | Satisfied. Adaptation: the group's name is in the bar above, not repeated per task |
+| 163037 Sync freshness | Unchanged | Baseline `*-23-group-map-*`, `*-25-group-offline-*`; journeys still pass | Satisfied |
+| 163023 Partial sharing outcomes | Mixed results named per state; a resend of a possibly delivered copy is now named ("sendt slik det var første gang") | Unit tests for GC-PROD-01; baseline `*-22-*`, `*-27-*` | Satisfied; the mixed result is proved by tests, not by a capture |
+| 163007 Complete sharing preview | Every copied value visible, read from the copy itself; colour, source, confirmation and times added | Capture `*-21b-share-details-*`; GC-PROD-03 | Corrected, now satisfied |
+| 162945 Compact map loading | Unchanged | Baseline `*-28-map-loading-*` | Satisfied |
+| 162922 No duplicate connectivity indicator | Unchanged | Baseline `*-25-group-offline-*` | Satisfied |
+| 162839 Direct conflict selection | Unchanged; complex shapes still need real-person checks | Baseline `*-26-group-conflict-*` | Satisfied in the browser; practical qualification open (§8 D5) |
+| 162749 Preserve the sharing dialog | Structure kept; one new line for an earlier unconfirmed share | Capture `*-21-share-dialog-*` | Satisfied |
+
+### Approved communication and group references
+
+All eight stay as accepted in the first two rounds (panel, compose, overview, check-in hierarchy, help first, group identity, recipients, optional groups). The group page now also has the owner's role control and Settings → Konto has Slett konto (`*-30-settings-role-*`, `*-32-delete-account-*`); "Private and independent optional groups" is no longer limited by a missing lifecycle (role, deletion and copy back exist; ownership handover is an owner decision).
+
+### Residual interface observations
+
+| ID | Disposition |
+| --- | --- |
+| UX-01 Backup heading wraps | Corrected: the dialog heading is "Sikkerhetskopi"; the menu keeps "Sikkerhetskopi av arbeidsområdet". |
+| UX-02 English file input | Corrected: `FileChoice` shows "Ingen fil valgt" or the file's name in the app's language, in the backup, import and exercise-data dialogs. The chooser that opens is the device's own and follows the device language. |
+| UX-03 "Bare på denne enheten" | Kept: it is the one consequential fact on that screen. |
+| UX-04 Dense explanations | Import: the three paragraphs moved behind (i); the privacy line stays visible. Deleted items: kept (each line names a condition), with "objekter" now "elementer". Export: kept, each line names a consequence. |
+| Found while capturing | The × in the import and save dialogs was stretched to 80 px by the generic `.save-dialog button` rule (baseline `phone-54-import`); it is now the same 36 px square as in other dialogs. The backup picker's label was top-aligned by a dialog label rule; now centred. |
+| UX-05 "objekt" | Corrected to "element" everywhere visible and in the editor's accessible name ("Valgt element"), as in the terminology register. |
+| UX-06 Branding | Not changed (owner decision). |
+| UX-07 Light basemap in dark mode | Not changed; a dark cartographic style stays deferred. |
+| UX-08 Small controls on phones | New controls are at least 44 px; real touch and screen-reader checks stay in handbook §8. |
+
+Captures for this round: `*-21-share-dialog-*`, `*-21b-share-details-*`, `*-24b-group-plan-*`, `*-30-settings-role-*`, `*-31-copy-to-my-map-*`, `*-32-delete-account-*`, and the personal backup and import dialogs (`*-56-backup-*`, `*-54-import-*`).

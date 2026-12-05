@@ -9,6 +9,7 @@ import { PushRequest, Role, canManageMembers, ItemFields } from "@gc/domain";
 import { config, commAllowed } from "./config.ts";
 import { applyCommand, receipt, inbox, one, directory, attention } from "./comm.ts";
 import { allowedEndpoint } from "./webpush.ts";
+import { verifyPassword } from "better-auth/crypto";
 
 type Vars = { user: { id: string; email: string } };
 export const app = new Hono<{ Variables: Vars }>();
@@ -101,13 +102,18 @@ async function requireSession(c: Context<{ Variables: Vars }>, next: () => Promi
 }
 /** A device's cache belongs to one membership. After removal and a new invitation the member gets a new
  * generation, and changes or reads made for the old one are refused (412) instead of being accepted
- * again under the new membership (GC-ADR-005 A21). Requests without the header keep the old behaviour. */
-async function sameGeneration(c: import("pg").PoolClient, ws: string, expected: string | undefined): Promise<boolean> {
-  if (expected === undefined) return true;
-  if (!/^[0-9]{1,19}$/.test(expected)) return false;
+ * again under the new membership (GC-ADR-005 A21). Every push and pull names its membership: a request
+ * without it cannot show which membership its changes were made under and is refused (428), never
+ * treated as the current one (GC-PROD-02, A29). A malformed or earlier generation is refused (412). */
+type GenerationCheck = "ok" | "missing" | "changed";
+async function sameGeneration(c: import("pg").PoolClient, ws: string, expected: string | undefined): Promise<GenerationCheck> {
+  if (expected === undefined || expected === "") return "missing";
+  if (!/^[0-9]{1,19}$/.test(expected)) return "changed";
   const r = await c.query("select gc_member_generation($1, gc_current_user())::text as generation", [ws]);
-  return r.rows[0]?.generation === expected;
+  return r.rows[0]?.generation === expected ? "ok" : "changed";
 }
+const generationRefusal = (c: Context, check: Exclude<GenerationCheck, "ok">) => check === "missing"
+  ? c.json({ error: "membership generation required" }, 428) : c.json({ error: "membership changed" }, 412);
 async function roleOf(c: import("pg").PoolClient, ws: string): Promise<Role | null> {
   const r = await c.query("select gc_role($1) as role", [ws]);
   return r.rows[0]?.role ?? null;
@@ -272,11 +278,12 @@ app.post("/api/workspaces/:ws/push", async (c) => {
       await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
       const role = await roleOf(db, ws);
       if (!role) return null;
-      if (!(await sameGeneration(db, ws, generation))) return "generation" as const;
+      const check = await sameGeneration(db, ws, generation);
+      if (check !== "ok") return check;
       return applyOp(db, ws, u.id, role, op);
     });
     if (r === null) return c.json({ error: "not found" }, 404);
-    if (r === "generation") return c.json({ error: "membership changed" }, 412);
+    if (r === "missing" || r === "changed") return generationRefusal(c, r);
     results.push(r);
   }
   if (config.enableFaults && c.req.header("x-gc-fault") === "drop-response") {
@@ -362,7 +369,8 @@ app.get("/api/workspaces/:ws/pull", async (c) => {
   const u = c.get("user");
   return asUser(u.id, async (db) => {
     if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
-    if (!(await sameGeneration(db, ws, c.req.header("x-gc-member-generation")))) return c.json({ error: "membership changed" }, 412);
+    const check = await sameGeneration(db, ws, c.req.header("x-gc-member-generation"));
+    if (check !== "ok") return generationRefusal(c, check);
     return c.json(await pull(db, ws, since));
   });
 });
@@ -395,6 +403,31 @@ app.get("/api/account/access", async (c) => {
     account: { id: session.user.id, email: session.user.email, name: session.user.name, emailVerified: session.user.emailVerified },
     memberships,
   });
+});
+
+// ---------- Deleting one's own account (GC-ADR-005 A30) ----------
+// GET says what stands in the way (groups the account owns, open help requests and check-ins); POST, with
+// the current password, deletes the sign-in, sessions, notification subscriptions and memberships in one
+// transaction (gc_delete_account). Shared contributions stay with each group under its retention rules.
+// The personal map on the device is never touched by the server; the client clears only account data.
+app.use("/api/account/deletion", requireSession);
+app.get("/api/account/deletion", async (c) => {
+  const r = await asUser(c.get("user").id, db => db.query("select gc_account_deletion_blockers() as b"));
+  return c.json(r.rows[0].b);
+});
+app.post("/api/account/deletion", async (c) => {
+  if (!trusted(c)) return c.json({ error: "untrusted origin" }, 403);
+  const body = z.object({ password: z.string().min(1).max(256) }).strict().parse(await readJson(c));
+  const u = c.get("user");
+  const cred = await asUser(u.id, db => db.query(`select password from "account" where "userId" = $1 and "providerId" = 'credential' and password is not null`, [u.id]));
+  const hash = cred.rows[0]?.password as string | undefined;
+  if (!hash || !(await verifyPassword({ hash, password: body.password }))) return c.json({ error: "wrong password" }, 403);
+  const r = await asUser(u.id, db => db.query("select gc_delete_account() as r"));
+  const out = r.rows[0].r as { result: string; ownedGroups?: unknown[]; active?: number };
+  if (out.result === "blocked") return c.json(out, 409);
+  if (out.result !== "deleted") return c.json({ error: "not found" }, 404);
+  // Every session row is gone, so the browser's cookie no longer signs anyone in.
+  return c.json({ result: "deleted" });
 });
 
 // Invitations addressed to the signed-in account: accept or decline.

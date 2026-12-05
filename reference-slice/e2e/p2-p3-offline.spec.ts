@@ -28,7 +28,7 @@ test("import, link, plan, save, brief and preference persistence work across an 
     const target=(await rows())[0].id;
     const nav=page.getByRole("navigation",{name:"Visninger i arbeidsområdet"});
     await nav.getByRole("tab",{name:"Plan",exact:true}).click();
-    const editor=page.getByRole("region",{name:"Valgt objekt"});
+    const editor=page.getByRole("region",{name:"Valgt element"});
     await page.getByRole("button",{name:"Legg til oppgave"}).click();
     await editor.getByRole("textbox",{name:"Tittel"}).fill("Forbered øvelse");
     await saveEditor(page);
@@ -37,7 +37,7 @@ test("import, link, plan, save, brief and preference persistence work across an 
     await page.getByRole("button",{name:"Legg til oppgave"}).click();
     await editor.getByRole("textbox",{name:"Tittel"}).fill("Kontroller testpunkt");
     await openMoreDetails(page);
-    await editor.getByLabel("Tilknyttet kartobjekt",{exact:true}).selectOption(target);
+    await editor.getByLabel("Tilknyttet kartelement",{exact:true}).selectOption(target);
     await editor.getByLabel("Prioritet",{exact:true}).selectOption("high");
     await editor.getByLabel("Frist",{exact:true}).fill("2026-12-03T09:00");
     await editor.getByLabel("Legg til forutsetning",{exact:true}).selectOption(prerequisite);

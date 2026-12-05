@@ -8,7 +8,7 @@ test("task, delete and undo acknowledge committed writes and allow retry after r
   await page.getByRole("tab", { name: "Plan", exact: true }).click();
   const plan = page.getByRole("region", { name: "Plan" });
   const add = plan.getByRole("button", { name: "Legg til oppgave" });
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   const error = page.locator(".toast").filter({ hasText: "Endringen kunne ikke lagres. Prøv igjen." });
   const failNextWrite = () => page.evaluate(() => {
     const db = (window as any).__gc.db;
@@ -91,7 +91,7 @@ test("style preference failure does not misreport a saved item style", async ({ 
   if (isMobile) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
   await selectPlacedMarking(page, "point", isMobile);
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   await expect(sheet).toBeVisible();
   await page.evaluate(() => {
     const db = (window as any).__gc.db;
@@ -102,7 +102,7 @@ test("style preference failure does not misreport a saved item style", async ({ 
     };
   });
   await sheet.locator("label").filter({ has: page.getByRole("radio", { name: "Blå" }) }).click();
-  await expect(page.getByText("Fargen eller gjennomsiktigheten er lagret på objektet, men ikke som standardvalg.")).toBeVisible();
+  await expect(page.getByText("Fargen eller gjennomsiktigheten er lagret på elementet, men ikke som standardvalg.")).toBeVisible();
   await expect(sheet.getByRole("radio", { name: "Blå" })).toBeChecked();
   const stored = await page.evaluate(async () => {
     const db = (window as any).__gc.db;

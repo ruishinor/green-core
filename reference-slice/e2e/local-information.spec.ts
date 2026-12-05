@@ -7,7 +7,7 @@ test("local notes and resources use committed writes and preserve provenance", a
   const nav = page.getByRole("navigation", { name: "Visninger i arbeidsområdet" });
   await nav.getByRole("tab", { name: "Liste", exact: true }).click();
   const list = page.getByRole("region", { name: "Liste" });
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   const rows = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).filter((i: any) => !i.deleted));
   // Add opens an empty form; nothing is written until Save (D-01).
   await list.getByRole("button", { name: "Legg til notat" }).click();

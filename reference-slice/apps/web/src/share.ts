@@ -5,10 +5,10 @@
 import { PERSONAL_ONLY_FIELDS, PERSONAL_WORKSPACE_ID, sharedCopyFields, type ItemFields, type ShareOptionalField } from "@gc/domain";
 import type { LocalItem } from "./local-db.ts";
 import { createAccountDatabase, type AccountGreenCoreDB } from "./account-db.ts";
-import { createSharedCopies, uuid } from "./repo.ts";
+import { createSharedCopies, requeueSharedCopy, uuid } from "./repo.ts";
 import { syncOnce, type SyncDeps, type SyncReport } from "./sync-client.ts";
 import { classifySync } from "./group-sync.ts";
-import { adoptGeneration, purgeGroup } from "./group-cache.ts";
+import { adoptGeneration, purgeGroup, storedGeneration } from "./group-cache.ts";
 
 /** Personal values that never go with a copy (the personal reference; the manual order is not content). */
 export function personalValues(item: LocalItem): string[] {
@@ -53,41 +53,85 @@ function linkedOrder(items: readonly LocalItem[]): LocalItem[] {
  * refused — the group did not take it; the copy is removed from this device again.
  */
 export type CopyState = "shared" | "queued" | "uncertain" | "refused";
-export interface CopyOutcome { sourceId: string; copyId: string; title: string; kind: ItemFields["kind"]; state: CopyState }
+/** `kept`: an earlier share of this item may already have reached the group, so that copy was sent as it
+ * was then, not with what was chosen this time (GC-PROD-01). */
+export interface CopyOutcome { sourceId: string; copyId: string; title: string; kind: ItemFields["kind"]; state: CopyState; kept?: boolean }
 export interface ShareOutcome { groupId: string; copies: CopyOutcome[] }
 export interface ShareTarget { id: string; generation?: string }
 
 // A copy still waiting to reach the group, remembered per group and personal item. Sharing the same
-// item with the same group again (after a restart, or "Del kopi" pressed again) reuses that copy and
-// its operation instead of making a second one. The key carries the group id, so leaving removes it.
+// item with the same group again (after a restart, or "Del kopi" pressed again) reuses that copy instead
+// of making a second one. The key carries the group id, so leaving removes it.
 const pendingKey = (groupId: string, sourceId: string) => `share-pending:${groupId}:${sourceId}`;
+
+/**
+ * A copy of one personal item that is still waiting for the group's answer.
+ * sent: false — never handed to the network, so it can still carry a newly reviewed choice;
+ * sent: true — sent at least once without a usable answer: the group may have it, so it is only ever
+ * retried exactly as it was (same operation), never changed afterwards.
+ */
+export interface PendingCopy { copyId: string; fields: ItemFields; sent: boolean }
+async function pendingCopy(db: AccountGreenCoreDB, groupId: string, sourceId: string): Promise<PendingCopy | undefined> {
+  const remembered = (await db.meta.get(pendingKey(groupId, sourceId)))?.value;
+  if (typeof remembered !== "string") return undefined;
+  const copy = await db.items.get(remembered);
+  if (!copy || copy.workspaceId !== groupId || copy.version !== 0 || copy.deleted) return undefined;
+  const queued = await db.outbox.where("workspaceId").equals(groupId).filter(e => e.op.itemId === copy.id).toArray();
+  const create = queued.find(e => e.op.type === "create");
+  if (!create || create.op.type !== "create") return undefined;
+  return { copyId: copy.id, fields: create.op.fields, sent: create.attempts > 0 || queued.length > 1 };
+}
+/** Copies of these items still waiting for this group, for the preview (keyed by personal item). */
+export async function pendingShares(db: AccountGreenCoreDB, groupId: string, sourceIds: readonly string[]): Promise<Map<string, PendingCopy>> {
+  return db.transaction("r", db.items, db.outbox, db.meta, async () => {
+    const out = new Map<string, PendingCopy>();
+    for (const id of sourceIds) { const p = await pendingCopy(db, groupId, id); if (p) out.set(id, p); }
+    return out;
+  });
+}
+const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical)
+  : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical((value as Record<string, unknown>)[k])]).filter(([, v]) => v !== undefined))
+  : value;
+const sameFields = (a: ItemFields, b: ItemFields) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
 export async function shareToGroup(db: AccountGreenCoreDB, target: ShareTarget | string, items: readonly LocalItem[], deps: SyncDeps,
   exclude: Exclusions = new Map()): Promise<ShareOutcome> {
   const group = typeof target === "string" ? { id: target } : target;
   const chosen = shareable(items);
   const empty = (state: CopyState): ShareOutcome => ({ groupId: group.id, copies: chosen.map(i => ({ sourceId: i.id, copyId: "", title: i.title, kind: i.kind, state })) });
-  const copies = new Map<string, string>();
+  let copies: Map<string, string>, kept: Set<string>;
   try {
     await adoptGeneration(db, group.id, group.generation);
-    const fresh: LocalItem[] = [];
-    for (const item of chosen) {
-      const remembered = (await db.meta.get(pendingKey(group.id, item.id)))?.value;
-      const earlier = typeof remembered === "string" ? await db.items.get(remembered) : undefined;
-      const queued = earlier && await db.outbox.where("workspaceId").equals(group.id).filter(e => e.op.itemId === earlier.id && e.op.type === "create").count();
-      if (earlier && earlier.workspaceId === group.id && earlier.version === 0 && !earlier.deleted && queued) copies.set(item.id, earlier.id);
-      else { copies.set(item.id, uuid()); fresh.push(item); }
-    }
-    if (fresh.length) {
-      const ordered = linkedOrder(fresh), all = new Set(chosen.map(i => i.id));
-      const fields = copyFields(ordered, exclude, id => all.has(id) ? copies.get(id) : undefined);
-      await db.transaction("rw", db.items, db.outbox, db.meta, async () => {
-        await createSharedCopies(db, { workspaceId: group.id, actor: db.accountId }, ordered.map((item, i) => ({ id: copies.get(item.id)!, fields: fields[i]! })));
-        for (const item of ordered) await db.meta.put({ key: pendingKey(group.id, item.id), value: copies.get(item.id)! });
-      });
-    }
+    // Without a known membership nothing is written: the copy could not be sent anyway (GC-PROD-02).
+    if (!(await storedGeneration(db, group.id))) return empty("refused");
+    const ordered = linkedOrder(chosen), all = new Set(chosen.map(i => i.id));
+    // Reading what is already waiting, choosing identities and writing the copies is ONE transaction
+    // (GC-PROD-01b). Two tabs, or a double press, sharing the same item with the same group are
+    // serialised by IndexedDB: the second sees the first's copy and reuses it instead of making another.
+    ({ copies, kept } = await db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+      const ids = new Map<string, string>(), waiting = new Map<string, PendingCopy>(), held = new Set<string>();
+      for (const item of chosen) {
+        const p = await pendingCopy(db, group.id, item.id);
+        if (p) waiting.set(item.id, p);
+        ids.set(item.id, p?.copyId ?? uuid());
+      }
+      const fields = copyFields(ordered, exclude, id => all.has(id) ? ids.get(id) : undefined);
+      const scope = { workspaceId: group.id, actor: db.accountId };
+      // In link order, so a copy is always queued after the copies it links to.
+      for (const [i, item] of ordered.entries()) {
+        const p = waiting.get(item.id), f = fields[i]!;
+        if (!p) {
+          await createSharedCopies(db, scope, [{ id: ids.get(item.id)!, fields: f }]);
+          await db.meta.put({ key: pendingKey(group.id, item.id), value: ids.get(item.id)! });
+        } else if (sameFields(p.fields, f)) continue;          // the same copy again: retried as it is
+        else if (p.sent) held.add(item.id);                     // may already be with the group: never changed
+        else await requeueSharedCopy(db, scope, p.copyId, f);   // never sent: carries what was just reviewed
+      }
+      return { copies: ids, kept: held };
+    }));
   } catch { return empty("refused"); }
-  const outcome: ShareOutcome = { groupId: group.id, copies: chosen.map(i => ({ sourceId: i.id, copyId: copies.get(i.id)!, title: i.title, kind: i.kind, state: "queued" as CopyState })) };
+  const outcome: ShareOutcome = { groupId: group.id, copies: chosen.map(i => ({ sourceId: i.id, copyId: copies.get(i.id)!, title: i.title, kind: i.kind,
+    state: "queued" as CopyState, ...(kept.has(i.id) ? { kept: true } : {}) })) };
   return settle(db, outcome, await syncOnce(db, group.id, deps));
 }
 

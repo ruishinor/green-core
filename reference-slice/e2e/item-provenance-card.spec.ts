@@ -12,7 +12,7 @@ test("map card distinguishes missing observation and recorded validity from reco
  const box=(await page.locator(".maplibregl-canvas").boundingBox())!;
  if(isMobile)await page.touchscreen.tap(box.x+box.width*.45,box.y+box.height*.40);else await page.mouse.click(box.x+box.width*.45,box.y+box.height*.40);
   await selectPlacedMarking(page, "point", isMobile);
- const editor=page.getByRole("region",{name:"Valgt objekt"});
+ const editor=page.getByRole("region",{name:"Valgt element"});
  await editor.getByRole("textbox",{name:"Tittel"}).fill("Vannstand");
  await openMoreDetails(page);
  await expect(editor.getByText("Lagt inn av: Navn ikke lagret")).toHaveCount(0);

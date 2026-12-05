@@ -46,7 +46,7 @@ test("benchmark: draw area → style → note → keep using map → reload → 
   await page.getByRole("button", { name: "Ferdig" }).click();
 
   // 3. Committed immediately: item stored locally with default semi-transparent fill
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   await expect.poll(async () => (await stored(page)).length).toBe(1);
   const commitMs = Date.now() - t0;
   await selectPlacedMarking(page, "area", isMobile);
@@ -240,7 +240,7 @@ test("accessible alternative: list perspective reaches and edits items without t
   await expect(list).toBeVisible();
   const row = list.getByRole("button", { name: /Samlingspunkt/ });
   await row.focus(); await page.keyboard.press("Enter"); // keyboard activation, no pointer
-  await expect(page.getByRole("region", { name: "Valgt objekt" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Valgt element" })).toBeVisible();
   await page.getByRole("textbox", { name: "Tittel" }).focus();
   await page.keyboard.press("End"); await page.keyboard.type(" (sjekket)");
   await page.keyboard.press("Enter"); // Enter in the title saves the form
@@ -252,7 +252,7 @@ test("failed local draft write remains visible and can be retried", async ({ pag
   await chooseFromAddMenu(page, "Punkt");
   await tapMap(page, 0.45, 0.45, isMobile);
   await selectPlacedMarking(page, "point", isMobile);
-  const sheet = page.getByRole("region", { name: "Valgt objekt" });
+  const sheet = page.getByRole("region", { name: "Valgt element" });
   await expect(sheet).toBeVisible();
   await expect.poll(async () => (await stored(page)).length).toBe(1);
   // One-shot failure on the actual repository transaction; restore the original method

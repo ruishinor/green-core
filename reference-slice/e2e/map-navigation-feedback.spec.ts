@@ -11,7 +11,7 @@ test("direct map shortcuts focus the intended point, reset and transient deletio
   await dialog.getByLabel("Breddegrad (WGS84)").fill("59.95");
   await dialog.getByLabel("Lengdegrad (WGS84)").fill("11.05");
   await dialog.getByRole("button",{name:"Lagre",exact:true}).click();
-  const editor=page.getByRole("region",{name:"Valgt objekt"});
+  const editor=page.getByRole("region",{name:"Valgt element"});
   await expect(editor).toBeVisible();
   await editor.getByRole("textbox",{name:"Tittel"}).fill("Testmål");
   await editor.getByRole("button",{name:"Lagre",exact:true}).click();
