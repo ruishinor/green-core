@@ -10,6 +10,7 @@ export interface GroupContext {
   icon: GroupIcon;
   role: string;         // owner | coordinator | member | viewer
   accountId: string;    // the signed-in account that owns the local cache
+  generation?: string;  // the membership the server reported (GC-ADR-005 A21)
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -33,3 +34,10 @@ let current: GroupContext | null = null;
 export function enterGroup(ctx: GroupContext) { current = Object.freeze({ ...ctx }); }
 export function activeGroup(): GroupContext | null { return current; }
 export const canEditGroup = (role: string) => role === "owner" || role === "coordinator" || role === "member";
+
+const NOTICE = "gc-group-notice";
+/** A short message for the next page (for example after leaving a group's map). */
+export function leaveNotice(message: string) { try { sessionStorage.setItem(NOTICE, message); } catch { /* best effort */ } }
+export function takeNotice(): string | null {
+  try { const v = sessionStorage.getItem(NOTICE); sessionStorage.removeItem(NOTICE); return v; } catch { return null; }
+}

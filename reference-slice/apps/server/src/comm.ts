@@ -351,7 +351,7 @@ function activeRows(db: Db, ws: string, user: string) {
  * Uses the same bounded active query as the inbox, never history, and only groups the account is in.
  */
 export async function attention(db: Db, user: string, now = Date.now()): Promise<AttentionResponse> {
-  const groups = (await db.query(`select w.id, w.name, w.icon from memberships m join workspaces w on w.id = m.workspace_id
+  const groups = (await db.query(`select w.id, w.name, w.icon, m.role, m.generation::text as generation from memberships m join workspaces w on w.id = m.workspace_id
     where m.user_id = $1 and w.kind = 'shared' order by w.created_at`, [user])).rows;
   const out: AttentionResponse["groups"] = [];
   for (const g of groups) {
@@ -359,7 +359,7 @@ export async function attention(db: Db, user: string, now = Date.now()): Promise
     const views = all.filter(v => v.needsAction);
     const unread = all.filter(v => v.kind === "message" && !v.needsAction && v.unseen);
     out.push({
-      id: g.id, name: g.name, icon: g.icon,
+      id: g.id, name: g.name, icon: g.icon, role: g.role, generation: g.generation,
       help: views.filter(v => v.kind === "help").length,
       checks: views.filter(v => v.kind === "check" || v.kind === "plan").length,
       messages: views.filter(v => v.kind === "message").length,

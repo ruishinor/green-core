@@ -27,13 +27,50 @@ export async function storedGroups(db: GreenCoreDB): Promise<string[]> {
   return [...ids];
 }
 
-/** Remove every stored group the account is no longer in. Call only with a list the server just gave. */
-export async function pruneGroups(accountId: string, current: readonly string[], open: (id: string) => AccountGreenCoreDB = createAccountDatabase): Promise<string[]> {
+// The membership a group's local copy belongs to (GC-ADR-005 A21). A member who is removed and invited
+// again gets a new generation from the server; what was stored or queued for the old one is never sent
+// under the new one. The key contains the group id, so purgeGroup() removes it with everything else.
+export const generationKey = (workspaceId: string) => "membership:" + workspaceId;
+export async function storedGeneration(db: GreenCoreDB, workspaceId: string): Promise<string | undefined> {
+  const v = (await db.meta.get(generationKey(workspaceId)))?.value;
+  return typeof v === "string" && /^[0-9]{1,19}$/.test(v) ? v : undefined;
+}
+/**
+ * Tie the group's local copy to the membership the server just reported. A different stored generation
+ * means the copy, its unsent changes and refused changes belong to an earlier membership: they are
+ * removed before anything new is written. Returns how many unsent changes that removed.
+ */
+export async function adoptGeneration(db: GreenCoreDB, workspaceId: string, generation: string | undefined): Promise<{ reset: boolean; discarded: number }> {
+  if (!generation || !/^[0-9]{1,19}$/.test(generation)) return { reset: false, discarded: 0 };
+  return db.transaction("rw", [db.items, db.outbox, db.recovery, db.drafts, db.meta], async () => {
+    const stored = await storedGeneration(db, workspaceId);
+    if (stored === generation) return { reset: false, discarded: 0 };
+    let discarded = 0;
+    if (stored !== undefined) {
+      discarded = await db.outbox.where("workspaceId").equals(workspaceId).count();
+      await purgeGroup(db, workspaceId);
+    }
+    await db.meta.put({ key: generationKey(workspaceId), value: generation });
+    return { reset: stored !== undefined, discarded };
+  });
+}
+
+/** Remove every stored group the account is no longer in, and reset a group whose membership changed
+ * (removed and added again). Call only with a list the server just gave. */
+export async function pruneGroups(accountId: string, current: readonly (string | { id: string; generation?: string })[],
+  open: (id: string) => AccountGreenCoreDB = createAccountDatabase): Promise<string[] & { reset?: string[]; discarded?: Record<string, number> }> {
   const db = open(accountId);
   try {
-    const keep = new Set(current);
-    const gone = (await storedGroups(db)).filter(id => !keep.has(id));
+    const list = current.map(g => typeof g === "string" ? { id: g } as { id: string; generation?: string } : g);
+    const keep = new Set(list.map(g => g.id));
+    const gone: string[] & { reset?: string[]; discarded?: Record<string, number> } = (await storedGroups(db)).filter(id => !keep.has(id));
     for (const id of gone) await purgeGroup(db, id);
+    const reset: string[] = [], discarded: Record<string, number> = {};
+    for (const g of list) if (g.generation && (await storedGeneration(db, g.id)) !== undefined) {
+      const r = await adoptGeneration(db, g.id, g.generation);
+      if (r.reset) { reset.push(g.id); discarded[g.id] = r.discarded; }
+    }
+    gone.reset = reset; gone.discarded = discarded;
     return gone;
   } finally { db.close(); }
 }
@@ -41,7 +78,7 @@ export async function pruneGroups(accountId: string, current: readonly string[],
 // Which account last opened group maps here, and its groups, so a group map can open without a
 // connection. Cleared on sign-out; refreshed whenever the server answers.
 const KEY = "gc-group-access-v1";
-export interface RememberedAccess { accountId: string; groups: { id: string; name: string; icon: GroupIcon; role: string }[] }
+export interface RememberedAccess { accountId: string; groups: { id: string; name: string; icon: GroupIcon; role: string; generation?: string }[] }
 export function rememberAccess(storage: Storage, access: RememberedAccess) {
   try { storage.setItem(KEY, JSON.stringify(access)); } catch { /* best effort */ }
 }

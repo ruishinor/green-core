@@ -59,6 +59,15 @@ git clone https://github.com/ruishinor/green-core.git && cd green-core/reference
 
 The tunnel makes the app reachable from the internet while it runs. Only the owner starts it, for synthetic accounts, and stops it after the session. Quick Tunnels have no uptime guarantee, allow 200 requests in flight, do not carry Server-Sent Events (the app does not use them) and are meant for testing ([Cloudflare, checked 5 December 2026](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)).
 
+### Tunnel lifecycle (reviewed 5 December 2026, GC-ADR-005 A28)
+
+- **One address per tunnel.** The address exists only while that tunnel container runs. `qual.sh stop`, a crash, sleep that drops the connection, or a restart of the computer ends it. The tunnel has `restart: "no"` on purpose (a silent new address would break sign-in), while the database, Caddy and the API restart with Docker. After a reboot the API therefore still expects the old address.
+- **`./qual.sh status` says so:** "The tunnel is not running; … no longer works" or "The tunnel now has the address …, but the app expects …". Run `./qual.sh start --tunnel` again; it asks first, as before.
+- **Trusted origins are only the current `GC_BASE_URL`.** Cookies are `__Secure-` and bound to that host. Nothing from an earlier address is accepted.
+- **A new address is a new origin for every browser:** its storage (Mitt kart, remembered groups, queued changes) is empty there, a Home Screen app must be added again from the new address, and notifications must be turned on again. Push subscriptions made under the old address stay in the database until the push service reports them gone; their notices open the old, dead address. Data on the server (groups, messages, shared maps) is unchanged.
+- **Plan a session as one tunnel.** Start it just before the walkthrough, keep the computer awake, stop it afterwards. Anything typed on Mitt kart under one address is not visible under the next; use a group's map for content that should survive.
+- Not done here: no tunnel was opened (owner's decision). The status check was checked with `bash -n` only; Docker was not available in this environment.
+
 ## Secrets
 
 - Secrets are 64 hexadecimal characters (`openssl rand -hex 32`, or `/dev/urandom` where OpenSSL is missing). They go into `postgres://` addresses, where base64's `+`, `/` and `=` would break or change the address; `qual.sh` refuses any other character, also in an older `qualification.env`.

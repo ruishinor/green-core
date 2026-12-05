@@ -11,7 +11,7 @@ const BASE = (import.meta.env.VITE_GC_API as string | undefined) ?? "";
 export class HttpError extends Error { constructor(readonly status: number) { super("http " + status); } }
 
 export interface Session { id: string; name: string }
-export interface Group { id: string; name: string; kind: string; icon: GroupIcon; role: string; members: number }
+export interface Group { id: string; name: string; kind: string; icon: GroupIcon; role: string; members: number; generation?: string }
 export interface Invitation { id: string; workspace: { id: string; name: string; icon: GroupIcon }; from: string }
 export interface Member { id: string; name: string; role: string; me: boolean }
 export interface Status { enabled: boolean; push: boolean; signedIn: boolean }

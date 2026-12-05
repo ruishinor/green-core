@@ -1,6 +1,6 @@
 # Milestone: sharing selected map content with a group
 
-Status 5 December 2026 (second round): **stages 1–3 implemented** as working functionality, decided in [GC-ADR-005 Amendment 2](../04-decisions/GC-ADR-005.md) (A12–A17) and explained in [handbook §3b](../06-handbook/communication.md#3b-sharing-map-content-copies-the-map-selector-and-the-groups-map). Stages 4–5 are partly done; limits are listed below. This page keeps the reconciliation, the rules and what remains. It reuses the shared-workspace sync that already exists ([GC-ADR-005](../04-decisions/GC-ADR-005.md) A10). It does not add a second collaboration model. Roadmap rows: WP-2.5, WP-2.7, WP-2.8 and WP-4.1 in [product milestones](product-milestones.md).
+Status 5 December 2026 (third round, audit reconciliation on base `3cafd88`): **stages 1–3 done; stage 4 done for planning on a group's map; stage 5 decided and partly built.** Decisions: [GC-ADR-005 Amendment 2](../04-decisions/GC-ADR-005.md) (A12–A19) and Amendment 3 (A20–A28, findings SC-01 to SC-08). Explanation: [handbook §3b](../06-handbook/communication.md#3b-sharing-map-content-copies-the-map-selector-and-the-groups-map). The collaboration programme as a whole is **not** complete: account deletion, a group's copy back to Mitt kart, real-device and human qualification, and every production step remain. This page keeps the reconciliation, the rules and what remains. It reuses the shared-workspace sync that already exists ([GC-ADR-005](../04-decisions/GC-ADR-005.md) A10). It does not add a second collaboration model. Roadmap rows: WP-2.5, WP-2.7, WP-2.8 and WP-4.1 in [product milestones](product-milestones.md).
 
 ## Two different things
 
@@ -18,7 +18,7 @@ A position sent with a help request never becomes a map item, and a map item is 
 - **Workspaces.** One table with kinds `personal`, `shared` and `exercise`. A communication group *is* a `shared` workspace, with the same memberships, roles, generations and row-level security.
 - **Server sync.** `apps/server/src/sync.ts`: `POST /api/workspaces/:ws/push` applies ordered operations with role checks and field conflict detection; `GET …/pull` returns changes after a cursor; `…/conflicts` and `…/export`. Covered by the server and RLS tests (cross-group reads and writes refused).
 - **Client sync.** `apps/web/src/sync-client.ts` (`syncOnce`) and `account-db.ts` (a separate browser database per account and workspace). Tested; now used by the group's map.
-- **Personal fields stay personal.** `PERSONAL_PLANNING_FIELDS` (task links, priority, due date, prerequisites, waypoint names, reference name, sort order, place label) are refused by the server in a shared workspace.
+- **Personal fields stayed personal.** `PERSONAL_PLANNING_FIELDS` (task links, priority, due date, prerequisites, waypoint names, reference name, sort order, place label) were refused by the server in a shared workspace. *Since A20 only the reference name and sort order (`PERSONAL_ONLY_FIELDS`) are refused; the rest are group planning fields.*
 - **`shareableFields()`** in `@gc/domain`: the one list of fields a copy into a group may carry. A test checks that every item field is either shareable or personal, so a new field cannot slip into sharing by default.
 - **Not items.** Planned routes (`RoutePlanner`) are computed and shown, and only become content when saved as a line. Exercise plans are local to an exercise workspace. Neither has a shared form yet.
 
@@ -27,27 +27,42 @@ A position sent with a help request never becomes a map item, and a map item is 
 1. **Private by default.** Nothing in the personal workspace is sent anywhere until the person chooses it.
 2. **Groups are optional.** Every map feature works with no account and no group.
 3. **A deliberate choice each time.** The person picks the items and picks one group; the app shows what will be shared and with whom before anything is sent.
-4. **Nothing unrelated comes along.** Only `shareableFields()`; no personal planning fields, no links to unshared items, no draft text, no history, no other group's content.
+4. **Nothing unrelated comes along.** Only `sharedCopyFields()`; no personal-only fields, no links to unshared items (links are remapped to the copies made in the same share), no draft text, no history, no other group's content. Each optional value can be left out in the preview.
 5. **No cross-group access.** A copy belongs to one group. Sharing with a second group makes a second, independent copy.
 6. **No silent migration.** Existing personal items are never moved or converted. Sharing makes a copy; the original stays where it was and stays private.
 7. **Leaving or removal ends access** the way it does for messages today (membership generation), and the group's copy stays with the group.
 
 ## Stages and where they stand
 
-| Stage | Status 5 December 2026 | Where |
+| Stage | Status 5 December 2026, third round | Where |
 | --- | --- | --- |
-| 1. Share a copy | Done. *Del med gruppe* from the map card, List and the folder menu: group, items, preview with "Deles ikke: …", "n elementer deles med G", Del kopi; feedback from the actual sync outcome; refused copies removed; queued copies sent later from Mitt kart. | `ShareDialog.tsx`, `share.ts`, `repo.ts` `createSharedCopies` |
-| 2. See the group's map | Done. Map selector under the header; a group's map in the account database with create, edit, move, delete with Angre, export; viewer read-only; personal-only tools hidden. | `WorkspaceBar.tsx`, `workspace-context.ts`, `main.tsx`, `App.tsx` |
-| 3. Conflicts and offline | Done for field conflicts and refused changes: a plain chooser and OK; sync state in the bar (Oppdatert, not sent, offline, failed); deletions held 11 s for Angre. "Last updated at" time is not shown. | `group-sync.ts`, `RecoveryReviewPanel.tsx`, `recovery-choice.ts` |
-| 4. Routes and tasks | Partly. Saved routes share as lines without stop names; tasks share title, note, status and position without priority, deadline, dependencies or link. Typing a stop name for the shared copy is not offered. | `shareableFields()` |
-| 5. Export and erasure | Partly. A group's map exports its own items under the group's name. Leaving or removal deletes the group's local copy, queued changes and unsaved drawings. Account deletion of shared copies and a group backup prompt remain open (WP-2.7, WP-2.8). | `group-cache.ts` |
+| 1. Share a copy | Done. Group, items, an expandable full preview per item ("Vis alt som deles"), optional values can be left out, "Deles ikke: …" once inside the details, "n elementer deles med G", Del kopi. Outcome per copy: delt, ikke bekreftet, venter, ikke delt, with "Prøv igjen med N elementer"; a retry or reload sends the same copy, never a second one (A24). | `ShareDialog.tsx`, `share.ts`, `repo.ts` `createSharedCopies`, `@gc/domain` `sharedCopyFields` |
+| 2. See the group's map | Done. Map selector; the group's map with create, edit, move, delete with Angre, export; viewer read-only; role changes and a new membership take effect at once (A21); one account per browser session, also across tabs (A22). | `WorkspaceBar.tsx`, `workspace-context.ts`, `main.tsx`, `App.tsx`, `comm-account.ts` |
+| 3. Conflicts and offline | Done. "Velg endring" with Din versjon / Gruppens versjon per field, nothing preselected, "Behold valgt", shapes compared in a small map frame (A25). One connection state; "Sist oppdatert 13:18 · 2 endringer ikke sendt" when offline or failing (A26). Deletions held 11 s at the sync boundary (A23). | `group-sync.ts`, `sync-client.ts`, `RecoveryReviewPanel.tsx`, `geometry-thumb.tsx` |
+| 4. Routes and tasks | Done for planning. Deadline, priority, status, dependencies, a task's link to a map item, place name and stop names are shared and editable on a group's map, checked by the server (A20). Not done: copying a group's item back to Mitt kart; a planned (unsaved) route is still not content. | `@gc/domain` `GROUP_PLANNING_FIELDS`, `apps/server/src/sync.ts`, `ItemEditor.tsx`, `route-waypoints.ts` |
+| 5. Export, recovery and erasure | Decided (A27); partly built. Built: export of the group's items; leaving or removal deletes the group's local copy, queued changes and unsaved drawings at the next contact; a new membership discards the old one's unsent changes with a count; leaving with unsent changes asks first. Decided: server backups are the group's recovery; contributions stay with the group; no erasure on offline devices is claimed. Open: account deletion and its contributions (WP-2.7). | `group-cache.ts`, `AccountSettings.tsx`, `qual.sh backup`/`restore` |
+
+## Audit findings (5 December 2026)
+
+| Finding | Resolution |
+| --- | --- |
+| SC-01 Preview did not show everything that is shared | Expandable details per item with every copied value; optional values can be left out (A24). |
+| SC-02 Uncertain and partial outcomes; duplicate copies on retry | Per-copy states and a retry that reuses the fixed copy id (A24). |
+| SC-03 Membership generation not enforced in the browser | Generation on every push and pull; 412 at the server; old membership discarded (A21). |
+| SC-04 A remembered account could replace a confirmed session offline | Fixed in `main.tsx`; cross-tab sign-out and account change followed (A22). |
+| SC-05 Role change not detected until reload | Role and generation compared on each attention poll; a refused push reloads the groups (A21). |
+| SC-06 Conflict chooser too technical | "Velg endring" per field, no preselection, visual geometry comparison (A25). |
+| SC-07 Deletion hold not enforced at a common boundary | Held in `syncOnce` itself (A23). |
+| SC-08 No freshness information | Last successful sync stored and shown (A26). |
 
 ## Limits, on purpose or not yet done
 
-- **Not shareable:** personal preparedness (private places and contacts in the "Privat" library, shown with a lock on every map), exercise plans, templates, household places, manual list order, a task's link to another item, priority, deadline, dependencies, stop names, reference name and place name. The preview names the personal values that stay behind.
+- **Not shareable:** personal preparedness (private places and contacts in the "Privat" library, shown with a lock on every map), exercise plans, templates, household places, manual list order and the reference name. Links to items that are not part of the same share are dropped and named.
 - **One map at a time.** Personal and group items are never mixed on one map; switching reloads the page. A group's items cannot be copied back to Mitt kart yet.
-- **Offline opening** of a group's map relies on the account and groups this browser last confirmed with the server; a removal that happened while offline takes effect at the next connection.
+- **Offline opening** of a group's map relies on the account and groups this browser last confirmed with the server, and never replaces an account the server confirmed; a removal that happened while offline takes effect at the next connection.
+- **Changing a member's role** has a server route but no control in Settings yet; the browser follows a change made there (A21).
 - **Group changes from others** arrive within about 15 seconds while the map is open (polling), not instantly.
-- **Not qualified on real devices:** the map selector, the share dialog and the conflict window were checked in headless Chromium and WebKit only; real phones and screen readers are part of [handbook §8 D](../06-handbook/communication.md#8-device-and-human-qualification).
+- **"Mitt kart" scope.** Reviewed: the selector with its lock icon sits above the five perspectives and is the only switch, so the perspectives always show the chosen map. No change made; a real-person check is in handbook §8 D.
+- **Not qualified on real devices:** the map selector, the share dialog, the conflict chooser and the freshness line were checked in headless Chromium (and WebKit in CI) only; real phones and screen readers are part of [handbook §8 D](../06-handbook/communication.md#8-device-and-human-qualification).
 
 Each stage keeps the hosting and release hold. Nothing here changes the communication rules.

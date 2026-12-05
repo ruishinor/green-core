@@ -167,6 +167,8 @@ export const AttentionResponse = z.object({
   now: z.string(),
   groups: z.array(z.object({
     id: z.uuid(), name: z.string(), icon: z.enum(["people", "home", "shield"]),
+    // Role and membership generation, so a changed role or a new membership is noticed (GC-ADR-005 A21).
+    role: z.string().optional(), generation: z.string().optional(),
     help: z.number().int(), checks: z.number().int(), messages: z.number().int(), unread: z.number().int(),
     total: z.number().int(), first: z.uuid().nullable(),
   }).strict()),

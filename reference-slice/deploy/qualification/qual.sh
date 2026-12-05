@@ -144,6 +144,19 @@ status() {
   dc ps
   local base; base=$(value GC_BASE_URL "$RUNTIME")
   say "Mode: $(mode)   Address: $base"
+  if [ "$(mode)" = tunnel ]; then
+    # A Quick Tunnel address lives as long as its container. After a stop, a crash or a restart of this
+    # computer the tunnel does not come back by itself, and a new one gets a new address: the API would
+    # still expect the old one (cookies, trusted origin, push links). Say so instead of looking healthy.
+    local now; now=$(DC_MODE=tunnel dc logs tunnel 2>&1 | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -n1 || true)
+    if [ -z "$(DC_MODE=tunnel dc ps -q --status running tunnel 2>/dev/null)" ]; then
+      say "The tunnel is not running; $base no longer works. Start a new one with ./qual.sh start --tunnel (new address: sign in again on each phone)."
+      return 0
+    elif [ -n "$now" ] && [ "$now" != "$base" ]; then
+      say "The tunnel now has the address $now, but the app expects $base. Run ./qual.sh start --tunnel again."
+      return 0
+    fi
+  fi
   if curl -fsS "$base/api/comm-status" 2>/dev/null; then say ""; else say "(the address does not answer from here)"; fi
 }
 

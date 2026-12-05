@@ -1,39 +1,73 @@
 import * as React from "react";
-import { PERSONAL_WORKSPACE_ID, PERSONAL_PLANNING_FIELDS, ItemFields as FieldsSchema, type ItemFields } from "@gc/domain";
+import { PERSONAL_WORKSPACE_ID, isPersonalOnlyField, ItemFields as FieldsSchema, type ItemFields, type Geometry, type Style } from "@gc/domain";
 import type { RecoveryReview } from "./recovery-review.ts";
 import type { RecoveryChoice, SavedRecoveryChoice } from "./recovery-choice.ts";
+import { KindIcon } from "./KindIcon.tsx";
+import { GeometryThumb, geometryText, distanceText, metres } from "./geometry-thumb.tsx";
+import { t as appWords } from "./i18n.ts";
 
+// "Velg endring": a change the group's map did not take as it was. For each disputed value the person
+// sees their version and the group's version side by side and picks one (GC-ADR-005 A23). Nothing is
+// preselected. The choice goes through the existing protocol (recovery-choice.ts): keeping the group's
+// version stores a local decision; keeping one's own sends a NEW change based on the group's current
+// version, so a choice made against an older version is refused there.
 const copy = {
   nb: {
-    title: "Endringer som trenger valg", empty: "Ingenting å se på.",
-    conflict: "Noen andre endret dette samtidig", rejected: "Ble ikke tatt imot", compare: "Se forskjellen",
-    attempted: "Din endring", pulled: "Sist hentet fra gruppen",
-    unknown: "Siste versjon er ikke hentet ennå.",
-    stale: "Kan ha endret seg siden.", pending: "Du har andre endringer som ikke er sendt ennå.",
-    partial: "Andre deler av endringen kan allerede være lagret.",
+    title: "Velg endring", empty: "Ingenting å velge.",
+    rejected: "Ble ikke tatt imot",
+    mine: "Din versjon", theirs: "Gruppens versjon",
+    unknown: "Henter gruppens versjon …",
+    pending: "Du har endringer på dette som ikke er sendt ennå.",
+    partial: "Resten av endringen er lagret.",
     tombstone: "Dette er slettet fra gruppens kart.", deleteIntent: "Du prøvde å slette dette.",
-    choose: "Hva vil du beholde?", keep: "Behold gruppens versjon", propose: "Send min endring på nytt", queued: "Endringen din sendes på nytt.", kept: "Du beholdt gruppens versjon.", failed: "Fikk ikke lagret valget. Prøv igjen når kartet er oppdatert.",
-    notSet: "Tomt", dismiss: "OK", dismissed: "Lukket.",
-    labels: { title:"Tittel", note:"Notat", geometry:"Plassering", style:"Utseende", verification:"Bekreftelse", sourceType:"Kilde", workStatus:"Status", observedAt:"Observert", validUntil:"Gyldig til", kind:"Type", relatedItemId:"Kobling", priority:"Prioritet", dueAt:"Frist", prerequisiteTaskIds:"Avhengigheter", waypointNames:"Navn på stopp", referenceName:"Referanse",sortKey:"Rekkefølge",locationLabel:"Sted" },
+    keepChosen: "Behold valgt", queued: "Din versjon sendes.", kept: "Du beholdt gruppens versjon.", failed: "Fikk ikke lagret valget. Prøv igjen når kartet er oppdatert.",
+    notSet: "Tomt", changed: "Endret", dismiss: "OK", dismissed: "Lukket.", apart: (d: string) => `${d} fra hverandre`,
+    tasks: (n: number) => n === 1 ? "1 oppgave" : `${n} oppgaver`, linked: "Koblet", none: "Ingen",
+    labels: { title:"Tittel", note:"Notat", geometry:"Plassering", style:"Farge", verification:"Bekreftelse", sourceType:"Kilde", workStatus:"Status", observedAt:"Observert", validUntil:"Gyldig til", kind:"Type", relatedItemId:"Kobling", priority:"Prioritet", dueAt:"Frist", prerequisiteTaskIds:"Avhengigheter", waypointNames:"Navn på stopp", referenceName:"Referanse",sortKey:"Rekkefølge",locationLabel:"Sted" },
   },
   en: {
-    title: "Changes that need a choice", empty: "Nothing here.",
-    conflict: "Someone else changed this at the same time", rejected: "Not accepted", compare: "See the difference",
-    attempted: "Your change", pulled: "Last fetched from the group",
-    unknown: "The latest version hasn't been fetched yet.",
-    stale: "May have changed since.", pending: "You have other changes that haven't been sent yet.",
-    partial: "Other parts of the change may already be saved.",
+    title: "Choose a version", empty: "Nothing to choose.",
+    rejected: "Not accepted",
+    mine: "Your version", theirs: "The group's version",
+    unknown: "Getting the group's version …",
+    pending: "You have changes to this that haven't been sent yet.",
+    partial: "The rest of the change was saved.",
     tombstone: "This was deleted from the group's map.", deleteIntent: "You tried to delete this.",
-    choose: "What do you want to keep?", keep: "Keep the group's version", propose: "Send my change again", queued: "Your change will be sent again.", kept: "You kept the group's version.", failed: "Couldn't save your choice. Try again once the map is up to date.",
-    notSet: "Empty", dismiss: "OK", dismissed: "Closed.",
-    labels: { title:"Title", note:"Note", geometry:"Position", style:"Appearance", verification:"Verification", sourceType:"Source", workStatus:"Status", observedAt:"Observed", validUntil:"Valid until", kind:"Type", relatedItemId:"Link", priority:"Priority", dueAt:"Deadline", prerequisiteTaskIds:"Dependencies", waypointNames:"Stop names", referenceName:"Reference",sortKey:"Order",locationLabel:"Place" },
+    keepChosen: "Keep selected", queued: "Your version will be sent.", kept: "You kept the group's version.", failed: "Couldn't save your choice. Try again once the map is up to date.",
+    notSet: "Empty", changed: "Changed", dismiss: "OK", dismissed: "Closed.", apart: (d: string) => `${d} apart`,
+    tasks: (n: number) => n === 1 ? "1 task" : `${n} tasks`, linked: "Linked", none: "None",
+    labels: { title:"Title", note:"Note", geometry:"Position", style:"Colour", verification:"Verification", sourceType:"Source", workStatus:"Status", observedAt:"Observed", validUntil:"Valid until", kind:"Type", relatedItemId:"Link", priority:"Priority", dueAt:"Deadline", prerequisiteTaskIds:"Dependencies", waypointNames:"Stop names", referenceName:"Reference",sortKey:"Order",locationLabel:"Place" },
   },
 } as const;
 type Language = keyof typeof copy;
+type Words = typeof copy[Language];
+const label = (w: Words, key: string) => (w.labels as Record<string, string>)[key] ?? key;
 
-function display(value: unknown, notSet: string): string {
-  if (value === null || value === undefined || value === "") return notSet;
-  return typeof value === "string" ? value : (JSON.stringify(value) ?? notSet);
+/** A value as a person reads it: words, a date, a colour, never raw JSON. */
+function Value({ field, value, other, w, language, side }: { field: string; value: unknown; other?: unknown; w: Words; language: Language; side: "own" | "group" }) {
+  const empty = value === null || value === undefined || value === "" || (Array.isArray(value) && !value.length);
+  if (empty) return <span className="recovery-empty">{w.notSet}</span>;
+  const locale = language === "en" ? "en-GB" : "nb-NO";
+  switch (field) {
+    case "geometry": {
+      const g = value as Geometry, o = other as Geometry | null | undefined;
+      const shapes = [...(o ? [{ geometry: o, tone: side === "own" ? "group" as const : "own" as const, strong: false }] : []), { geometry: g, tone: side, strong: true }];
+      const gap = g.type === "Point" && o?.type === "Point" ? metres(g.coordinates.slice(0, 2) as [number, number], o.coordinates.slice(0, 2) as [number, number]) : null;
+      return <span className="recovery-geo"><GeometryThumb shapes={shapes} size={84}/><span>{geometryText(g, language)}{gap !== null && gap >= 1 && side === "own" && <span className="meta-line">{w.apart(distanceText(gap, language))}</span>}</span></span>;
+    }
+    case "style": { const s = value as Style; return <span className="recovery-swatch"><span aria-hidden="true" style={{ background: s.fill, borderColor: s.stroke }}/>{s.fill}</span>; }
+    case "workStatus": return <>{appWords.workStatuses[value as ItemFields["workStatus"]] ?? w.changed}</>;
+    case "verification": return <>{(appWords.verifications as Record<string, string>)[value as string] ?? w.changed}</>;
+    case "sourceType": return <>{(appWords.sources as Record<string, string>)[value as string] ?? w.changed}</>;
+    case "priority": return <>{appWords.priorities[value as "low" | "normal" | "high"] ?? w.changed}</>;
+    case "kind": return <>{appWords.kindName(String(value))}</>;
+    case "observedAt": case "validUntil": case "dueAt":
+      return <time dateTime={String(value)}>{new Date(String(value)).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}</time>;
+    case "prerequisiteTaskIds": return <>{w.tasks((value as unknown[]).length)}</>;
+    case "relatedItemId": return <>{w.linked}</>;
+    case "waypointNames": return <>{(value as { name: string }[]).map(n => n.name).join(", ")}</>;
+    default: return typeof value === "string" ? <span className="recovery-text">{value}</span> : <>{w.changed}</>;
+  }
 }
 
 /** Read-only by default. The authenticated workspace controller must
@@ -49,84 +83,95 @@ export function RecoveryReviewPanel({ workspaceId, reviews, language = "nb", onC
   onDismiss?: (opId: string) => Promise<void>;
   headingLevel?: 2 | 3 | null;
 }) {
-  const t = copy[language];
+  const w = copy[language];
   const titleId = React.useId();
   if (workspaceId === PERSONAL_WORKSPACE_ID) return null;
   const scoped = reviews.filter(r => r.entry.workspaceId === workspaceId);
   const Heading = headingLevel === 3 ? "h3" : "h2";
-  const when = (iso: string) => new Date(iso).toLocaleString(language === "en" ? "en-GB" : "nb-NO", { dateStyle: "short", timeStyle: "short" });
-  return <section aria-labelledby={headingLevel ? titleId : undefined} aria-label={headingLevel ? undefined : t.title} className="recovery-review">
-    {headingLevel && <Heading id={titleId}>{t.title}</Heading>}
-    {scoped.length === 0 ? <p>{t.empty}</p> : <ul>{scoped.map(review => {
-      const {entry, pendingChanges} = review;
-      const op = entry.op;
-      const conflict = entry.result.status === "conflict";
-      const result = entry.result;
+  return <section aria-labelledby={headingLevel ? titleId : undefined} aria-label={headingLevel ? undefined : w.title} className="recovery-review">
+    {headingLevel && <Heading id={titleId}>{w.title}</Heading>}
+    {scoped.length === 0 ? <p>{w.empty}</p> : <ul>{scoped.map(review => {
+      const { entry, pendingChanges } = review;
+      const op = entry.op, result = entry.result;
+      const conflict = result.status === "conflict";
       const fields = op.type === "delete" ? [] : Object.entries(op.fields);
-      // Partial application is possible. Compare only disputed fields when the
-      // response identifies them; never imply that every submitted field failed.
-      const disputed = conflict && result.status === "conflict" ? new Set(result.conflictingFields) : null;
+      // Partial application is possible. Compare only disputed fields when the response identifies them;
+      // never imply that every submitted field failed.
+      const disputed = conflict ? new Set(result.conflictingFields) : null;
       const compared = fields.filter(([key]) => !disputed || disputed.has(key));
-      const choices = compared.map(([key])=>key).filter(key=>Object.hasOwn(FieldsSchema.shape,key) && !(PERSONAL_PLANNING_FIELDS as readonly string[]).includes(key));
+      const choices = compared.map(([key]) => key).filter(key => Object.hasOwn(FieldsSchema.shape, key) && !isPersonalOnlyField(key));
       const pulled = pendingChanges ? null : review.lastPulled;
-      return <li key={entry.opId}>
-        <details>
-          <summary>{pulled?.fields.title ? <strong>{pulled.fields.title} · </strong> : null}{conflict ? t.conflict : t.rejected} · <time dateTime={entry.recordedAt}>{when(entry.recordedAt)}</time></summary>
-          {conflict && op.type === "patch" && disputed && fields.some(([key]) => !disputed.has(key)) && <p>{t.partial}</p>}
-          {pendingChanges && <p>{t.pending}</p>}
-          {!pulled ? <p>{t.unknown}</p> : <p>{pulled.deleted ? t.tombstone : t.stale}</p>}
-          {op.type === "delete" ? <p>{t.deleteIntent}</p> : <details>
-            <summary>{t.compare}</summary>
-            {compared.map(([key,value]) => <div key={key} style={{overflowWrap:"anywhere"}}>
-              <h3>{t.labels[key as keyof ItemFields] ?? key}</h3>
-              <dl>
-                <dt>{t.attempted}</dt><dd style={{whiteSpace:"pre-wrap"}}>{display(value,t.notSet)}</dd>
-                <dt>{t.pulled}</dt><dd style={{whiteSpace:"pre-wrap"}}>{pulled ? display(pulled.fields[key as keyof ItemFields],t.notSet) : t.unknown}</dd>
-              </dl>
-            </div>)}
-          </details>}
-          {review.choice ? <p>{review.choice.kind === "queued" ? t.queued : review.choice.kind === "dismissed" ? t.dismissed : t.kept}</p> :
-            review.choiceUnavailable ? <p role="alert">{t.failed}</p> :
-            onChoice && conflict && op.type === "patch" && pulled && !pulled.deleted && choices.length > 0 ?
-            <RecoveryChoiceControls key={entry.opId + ":" + pulled.version} opId={entry.opId} version={pulled.version}
-              fields={choices} language={language} onChoice={onChoice}/> :
-            onDismiss && !pendingChanges && (!conflict || op.type !== "patch") ? <DismissButton label={t.dismiss} failed={t.failed} onDismiss={() => onDismiss(entry.opId)}/> : null}
-        </details>
+      const kind = pulled?.fields.kind ?? (op.type === "create" ? op.fields.kind : undefined);
+      const name = pulled?.fields.title || (op.type === "create" ? op.fields.title : "") || (kind ? appWords.untitled(kind) : "");
+      const canChoose = !!onChoice && conflict && op.type === "patch" && !!pulled && !pulled.deleted && choices.length > 0;
+      return <li key={entry.opId} className="recovery-card" data-op={entry.opId}>
+        <div className="recovery-head">{kind && <KindIcon kind={kind}/>}<div>
+          <strong>{name}</strong>
+          <span className="meta-line">{conflict ? compared.map(([k]) => label(w, k)).join(", ") : w.rejected}</span>
+        </div></div>
+        {conflict && op.type === "patch" && disputed && fields.some(([key]) => !disputed.has(key)) && <p className="meta-line">{w.partial}</p>}
+        {pendingChanges && <p>{w.pending}</p>}
+        {!pendingChanges && !pulled && <p className="meta-line">{w.unknown}</p>}
+        {pulled?.deleted && <p>{w.tombstone}</p>}
+        {op.type === "delete" && <p>{w.deleteIntent}</p>}
+        {review.choice ? <p role="status">{review.choice.kind === "queued" ? w.queued : review.choice.kind === "dismissed" ? w.dismissed : w.kept}</p> :
+          review.choiceUnavailable ? <p role="alert">{w.failed}</p> :
+          canChoose ? <ChooseVersion key={entry.opId + ":" + pulled!.version} opId={entry.opId} version={pulled!.version}
+            fields={choices} mine={op.fields} theirs={pulled!.fields} language={language} onChoice={onChoice!}/> :
+          // Without a choice to make, both versions are shown side by side, read-only.
+          <>{op.type !== "delete" && compared.length > 0 && <dl className="recovery-compare">{compared.map(([key, value]) => <div key={key}>
+              {compared.length > 1 && <dt className="recovery-field-name">{label(w, key)}</dt>}
+              <dt>{w.mine}</dt><dd><Value field={key} value={value} other={pulled?.fields[key as keyof ItemFields]} w={w} language={language} side="own"/></dd>
+              {pulled && <><dt>{w.theirs}</dt><dd><Value field={key} value={pulled.fields[key as keyof ItemFields]} other={value} w={w} language={language} side="group"/></dd></>}
+            </div>)}</dl>}
+            {onDismiss && !pendingChanges && (!conflict || op.type !== "patch") && <DismissButton label={w.dismiss} failed={w.failed} onDismiss={() => onDismiss(entry.opId)}/>}</>}
       </li>;
     })}</ul>}
   </section>;
 }
 
-function RecoveryChoiceControls({opId,version,fields,language,onChoice}:{
-  opId:string;version:number;fields:string[];language:Language;
-  onChoice:(opId:string,choice:RecoveryChoice)=>Promise<SavedRecoveryChoice>;
+/** One radio pair per disputed value; one primary action. A single value needs no extra heading. */
+function ChooseVersion({ opId, version, fields, mine, theirs, language, onChoice }: {
+  opId: string; version: number; fields: string[]; mine: Partial<ItemFields>; theirs: ItemFields; language: Language;
+  onChoice: (opId: string, choice: RecoveryChoice) => Promise<SavedRecoveryChoice>;
 }) {
-  const t=copy[language], [selected,setSelected]=React.useState<string[]>([]);
-  const [saved,setSaved]=React.useState<SavedRecoveryChoice|null>(null);
-  const [busy,setBusy]=React.useState(false), [failed,setFailed]=React.useState(false);
-  const lock=React.useRef(false);
-  async function choose(choice:RecoveryChoice) {
-    if(lock.current || saved)return;
-    lock.current=true;setBusy(true);setFailed(false);
-    try { setSaved(await onChoice(opId,choice)); }
+  const w = copy[language], group = React.useId();
+  const [picked, setPicked] = React.useState<Record<string, "own" | "group">>({});
+  const [saved, setSaved] = React.useState<SavedRecoveryChoice | null>(null);
+  const [busy, setBusy] = React.useState(false), [failed, setFailed] = React.useState(false);
+  const lock = React.useRef(false);
+  const ready = fields.every(f => picked[f]);
+  async function confirm() {
+    if (lock.current || saved || !ready) return;
+    lock.current = true; setBusy(true); setFailed(false);
+    const own = fields.filter(f => picked[f] === "own");
+    try { setSaved(await onChoice(opId, own.length ? { kind: "propose", version, fields: own } : { kind: "keep", version })); }
     catch { setFailed(true); }
-    finally { lock.current=false;setBusy(false); }
+    finally { lock.current = false; setBusy(false); }
   }
-  if(saved)return <p role="status">{saved.kind==="queued"?t.queued:t.kept}</p>;
-  return <fieldset disabled={busy}>
-    <legend>{t.choose}</legend>
-    {fields.map(field=><label key={field} className="recovery-field">
-      <input type="checkbox" checked={selected.includes(field)} onChange={e=>{const checked=e.target.checked;setSelected(old=>checked?[...new Set([...old,field])]:old.filter(x=>x!==field));}}/>
-      {t.labels[field as keyof ItemFields]??field}
-    </label>)}
-    <button type="button" onClick={()=>void choose({kind:"keep",version})}>{t.keep}</button>
-    <button type="button" disabled={!selected.length || busy} onClick={()=>void choose({kind:"propose",version,fields:selected})}>{t.propose}</button>
-    {failed&&<p role="alert">{t.failed}</p>}
-  </fieldset>;
+  if (saved) return <p role="status">{saved.kind === "queued" ? w.queued : w.kept}</p>;
+  return <div className="recovery-choose">
+    {fields.map(field => <fieldset key={field} disabled={busy} className="recovery-field">
+      <legend className={fields.length === 1 ? "visually-hidden" : undefined}>{label(w, field)}</legend>
+      {(["own", "group"] as const).map(side => {
+        const value = side === "own" ? mine[field as keyof ItemFields] : theirs[field as keyof ItemFields];
+        const other = side === "own" ? theirs[field as keyof ItemFields] : mine[field as keyof ItemFields];
+        return <label key={side} className={`recovery-option${picked[field] === side ? " is-picked" : ""}`}>
+          <input type="radio" name={`${group}-${field}`} checked={picked[field] === side} onChange={() => setPicked(p => ({ ...p, [field]: side }))}/>
+          <span className="recovery-option-text"><strong>{side === "own" ? w.mine : w.theirs}</strong>
+            <Value field={field} value={value} other={other} w={w} language={language} side={side}/></span>
+        </label>;
+      })}
+    </fieldset>)}
+    <div className="recovery-actions">
+      <button type="button" className="primary" disabled={!ready || busy} onClick={() => void confirm()}>{w.keepChosen}</button>
+    </div>
+    {failed && <p role="alert">{w.failed}</p>}
+  </div>;
 }
 
-function DismissButton({label,failed,onDismiss}:{label:string;failed:string;onDismiss:()=>Promise<void>}) {
-  const [busy,setBusy]=React.useState(false),[error,setError]=React.useState(false);
-  return <p><button type="button" disabled={busy} onClick={()=>{setBusy(true);setError(false);onDismiss().catch(()=>setError(true)).finally(()=>setBusy(false));}}>{label}</button>
-    {error&&<span role="alert"> {failed}</span>}</p>;
+function DismissButton({ label, failed, onDismiss }: { label: string; failed: string; onDismiss: () => Promise<void> }) {
+  const [busy, setBusy] = React.useState(false), [error, setError] = React.useState(false);
+  return <p><button type="button" disabled={busy} onClick={() => { setBusy(true); setError(false); onDismiss().catch(() => setError(true)).finally(() => setBusy(false)); }}>{label}</button>
+    {error && <span role="alert"> {failed}</span>}</p>;
 }

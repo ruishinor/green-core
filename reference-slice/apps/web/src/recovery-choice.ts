@@ -1,4 +1,4 @@
-import { ItemFields, PERSONAL_PLANNING_FIELDS, PERSONAL_WORKSPACE_ID, type ItemFields as Fields } from "@gc/domain";
+import { ItemFields, PERSONAL_ONLY_FIELDS, PERSONAL_WORKSPACE_ID, type ItemFields as Fields } from "@gc/domain";
 import { AccountGreenCoreDB } from "./account-db.ts";
 import { patchItem } from "./repo.ts";
 
@@ -45,7 +45,7 @@ export async function saveRecoveryChoice(db: AccountGreenCoreDB, accountId: stri
       const keys = choice.fields;
       if (!keys.length || new Set(keys).size !== keys.length ||
           keys.some(k => !result.conflictingFields.includes(k) || !Object.hasOwn(attempted.fields,k) ||
-            !Object.hasOwn(ItemFields.shape,k) || (PERSONAL_PLANNING_FIELDS as readonly string[]).includes(k)))
+            !Object.hasOwn(ItemFields.shape,k) || (PERSONAL_ONLY_FIELDS as readonly string[]).includes(k)))
         throw new Error("Choose only disputed shared fields");
       const fields = ItemFields.partial().strict().parse(Object.fromEntries(keys.map(k => [k, attempted.fields[k as keyof Fields]])));
       await patchItem(db,item.id,accountId,fields);

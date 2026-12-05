@@ -32,7 +32,8 @@ test("reordering preserves coordinates and identity, persists to archive and rej
     await deleteItem(db, item.id, "local-user");
     await expect(movePersonalWaypoint(db, item.id, "local-user", expected, 0, 1)).rejects.toThrow();
     const shared = await createItem(db, crypto.randomUUID(), "actor", "line", line);
-    await expect(movePersonalWaypoint(db, shared.id, "actor", line, 0, 1)).rejects.toThrow();
+    // A route on a group's map can be reordered too (GC-ADR-005 A20).
+    expect((await movePersonalWaypoint(db, shared.id, "actor", line, 0, 1)).geometry).toEqual(moveWaypoint(line, 0, 1));
   } finally { await db.delete(); await dest.delete(); }
 });
 
@@ -68,7 +69,9 @@ test("named waypoint survives order, geometry edits, archive and GeoJSON without
   await namePersonalWaypoint(db,item.id,added,edited.waypointNames!,g.coordinates[1]!,"");
   expect((await replacePersonalGeometry(db,item.id,added,changed)).waypointNames).toEqual([]);
   const shared=await createItem(db,crypto.randomUUID(),"member","line",g);
-  await expect(patchItem(db,shared.id,"member",{waypointNames:[{position:[12,61],name:"Not shared"}]})).rejects.toThrow();
+  // Stop names on a group's map are the group's own (A20); they still have to name a point of the route.
+  expect((await patchItem(db,shared.id,"member",{waypointNames:[{position:[12,61],name:"Group stop"}]})).waypointNames).toEqual([{position:[12,61],name:"Group stop"}]);
+  await expect(patchItem(db,shared.id,"member",{waypointNames:[{position:[0,0],name:"Nowhere"}]})).rejects.toThrow();
  }finally{await db.delete();await dest.delete();}
 });
 test("ambiguous coordinates cannot carry names and exercise archive stays distinct",async()=>{

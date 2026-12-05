@@ -99,6 +99,15 @@ async function requireSession(c: Context<{ Variables: Vars }>, next: () => Promi
   c.set("user", { id: s.user.id, email: s.user.email });
   await next();
 }
+/** A device's cache belongs to one membership. After removal and a new invitation the member gets a new
+ * generation, and changes or reads made for the old one are refused (412) instead of being accepted
+ * again under the new membership (GC-ADR-005 A21). Requests without the header keep the old behaviour. */
+async function sameGeneration(c: import("pg").PoolClient, ws: string, expected: string | undefined): Promise<boolean> {
+  if (expected === undefined) return true;
+  if (!/^[0-9]{1,19}$/.test(expected)) return false;
+  const r = await c.query("select gc_member_generation($1, gc_current_user())::text as generation", [ws]);
+  return r.rows[0]?.generation === expected;
+}
 async function roleOf(c: import("pg").PoolClient, ws: string): Promise<Role | null> {
   const r = await c.query("select gc_role($1) as role", [ws]);
   return r.rows[0]?.role ?? null;
@@ -119,6 +128,7 @@ app.get("/api/workspaces", async (c) => {
   const u = c.get("user");
   // Members read only the memberships of their own groups (RLS), so the count never reveals other groups.
   const rows = await asUser(u.id, (db) => db.query(`select w.id, w.name, w.kind, w.icon, gc_role(w.id) as role,
+    gc_member_generation(w.id, gc_current_user())::text as generation,
     (select count(*)::int from memberships m where m.workspace_id = w.id) as members
     from workspaces w where gc_is_member(w.id) order by w.created_at`));
   return c.json(rows.rows);
@@ -249,6 +259,7 @@ app.post("/api/workspaces/:ws/push", async (c) => {
   const parsed = PushRequest.safeParse(await readJson(c));
   if (!parsed.success) return c.json({ error: "invalid", detail: parsed.error.issues.slice(0, 5) }, 400);
   const u = c.get("user");
+  const generation = c.req.header("x-gc-member-generation");
   const results = [];
   for (const op of parsed.data.ops) {
     // One transaction per op: a failure or disconnect mid-batch keeps earlier ops and the
@@ -261,9 +272,11 @@ app.post("/api/workspaces/:ws/push", async (c) => {
       await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
       const role = await roleOf(db, ws);
       if (!role) return null;
+      if (!(await sameGeneration(db, ws, generation))) return "generation" as const;
       return applyOp(db, ws, u.id, role, op);
     });
     if (r === null) return c.json({ error: "not found" }, 404);
+    if (r === "generation") return c.json({ error: "membership changed" }, 412);
     results.push(r);
   }
   if (config.enableFaults && c.req.header("x-gc-fault") === "drop-response") {
@@ -349,6 +362,7 @@ app.get("/api/workspaces/:ws/pull", async (c) => {
   const u = c.get("user");
   return asUser(u.id, async (db) => {
     if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
+    if (!(await sameGeneration(db, ws, c.req.header("x-gc-member-generation")))) return c.json({ error: "membership changed" }, 412);
     return c.json(await pull(db, ws, since));
   });
 });
