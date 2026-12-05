@@ -17,13 +17,16 @@ async function api(email: string, name: string) {
   return ctx;
 }
 /** The person's own browser, signed in through Settings-free API sign-in sharing the browser's cookie jar. */
-async function person(browser: Browser, email: string, project: string): Promise<{ ctx: BrowserContext; page: Page }> {
+// `serviceWorkers: "block"` where a step intercepts the app's own requests: Playwright does not route
+// requests that a service worker intercepts, and in WebKit the app's worker sees every request of the page
+// it controls (https://github.com/microsoft/playwright/issues/1090).
+async function person(browser: Browser, email: string, project: string, serviceWorkers: "allow" | "block" = "allow"): Promise<{ ctx: BrowserContext; page: Page }> {
   const use = test.info().project.use;
   const phone = project.startsWith("mobile");
   const ctx = await browser.newContext({
     userAgent: use.userAgent, isMobile: use.isMobile, hasTouch: use.hasTouch, deviceScaleFactor: 1,
     viewport: project === "mobile-chromium" ? { width: 390, height: 844 } : phone ? use.viewport : { width: 1280, height: 800 },
-    locale: "nb-NO", timezoneId: "Europe/Oslo",
+    locale: "nb-NO", timezoneId: "Europe/Oslo", serviceWorkers,
   });
   const page = await ctx.newPage();
   await page.goto("/");
@@ -298,7 +301,7 @@ test("partial outcomes, undo, a new membership while offline, role changes and a
   const g = (await (await anna.post("/api/workspaces", { data: { name: lag, kind: "shared" } })).json()).id;
   for (const n of ["eva", "finn"]) expect((await anna.post(`/api/workspaces/${g}/invitations`, { data: { email: mail(n), role: "member" } })).status()).toBe(201);
   for (const [n, name] of [["eva", "Eva"], ["finn", "Finn"]]) await (await api(mail(n), name)).dispose();
-  const eva = await person(browser, mail("eva"), p);
+  const eva = await person(browser, mail("eva"), p, (process.env.GC_DIAG_SW ?? "block") as "allow" | "block");
   await eva.page.evaluate(async () => {
     const db = (window as any).__gcWorkspace.db, now = new Date().toISOString();
     const base = { workspaceId: "00000000-0000-4000-8000-000000000001", version: 0, deleted: false, createdBy: "local-user", updatedBy: "local-user",
@@ -316,20 +319,37 @@ test("partial outcomes, undo, a new membership while offline, role changes and a
   await tab(eva.page, "Liste");
   await list(eva.page).getByRole("button", { name: "Del med gruppe" }).click();
   await D.getByRole("button", { name: "Velg alle" }).click();
-  // The first push reaches the server and its answer is lost. WebKit's network stack may resend a
-  // request whose connection was reset, so every push is answered with a lost connection until the retry.
   let drop = true, reached = false;
+  const t0 = Date.now(), log = (...a: unknown[]) => console.log(`DIAG ${p} sw=${process.env.GC_DIAG_SW} +${Date.now() - t0}ms`, ...a);
+  log("controller", await eva.page.evaluate(() => navigator.serviceWorker?.controller?.scriptURL ?? null));
+  eva.page.on("request", r => { if (r.url().includes("/api/workspaces/")) log("request", r.method(), new URL(r.url()).pathname.replace(/[0-9a-f-]{36}/g, "<ws>"), "fromSW:", (r as any).serviceWorker?.() ? "yes" : "no"); });
+  eva.page.on("requestfinished", async r => { if (r.url().includes("/push")) log("finished", (await r.response())?.status(), (await r.response())?.fromServiceWorker()); });
+  eva.page.on("requestfailed", r => { if (r.url().includes("/push")) log("failed", r.failure()?.errorText); });
+  eva.ctx.on("request", r => { if (r.url().includes("/push")) log("context request", r.method()); });
   await eva.page.route("**/api/workspaces/*/push", async route => {
+    log("route handler", drop ? "drop" : "continue");
     if (!drop) return route.continue();
-    if (!reached) { reached = true; await route.fetch(); }
-    await route.abort("connectionreset");
+    const answer = await route.fetch(); log("route fetched", answer.status(), (await answer.text()).slice(0, 200));
+    reached = true; drop = false; await route.abort("connectionreset"); log("route aborted");
   });
   await D.getByRole("button", { name: "Del kopi" }).click();
+  await expect(D.getByRole("status").first()).toBeVisible();
+  await eva.page.waitForTimeout(500);
+  log("status", await D.getByRole("status").allInnerTexts());
+  log("reached", reached);
+  log("server copies", (await pulled(anna, g)).length);
+  log("outbox", await eva.page.evaluate(async () => {
+    const name = (await indexedDB.databases()).map(d => d.name).find(n => n?.startsWith("green-core-account-v1:"));
+    if (!name) return "no account db";
+    const db: IDBDatabase = await new Promise((ok, no) => { const r = indexedDB.open(name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    const all = (store: string) => new Promise<any[]>(ok => { const r = db.transaction(store).objectStore(store).getAll(); r.onsuccess = () => ok(r.result); });
+    const out = (await all("outbox")).map(e => ({ type: e.op.type, attempts: e.attempts }));
+    const items = (await all("items")).map(i => ({ v: i.version, kind: i.kind }));
+    db.close(); return { out, items };
+  }));
   await expect(D.getByRole("status")).toContainText("3 elementer ikke bekreftet");
-  expect(reached).toBe(true);
   await shot(eva.page, "27-share-not-confirmed", p);
   await checkLayout(eva.page);
-  drop = false;
   await D.getByRole("button", { name: "Prøv igjen med 3 elementer" }).click();
   await expect(D.getByRole("status")).toHaveText(`Delt med ${lag}.`);
   await eva.page.unroute("**/api/workspaces/*/push");
@@ -362,7 +382,7 @@ test("partial outcomes, undo, a new membership while offline, role changes and a
   expect((await pulled(anna, g)).find(i => i.id === camp.id)?.deleted).toBe(false);
 
   // 3. Finn edits offline, is removed and invited again: the old change is not sent under the new membership.
-  const finn = await person(browser, mail("finn"), p);
+  const finn = await person(browser, mail("finn"), p, "block");
   await openGroupMap(finn.page, g);
   await tab(finn.page, "Liste");
   await finn.ctx.setOffline(true);

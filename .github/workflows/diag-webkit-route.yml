@@ -1,0 +1,48 @@
+name: Diagnostic - WebKit request interception (temporary, not a required check)
+on:
+  push:
+    branches: [claude/diag-webkit-route]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        sw: [allow, block]
+    services:
+      postgres:
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_PASSWORD: gc_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 8
+    env:
+      GC_TEST_ADMIN_URL: postgres://postgres:gc_ci_only@127.0.0.1:5432/postgres
+      GC_ALLOW_TEST_DB_RESET: '1'
+      CI: 'true'
+      GC_DIAG_SW: ${{ matrix.sw }}
+    defaults:
+      run:
+        working-directory: reference-slice
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - run: node scripts/assemble-basemap.mjs
+      - run: npm ci --ignore-scripts
+      - run: docker exec -i "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -v dbname=greencore_test -f - < scripts/dev-db-setup.sql
+      - run: npx --no-install playwright install --with-deps chromium webkit
+      - name: Lost-answer journey, WebKit and Chromium, service workers ${{ matrix.sw }}
+        run: npx --no-install playwright test -c playwright.comm.config.ts e2e-comm/shared-map.spec.ts -g "partial outcomes" --project=desktop-webkit --project=mobile-webkit --project=desktop-chromium --reporter=line 2>&1 | grep -E "DIAG|✓|✘|passed|failed|Error|Expected|Received" || true
