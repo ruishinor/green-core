@@ -80,7 +80,23 @@ fast checks. Workers add 1.2–2.2× within a job.
 
 ## After the change
 
-RESULT_AFTER
+PR #163, merged tree with main `e91628c`, run
+[47557643967](https://github.com/ruishinor/green-core/actions/runs/47557643967):
+
+| Job | Wall time | Content |
+| --- | --- | --- |
+| checks | 1.2 min | probes and conventions, typecheck, 359 integration tests, build, audits |
+| e2e (desktop-chromium) | 6.6 min, 5.6 min of tests | 117 passed, 2 skipped |
+| e2e (mobile-chromium) | 6.3 min, 5.8 min of tests | 108 passed, 11 skipped |
+| e2e (mobile-webkit) | 6.2 min, 5.5 min of tests | 108 passed, 11 skipped |
+| comm | 6.2 min, 4.7 min of tests | 21 passed (20 journeys and the owner setup) |
+| **Whole required run (`docs`)** | **6.9 min** | was 27.8–36.6 min |
+
+Coverage is unchanged: the same 357 e2e results (333 passed, 24 skipped)
+in the same three profiles, and every integration test and journey. Setup
+per browser job (checkout, Node, fixture, install, browser) takes 0.5–1.5 min.
+That is the price of the parallel jobs. A failure now shows in its own job,
+with its first error in the step summary.
 
 ## Test families: what each protects, where it runs, what it costs
 
