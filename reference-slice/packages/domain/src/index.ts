@@ -59,8 +59,17 @@ export const ItemFields = z.object({
 });
 export type ItemFields = z.infer<typeof ItemFields>;
 export const FIELD_NAMES = Object.keys(ItemFields.shape) as (keyof ItemFields)[];
-// Personal-only until shared ordering has an agreed last-writer-wins rule (handbook WP-C3).
+// Planning fields that never copy into a group by themselves. Since GC-ADR-005 A20 a group's map may
+// carry its own priority, deadline, place name, stop names and links (GROUP_PLANNING_FIELDS); only the
+// manual order and the personal reference stay personal (PERSONAL_ONLY_FIELDS).
 export const PERSONAL_PLANNING_FIELDS = ["relatedItemId", "priority", "dueAt", "prerequisiteTaskIds", "waypointNames", "referenceName", "sortKey", "locationLabel"] as const;
+/** Refused in a shared workspace: a personal reference and the personal manual order (no shared order rule, WP-C3). */
+export const PERSONAL_ONLY_FIELDS = ["referenceName", "sortKey"] as const satisfies readonly (typeof PERSONAL_PLANNING_FIELDS[number])[];
+/** References to other records. In a group they must name records of the same group (checked by the server). */
+export const GROUP_REFERENCE_FIELDS = ["relatedItemId", "prerequisiteTaskIds"] as const satisfies readonly (typeof PERSONAL_PLANNING_FIELDS[number])[];
+/** Planning fields a group's map may hold: set there directly, or included on purpose when a copy is shared. */
+export const GROUP_PLANNING_FIELDS = ["priority", "dueAt", "locationLabel", "waypointNames", ...GROUP_REFERENCE_FIELDS] as const;
+export const isPersonalOnlyField = (key: string) => (PERSONAL_ONLY_FIELDS as readonly string[]).includes(key);
 export type WaypointName = NonNullable<ItemFields["waypointNames"]>[number];
 export const positionKey = (position: readonly number[]) => JSON.stringify(position);
 export function waypointName(fields: Pick<ItemFields,"waypointNames">, position: readonly number[]): string | undefined {
@@ -166,4 +175,35 @@ export * from "./comm.ts";
 export const SHAREABLE_FIELDS = ["kind", "geometry", "title", "note", "style", "verification", "sourceType", "workStatus", "observedAt", "validUntil"] as const satisfies readonly (keyof ItemFields)[];
 export function shareableFields(fields: ItemFields): Pick<ItemFields, typeof SHAREABLE_FIELDS[number]> {
   return Object.fromEntries(SHAREABLE_FIELDS.map(k => [k, structuredClone(fields[k])])) as Pick<ItemFields, typeof SHAREABLE_FIELDS[number]>;
+}
+
+/** Values the person sees in the share preview and may leave out of a copy (one switch each). */
+export const SHARE_OPTIONAL_FIELDS = ["note", "priority", "dueAt", "locationLabel", "waypointNames"] as const satisfies readonly (keyof ItemFields)[];
+export type ShareOptionalField = typeof SHARE_OPTIONAL_FIELDS[number];
+const isSet = (v: unknown) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && v.length === 0);
+
+/**
+ * The exact fields of one shared copy (GC-ADR-005 A20). `shareableFields()`, plus the optional values the
+ * person kept in the preview, plus links translated to the copies made in the same share: a link to
+ * something that is not shared with it is left out, never sent as a personal identifier. The personal
+ * reference and manual order never come along.
+ */
+export function sharedCopyFields(fields: ItemFields, options: { exclude?: Iterable<ShareOptionalField>; copyId?: (personalId: string) => string | undefined } = {}): ItemFields {
+  const exclude = new Set(options.exclude ?? []);
+  const out: Record<string, unknown> = shareableFields(fields);
+  if (exclude.has("note")) out.note = "";
+  const task = fields.kind === "task", line = fields.kind === "line" && fields.geometry?.type === "LineString";
+  if (task && !exclude.has("priority") && isSet(fields.priority)) out.priority = fields.priority;
+  if (task && !exclude.has("dueAt") && isSet(fields.dueAt)) out.dueAt = fields.dueAt;
+  if (fields.geometry && !exclude.has("locationLabel") && isSet(fields.locationLabel)) out.locationLabel = fields.locationLabel;
+  if (line && !exclude.has("waypointNames") && isSet(fields.waypointNames)) out.waypointNames = structuredClone(fields.waypointNames);
+  if (task && options.copyId) {
+    const related = fields.relatedItemId ? options.copyId(fields.relatedItemId) : undefined;
+    if (related) out.relatedItemId = related;
+    const prerequisites = (fields.prerequisiteTaskIds ?? []).map(id => options.copyId!(id)).filter((id): id is string => !!id);
+    if (prerequisites.length) out.prerequisiteTaskIds = [...new Set(prerequisites)];
+  }
+  const parsed = ItemFields.parse(out);
+  assertWaypointNames(parsed);
+  return parsed;
 }

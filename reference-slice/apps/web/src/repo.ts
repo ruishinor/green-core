@@ -4,7 +4,7 @@ import { keyBetween, keysAfter } from "./sort-key.ts";
 import { isTemplateSeedId } from "./template-identities.ts";
 // Write path: every user change = (1) update local item, (2) append an op to the outbox,
 // in ONE IndexedDB transaction. The UI never waits for the network.
-import { type ItemFields, type Op, type Geometry, type Style, newItemFields, PERSONAL_WORKSPACE_ID, PERSONAL_PLANNING_FIELDS, ItemFields as ItemFieldsSchema, assertWaypointNames } from "@gc/domain";
+import { type ItemFields, type Op, type Geometry, type Style, newItemFields, PERSONAL_WORKSPACE_ID, PERSONAL_ONLY_FIELDS, ItemFields as ItemFieldsSchema, assertWaypointNames } from "@gc/domain";
 import type { GreenCoreDB, LocalItem, OutboxEntry } from "./local-db.ts";
 import {assertTaskGraph,hasSchedule} from "./task-planning.ts";
 import { validCoordinatePair, type CoordinatePair } from "./point-coordinates.ts";
@@ -101,30 +101,43 @@ export function commitPersonalDrawing(db: GreenCoreDB, id: string, kind: "area" 
 }
 
 /**
- * Share copies with a group: one new record with a fresh identity per input, written with its create
- * operation in one transaction to the group's map in the account database. The caller passes only
- * fields from `shareableFields()`; personal planning fields are refused here as on the server. The
- * personal originals are not read or changed.
+ * Share copies with a group: one new record per input, written with its create operation in one
+ * transaction to the group's map in the account database. The caller passes fields from
+ * `sharedCopyFields()` and may give each copy its identity in advance, so links between copies shared
+ * together can name each other; a linked copy must come after the copy it links to. The personal
+ * reference and manual order are refused here as on the server. The personal originals are not read
+ * or changed.
  */
-export async function createSharedCopies(db: GreenCoreDB, scope: WriteScope, input: readonly ItemFields[]): Promise<LocalItem[]> {
+export async function createSharedCopies(db: GreenCoreDB, scope: WriteScope, input: readonly (ItemFields | { id: string; fields: ItemFields })[]): Promise<LocalItem[]> {
   if (scope.workspaceId === PERSONAL_WORKSPACE_ID) throw new Error("Copies go to a group");
   if (!input.length || input.length > MAX_IMPORT_ITEMS) throw new Error("Invalid share count");
-  const fields = input.map(value => {
-    if (PERSONAL_PLANNING_FIELDS.some(key => Object.hasOwn(value, key))) throw new Error("Personal fields are not shared");
-    return ItemFieldsSchema.parse(value);
+  const rows = input.map(entry => {
+    const { id, fields: value } = "fields" in entry && "id" in entry ? entry : { id: uuid(), fields: entry as ItemFields };
+    if (PERSONAL_ONLY_FIELDS.some(key => Object.hasOwn(value, key))) throw new Error("Personal fields are not shared");
+    const fields = ItemFieldsSchema.parse(value);
+    assertWaypointNames(fields);
+    return { id, fields };
   });
   const now = iso();
   return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
     const identity = await replica(db, scope.workspaceId);
     let queued = await queueTime(db, scope.workspaceId, now);
     const out: LocalItem[] = [];
-    for (const f of fields) {
-      const item: LocalItem = { ...f, id: uuid(), workspaceId: scope.workspaceId, version: 0, deleted: false,
+    const known = new Set<string>();
+    for (const { id, fields: f } of rows) {
+      if (await db.items.get(id)) throw new Error("Copy identity already used");
+      // Links name copies written earlier in this share or records already on the group's map.
+      for (const ref of [f.relatedItemId, ...(f.prerequisiteTaskIds ?? [])]) if (ref && !known.has(ref)) {
+        const target = await db.items.get(ref);
+        if (!target || target.workspaceId !== scope.workspaceId) throw new Error("Link outside this group");
+      }
+      const item: LocalItem = { ...f, id, workspaceId: scope.workspaceId, version: 0, deleted: false,
         createdBy: scope.actor, createdAt: now, updatedBy: scope.actor, updatedAt: now, syncState: "pending" };
       const op: Op = { type: "create", opId: uuid(), itemId: item.id, fields: f, clientTime: now, ...identity };
       await db.items.add(item);
       await db.outbox.add({ opId: op.opId, workspaceId: scope.workspaceId, op, createdAt: queued, attempts: 0 });
       queued = new Date(Date.parse(queued) + 1).toISOString();
+      known.add(id);
       out.push(item);
     }
     return out;
@@ -170,14 +183,14 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
     // WP-D2: a location label belongs to a personal map item. Moving a point elsewhere clears its label,
     // so it never keeps naming a place the point no longer marks.
     if (Object.hasOwn(patch, "locationLabel") && patch.locationLabel != null &&
-        (cur.workspaceId !== PERSONAL_WORKSPACE_ID || !(Object.hasOwn(patch, "geometry") ? patch.geometry : cur.geometry)))
-      throw new Error("Location label requires a personal map item");
+        !(Object.hasOwn(patch, "geometry") ? patch.geometry : cur.geometry))
+      throw new Error("Location label requires a map item");
     if (Object.hasOwn(patch, "geometry") && !Object.hasOwn(patch, "locationLabel") && cur.locationLabel &&
         cur.geometry?.type === "Point" && JSON.stringify(patch.geometry) !== JSON.stringify(cur.geometry))
       patch = { ...patch, locationLabel: null };
     if (Object.hasOwn(patch, "relatedItemId")) {
-      if (cur.deleted || cur.workspaceId !== PERSONAL_WORKSPACE_ID || (patch.kind ?? cur.kind) !== "task")
-        throw new Error("Task links require a live personal task");
+      if (cur.deleted || (patch.kind ?? cur.kind) !== "task")
+        throw new Error("Task links require a live task");
       if (patch.relatedItemId !== null) {
         if (typeof patch.relatedItemId !== "string" || patch.relatedItemId === id)
           throw new Error("Invalid task link");
@@ -187,8 +200,8 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
       }
     }
     if (Object.hasOwn(cur, "relatedItemId") && patch.kind && patch.kind !== "task") throw new Error("Task link record cannot change kind");
-    if (hasSchedule(patch) && (cur.deleted || cur.workspaceId !== PERSONAL_WORKSPACE_ID || (patch.kind ?? cur.kind) !== "task"))
-      throw new Error("Planning fields require a live personal task");
+    if (hasSchedule(patch) && (cur.deleted || (patch.kind ?? cur.kind) !== "task"))
+      throw new Error("Planning fields require a live task");
     if (hasSchedule(cur) && patch.kind && patch.kind !== "task") throw new Error("Planning record cannot change kind");
     if (Object.hasOwn(patch,"prerequisiteTaskIds") || (patch.kind && patch.kind!==cur.kind)) {
       const rows=await db.items.where("workspaceId").equals(cur.workspaceId).toArray();
@@ -209,7 +222,6 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
     const fields: Partial<ItemFields> = patch.style ? { ...patch, style: { ...cur.style, ...patch.style } } : (patch as Partial<ItemFields>);
     // Validate the complete candidate inside the same transaction as the write.
     const candidate=ItemFieldsSchema.parse({ ...cur, ...fields });
-    if(candidate.waypointNames!==undefined&&cur.workspaceId!==PERSONAL_WORKSPACE_ID)throw Error("Waypoint names require a local workspace");
     if(candidate.referenceName!==undefined&&cur.workspaceId!==PERSONAL_WORKSPACE_ID)throw Error("Reference names require a local workspace");
     assertWaypointNames(candidate);
     const now = iso();

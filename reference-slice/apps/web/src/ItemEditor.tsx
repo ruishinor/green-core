@@ -79,7 +79,7 @@ export function ItemEditor(props: {
   /** Owner decision 3 Dec 2026: search and "Velg på kartet" in the editor move a point, saved with Save. */
   online?: boolean; onPickOnMap?: (done: (point: [number, number] | null) => void) => void;
   panelRef?: React.Ref<HTMLElement>; hidden?: boolean;
-  /** A group's map: personal planning fields (reference, priority, deadline, dependencies, link) stay on the personal map only. */
+  /** A group's map: the personal reference stays on the personal map; priority, deadline, dependencies and link are the group's own (GC-ADR-005 A20). */
   shared?: boolean;
   /** View only (a viewer on a group's map): nothing can be changed or saved. */
   readOnly?: boolean;
@@ -205,10 +205,10 @@ export function ItemEditor(props: {
   const linked = values.relatedItemId ? props.items.find(item => item.id === values.relatedItemId && !item.deleted) ?? null : null;
   const summary = [
     personal && values.referenceName.trim() && `${t.nameOrReferenceShort}: ${values.referenceName.trim()}`,
-    personal && isTask && values.priority && `${t.priority}: ${t.priorities[values.priority]}`,
-    personal && isTask && values.dueAt && `${t.deadline}: ${values.dueAt.replace("T", " ")}`,
-    personal && isTask && values.prerequisiteTaskIds.length && t.prerequisiteCount(values.prerequisiteTaskIds.length),
-    personal && isTask && linked && `${t.relatedObject}: ${linked.title || t.untitled(linked.kind)}`,
+    isTask && values.priority && `${t.priority}: ${t.priorities[values.priority]}`,
+    isTask && values.dueAt && `${t.deadline}: ${values.dueAt.replace("T", " ")}`,
+    isTask && values.prerequisiteTaskIds.length && t.prerequisiteCount(values.prerequisiteTaskIds.length),
+    isTask && linked && `${t.relatedObject}: ${linked.title || t.untitled(linked.kind)}`,
     values.verification !== "unverified" && catalogLabel(t.verifications, values.verification),
     values.observedAt && t.observedAtLocal,
     values.validUntil && t.validUntilLocal,
@@ -274,7 +274,7 @@ export function ItemEditor(props: {
             <label htmlFor={fieldId("referenceName")}>{t.nameOrReference}</label>
             <input id={fieldId("referenceName")} type="text" maxLength={120} value={values.referenceName} onChange={e => set("referenceName", e.target.value)}/>
           </div>}
-          {personal && isTask && <>
+          {isTask && <>
             <div className="gc-field">
               <label htmlFor={fieldId("priority")}>{t.priority}</label>
               <select id={fieldId("priority")} value={values.priority} onChange={e => set("priority", e.target.value as Values["priority"])}>

@@ -1,6 +1,7 @@
 // Account, groups and notifications in Settings (GC-ADR-005 amendment 1). Shown only when a Green Core
 // server answers; private use without a server sees none of it. Groups are optional and separate:
 // the personal workspace stays private, and each group shows only its own members.
+import { createAccountDatabase } from "./account-db.ts";
 import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
 import type { GroupIcon } from "@gc/domain";
@@ -114,6 +115,13 @@ function GroupPage({ g, onBack }: { g: api.Group; onBack: () => void }) {
   const [email, setEmail] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [leaving, setLeaving] = useState(0);
+  const unsentIn = async (ws: string) => {
+    const id = accountState().session?.id;
+    if (!id) return 0;
+    const db = createAccountDatabase(id);
+    try { return await db.outbox.where("workspaceId").equals(ws).count(); } catch { return 0; } finally { db.close(); }
+  };
   const manage = g.role === "owner" || g.role === "coordinator";
   const load = async () => {
     const epoch = accountState().epoch;
@@ -144,7 +152,18 @@ function GroupPage({ g, onBack }: { g: api.Group; onBack: () => void }) {
     {notice && <p className="meta-line" role="status">{notice}</p>}
     {g.role === "owner"
       ? <Button className="danger settings-leave" onPress={() => setConfirm(true)}>{w.deleteGroup}</Button>
-      : <Button className="settings-leave" onPress={() => void guard(async () => { await api.leaveGroup(g.id); await reloadGroups(); })}>{w.leaveGroup}</Button>}
+      : <Button className="settings-leave" onPress={() => void (async () => {
+          // Changes on the group's map that never reached the group are lost when leaving: ask first.
+          const n = await unsentIn(g.id);
+          if (n) setLeaving(n); else void guard(async () => { await api.leaveGroup(g.id); await reloadGroups(); });
+        })()}>{w.leaveGroup}</Button>}
+    <ModalOverlay className="gc-modal-overlay" isDismissable isOpen={leaving > 0} onOpenChange={open => { if (!open) setLeaving(0); }}><Modal className="gc-modal">
+      <Dialog role="alertdialog" aria-labelledby={`leave-${g.id}`} className="gc-dialog">{({ close }) => <>
+        <h2 id={`leave-${g.id}`}>{w.leaveUnsent(g.name, leaving)}</h2>
+        <div className="gc-cluster"><Button autoFocus className="primary" onPress={close}>{w.keep}</Button>
+          <Button className="danger" onPress={() => { close(); void guard(async () => { await api.leaveGroup(g.id); await reloadGroups(); }); }}>{w.leaveGroup}</Button></div>
+      </>}</Dialog>
+    </Modal></ModalOverlay>
     <ModalOverlay className="gc-modal-overlay" isDismissable isOpen={confirm} onOpenChange={setConfirm}><Modal className="gc-modal">
       <Dialog role="alertdialog" aria-labelledby={`delete-${g.id}`} className="gc-dialog">{({ close }) => <>
         <h2 id={`delete-${g.id}`}>{w.deleteGroupConfirm(g.name)}</h2>

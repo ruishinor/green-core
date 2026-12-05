@@ -16,36 +16,49 @@ const review: RecoveryReview = {
 };
 const html=(workspaceId:string,reviews:RecoveryReview[],language:"nb"|"en"="en")=>renderToStaticMarkup(createElement(RecoveryReviewPanel,{workspaceId,reviews,language}));
 describe("shared conflict review presentation",()=>{
-  it("labels snapshot versus intent, escapes content, and does not present partially applied fields as failed",()=>{
+  it("shows both versions in words, escapes content, and does not present partially applied fields as failed",()=>{
     const s=html(ws,[review]);
-    expect(s).toContain("Someone else changed this at the same time");
-    expect(s).toContain("Last fetched from the group");
+    expect(s).toContain("Your version");
+    expect(s).toContain("The group&#x27;s version");
     expect(s).toContain("last downloaded note");
     expect(s).toContain("&lt;script&gt;synthetic&lt;/script&gt;");
     expect(s).not.toContain("<script>");
     expect(s).not.toContain("possibly applied title");
-    expect(s).toContain("may already be saved");
-    expect(s).toContain("May have changed");
+    expect(s).toContain("The rest of the change was saved.");
     expect(s).not.toContain("<button");
+    expect(s).not.toContain("{&quot;");
   });
   it("withholds other-workspace and personal records; pending data cannot masquerade as authoritative",()=>{
     expect(html(other,[review])).not.toContain("synthetic");
     expect(html(PERSONAL_WORKSPACE_ID,[review])).toBe("");
     const s=html(ws,[{...review,pendingChanges:true}],"nb");
-    expect(s).toContain("Du har andre endringer som ikke er sendt ennå.");
-    expect(s).toContain("Siste versjon er ikke hentet ennå");
+    expect(s).toContain("Du har endringer på dette som ikke er sendt ennå.");
     expect(s).not.toContain("last downloaded note");
   });
-  it("only presents choices for a known eligible patch when the controller provides an action",()=>{
+  it("offers a direct choice between the two versions, nothing preselected, one primary action",()=>{
     const onChoice=async()=>({kind:"kept-local" as const,version:2});
-    const render=(r:RecoveryReview)=>renderToStaticMarkup(createElement(RecoveryReviewPanel,{workspaceId:ws,reviews:[r],language:"en",onChoice}));
+    const render=(r:RecoveryReview)=>renderToStaticMarkup(createElement(RecoveryReviewPanel,{workspaceId:ws,reviews:[r],language:"nb",onChoice}));
     const s=render(review);
-    expect(s).toContain("Keep the group");
-    expect(s).toContain("Send my change again");
+    expect(s.match(/type="radio"/g)).toHaveLength(2);
+    expect(s).not.toContain("checked");
+    expect(s).toContain("Din versjon");
+    expect(s).toContain("Gruppens versjon");
+    expect(s).toMatch(/<button[^>]*disabled[^>]*>Behold valgt<\/button>/);
+    expect(s).not.toContain("<details");
     expect(s).not.toContain("possibly applied title");
     expect(render({...review,pendingChanges:true})).not.toContain("<button");
     expect(render({...review,choiceUnavailable:true})).not.toContain("<button");
-    expect(render({...review,choice:{kind:"queued",version:2,operationId:opId}})).toContain("will be sent again");
+    expect(render({...review,choice:{kind:"queued",version:2,operationId:opId}})).toContain("Din versjon sendes.");
+  });
+  it("shows a moved point as a drawing and a distance, not coordinates in JSON",()=>{
+    const onChoice=async()=>({kind:"kept-local" as const,version:2});
+    const moved:RecoveryReview={...review,entry:{...review.entry,op:{...review.entry.op,fields:{geometry:{type:"Point",coordinates:[11.0500,59.9556]}}} as never,
+      result:{status:"conflict",opId,conflictId,conflictingFields:["geometry"],serverVersion:2}},
+      lastPulled:{...review.lastPulled!,fields:{...review.lastPulled!.fields,geometry:{type:"Point",coordinates:[11.0496,59.9556]}}}};
+    const s=renderToStaticMarkup(createElement(RecoveryReviewPanel,{workspaceId:ws,reviews:[moved],language:"nb",onChoice}));
+    expect(s).toContain("geometry-thumb");
+    expect(s).toMatch(/22 m fra hverandre/);
+    expect(s).not.toContain("coordinates");
   });
   it("labels rejected deletion and tombstone without introducing a replay action",()=>{
     const entry:RecoveryReview["entry"]={...review.entry,op:{type:"delete",opId,itemId:id,baseVersion:1,clientTime:time},

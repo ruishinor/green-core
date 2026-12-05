@@ -4,23 +4,24 @@
 import { useEffect, useRef, useState } from "react";
 import { liveQuery } from "dexie";
 import type { AccountGreenCoreDB } from "./account-db.ts";
-import { syncOnce, type SyncDeps, type SyncReport } from "./sync-client.ts";
+import { DELETE_HOLD_MS, lastSynced, syncOnce, type SyncDeps, type SyncReport } from "./sync-client.ts";
+export { DELETE_HOLD_MS };
 import { readRecoveryReview } from "./recovery-review.ts";
 
 export type GroupSyncPhase = "starting" | "ok" | "offline" | "failed";
-export type GroupGone = "removed" | "account";
-export interface GroupSyncState { phase: GroupSyncPhase; pending: number; review: number }
+export type GroupGone = "removed" | "account" | "generation";
+export interface GroupSyncState { phase: GroupSyncPhase; pending: number; review: number; lastSync: string | null }
 
-/** How long a queued deletion stays on this device so Undo can still take it back. */
-export const DELETE_HOLD_MS = 11_000;
 const QUIET_MS = 1_500, POLL_MS = 15_000;
 
 /** What a finished sync report means for the person. */
 export function classifySync(report: SyncReport): GroupSyncPhase | GroupGone | "busy" {
+  // A failed exchange can still have committed some acknowledgements (counts) before failing.
   const error = report.error;
   if (!error) return "ok";
   if (error === "sync already in progress") return "busy";
   if (/HTTP 404\b/.test(error)) return "removed";
+  if (/HTTP 412\b/.test(error)) return "generation";
   if (/HTTP (401|409)\b/.test(error)) return "account";
   if (/fetch|network|load failed/i.test(error) || (typeof navigator !== "undefined" && navigator.onLine === false)) return "offline";
   return "failed";
@@ -36,10 +37,11 @@ export async function deleteHold(db: AccountGreenCoreDB, workspaceId: string, no
 }
 
 export function useGroupSync(db: AccountGreenCoreDB | null, workspaceId: string, deps: SyncDeps | null,
-  onChanged: () => void, onGone: (why: GroupGone) => void): GroupSyncState & { syncNow: () => void } {
+  onChanged: () => void, onGone: (why: GroupGone) => void, onRefused?: () => void): GroupSyncState & { syncNow: () => void } {
   const [phase, setPhase] = useState<GroupSyncPhase>("starting");
   const [counts, setCounts] = useState({ pending: 0, review: 0 });
-  const callbacks = useRef({ onChanged, onGone }); callbacks.current = { onChanged, onGone };
+  const [lastSync, setLastSync] = useState<string | null>(null);
+  const callbacks = useRef({ onChanged, onGone, onRefused }); callbacks.current = { onChanged, onGone, onRefused };
   const timer = useRef<number | undefined>(undefined);
   const running = useRef(false), again = useRef(false), gone = useRef(false);
   const run = useRef<() => void>(() => {});
@@ -51,15 +53,18 @@ export function useGroupSync(db: AccountGreenCoreDB | null, workspaceId: string,
     run.current = async () => {
       if (!active || gone.current) return;
       if (running.current) { again.current = true; return; }
-      const hold = await deleteHold(db, workspaceId);
-      if (hold > 0) { schedule(hold + 50); return; }
       running.current = true;
       try {
+        // syncOnce keeps a deletion back while Undo is still possible; come back when it may go.
         const report = await syncOnce(db, workspaceId, deps);
         if (!active) return;
         const outcome = classifySync(report);
-        if (outcome === "removed" || outcome === "account") { gone.current = true; callbacks.current.onGone(outcome); return; }
+        if (outcome === "removed" || outcome === "account" || outcome === "generation") { gone.current = true; callbacks.current.onGone(outcome); return; }
         if (outcome !== "busy") setPhase(outcome);
+        if (outcome === "ok") setLastSync(await lastSynced(db, workspaceId));
+        if (report.held) { const hold = await deleteHold(db, workspaceId); schedule(hold + 50); }
+        // A refused change can mean the role changed elsewhere: ask the server for the current list.
+        if (report.rejected) callbacks.current.onRefused?.();
         if (report.pulled || report.pushed || report.conflicts || report.rejected) callbacks.current.onChanged();
       } finally {
         running.current = false;
@@ -68,6 +73,7 @@ export function useGroupSync(db: AccountGreenCoreDB | null, workspaceId: string,
         }
       }
     };
+    void lastSynced(db, workspaceId).then(v => { if (active) setLastSync(v); }, () => undefined);
     void run.current();
     const poll = window.setInterval(() => run.current(), POLL_MS);
     const wake = () => { if (document.visibilityState !== "hidden") void run.current(); };
@@ -95,12 +101,18 @@ export function useGroupSync(db: AccountGreenCoreDB | null, workspaceId: string,
       if (Array.isArray(ids) && ids.includes(workspaceId) && !gone.current) { gone.current = true; callbacks.current.onGone("removed"); }
     };
     addEventListener("gc-groups-pruned", pruned);
+    // The server reported a new membership for this group (removed and added again elsewhere).
+    const reset = (event: Event) => {
+      const ids = (event as CustomEvent<string[]>).detail;
+      if (Array.isArray(ids) && ids.includes(workspaceId) && !gone.current) { gone.current = true; callbacks.current.onGone("generation"); }
+    };
+    addEventListener("gc-groups-reset", reset);
     return () => {
       active = false; window.clearTimeout(timer.current); window.clearInterval(poll); sub.unsubscribe();
       removeEventListener("online", wake); document.removeEventListener("visibilitychange", wake);
-      removeEventListener("offline", offline); removeEventListener("gc-groups-pruned", pruned);
+      removeEventListener("offline", offline); removeEventListener("gc-groups-pruned", pruned); removeEventListener("gc-groups-reset", reset);
     };
   }, [db, workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { phase, ...counts, syncNow: () => void run.current() };
+  return { phase, ...counts, lastSync, syncNow: () => void run.current() };
 }

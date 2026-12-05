@@ -901,6 +901,14 @@ button.settings-group-row:hover { background:var(--hover); }
 :root[data-theme="dark"] .workspace-sync[data-sync="offline"], :root[data-theme="dark"] .workspace-sync[data-sync="failed"] { color:#ffd8a8; background:#3d2a12; border-color:#b07a3a; }
 .workspace-review { font-weight:600; }
 .workspace-tag { font-size:var(--type-meta); color:var(--muted); }
+.workspace-role { min-height:40px; padding:0 10px; border-radius:999px; font-weight:600; }
+.workspace-sync { position:relative; }
+.workspace-sync-tip { display:none; position:absolute; top:calc(100% + 4px); right:0; z-index:5; white-space:nowrap; padding:4px 8px; border-radius:6px;
+  background:var(--color-fg); color:var(--color-bg); font-weight:400; pointer-events:none; }
+.workspace-sync-tip:empty { display:none !important; }
+@media (hover:hover) { .workspace-sync:hover .workspace-sync-tip { display:block; } }
+.workspace-sync:focus-visible .workspace-sync-tip { display:block; }
+.workspace-freshness { flex-basis:100%; margin:0 0 4px; text-align:right; font-size:var(--type-meta); color:var(--muted); }
 .workspace-notice { font-size:var(--type-meta); margin:0; }
 p.workspace-bar.workspace-notice { padding:8px 12px; }
 .react-aria-MenuItem[data-selected] .comm-icon, .react-aria-MenuItem[data-selected] { font-weight:600; }
@@ -909,8 +917,41 @@ p.workspace-bar.workspace-notice { padding:8px 12px; }
 .share-dialog { width:min(440px, calc(100vw - 24px)); }
 .share-dialog label.comm-check, .review-dialog fieldset label { display:flex; align-items:center; gap:10px; margin:0; min-block-size:44px; }
 .share-dialog .comm-check input, .review-dialog fieldset input { display:inline-block; margin:0; inline-size:20px; block-size:20px; flex:none; }
-.share-dialog label.share-item { align-items:flex-start; }
-.share-dialog label.share-item input { margin-top:2px; }
+.share-item-row { display:flex; align-items:flex-start; gap:4px; }
+.share-dialog label.share-item-pick { flex:1; min-width:0; align-items:flex-start; padding-top:4px; }
+.share-dialog label.share-item-pick input { margin-top:2px; }
+.share-item-summary { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.share-dialog .share-item-expand { flex:none; inline-size:44px; block-size:44px; padding:0; border-color:transparent; background:transparent; color:var(--muted); }
+.share-item-expand .comm-icon { transform:rotate(90deg); transition:transform var(--duration); }
+.share-item-expand[aria-expanded="true"] .comm-icon { transform:rotate(-90deg); }
+.share-item.is-open { background:var(--color-surface-raised); border-radius:var(--radius-control); }
+.share-detail { padding:0 8px 8px 30px; }
+.share-detail dl { display:grid; gap:6px; margin:0; }
+.share-field { display:grid; grid-template-columns:minmax(96px, auto) 1fr; gap:4px 12px; align-items:center; }
+.share-field dt { color:var(--muted); font-size:var(--type-meta); }
+.share-field dt label { display:inline-flex; align-items:center; gap:8px; min-block-size:32px; cursor:pointer; }
+.share-dialog .share-field dt input { inline-size:18px; block-size:18px; margin:0; }
+.share-field dd { margin:0; min-width:0; overflow-wrap:anywhere; }
+.share-field.is-left dd { text-decoration:line-through; color:var(--muted); }
+.share-note { white-space:pre-wrap; display:block; max-block-size:12em; overflow:auto; }
+.share-geo { display:inline-flex; align-items:center; gap:10px; }
+.share-detail .share-kept { margin:8px 0 0; }
+.share-lines { display:grid; gap:10px; border:1px solid var(--line); border-radius:var(--radius-surface); padding:12px; margin-bottom:var(--space-3); }
+.share-line { display:flex; gap:10px; align-items:flex-start; margin:0; }
+.share-line > div { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
+.share-line + .share-line { border-top:1px solid var(--line); padding-top:10px; }
+.share-line .comm-icon { flex:none; margin-top:1px; }
+.share-line .ok { color:var(--status-done-mark); }
+.share-line .warn { color:var(--status-cancel-mark); }
+.share-line .danger { color:var(--color-danger); }
+.share-dialog .share-retry { display:flex; width:100%; min-height:44px; }
+.geometry-thumb { flex:none; }
+.geometry-thumb-bg { fill:var(--color-surface); stroke:var(--line); }
+.geometry-thumb-shape { stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
+.geometry-thumb-shape.tone-plain { stroke:var(--color-accent); fill:color-mix(in srgb, var(--color-accent) 25%, transparent); }
+.geometry-thumb-shape.tone-own { stroke:var(--color-accent); fill:color-mix(in srgb, var(--color-accent) 25%, transparent); }
+.geometry-thumb-shape.tone-group { stroke:var(--status-cancel-mark); fill:color-mix(in srgb, var(--status-cancel-mark) 25%, transparent); }
+.geometry-thumb-shape.is-faint { stroke-dasharray:4 3; opacity:.55; fill-opacity:.4; }
 .share-dialog .comm-search input { display:block; width:100%; margin:4px 0; }
 .share-dialog button, .review-dialog button { align-items:center; justify-content:center; }
 .review-dialog fieldset { border:1px solid var(--line); border-radius:var(--radius-control,8px); margin:var(--space-2) 0 0; padding:8px 12px; }
@@ -928,3 +969,38 @@ p.workspace-bar.workspace-notice { padding:8px 12px; }
 .review-dialog .recovery-review summary { display:list-item; list-style:disclosure-closed inside; padding:10px 0; cursor:pointer; }
 .review-dialog .recovery-review details[open] > summary { list-style-type:disclosure-open; }
 .review-dialog .recovery-review button { display:inline-flex; margin:4px 8px 4px 0; }
+
+/* Map loading (App.tsx): a compact line over the map; a failure keeps a retry. */
+.map-state { position:absolute; top:12px; left:50%; transform:translateX(-50%); z-index:3; display:flex; align-items:center; gap:10px;
+  max-width:calc(100% - 24px); padding:6px 8px 6px 14px; border:1px solid var(--line); border-radius:var(--radius-surface); background:var(--color-surface); box-shadow:var(--shadow-raised); }
+.map-state p { display:flex; align-items:center; gap:10px; margin:0; min-height:32px; }
+.map-state.is-failed { border-color:var(--color-notice-border); background:var(--color-notice-bg); }
+.map-spinner { inline-size:16px; block-size:16px; border-radius:50%; border:2px solid var(--line); border-top-color:var(--color-accent); animation:map-spin .9s linear infinite; flex:none; }
+@keyframes map-spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .map-spinner { animation:none; } }
+
+/* Velg endring (RecoveryReviewPanel.tsx): the two versions side by side, one primary action. */
+.review-dialog .recovery-review ul { gap:var(--space-3); }
+.recovery-card { border:1px solid var(--line); border-radius:var(--radius-surface); padding:12px; display:grid; gap:8px; }
+.recovery-card p { margin:0; }
+.recovery-head { display:flex; gap:10px; align-items:flex-start; }
+.recovery-head > div { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
+.recovery-choose { display:grid; gap:8px; }
+.review-dialog fieldset.recovery-field { border:0; padding:0; margin:0; display:grid; gap:6px; }
+.recovery-field legend:not(.visually-hidden) { font-weight:600; font-size:var(--type-meta); margin-bottom:2px; }
+.review-dialog fieldset label.recovery-option { display:flex; align-items:flex-start; gap:12px; min-block-size:44px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-control); cursor:pointer; }
+.review-dialog fieldset label.recovery-option.is-picked { border-color:var(--color-accent); box-shadow:inset 0 0 0 1px var(--color-accent); }
+.review-dialog fieldset label.recovery-option input { margin-top:2px; }
+.recovery-option-text { display:grid; gap:4px; min-width:0; overflow-wrap:anywhere; }
+.recovery-text { white-space:pre-wrap; }
+.recovery-empty { color:var(--muted); font-style:italic; }
+.recovery-geo { display:flex; gap:10px; align-items:center; }
+.recovery-swatch { display:inline-flex; gap:8px; align-items:center; }
+.recovery-swatch > span { inline-size:18px; block-size:18px; border-radius:4px; border:2px solid; }
+.recovery-actions { display:flex; justify-content:flex-end; }
+.review-dialog .recovery-actions button.primary { margin:0; min-height:44px; }
+.recovery-compare { display:grid; gap:6px; margin:0; }
+.recovery-compare > div { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; }
+.recovery-compare dt { color:var(--muted); font-size:var(--type-meta); }
+.recovery-compare dt.recovery-field-name { grid-column:1 / -1; color:var(--fg); font-weight:600; }
+.recovery-compare dd { margin:0; overflow-wrap:anywhere; }

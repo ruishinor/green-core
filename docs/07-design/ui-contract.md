@@ -119,6 +119,18 @@ added here as each work package lands.
 - Resources: search and "Legg til ressurs" share one row; "Ting og steder" and "Private steder og kontakter"
   are separate sections, and private places and contacts take an optional note.
 
+## Shared content (owner illustrations, 5 December 2026)
+
+Binding illustrations from the shared-content audit; decisions in GC-ADR-005 A20–A28.
+
+- **Connection is shown once.** On a group's map the bar's chip is the only connection state: Oppdatert, Uten nett, Får ikke oppdatert, or "N endringer ikke sendt". The header's offline chip is not repeated there. The time of the last successful update is in the chip's tooltip and accessible name; only when offline or failing does one line appear under the bar: "Sist oppdatert 13:18 · 2 endringer ikke sendt" (the unsent part only when there are any).
+- **Map loading is one short line** with a spinner, "Kartet lastes …", and on failure "Kartet er ikke tilgjengelig." with Prøv igjen. No explanation, no second list button.
+- **Sharing preview.** Each item row: tick box, kind icon, title, one summary line, and a chevron "Vis alt som deles: …" that opens every value that will be copied. Optional values (note, deadline, priority, place name, stop names) have their own tick box; a left-out value is struck through. "Deles ikke: …" appears once inside the details, never under every row. The audience line and Avbryt / Del kopi are unchanged.
+- **Sharing outcome names what happened:** "N elementer delt" (check icon), "N elementer ikke bekreftet" or "N elementer venter" with the names, "N elementer ikke delt" with the names, then "Prøv igjen med N elementer" when a retry can help, and "Åpne G". All shared is the short "Delt med G."
+- **Velg endring.** One card per item: kind icon, name, the fields in question. Per field two radio cards, "Din versjon" and "Gruppens versjon", nothing chosen in advance; one primary button "Behold valgt", enabled when every field has a choice. Values in words; shapes drawn together in one small frame with the distance between them ("22 m fra hverandre"). The dialog's × postpones the choice.
+- **A task card on a group's map** shows deadline, priority and status like on Mitt kart.
+- **Deviations recorded:** no Avbryt inside each conflict card (the dialog's × does that); the geometry comparison is a thumbnail in the card, not drawn on the main map; in normal use the last-update time is in the tooltip rather than visible text; a sent copy without an answer is "ikke bekreftet", kept apart from "ikke delt" (refused).
+
 ## Words
 
 Use the [terminology register](../../research/ux-handbook-2026-12-03/registers/terminology.csv).

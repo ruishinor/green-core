@@ -581,21 +581,59 @@ describe("geographic relationship: Turf vs PostGIS on real MET polygons", () => 
 });
 
 
-describe("personal-only planning boundary",()=>{
- it("rejects planning fields in authenticated shared creates and patches",async()=>{
-  const response=await anna.req("/api/workspaces",{method:"POST",json:{name:"Planning boundary",kind:"exercise"}});
-  expect(response.status).toBe(201);const ws=(await response.json()).id;
-  const id=randomUUID();
-  const create:Op={type:"create",opId:randomUUID(),itemId:id,fields:newItemFields("task",null),clientTime:now()};
-  expect((await (await anna.push(ws,[create])).json()).results[0].status).toBe("applied");
-  const before=await (await anna.pull(ws)).json();
-  const edits:Op[]=[{type:"patch",opId:randomUUID(),itemId:id,baseVersion:1,fields:{priority:"high"},clientTime:now()},
+describe("membership generation boundary (GC-ADR-005 A21)",()=>{
+ it("refuses changes and reads made for an earlier membership after removal and a new invitation",async()=>{
+  const ws=(await (await anna.req("/api/workspaces",{method:"POST",json:{name:"Generation group",kind:"shared"}})).json()).id as string;
+  const member=new Client("generation-member@example.test");
+  expect((await anna.req(`/api/workspaces/${ws}/invitations`,{method:"POST",json:{email:member.email,role:"member"}})).status).toBe(201);
+  expect((await member.signUp()).ok).toBe(true);
+  const listed=async()=>((await (await member.req("/api/workspaces")).json()) as any[]).find(g=>g.id===ws);
+  const first=(await listed()).generation as string;
+  expect(first).toMatch(/^[0-9]+$/);
+  const op=():Op=>({type:"create",opId:randomUUID(),itemId:randomUUID(),fields:newItemFields("note",null),clientTime:now()});
+  expect((await member.push(ws,[op()],{"x-gc-member-generation":first})).status).toBe(200);
+  const id=(await (await member.req("/api/account/access")).json()).account.id;
+  expect((await anna.req(`/api/workspaces/${ws}/members/${encodeURIComponent(id)}`,{method:"DELETE"})).status).toBe(204);
+  expect((await anna.req(`/api/workspaces/${ws}/invitations`,{method:"POST",json:{email:member.email,role:"member"}})).status).toBe(201);
+  const inv=((await (await member.req("/api/invitations")).json()) as any[]).find(i=>i.workspace.id===ws);
+  expect((await member.req(`/api/invitations/${inv.id}/accept`,{method:"POST"})).ok).toBe(true);
+  const second=(await listed()).generation as string;
+  expect(second).not.toBe(first);
+  const stale=op();
+  const refused=await member.push(ws,[stale],{"x-gc-member-generation":first});
+  expect(refused.status).toBe(412);
+  expect((await member.req(`/api/workspaces/${ws}/pull?since=0`,{headers:{"x-gc-member-generation":first}})).status).toBe(412);
+  expect((await (await anna.pull(ws)).json()).items.some((i:any)=>i.id===stale.itemId)).toBe(false);
+  expect((await member.push(ws,[op()],{"x-gc-member-generation":second})).status).toBe(200);
+  // The attention summary carries role and generation, so a change of either is noticed.
+  const attention=await (await member.req("/api/comm/attention")).json();
+  if (attention.groups) expect(attention.groups.find((g:any)=>g.id===ws)).toMatchObject({role:"member",generation:second});
+ });
+});
+
+describe("group planning boundary (GC-ADR-005 A20)",()=>{
+ it("accepts a group's own planning values and links inside the group, refuses personal fields and outside links",async()=>{
+  const make=async(name:string)=>{const r=await anna.req("/api/workspaces",{method:"POST",json:{name,kind:"exercise"}});expect(r.status).toBe(201);return (await r.json()).id as string;};
+  const ws=await make("Planning boundary"), other=await make("Other group");
+  const id=randomUUID(), point=randomUUID(), outside=randomUUID();
+  const creates:Op[]=[{type:"create",opId:randomUUID(),itemId:id,fields:newItemFields("task",null),clientTime:now()},
+    {type:"create",opId:randomUUID(),itemId:point,fields:newItemFields("point",{type:"Point",coordinates:[11,60]}),clientTime:now()}];
+  expect((await (await anna.push(ws,creates)).json()).results.map((r:any)=>r.status)).toEqual(["applied","applied"]);
+  expect((await (await anna.push(other,[{type:"create",opId:randomUUID(),itemId:outside,fields:newItemFields("task",null),clientTime:now()}])).json()).results[0].status).toBe("applied");
+  const allowed:Op[]=[{type:"patch",opId:randomUUID(),itemId:id,baseVersion:1,fields:{priority:"high",dueAt:"2027-01-10T08:00:00.000Z",relatedItemId:point},clientTime:now()},
     {type:"create",opId:randomUUID(),itemId:randomUUID(),fields:{...newItemFields("task",null),prerequisiteTaskIds:[id]},clientTime:now()},
-    {type:"patch",opId:randomUUID(),itemId:id,baseVersion:1,fields:{referenceName:"Synthetic name"},clientTime:now()},
+    {type:"create",opId:randomUUID(),itemId:randomUUID(),fields:{...newItemFields("line",{type:"LineString",coordinates:[[11,60],[12,61]]}),waypointNames:[{position:[11,60],name:"Brua"}],locationLabel:"Bru"},clientTime:now()}];
+  expect((await (await anna.push(ws,allowed)).json()).results.map((r:any)=>r.status)).toEqual(["applied","applied","applied"]);
+  const before=await (await anna.pull(ws)).json();
+  const refused:Op[]=[{type:"patch",opId:randomUUID(),itemId:id,baseVersion:2,fields:{referenceName:"Synthetic name"},clientTime:now()},
     {type:"create",opId:randomUUID(),itemId:randomUUID(),fields:{...newItemFields("note",null),referenceName:"Synthetic name"},clientTime:now()},
-    {type:"patch",opId:randomUUID(),itemId:id,baseVersion:1,fields:{waypointNames:[{position:[11,60],name:"Synthetic"}]},clientTime:now()},
-    {type:"create",opId:randomUUID(),itemId:randomUUID(),fields:{...newItemFields("line",{type:"LineString",coordinates:[[11,60],[12,61]]}),waypointNames:[{position:[11,60],name:"Synthetic"}]},clientTime:now()}];
-  expect((await (await anna.push(ws,edits)).json()).results.map((r:any)=>r.status)).toEqual(edits.map(()=>"rejected"));
+    {type:"patch",opId:randomUUID(),itemId:id,baseVersion:2,fields:{sortKey:"a1"},clientTime:now()},
+    {type:"patch",opId:randomUUID(),itemId:id,baseVersion:2,fields:{waypointNames:[{position:[11,60],name:"Synthetic"}]},clientTime:now()},
+    {type:"create",opId:randomUUID(),itemId:randomUUID(),fields:{...newItemFields("task",null),prerequisiteTaskIds:[outside]},clientTime:now()},
+    {type:"create",opId:randomUUID(),itemId:randomUUID(),fields:{...newItemFields("task",null),relatedItemId:randomUUID()},clientTime:now()},
+    {type:"create",opId:randomUUID(),itemId:randomUUID(),fields:{...newItemFields("task",null),prerequisiteTaskIds:[point]},clientTime:now()},
+    {type:"create",opId:randomUUID(),itemId:randomUUID(),fields:{...newItemFields("note",null),priority:"high"},clientTime:now()}];
+  expect((await (await anna.push(ws,refused)).json()).results.map((r:any)=>r.status)).toEqual(refused.map(()=>"rejected"));
   expect(await (await anna.pull(ws)).json()).toEqual(before);
  });
 });

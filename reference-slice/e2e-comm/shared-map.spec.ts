@@ -83,6 +83,10 @@ async function shot(page: Page, name: string, project: string) {
   }
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
 }
+async function moreDetails(page: Page) {
+  const details = editor(page).locator("details.more-details");
+  if (!(await details.evaluate(d => (d as HTMLDetailsElement).open))) await details.locator("summary").first().click();
+}
 async function checkLayout(page: Page) {
   const overflow = await horizontalOverflow(page);
   expect(overflow.scrollWidth, overflow.offenders.join("; ")).toBeLessThanOrEqual(overflow.vw);
@@ -135,16 +139,31 @@ test("share copies with a group and keep working on the group's map", async ({ b
   await D.getByLabel("Gruppe").selectOption({ label: turlag });
   await D.getByRole("button", { name: "Velg alle" }).click();
   await expect(D.locator(".comm-audience")).toHaveText(`2 elementer deles med ${turlag}`);
-  await expect(D.locator("[data-share-item]", { hasText: "Ta med kart" })).toContainText("Deles ikke: prioritet, frist");
+  // Compact by default: no repeated "not shared" lines under each row.
   await expect(D.locator("[data-share-item]", { hasText: "Møteplass" })).toContainText("Ved brua");
-  await expect(D.locator("[data-share-item]", { hasText: "Møteplass" })).toContainText("Deles ikke: stedsnavn");
+  await expect(D.locator(".share-kept")).toHaveCount(0);
   await shot(ada.page, "21-share-dialog", p);
+  // Open a row: everything its copy carries, with a switch for each optional value.
+  await D.getByRole("button", { name: "Vis alt som deles: Ta med kart" }).click();
+  const task = D.locator("[data-share-item]", { hasText: "Ta med kart" });
+  await expect(task.getByRole("checkbox", { name: "Prioritet" })).toBeChecked();
+  await expect(task.locator(".share-detail")).toContainText("Høy");
+  await task.getByRole("checkbox", { name: "Frist" }).uncheck();
+  await expect(task.locator(".share-field.is-left")).toContainText("Frist");
+  await shot(ada.page, "21b-share-details", p);
   await checkLayout(ada.page);
+  await D.getByRole("button", { name: "Vis alt som deles: Møteplass" }).click();
+  const place = D.locator("[data-share-item]", { hasText: "Møteplass" });
+  await expect(place.locator(".share-detail")).toContainText("Brua");
+  await expect(place.locator(".share-detail")).toContainText("59.9556, 11.0496");
   await D.getByRole("button", { name: "Del kopi" }).click();
   await expect(D.getByRole("status")).toHaveText(`Delt med ${turlag}.`);
   const shared = await pulled(anna, g1);
   expect(shared.map(i => i.title).sort()).toEqual(["Møteplass", "Ta med kart"]);
-  for (const i of shared) for (const key of ["priority", "dueAt", "locationLabel", "referenceName", "sortKey"]) expect(i[key] ?? null).toBeNull();
+  // Kept on purpose: priority and place name. Left out: the deadline. Never: reference and order.
+  expect(shared.find(i => i.title === "Ta med kart")).toMatchObject({ priority: "high" });
+  expect(shared.find(i => i.title === "Møteplass")).toMatchObject({ locationLabel: "Brua" });
+  for (const i of shared) for (const key of ["dueAt", "referenceName", "sortKey"]) expect(i[key] ?? null).toBeNull();
   await shot(ada.page, "22-share-done", p);
   await D.getByRole("button", { name: "Lukk" }).last().click();
 
@@ -173,10 +192,14 @@ test("share copies with a group and keep working on the group's map", async ({ b
   await ada.page.waitForFunction(() => !!(window as any).__gc?.ready);
   await shot(ada.page, "23-group-map", p);
   await tab(ada.page, "Liste");
+  // The group's task has its own deadline and priority (GC-ADR-005 A20).
   await list(ada.page).getByRole("button", { name: /Ta med kart/ }).click();
-  await expect(editor(ada.page).getByLabel("Prioritet")).toHaveCount(0);
-  await expect(editor(ada.page).getByText("Frist", { exact: false })).toHaveCount(0);
-  await editor(ada.page).getByRole("button", { name: "Lukk" }).click();
+  await moreDetails(ada.page);
+  await expect(editor(ada.page).getByLabel("Prioritet")).toHaveValue("high");
+  await editor(ada.page).getByLabel("Frist", { exact: true }).and(ada.page.locator("input")).fill("2027-01-09T08:00");
+  await shot(ada.page, "23b-group-task", p);
+  await save(ada.page);
+  await expect.poll(async () => (await pulled(anna, g1)).find(i => i.title === "Ta med kart")?.dueAt ?? null, { timeout: 20_000 }).not.toBeNull();
   await list(ada.page).getByRole("button", { name: /Møteplass/ }).click();
   await editor(ada.page).getByLabel("Tittel").fill("Møteplass nord");
   await save(ada.page);
@@ -212,6 +235,9 @@ test("share copies with a group and keep working on the group's map", async ({ b
   await editor(ada.page).getByLabel("Notat").fill("Ved den gamle brua");
   await save(ada.page);
   await expect(bar(ada.page).locator(".workspace-sync")).toContainText("Uten nett", { timeout: 20_000 });
+  // One connectivity indicator: the header does not repeat it; freshness and unsent changes below.
+  await expect(ada.page.locator(".status-chip")).not.toContainText("Frakoblet");
+  await expect(bar(ada.page).locator(".workspace-freshness")).toContainText(/Sist oppdatert .*1 endring ikke sendt/);
   await shot(ada.page, "25-group-offline", p);
   await list(bo.page).getByRole("button", { name: /Møteplass nord/ }).click();
   await editor(bo.page).getByLabel("Notat").fill("Ved kiosken");
@@ -221,12 +247,16 @@ test("share copies with a group and keep working on the group's map", async ({ b
   const review = bar(ada.page).getByRole("button", { name: "1 endring trenger valg" });
   await expect.poll(async () => { await bar(ada.page).locator(".workspace-sync").click(); return review.count(); }, { timeout: 30_000 }).toBe(1);
   await review.click();
-  const R = ada.page.getByRole("dialog", { name: "Endringer som trenger valg" });
-  await R.locator("summary").first().click();
-  await expect(R).toContainText("Noen andre endret dette samtidig");
+  const R = ada.page.getByRole("dialog", { name: "Velg endring" });
+  // One disputed value: both versions straight away, nothing chosen yet, one action.
+  await expect(R.getByRole("radio")).toHaveCount(2);
+  await expect(R.getByRole("radio", { name: /Din versjon.*Ved den gamle brua/ })).not.toBeChecked();
+  await expect(R.getByRole("radio", { name: /Gruppens versjon.*Ved kiosken/ })).not.toBeChecked();
+  await expect(R.getByRole("button", { name: "Behold valgt" })).toBeDisabled();
+  await R.getByRole("radio", { name: /Gruppens versjon/ }).check();
   await shot(ada.page, "26-group-conflict", p);
   await checkLayout(ada.page);
-  await R.getByRole("button", { name: "Behold gruppens versjon" }).click();
+  await R.getByRole("button", { name: "Behold valgt" }).click();
   await expect(R).toContainText("Du beholdt gruppens versjon.");
   await R.getByRole("button", { name: "Lukk" }).click();
   await expect(review).toHaveCount(0);
@@ -256,5 +286,126 @@ test("share copies with a group and keep working on the group's map", async ({ b
   const mine = await ada.page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).map((i: any) => [i.title, i.priority ?? null, i.dueAt ?? null, i.locationLabel ?? null]));
   expect(mine.sort()).toEqual([["Møteplass", null, null, "Brua"], ["Ta med kart", "high", "2027-01-10T08:00:00.000Z", null]]);
   for (const x of [ada, bo, kim]) await x.ctx.close();
+  await anna.dispose();
+});
+
+test("partial outcomes, undo, a new membership while offline, role changes and account changes", async ({ browser }, info) => {
+  test.setTimeout(240_000);
+  const p = info.project.name;
+  const mail = (n: string) => `${p}-sm2-${n}@example.test`;
+  const anna = await api("anna@example.test", "Anna");
+  const lag = "Fjellag " + p.split("-")[0];
+  const g = (await (await anna.post("/api/workspaces", { data: { name: lag, kind: "shared" } })).json()).id;
+  for (const n of ["eva", "finn"]) expect((await anna.post(`/api/workspaces/${g}/invitations`, { data: { email: mail(n), role: "member" } })).status()).toBe(201);
+  for (const [n, name] of [["eva", "Eva"], ["finn", "Finn"]]) await (await api(mail(n), name)).dispose();
+  const eva = await person(browser, mail("eva"), p);
+  await eva.page.evaluate(async () => {
+    const db = (window as any).__gcWorkspace.db, now = new Date().toISOString();
+    const base = { workspaceId: "00000000-0000-4000-8000-000000000001", version: 0, deleted: false, createdBy: "local-user", updatedBy: "local-user",
+      createdAt: now, updatedAt: now, syncState: "pending", style: { fill: "#d9480f", fillOpacity: 0.3, stroke: "#d9480f", strokeWidth: 2 }, verification: "unverified", observedAt: null, validUntil: null };
+    const place = crypto.randomUUID();
+    await db.items.add({ ...base, id: place, kind: "point", geometry: { type: "Point", coordinates: [11.05, 59.95] }, title: "Leirplass", note: "", sourceType: "own_observation", workStatus: "none" });
+    await db.items.add({ ...base, id: crypto.randomUUID(), kind: "task", geometry: null, title: "Sett opp telt", note: "", sourceType: "plan", workStatus: "open", relatedItemId: place, priority: "normal" });
+    await db.items.add({ ...base, id: crypto.randomUUID(), kind: "line", geometry: { type: "LineString", coordinates: [[11, 59.9], [11.02, 59.93], [11.05, 59.95]] }, title: "Rute opp",
+      note: "", sourceType: "plan", workStatus: "none", waypointNames: [{ position: [11.02, 59.93], name: "Bekken" }] });
+  });
+  await eva.page.reload(); await ready(eva.page);
+  const D = shareDialog(eva.page);
+
+  // 1. The group's answer is lost after it took the copies: "not confirmed", and a retry makes no second copy.
+  await tab(eva.page, "Liste");
+  await list(eva.page).getByRole("button", { name: "Del med gruppe" }).click();
+  await D.getByRole("button", { name: "Velg alle" }).click();
+  let drop = true;
+  await eva.page.route("**/api/workspaces/*/push", async route => {
+    if (!drop) return route.continue();
+    await route.fetch(); drop = false; await route.abort("connectionreset");
+  });
+  await D.getByRole("button", { name: "Del kopi" }).click();
+  await expect(D.getByRole("status")).toContainText("3 elementer ikke bekreftet");
+  await shot(eva.page, "27-share-not-confirmed", p);
+  await checkLayout(eva.page);
+  await D.getByRole("button", { name: "Prøv igjen med 3 elementer" }).click();
+  await expect(D.getByRole("status")).toHaveText(`Delt med ${lag}.`);
+  await eva.page.unroute("**/api/workspaces/*/push");
+  const copies = await pulled(anna, g);
+  expect(copies).toHaveLength(3);
+  // Links and stop names follow the copies, pointing at the group's own records.
+  const tent = copies.find(i => i.title === "Sett opp telt"), camp = copies.find(i => i.title === "Leirplass");
+  expect(tent).toMatchObject({ relatedItemId: camp.id, priority: "normal" });
+  expect(copies.find(i => i.title === "Rute opp").waypointNames).toEqual([{ position: [11.02, 59.93], name: "Bekken" }]);
+  await D.getByRole("button", { name: "Lukk" }).last().click();
+
+  // 2. A deletion on the group's map waits for Angre; another sync caller does not send it early.
+  await openGroupMap(eva.page, g);
+  await tab(eva.page, "Liste");
+  await list(eva.page).getByRole("button", { name: /Leirplass/ }).click();
+  await editor(eva.page).getByRole("button", { name: "Slett", exact: true }).click();
+  const deletedAt = Date.now();
+  // A second tab on the same map syncs on its own as it opens; the deletion still waits.
+  const second = await eva.ctx.newPage();
+  await second.goto(`/?gc-group=${g}`); await ready(second);
+  await bar(eva.page).locator(".workspace-sync").click();
+  await eva.page.waitForTimeout(1000);
+  expect(Date.now() - deletedAt).toBeLessThan(9_000);
+  expect((await pulled(anna, g)).find(i => i.id === camp.id)?.deleted).toBe(false);
+  await second.close();
+  await eva.page.locator(".toast").getByRole("button", { name: "Angre", exact: true }).click();
+  await eva.page.waitForTimeout(12_000);
+  await bar(eva.page).locator(".workspace-sync").click();
+  await eva.page.waitForTimeout(1500);
+  expect((await pulled(anna, g)).find(i => i.id === camp.id)?.deleted).toBe(false);
+
+  // 3. Finn edits offline, is removed and invited again: the old change is not sent under the new membership.
+  const finn = await person(browser, mail("finn"), p);
+  await openGroupMap(finn.page, g);
+  await tab(finn.page, "Liste");
+  await finn.ctx.setOffline(true);
+  await list(finn.page).getByRole("button", { name: /Rute opp/ }).click();
+  await editor(finn.page).getByLabel("Tittel").fill("Endret før fjerning");
+  await save(finn.page);
+  const people = (await (await anna.get(`/api/workspaces/${g}/people`)).json()).people as any[];
+  const finnId = people.find(x => x.name === "Finn").id;
+  expect((await anna.delete(`/api/workspaces/${g}/members/${finnId}`)).status()).toBe(204);
+  expect((await anna.post(`/api/workspaces/${g}/invitations`, { data: { email: mail("finn"), role: "member" } })).status()).toBe(201);
+  const inv = (await (await finn.page.request.get("/api/invitations")).json()).find((i: any) => i.workspace.id === g);
+  expect((await finn.page.request.post(`/api/invitations/${inv.id}/accept`, { headers: { origin: BASE } })).ok()).toBe(true);
+  await finn.ctx.setOffline(false);
+  await expect(finn.page.getByText("1 endring fra før du ble lagt til på nytt ble ikke sendt.")).toBeVisible({ timeout: 40_000 });
+  expect((await pulled(anna, g)).some(i => i.title === "Endret før fjerning")).toBe(false);
+  await expect(bar(finn.page)).toHaveAttribute("data-workspace", "group");
+
+  // 4. Anna makes Eva a viewer: Eva's map follows the new role.
+  const evaId = people.find(x => x.name === "Eva").id;
+  expect((await anna.patch(`/api/workspaces/${g}/members/${evaId}`, { data: { role: "viewer" } })).ok()).toBe(true);
+  await expect.poll(async () => { await bar(eva.page).locator(".workspace-sync").click().catch(() => undefined); return bar(eva.page).getByText("Bare lesing").count(); }, { timeout: 45_000 }).toBe(1);
+  await tab(eva.page, "Liste");
+  await expect(list(eva.page).getByRole("button", { name: "Legg til notat" })).toHaveCount(0);
+
+  // 5. Account changes: another tab signs out; the group's map closes here too, and a remembered
+  // account never opens for a different signed-in account when the group list cannot be fetched.
+  const other = await eva.ctx.newPage();
+  await other.goto("/"); await ready(other);
+  await other.evaluate(async () => { await fetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); localStorage.removeItem("gc-group-access-v1"); });
+  await expect(eva.page.getByText("Dette kartet er ikke tilgjengelig.")).toBeVisible({ timeout: 20_000 });
+  await other.close();
+  const rememberedFinn = await finn.page.evaluate(() => localStorage.getItem("gc-group-access-v1"));
+  expect(rememberedFinn).toContain(g);
+  const r = await eva.page.request.post("/api/auth/sign-in/email", { data: { email: mail("eva"), password: PASSWORD }, headers: { origin: BASE } });
+  expect(r.ok()).toBe(true);
+  await eva.page.evaluate(v => localStorage.setItem("gc-group-access-v1", v!), rememberedFinn);
+  await eva.page.route("**/api/workspaces", route => route.abort("internetdisconnected"));
+  await eva.page.goto(`/?gc-group=${g}`);
+  await expect(eva.page.getByText("Dette kartet er ikke tilgjengelig.")).toBeVisible();
+  await eva.page.unroute("**/api/workspaces");
+  // 6. The map loading line: compact, over the map, the perspectives still there.
+  const loading = await finn.ctx.newPage();
+  await loading.route("**/*.pmtiles*", () => undefined);
+  await loading.goto("/"); await ready(loading);
+  await expect(loading.locator(".map-state")).toHaveText("Kartet lastes …");
+  await expect(loading.locator(".map-state").getByRole("button")).toHaveCount(0);
+  await shot(loading, "28-map-loading", p);
+  await loading.close();
+  for (const x of [eva, finn]) await x.ctx.close();
   await anna.dispose();
 });

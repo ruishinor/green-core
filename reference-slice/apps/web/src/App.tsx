@@ -69,7 +69,7 @@ import { useGroupSync, type GroupGone } from "./group-sync.ts";
 import { groupJournal, purgeGroup, purgeGroupJournal } from "./group-cache.ts";
 import { browserSync, shareable } from "./share.ts";
 import { st } from "./share-i18n.ts";
-import { useAccount } from "./comm-account.ts";
+import { reloadGroups, useAccount } from "./comm-account.ts";
 import { CommIcon } from "./comm-icons.tsx";
 import { ItemEditor } from "./ItemEditor.tsx";
 import { draftKey, discardDraft, workspaceDrafts, migrateLegacyFieldDrafts, type FormDraft } from "./form-drafts.ts";
@@ -354,6 +354,16 @@ export function App() {
   const leaveGroup = useCallback(async (why: GroupGone) => {
     if (!GROUP || !GROUP_DB) return;
     editorDirty.current = false;
+    if (why === "generation") {
+      // Removed and added again: what this device kept belongs to the earlier membership. The server
+      // refuses it, so it is cleared and the map opens again from the group's current state.
+      let unsent = 0;
+      try { unsent = await GROUP_DB.outbox.where("workspaceId").equals(GROUP.id).count(); await purgeGroup(GROUP_DB, GROUP.id); } catch { /* the server still refuses it */ }
+      purgeGroupJournal(localStorage, GROUP.accountId, GROUP.id);
+      if (unsent) leaveNotice(st().earlierChangesDropped(unsent));
+      location.reload();
+      return;
+    }
     if (why === "removed") {
       try { await purgeGroup(GROUP_DB, GROUP.id); } catch { /* the next account refresh removes it */ }
       purgeGroupJournal(localStorage, GROUP.accountId, GROUP.id);
@@ -361,7 +371,8 @@ export function App() {
     } else leaveNotice(st().groupUnavailable);
     location.replace(groupUrl(location.href, null));
   }, []);
-  const groupSync = useGroupSync(GROUP_DB, WS, SYNC_DEPS, () => void reload().catch(() => undefined), why => void leaveGroup(why));
+  const groupSync = useGroupSync(GROUP_DB, WS, SYNC_DEPS, () => void reload().catch(() => undefined), why => void leaveGroup(why),
+    () => void reloadGroups().catch(() => undefined));
   useEffect(() => {
     if (!sourcesOpen || !sourcesDialog.current || sourcesDialog.current.open) return;
     sourcesDialog.current.showModal();
@@ -945,7 +956,7 @@ export function App() {
     <span>{toast.message??(toast.key==="deleted"&&toast.title?t.deletedNamed(toast.title):toast.key==="statusChanged"?"":t[toast.key])}</span>{toast.undo&&<Button onPress={toast.undo}>{t.undo}</Button>}
     <CloseButton onPress={()=>setToast(null)}/></div>:null;
 
-  const statusMessages = [workspaceState==="loading" && t.workspaceLoading, workspaceState!=="loading" && workspaceState!=="ready" && t.storageUnavailableShort, !online && t.offlineShort, updateWaiting && t.updateWaitingShort, basemap==="failed" && t.basemapMissingShort, view==="map" && mapItems.length<geographicItems.length && t.hiddenMapItems, view==="map" && sheltersVisible && shelterSnapshot && t.sheltersLegend].filter(Boolean);
+  const statusMessages = [workspaceState==="loading" && t.workspaceLoading, workspaceState!=="loading" && workspaceState!=="ready" && t.storageUnavailableShort, !online && !GROUP && t.offlineShort, updateWaiting && t.updateWaitingShort, basemap==="failed" && t.basemapMissingShort, view==="map" && mapItems.length<geographicItems.length && t.hiddenMapItems, view==="map" && sheltersVisible && shelterSnapshot && t.sheltersLegend].filter(Boolean);
   return (
     <I18nProvider locale={language === "en" ? "en-GB" : "nb-NO"}><div className="app">
       <header className="topbar">
@@ -1075,9 +1086,9 @@ export function App() {
           </>}
         </section>}
         {workspaceState === "ready" && view === "map" && mapState !== "ready" &&
-          <section className="drawbar" aria-label={t.map}>
-            <p role={mapState === "failed" ? "alert" : "status"}>{mapState === "failed" ? t.mapUnavailable : t.mapLoading}</p>
-            <Button onPress={() => setView("list")}>{t.list}</Button>
+          <section className={`map-state${mapState === "failed" ? " is-failed" : ""}`} aria-label={t.map}>
+            {mapState === "failed" ? <><p role="alert">{t.mapUnavailable}</p><Button onPress={() => location.reload()}>{t.retry}</Button></>
+              : <p role="status"><span className="map-spinner" aria-hidden="true"/>{t.mapLoading}</p>}
           </section>}
         {workspaceState === "ready" && view === "list" && (
           <section data-perspective="list" className="list perspective-panel items-panel" aria-label={t.list} inert={!!pendingDrawing}>
@@ -1325,7 +1336,7 @@ export function App() {
             onDirtyChange={dirty => { editorDirty.current = dirty; }} onDraftsChanged={() => void refreshDrafts()}
             linkChoices={record => linkChoices(record, items)} dependencyLabel={dependencyLabel}
             showOnMap={mapState === "ready" && view !== "map" ? showItemOnMap : undefined}
-            allowLocationLabel={!EXERCISE && PERSONAL} shared={!PERSONAL} readOnly={READ_ONLY} online={online} hidden={!!pickingLocation}
+            allowLocationLabel={!EXERCISE} shared={!PERSONAL} readOnly={READ_ONLY} online={online} hidden={!!pickingLocation}
             onPickOnMap={mapState === "ready" && !regionChecking && core.current ? done => {
               // The map is shown for the one tap, then the person returns to the view they came from.
               const from = view;
@@ -1345,16 +1356,16 @@ export function App() {
               setCoordinateTarget({ kind: "edit", id: selected.id, point: [selected.geometry.coordinates[0], selected.geometry.coordinates[1]] });
             }}>{t.editPointCoordinates}</Button>}
             {selected.geometry && selected.geometry.type!=="Point" && (coordinateText(selected.geometry)!==null ? <Button isDisabled={deleting} onPress={()=>setShapeCoordinates(selected)}>{t.shapeCoordinateEdit}</Button> : <p>{t.shapeCoordinateUnsupported}</p>)}
-            {PERSONAL && selected.kind === "line" && selected.geometry?.type === "LineString" && <RouteWaypoints key={selected.id} item={selected}
+            {(PERSONAL || !READ_ONLY) && selected.kind === "line" && selected.geometry?.type === "LineString" && <RouteWaypoints key={selected.id} item={selected}
               onMove={(expected:Line,from,to)=>updateSetting(selected.id,{geometry:expected},async()=>{
                 const next=await movePersonalWaypoint(db,selected.id,ACTOR,expected,from,to);
                 setItems(xs=>xs.map(x=>x.id===next.id?{...x,geometry:next.geometry,updatedAt:x.updatedAt>next.updatedAt?x.updatedAt:next.updatedAt}:x));
               })}
               onName={(expected,names,position,name)=>updateSetting(selected.id,{waypointNames:[...names]},async()=>{
-                const next=await namePersonalWaypoint(db,selected.id,expected,names,position,name);
+                const next=await namePersonalWaypoint(db,selected.id,expected,names,position,name,ACTOR);
                 setItems(xs=>xs.map(x=>x.id===next.id?{...x,waypointNames:next.waypointNames,updatedAt:x.updatedAt>next.updatedAt?x.updatedAt:next.updatedAt}:x));
               })}
-              onDownload={EXERCISE?undefined:async()=>{
+              onDownload={EXERCISE||GROUP?undefined:async()=>{
                 const current=await db.items.get(selected.id);
                 if(!current)throw Error("Route unavailable");
                 return routeText(current);

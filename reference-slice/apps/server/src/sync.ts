@@ -1,7 +1,7 @@
 // Server-authoritative op log. One op = one transaction. opId is the idempotency key.
 import type pg from "pg";
 import { isDeepStrictEqual } from "node:util";
-import { type Op, type OpResult, FIELD_NAMES, PERSONAL_PLANNING_FIELDS, ItemFields, conflictingFields, canWrite, type Role } from "@gc/domain";
+import { type Op, type OpResult, FIELD_NAMES, PERSONAL_ONLY_FIELDS, ItemFields, conflictingFields, canWrite, assertWaypointNames, type Role } from "@gc/domain";
 
 export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role: Role, op: Op): Promise<OpResult> {
   // 0. Serialise writers per workspace for the rest of this transaction. Without this, two
@@ -11,9 +11,9 @@ export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role:
   // 1. Idempotency: a retried op returns its original result and changes nothing.
   // Check current authority before returning any cached outcome.
   if (!canWrite(role)) return { opId: op.opId, status: "rejected", reason: "role cannot write" };
-  // Shared task-link semantics are not enabled by the local-only feature.
-  if (op.type !== "delete" && PERSONAL_PLANNING_FIELDS.some(key=>Object.hasOwn(op.fields,key)))
-    return { opId: op.opId, status: "rejected", reason: "personal-only task planning" };
+  // The personal reference and the personal manual order never enter a group (GC-ADR-005 A20).
+  if (op.type !== "delete" && PERSONAL_ONLY_FIELDS.some(key=>Object.hasOwn(op.fields,key)))
+    return { opId: op.opId, status: "rejected", reason: "personal-only field" };
   const prior = await c.query("select result, workspace_id, actor, payload from ops where op_id = $1", [op.opId]);
   if (prior.rowCount) {
     const old = prior.rows[0];
@@ -27,9 +27,15 @@ export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role:
   const cur = await c.query("select version, deleted, fields, field_versions, field_actors, field_replicas from items where workspace_id=$1 and id=$2 for update", [ws, op.itemId]);
   const row = cur.rows[0] as undefined | { version: number; deleted: boolean; fields: any; field_versions: Record<string, number>; field_actors: Record<string, string>; field_replicas: Record<string, string> };
 
+  // Links must name records of this group, so a personal or another group's identifier cannot be
+  // stored and a link never points outside what the members can see.
+  if (op.type !== "delete" && !(await referencesInWorkspace(c, ws, op.itemId, op.fields)))
+    return record(c, ws, actor, op, { opId: op.opId, status: "rejected", reason: "link outside this group" }, false);
+
   if (op.type === "create") {
     if (row) return record(c, ws, actor, op, { opId: op.opId, status: "rejected", reason: "item already exists" }, false);
     const fields = ItemFields.parse(op.fields);
+    if (!planningFits(fields)) return record(c, ws, actor, op, { opId: op.opId, status: "rejected", reason: "planning field does not fit this item" }, false);
     const presentFields = FIELD_NAMES.filter(f => Object.hasOwn(fields, f));
     const fv = Object.fromEntries(presentFields.map((f) => [f, 1]));
     const fa = Object.fromEntries(presentFields.map((f) => [f, actor]));
@@ -59,6 +65,8 @@ export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role:
   const clash = row.deleted ? keys : conflictingFields(keys, op.baseVersion, row.field_versions, row.field_actors, actor, row.field_replicas, op.replicaId);
   const clean = keys.filter((k) => !clash.includes(k));
   let version = row.version, seq: number | null = null;
+  if (!row.deleted && !planningFits(ItemFields.parse({ ...row.fields, ...patch })))
+    return record(c, ws, actor, op, { opId: op.opId, status: "rejected", reason: "planning field does not fit this item" }, false);
   if (clean.length && !row.deleted) {
     version = row.version + 1;
     seq = await nextSeq(c, ws, actor, op);
@@ -72,6 +80,28 @@ export async function applyOp(c: pg.PoolClient, ws: string, actor: string, role:
   }
   if (clash.length) return conflict(c, ws, actor, op, clash, pick(patch, clash), pick(row.fields, clash), version, seq);
   return finish(c, seq!, { opId: op.opId, status: "applied", version, seq: seq! });
+}
+
+/** Deadline, priority, dependencies and link belong to tasks; stop names to a route at its own points;
+ * a place name to something on the map (the same rules as on the device). */
+function planningFits(f: ItemFields): boolean {
+  const task = f.kind === "task", set = (v: unknown) => v !== undefined && v !== null && !(Array.isArray(v) && !v.length);
+  if (!task && (set(f.priority) || set(f.dueAt) || set(f.prerequisiteTaskIds) || set(f.relatedItemId))) return false;
+  if (set(f.locationLabel) && !f.geometry) return false;
+  try { assertWaypointNames(f); } catch { return false; }
+  return true;
+}
+
+async function referencesInWorkspace(c: pg.PoolClient, ws: string, itemId: string, fields: Partial<ItemFields>): Promise<boolean> {
+  const related = typeof fields.relatedItemId === "string" ? fields.relatedItemId : null;
+  const prerequisites = Array.isArray(fields.prerequisiteTaskIds) ? fields.prerequisiteTaskIds : [];
+  if (!related && !prerequisites.length) return true;
+  if (related === itemId || prerequisites.includes(itemId)) return false;
+  const ids = [...new Set([...(related ? [related] : []), ...prerequisites])];
+  const r = await c.query("select id::text, fields->>'kind' as kind from items where workspace_id=$1 and id = any($2::uuid[])", [ws, ids]);
+  const kinds = new Map(r.rows.map(x => [String(x.id).toLowerCase(), x.kind as string]));
+  if (related && !kinds.has(related.toLowerCase())) return false;
+  return prerequisites.every(id => kinds.get(id.toLowerCase()) === "task");
 }
 
 function pick(o: Record<string, unknown>, keys: string[]) { return Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]])); }
