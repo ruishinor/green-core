@@ -1,0 +1,126 @@
+{
+  "baseline": "da1371b87308b7e791faa9967e770725341bfeb7",
+  "status": "proposed audit corrections; not accepted",
+  "findings": [
+    {
+      "id": "GC-COM-AUD-01",
+      "severity_confidence": "Material / high",
+      "evidence_consequence": "`Store.changePlan`, `project`, `schedule`, `change`: delayed answer returns responded, subsequent extension closed; no missing job. `contact_me`/`need_help` similarly treated as completion. Acknowledging delay must not silently end a return arrangement.",
+      "disposition": "Correct response vs occurrence lifecycle; C04, V13–16."
+    },
+    {
+      "id": "GC-COM-AUD-02",
+      "severity_confidence": "Material / high",
+      "evidence_consequence": "`pending.mjs` retry clears on every returned value; unexpected valid JSON `{unexpected:true}` loses pending command. Handbook §4.2 already specifies better handling.",
+      "disposition": "Correct executable lesson to match target, validate response and preserve ambiguity; C01/C07 V05."
+    },
+    {
+      "id": "GC-COM-AUD-03",
+      "severity_confidence": "Material / high",
+      "evidence_consequence": "`Store.create` derives recipient generation at acceptance; removed/rejoined recipient accepts stale ID-only selection. `pendingQueue` scopes only actor/workspace. Historical read isolation does not prove send-time consent.",
+      "disposition": "Bind reviewed audience generations and mode/sender epoch; reject changed selection and re-confirm; C01/V01/V04/V05."
+    },
+    {
+      "id": "GC-COM-AUD-04",
+      "severity_confidence": "Material / high (behavior); medium (desired policy)",
+      "evidence_consequence": "`create` sets help expires=now+20min; `change` rejects all actions on expired state. A still-unresolved help request cannot be resolved at minute 20. Distinguish delivery window from assistance lifecycle and retention.",
+      "disposition": "Owner/operational decision on closure, stale cue, extension and explicit resolve; C02/V02."
+    },
+    {
+      "id": "GC-COM-AUD-05",
+      "severity_confidence": "Material / high",
+      "evidence_consequence": "`create` rate limit counts all kinds: eight messages in 10 minutes causes subsequent assistance to return slow_down. Anti-abuse desirable, but ordinary traffic should not exhaust help budget.",
+      "disposition": "Bound per-kind and per-target limits, reserved help capacity, duplicate suppression; no unrestricted bypass; clear fallback; C02/V02/V04."
+    },
+    {
+      "id": "GC-COM-AUD-06",
+      "severity_confidence": "Material / high",
+      "evidence_consequence": "`card` uses `record.sender` as preselected help recipient; self-arranged check has sender=subject, no valid preselection; organiser may differ from agreed watcher. Check response is sent before composer confirmation.",
+      "disposition": "Distinguish who sees welfare answer vs new help, derive eligible contextual audience, allow reviewed changes; no implicit expansion; C02/C04/V03/V11."
+    },
+    {
+      "id": "GC-COM-AUD-07",
+      "severity_confidence": "Moderate / high",
+      "evidence_consequence": "`need_help` prompt defaults to `ok` in generic answer set; `Store` only forbids arrived on wrong prompt. Not necessarily wrong to say I'm OK, but question-answer semantics differ.",
+      "disposition": "Prompt-specific answer contract; explicit No/Yes where appropriate; align UI and validation."
+    },
+    {
+      "id": "GC-COM-AUD-08",
+      "severity_confidence": "Moderate / high",
+      "evidence_consequence": "Invited contact receives expiry/revision change after subject answers (even though actual answer and activity hidden). `project` returns full timing fields. Minimal disclosure must define whether response existence or timing is allowed.",
+      "disposition": "Narrow role projection, test exact fields; distinguish intended invitation status from private answer leak; C04/V11."
+    },
+    {
+      "id": "GC-COM-AUD-09",
+      "severity_confidence": "Material / high static",
+      "evidence_consequence": "`Store.list` latest 50 rowid; `renderInbox` renders unchanged ordering. Active assistance can be pushed below normal messages or outside cap. Notifications on first refresh deliberately suppressed, no durable priority section.",
+      "disposition": "Active/due records separate from history; always discoverable after cold open; stable within-priority order; C01/C02/C03."
+    },
+    {
+      "id": "GC-COM-AUD-10",
+      "severity_confidence": "Material / high static",
+      "evidence_consequence": "`refresh` keeps visible stale inbox on exception; `renderInbox` skips rendering entire inbox while a deadline input has focus. This is not a verified live leak but can keep revoked records displayed and postpone urgent attention.",
+      "disposition": "Clear/mark inaccessible scope, update unrelated urgent rows while preserving only current draft, time-limit cache and test revoke/switch/focus. C01/C07."
+    },
+    {
+      "id": "GC-COM-AUD-11",
+      "severity_confidence": "Material / high",
+      "evidence_consequence": "`wireframes.html` green primary CSS #1d5742; bottom Lukk; bespoke palette. Current contract blue accent, top-right ×, semantic tokens, shared section heads.",
+      "disposition": "Replace palette/control patterns, not product concept. C01–05."
+    },
+    {
+      "id": "GC-COM-AUD-12",
+      "severity_confidence": "Material / high",
+      "evidence_consequence": "Wireframe has map-only Meldinger entry and no Avtal innsjekk in sender view; desktop map allocated narrow placeholder; no canonical topbar or five perspectives. `PerspectiveTabs.tsx` fixed five.",
+      "disposition": "Single global communication entry near settings, preserve five tabs and map; contextual shortcuts open same feature, not duplicate UI. Placement is a proposal, not approved."
+    },
+    {
+      "id": "GC-COM-AUD-13",
+      "severity_confidence": "Moderate / high",
+      "evidence_consequence": "Wireframe due response 5 controls (three secondary actions) with tiny/wrapping labels; mobile screenshot inspected. Original illustration larger distinct actions, but all four equally large and vague primary for arrival.",
+      "disposition": "Context-specific blue main response, adjacent Change deadline only for agreed arrangement, secondary Contact/Help clearly grouped; use icons+text, no forced hidden urgent action."
+    },
+    {
+      "id": "GC-COM-AUD-14",
+      "severity_confidence": "Moderate / high",
+      "evidence_consequence": "Wireframe #adbeb4 on white 1.94:1 / #f9fcf9 1.88:1; lab #b4c4bb on white 1.82:1. Boundary risk if relied upon. Static `.control` spans and faux checkbox not interactive.",
+      "disposition": "Use canonical control border (light #6e7781/white 4.55:1), actual semantic controls, focus and announcements. Not a WCAG conformance verdict."
+    },
+    {
+      "id": "GC-COM-AUD-15",
+      "severity_confidence": "Moderate / high",
+      "evidence_consequence": "Fixture schedule exposes raw ISO offset, timezone, grace, activity, follow-up by default; footer Lukk and header test identity. Wireframe collapses settings but lacks consent summary.",
+      "disposition": "Keep fixture controls only in lab. Product default native localized deadline, named people, one-line active consequences; optional settings under disclosure; synthetic identity outside runtime."
+    },
+    {
+      "id": "GC-COM-AUD-16",
+      "severity_confidence": "Moderate / high",
+      "evidence_consequence": "Canonical roster endpoint `/api/workspaces/:ws/members` is owner-only (app.ts 140–145). Lab lists all active people to all members. No existing permission-qualified named recipient directory proven.",
+      "disposition": "Define minimal opt-in scoped directory with role rules; do not broaden member endpoint or sync private contacts. Owner decision then C01."
+    },
+    {
+      "id": "GC-COM-AUD-17",
+      "severity_confidence": "Moderate / high",
+      "evidence_consequence": "SQL teaching script SELECT-only, synthetic transaction-local GUC, no actual write policies/worker role; unexecuted. Handbook accurately qualifies.",
+      "disposition": "Retain lesson; actual integration needs migrations, app-role read/write/worker and membership race checks. No production claim."
+    },
+    {
+      "id": "GC-COM-AUD-18",
+      "severity_confidence": "Moderate / high",
+      "evidence_consequence": "No actual push subscription/remote delivery: worker.js notificationclick only, provider policy and injected dispatch tested. Generic nudge means notification cannot imply delivery.",
+      "disposition": "Retain parallel device experiment, no private payload; consider declarative Web Push only if compatibility improves. C03."
+    },
+    {
+      "id": "GC-COM-AUD-19",
+      "severity_confidence": "Moderate / high",
+      "evidence_consequence": "Handbook uses single authority and richer learning, but verification/index commands omit new conditional suite and references; earlier manifest not updated by manual revision. Agent assignments still brief table, not self-contained full spec.",
+      "disposition": "Update index, verification, manifest, V and C package references; include targeted regressions and SQL run instructions."
+    },
+    {
+      "id": "GC-COM-AUD-20",
+      "severity_confidence": "Opportunity / high",
+      "evidence_consequence": "Costs modeled 25 concurrent users, not 5/20/100/500/1000. No actual throughput or target host measured.",
+      "disposition": "Add bounded scenario estimates only, measure before infrastructure selection."
+    }
+  ]
+}

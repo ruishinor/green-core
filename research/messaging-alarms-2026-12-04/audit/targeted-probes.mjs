@@ -1,0 +1,18 @@
+import { Store } from './reference/store.mjs';
+import { localAt } from './reference/time.mjs';
+import { pendingQueue } from './reference/pending.mjs';
+const t=Date.parse('2026-12-04T18:00:00+01:00'), m=60000, ws='tur';
+const s=new Store(':memory:'); for(const p of ['ada','bo','liv','kim'])s.member(ws,p,true);
+const a=(actor,record,action,now=t,extra={})=>s.apply(actor,{workspace:ws,op:record+'-'+action+'-'+actor,record,action,...extra},now);
+const plan=(record,extra={})=>a('ada',record,'create',t,{kind:'plan',to:[],subject:'bo',contact:'liv',timing:{at:localAt(t+20*m,'Europe/Oslo'),zone:'Europe/Oslo',graceMinutes:10},followUp:true,validUntil:t+m,...extra});
+plan('delay');a('bo','delay','agree');a('liv','delay','agree');a('bo','delay','answer',t+20*m,{answer:'delayed'}); console.log('delay',s.read(ws,'bo','delay',t+20*m).status, a('bo','delay','extend',t+21*m,{revision:4,timing:{at:localAt(t+40*m,'Europe/Oslo'),zone:'Europe/Oslo',graceMinutes:10}}),s.tick(t+31*m),s.notices(ws,'liv',t+31*m));
+plan('invite');a('bo','invite','agree');a('bo','invite','answer',t+1,{answer:'ok'});console.log('invited projection after response',s.read(ws,'liv','invite',t+1));
+a('ada','need','create',t,{kind:'check',to:['bo'],prompt:'need_help',validUntil:t+m});console.log('need_help answer ok',a('bo','need','answer',t+1,{answer:'ok'}));
+a('ada','help','create',t,{kind:'help',to:['bo'],validUntil:t+m});console.log('help after 20m',s.read(ws,'bo','help',t+20*m).status,a('ada','help','resolve',t+20*m));
+const data=new Map(); const q=pendingQueue({getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},{actor:'ada',workspace:ws});q.save({actor:'ada',workspace:ws,op:'x'},t+m);console.log('queue ambiguous response clears',await q.retry({now:t,send:async()=>({unexpected:true}),lookup:async()=>null}),q.get());s.close();
+const s2 = new Store(':memory:'); for (const person of ['ada','bo']) s2.member(ws,person,true);
+const msg = (record,kind='message') => ({workspace:ws,op:record,record,action:'create',kind,to:['bo'],text:'Test',validUntil:t+m});
+const stale = msg('stale'); s2.member(ws,'bo',false); s2.member(ws,'bo',true);
+console.log('stale recipient selection',s2.apply('ada',stale,t),s2.read(ws,'bo','stale',t)?.text);
+for(let i=0;i<7;i++)s2.apply('ada',msg('m'+i),t);
+console.log('help after eight messages',s2.apply('ada',msg('urgent','help'),t));s2.close();

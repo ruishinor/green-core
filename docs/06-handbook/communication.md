@@ -1,0 +1,365 @@
+# Messages, help and check-ins — ELI18 implementation handbook
+
+The one handbook for Green Core's communication feature. It replaces, for implementation purposes, the research handbooks in [research/messaging-alarms-2026-12-04](../../research/messaging-alarms-2026-12-04/README.md), which stay as history. Decisions: [GC-ADR-005](../04-decisions/GC-ADR-005.md). Audit dispositions: [communication audit record](../08-assurance/communication-audit-2026-12-04.md).
+
+Read this as a developer who knows some JavaScript and SQL but has not built a messaging system. Each section names the real file and function, says why it is built that way, and shows how to see it work.
+
+## 0. What exists
+
+| Capability | State | Where it is proven |
+| --- | --- | --- |
+| Messages to chosen people, with Important | Built, tested | `tests/comm.test.ts` "selective messaging", browser journey |
+| Help request with offer, choice of helper, withdraw, resolve, cancel | Built, tested | `tests/comm.test.ts` "assistance", browser journey |
+| Immediate welfare questions with question-specific answers | Built, tested | "immediate welfare checks", browser journey |
+| Agreed one-time check-in: invite, accept, deadline, grace, move, missing answer, follow-up, completion, expiry | Built, tested | "agreed check-ins", browser journey |
+| Durable timed work (reminders, missed-answer notice, closing) | Built, tested on PostgreSQL | jobs tests in `tests/comm.test.ts` |
+| Web Push without content | Server and service worker built; delivery tested against a local fake push service | "Web Push" tests. **Not tested on a real phone.** |
+| Sound and screen-reader announcement while the app is open | Built | Manual check only |
+| Place: a map record's point or the device position, on request | Built | Browser journey (record context), manual for geolocation |
+| Call / SMS / e-mail links on private contacts | Built, unit-tested | `tests/contact-actions.test.ts` |
+| Groups people join by choice: create with a name and icon, invite, accept or decline, see members' names, leave, owner removes and deletes | Built, tested | `tests/groups.test.ts`, browser journey "groups people join by choice…" |
+| Attention across groups (badge, other groups with something waiting) | Built, tested | "attention across groups", browser journey |
+| Server switch `GC_COMM` (off / synthetic) | Built, tested | `tests/groups.test.ts` "keeps every communication route closed…" and config checks |
+| Retention purge with configurable defaults | Built, tested | "retention" in `tests/comm.test.ts` |
+| Real participants, production server, recurring check-ins, sharing map content in a group | **Not done** | GC-ADR-005 release conditions; A10 |
+
+## 1. Run it on your machine
+
+You need Node 24.11 or newer, PostgreSQL 16+ with PostGIS on `localhost:5432`, and the repository checked out. Use a throwaway database; the test setup deletes `greencore_test`.
+
+```sh
+cd reference-slice
+npm ci --ignore-scripts
+# once, as a PostgreSQL superuser: roles gc_owner and gc_app, database and extensions
+psql -U postgres -v ON_ERROR_STOP=1 -v dbname=greencore_test -f scripts/dev-db-setup.sql
+export GC_TEST_ADMIN_URL=postgres://postgres:<your-local-password>@127.0.0.1:5432/postgres GC_ALLOW_TEST_DB_RESET=1
+npx vitest run tests/comm.test.ts tests/groups.test.ts tests/comm-domain.test.ts tests/comm-client.test.ts
+npx playwright test -c playwright.comm.config.ts                                         # up to 3 browsers, synthetic accounts
+```
+
+**Expected:** all vitest tests pass; the browser run prints `6 passed` (three journeys × desktop and phone). Add `GC_COMM_SHOTS=/some/folder` to write light and dark screenshots of every step. The browser config starts the API on port 8787 (it recreates `greencore_test` first), builds the web app with `VITE_COMM=1`, and serves it on 4173 with `/api` forwarded to the API, so the app and API share one origin and one session cookie.
+
+To click through it yourself:
+
+```sh
+GC_COMM=synthetic node scripts/comm-e2e-server.ts &     # API on 8787, fresh database; bootstrap owner anna@example.test
+VITE_COMM=1 GC_API_PROXY=http://127.0.0.1:8787 npm run dev -w @gc/web   # app on 5173
+```
+
+Without `GC_COMM=synthetic` the server answers 404 on every messages route and the envelope never appears. Sign up `anna@example.test` with the API (see the requests at the top of `e2e-comm/journeys.spec.ts`), then open the app, sign in from the envelope or Settings → Konto, and create a group in Settings → Grupper. Use only addresses at `example.test` (or another domain in `GC_COMM_SYNTHETIC_DOMAINS`); others are refused. To try push, also set `GC_VAPID_PUBLIC_KEY`, `GC_VAPID_PRIVATE_KEY` and `GC_VAPID_SUBJECT` (generate a pair with `node -e "import('./apps/server/src/webpush.ts').then(m=>console.log(m.generateVapidKeys()))"` and keep it out of git); browsers only allow push on HTTPS or `localhost`.
+
+## 2. Map of the code
+
+| File | What it owns |
+| --- | --- |
+| `packages/domain/src/comm.ts` | The contract both sides share: command shapes (`CommCommand`, zod), questions and answers (`ANSWERS`), limits (`LIMITS`), result and view shapes, and time-zone helpers (`zonedInstants`, `zonedLabel`, `parseZoned`). |
+| `apps/server/migrations/007_communication.sql` | Tables, generations, row-level security, the narrow `security definer` functions for jobs, push and revision bumps, and the retention purge `gc_comm_purge`. |
+| `apps/server/migrations/008_group_membership.sql` | Group icon, declined invitations, and `gc_my_invitations`, `gc_answer_invitation`, `gc_leave_workspace`, `gc_delete_workspace`. |
+| `apps/server/src/config.ts` | `commConfig` (`GC_COMM`, reserved test domains, retention), `vapidConfig` (key checks). |
+| `apps/server/src/comm.ts` | `applyCommand` (one transaction per command), the state rules in `createRecord` and `change`, and the read side `inbox`/`one`/`project`/`directory`/`attention`. |
+| `apps/server/src/comm-worker.ts` | The worker loop: `runDueJobs`, `deliverPushes` and `purge`. Started from `main.ts`, only when `GC_COMM` is not `off`. |
+| `apps/server/src/webpush.ts` | VAPID signing, the push POST, and the endpoint allowlist. |
+| `apps/server/src/app.ts` | HTTP routes under `/api/workspaces/:ws/comm`, `/api/comm`, `/api/push`, groups (`/api/workspaces/:ws/people`, `…/membership`, `/api/invitations`) and `commGate`. |
+| `apps/web/src/comm-client.ts` | Sign-in, fetches, the pending-command store (`submit`, `retry`), groups and invitations, push subscription and key renewal. |
+| `apps/web/src/comm-account.ts` | One shared store for the account: session, server status, groups, invitations, attention, and the epoch that makes late answers harmless (§7a). Polls every 15 s. |
+| `apps/web/src/CommPanel.tsx` | The envelope button and badge, panel, overview rows, forms and cards. |
+| `apps/web/src/AccountSettings.tsx` | Settings → Konto, Grupper, Varsler. |
+| `apps/web/src/comm-icons.tsx` | The panel's icons, drawn as inline SVG. |
+| `apps/web/src/comm-i18n.ts` | Norwegian and English words. |
+| `apps/web/src/sw.ts` (end) | `push` and `notificationclick` handlers. |
+| `apps/web/src/contact-actions.ts` | `tel:`/`sms:`/`mailto:` links for private contacts. |
+
+## 3. Who can see what: the data model
+
+Think of a record as an envelope with a list of names on it. Membership of the workspace lets you *address* people; only being on the envelope lets you *read* it.
+
+```mermaid
+erDiagram
+  comm_records ||--o{ comm_parties : "names"
+  comm_records ||--o{ comm_events : "history"
+  comm_records ||--o{ comm_jobs : "timed work"
+  memberships ||--o{ comm_parties : "generation must match"
+```
+
+- `comm_records` — one row per message, help request, check or agreement. `audience` is the reviewed list of ids, frozen at sending.
+- `comm_parties` — one row per named person: their role (`recipient`, `subject` = the person checking in, `watcher` = a contact), consent (`invited`, `accepted`, …), when they saw it, their latest answer, and their help offer.
+- `comm_events` — who did what and when (never the message text). Used for "missed" and for future history views.
+- `comm_receipts` — the result of every command, so a retry gets the same answer.
+- `comm_jobs` — timed work, see §6.
+
+**Row-level security (RLS)** is PostgreSQL filtering rows for you, using the account the server put in `app.user_id` for this transaction (`asUser` in `db.ts`). Even a query that forgets a `WHERE` cannot return someone else's record. The rule lives in one function:
+
+```sql
+gc_comm_role(ws, record)  -- 'sender' | 'recipient' | 'subject' | 'watcher' | 'invited' | null
+```
+
+It returns `sender` if you created it *in your current membership*, your party role if your party row has your *current generation*, `invited` for a contact who has not answered while the agreement is open, and `null` otherwise. Policies then say: you can read a record if your role is not null; you can read other people's party rows (their answers) only as sender, subject or accepted watcher. So an invited contact sees the invitation but not the answer — that rule is in the database, not just in the JSON.
+
+**Why generations?** Removing a member deletes their membership row; adding them again creates a new one with a new `generation` from a sequence. A party row stores the generation it was written for. Old records therefore stay hidden from the new membership, and a send composed before someone left and rejoined is refused with `audience_changed` (§4).
+
+Try it as the application role (the test "is filtered by the database itself" does this):
+
+```sql
+begin; select set_config('app.user_id', '<kim id>', true);
+select id from comm_records;            -- only Kim's records
+select * from comm_jobs;                -- ERROR: permission denied (jobs are worker-only)
+rollback;
+```
+
+Things that bypass RLS are deliberately few and are `security definer` functions with a fixed `search_path`: `gc_member_generation`, `gc_comm_role`, `gc_comm_touch` (revision bump after declining), the worker functions, `gc_push_claim_endpoint` and `gc_comm_push_summary`. Each re-checks what it needs.
+
+## 3a. Groups: who is in them and who sees what
+
+A group is a server workspace of kind `shared` with a name and an icon. Nothing new was invented for it: the same membership table, the same generations, the same lock. What changed on 5 December (GC-ADR-005 A1–A2) is *how people get in*.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Invited: owner or coordinator invites an e-mail address
+  Invited --> Member: Godta (existing account) / signing up with that address
+  Invited --> Declined: Avslå
+  Declined --> Invited: invited again
+  Member --> [*]: Forlat gruppen / owner removes / owner deletes the group
+```
+
+- An invitation is a row in `invitations`. `gc_my_invitations()` shows the signed-in account the invitations addressed to its own e-mail: group name, icon, who invited, expiry. Nothing else about the group until the person joins.
+- `gc_answer_invitation(id, accept)` takes the workspace lock, re-reads the invitation, and either adds the membership (with a fresh generation) or marks it declined. Someone else's invitation id answers 404.
+- Signing up with an invited address still joins straight away: the invitation is the reason the account exists.
+- The owner cannot leave (they would leave a group with nobody to manage it); they delete the group, which deletes its messages for everyone, behind a confirmation dialog.
+
+What each person can see:
+
+| Situation | Who can see it |
+| --- | --- |
+| You use Green Core privately | Nobody else. No account or server is involved. |
+| You join a group | Its members see your display name and role. Never your e-mail. |
+| You are in several groups | Each group sees only its own members. Nobody learns which other groups you are in. |
+| You send a message to two people | You and those two. |
+| You ask for help | You and the people you chose. |
+| You keep private contacts or places | Private unless you deliberately attach a place to something you send. |
+| You leave or are removed | Your access ends at the next refresh; joining again starts a new generation that cannot read the old records. |
+
+## 4. One command, start to finish
+
+```mermaid
+sequenceDiagram
+  participant UI as CommPanel
+  participant Q as comm-client (localStorage)
+  participant API as app.ts route
+  participant C as applyCommand
+  participant DB as PostgreSQL
+  UI->>Q: submit(cmd) — stored first
+  Q->>API: POST /comm/commands {op, record, validUntil, …}
+  API->>C: asUser(session user)
+  C->>DB: workspace lock, receipt lookup, checks, writes, receipt
+  DB-->>C: commit
+  C-->>Q: {status:"accepted", op, revision} or {status:"rejected", code}
+  Q->>Q: clear only if the reply parses and names this op
+```
+
+`applyCommand` in `apps/server/src/comm.ts` does, in one transaction:
+
+1. Checks you are a member (else the route answers 404 — same as a record that does not exist).
+2. Takes the workspace advisory lock (the same one member changes take), then reads your generation.
+3. Validates the command with the shared zod schema. Unknown fields are refused.
+4. Looks up a receipt for `(you, op)`. Same digest → return it with `replay: true`. Different digest → `op_reused`.
+5. Refuses personal workspaces, expired commands (`now > validUntil`) and validity windows that are too long.
+6. Runs the rule (`createRecord` or `change`), bumps the revision, stores the receipt, commits.
+
+The **digest** is a SHA-256 of the command with keys sorted (`canonical`), so the same command always gives the same digest.
+
+**Checks when sending** (`createRecord`): every `{id, gen}` must match a current membership exactly (`audience_changed` otherwise); you cannot address yourself; the limits in `LIMITS` (decision 6 of the ADR) apply, with help counted separately so twenty ordinary messages never block a help request.
+
+**On the client** (`comm-client.ts`) the store follows four rules, each tested in `tests/comm-client.test.ts`:
+
+| Situation | What happens |
+| --- | --- |
+| Reply parses as a result for this op | Remove from the store. Show the result. |
+| Network error, 5xx, valid JSON of an unknown shape, a result for another op | Keep it. "Ikke bekreftet ennå" with Prøv igjen. Retry uses the same op. |
+| Validity has passed | Never POST again. Ask `/comm/receipts/:op`. Found → done. Not found → "Ble ikke sendt i tide", the person chooses Prøv igjen (asks again) or Fjern. |
+| Another account or group | Different storage key; never read or sent. |
+
+## 5. State rules
+
+### Answers versus completion
+
+`ANSWERS` is the single table both server and buttons use:
+
+| Question | Main answer | Other answers | Completes |
+| --- | --- | --- | --- |
+| Går det bra? | Det går bra | Kontakt meg, Jeg trenger hjelp | Det går bra |
+| Har du kommet fram? | Jeg er framme | Jeg er forsinket, Kontakt meg, Jeg trenger hjelp | Jeg er framme |
+| Kan du sjekke inn? | Det går bra | Jeg er forsinket, Kontakt meg, Jeg trenger hjelp | Det går bra |
+| Trenger du hjelp? | Nei, det går bra | Ja, jeg trenger hjelp, Kontakt meg | Nei, det går bra |
+| Framme innen (agreement) | Jeg er framme | Jeg er forsinket, Kontakt meg, Jeg trenger hjelp | Jeg er framme |
+| Tilbake innen (agreement) | Jeg er tilbake | same | Jeg er tilbake |
+
+A non-completing answer is stored with its time and keeps the item open; the person can change it. After "Jeg er forsinket" on an agreement the card opens "Flytt frist" straight away.
+
+### Help request
+
+```mermaid
+stateDiagram-v2
+  [*] --> Open: Be om hjelp
+  Open --> Open: Sett / Jeg kan hjelpe / Trekk tilbudet / Velg (helper)
+  Open --> Resolved: Ferdig (sender)
+  Open --> Cancelled: Avlys (sender, under ⋯)
+```
+
+A help request is **never closed by time**. After 24 hours open it is marked `aged` in the view: it sorts below newer items and shows "Åpen siden …", and everything else stays as it was. (Before 5 December an aged request was closed as "Avsluttet uten svar" even when someone had offered help; such old records can still be resolved.)
+
+Acknowledging ("Sett"), offering ("Jeg kan hjelpe") and being chosen ("Avtalt med deg") are three different things in the data and on screen. "Sett" is an answer: after it the request no longer waits for that person (it leaves the badge and moves into the list as "Du har sett den"), and the sender sees "Sett" beside their name.
+
+**Faster help.** "Be om hjelp" remembers, per account and group, who you asked last time and ticks them again; from a welfare check or a check-in it ticks the asker or the agreement's contacts instead. You always see and can change the list before sending. Withdrawing an offer clears the choice if you were the helper. Offers are visible to the sender only; the chosen helper's name is visible to all recipients, so others know someone is on it.
+
+### Agreed check-in
+
+```mermaid
+stateDiagram-v2
+  [*] --> Proposed: someone else must check in
+  [*] --> Open: I arrange my own
+  Proposed --> Open: Godta (person checking in)
+  Proposed --> Declined: Avslå
+  Proposed --> Expired: deadline passes
+  Open --> Open: Flytt frist (schedule revision + 1) / non-completing answer
+  Open --> Completed: Jeg er framme / Jeg er tilbake
+  Open --> Cancelled: Avlys
+  Open --> Expired: 12 h after grace, no answer
+```
+
+While open, the phase shown is computed from the server clock: *scheduled* before the deadline, *due* until grace ends ("Tid for innsjekk"), then *overdue* ("Ikke svart ennå" for contacts, with "Følg opp"). Contacts start as *invited* and must press Godta; they can leave with "Trekk meg".
+
+## 6. Timed work that survives restarts
+
+Timers in memory die with the process. So every future action is a row in `comm_jobs`, written in the same transaction as the change that caused it:
+
+| Purpose | When | Does |
+| --- | --- | --- |
+| `due` | at the deadline | queues a push to the person checking in |
+| `missed` | deadline + grace | records `missed`; if "Gi beskjed hvis det ikke kommer svar" is on, queues pushes to accepted contacts |
+| `close` | 12 h after grace (or at the deadline for an unaccepted proposal) | closes as expired if still unanswered |
+| `age` | 24 h after a welfare check | closes the check as aged ("Avsluttet" if anyone answered, else "Ikke svart"). Help requests get no `age` job. |
+| `push` | now | one content-free push to one person |
+
+The worker (`startWorker`) calls `gc_comm_run_jobs` every `GC_COMM_TICK_MS` (15 s). That function picks due rows with `FOR UPDATE SKIP LOCKED` — two workers never take the same row — locks the record, and checks the **schedule revision**: moving a deadline increments `schedule_rev` and writes new jobs, so the old jobs are skipped (`suppressed`) when they come due. Nothing has to find and delete them. After a restart, the next tick finds whatever came due meanwhile; jobs past their `expires_at` are marked `expired` instead of sending something stale.
+
+Push delivery has a network call in the middle, and you must never hold a transaction open across a network call. So `gc_comm_claim_push` *leases* a job (sets `lease_until`, adds 1 to `fence`) and commits; `deliverPushes` sends; `gc_comm_settle_push` finishes only if the fence still matches. If a worker stalls past its lease, another takes the job with a higher fence and the stalled one's late settle is refused (tested in "refuses a late settle"). The push service may still show a duplicate in that rare case — fencing protects the database, not the phone.
+
+**Time zones.** The person picks a local time in a native `datetime-local` field. `zonedInstants(local, zone)` finds every instant that shows that wall time in the device's zone: none in the spring gap (02:30 on 28 March 2027 in Oslo), two in the autumn repeat. The client sends `{at: "2026-12-04T18:00+01:00", zone: "Europe/Oslo"}`; the server's `parseZoned` accepts it only if that offset is the one the zone really had at that instant. The stored `due_at` is UTC; the wall time is kept for display.
+
+### Retention
+
+Every `GC_COMM_PURGE_EVERY_MS` (default ten minutes) the worker calls `gc_comm_purge`, which deletes at most 500 rows per kind per call (`for update skip locked`) and repeats while batches come back full:
+
+| What | Deleted after | Setting |
+| --- | --- | --- |
+| Messages | 30 days from sending | `GC_RETAIN_MESSAGE_DAYS` |
+| Closed welfare checks | 30 days after closing | `GC_RETAIN_CHECK_DAYS` |
+| Closed check-ins | 30 days after closing | `GC_RETAIN_PLAN_DAYS` |
+| Resolved or cancelled help | 90 days after closing | `GC_RETAIN_HELP_DAYS` |
+| Finished timed work (done, suppressed, expired, failed) | 7 days | `GC_RETAIN_JOB_DAYS` |
+| Command receipts | 30 days (minimum 2, longer than any command's validity) | `GC_RETAIN_RECEIPT_DAYS` |
+| Push subscriptions the push service reports gone | at once | — |
+
+Open help and open check-ins are never deleted, however old. Parties and events go with their record. Server logs hold no message content; an unexpected error is logged as method, route, error name, code and stack only. The host should keep logs 14 days.
+
+## 7. Drawing attention
+
+- **Across groups:** `GET /api/comm/attention` returns, for every group the account is in, counts of help, checks and messages that need the person, and the first item's id. Same query and rules as the inbox, so it can only ever count what the person could open. The envelope's badge is the sum; it is red when any group has help waiting. In the panel, every other group with something waiting is one row ("Hytta · 1 venter", red "1 ber om hjelp") that switches to that group. Opening the panel from a notification goes to the group with help waiting.
+- **App open:** `comm-account.ts` asks for attention every 15 s while visible, on focus and after every command. A rise in help or in anything waiting, in any group, triggers a screen-reader announcement ("Noen ber om hjelp i Hytta", or "Ny melding i Hytta") and, unless turned off in Settings → Varsler, a short tone. Help sounds different. The first look after opening the app is not news and stays silent.
+- **Seen:** opening the panel marks nothing. An ordinary message counts as seen when you open it, or when its row has been fully on screen for one second with nothing cut off (`IntersectionObserver` in `Row`). Important messages and help need "Sett".
+- **App closed:** Web Push (`webpush.ts`). VAPID is a signed token (ES256 JWT) that tells the push service which server is allowed to push to this subscription. We send an **empty body**, so the push service never sees names, text or places, and no RFC 8291 encryption is needed. The service worker then calls `/api/push/summary` with the browser's sign-in and shows "Noen ber om hjelp" or "Ny melding"; if that call fails it still shows the generic notice, because browsers require a visible notice for every push. Clicking opens the app with the panel (`?comm=1`).
+- A push accepted by Google, Mozilla or Apple only means the service took it. It does not mean the phone showed it or that anyone saw it. The app never claims that.
+
+## 7a. Late answers never cross a boundary
+
+The browser can have several requests in flight when the person switches group or account. Each request remembers the scope it was asked for, `epoch:account:group` (the epoch rises on every sign-in and sign-out). When the answer arrives, `still(key)` compares it with the current scope; an answer for an older scope is dropped. This covers the directory, the inbox, "Vis eldre", commands, retry, the account store and the member list in Settings. The pending-command store is keyed by account and group, so a command never resurfaces in another group.
+
+## 7b. Turning it on: the server switch, hosting and keys
+
+`VITE_COMM=1` only decides whether the browser build contains the envelope. Whether messages work is decided by the server:
+
+| `GC_COMM` | Effect |
+| --- | --- |
+| `off` (default) | Every `/comm`, `/api/comm/*` and `/api/push/*` route answers 404; the worker does nothing; `/api/comm-status` says `enabled: false`, so no envelope appears. |
+| `synthetic` | On for accounts whose e-mail domain is in `GC_COMM_SYNTHETIC_DOMAINS` (default `example.test`; only RFC 2606/6761 reserved names such as `.test`, `.example`, `.invalid`, `.localhost`, `example.com` are accepted). Everyone else gets 404. |
+| `on` | Refused at start until a release decision (GC-ADR-005 release conditions). |
+
+**Minimum hosting for a synthetic qualification** (provider-independent; nothing is bound to a provider and no paid service is needed):
+
+1. One HTTPS origin serving the web app and forwarding `/api` to the API, so they share one cookie. Push needs HTTPS.
+2. Node 24 for the API, kept running (the worker runs inside it), with `GC_COMM=synthetic`, `GC_BASE_URL` set to the HTTPS origin, and `NODE_ENV` not `production` (the reference server refuses production).
+3. PostgreSQL 16 or newer with PostGIS, the `gc_owner` and `gc_app` roles from `scripts/dev-db-setup.sql`, migrations applied.
+4. Optional push: one VAPID key pair for that environment only. Put the private key in the host's secret store. Never in git, a document, a log, a PR comment or a chat.
+5. Synthetic accounts only, at reserved domains.
+
+**VAPID keys.** The server checks at start: both keys or neither, a 65-byte public key and a 32-byte private key (base64url), and a `mailto:` or `https:` subject. Rotating keys: generate a new pair, replace both in the secret store, restart. Existing subscriptions stop working; each device renews its subscription with the new key the next time the app is opened there (permission already given), and subscriptions the push service reports gone are deleted.
+
+## 8. Device and human qualification
+
+Not done yet; needs real phones and a person. Use the synthetic HTTPS configuration in §7b.
+
+1. Android, Chrome: sign in, open Settings → Varsler, tick "Varsler på denne enheten", allow. Close the app. From another account, send a help request. Expected: a notice "Noen ber om hjelp" within a minute; tapping it opens the panel with the request on top. Repeat with the screen locked and with battery saver on; record the delay.
+2. iPhone (iOS 16.4+): add the app to the Home Screen first (Safari does not allow web push otherwise), open it from there, then step 1.
+3. Turn notifications off in Settings and in the OS; send again. Expected: no notice; the request is still first in the panel.
+4. Sign out on the device; send again. Expected: no notice for the old account.
+5. Record device, OS version, browser, delays and anything that differed. Do not record real names or messages.
+
+**Owner walkthrough (about 20 minutes, two phones or two browser profiles, synthetic accounts):**
+
+1. Private first: open the app without signing in. Expected: maps and notes work; no envelope.
+2. Sign in as A in Settings → Konto. Create "Hytta" with the house icon. Invite B's address.
+3. As B (already signed up): Settings → Grupper shows the invitation from A. Press Avslå, ask A to invite again, then Godta.
+4. As A: Ny melding, Velg alle, then Fjern alle, tick B, read "Synlig for B", tick Viktig, send. As B: the envelope shows 1; opening the panel does not clear it; open the message, press Sett.
+5. As B: Be om hjelp to A. As A: the help card is the first thing; press Sett, then Jeg kan hjelpe. As B: Velg A, then Ferdig.
+6. As A: Avtal innsjekk for yourself with B told. As B: Godta. As A: open the check-in; ⋯ → Flytt frist; then Jeg er framme.
+7. With A in two groups and something waiting in the other one: the row "… venter" appears; pressing it switches group.
+8. As B: Settings → Grupper → Hytta → Forlat gruppen. Expected: the group and its messages are gone for B.
+9. Repeat 4 to 6 with the phone in dark mode and with a screen reader (TalkBack or VoiceOver): every button has a name; the help card is read first.
+Record what was unclear, in your own words; do not keep real names or messages.
+
+## 9. The interface rules this follows
+
+- One envelope next to Settings, which stays rightmost. On phones the icon buttons sit without gaps so the product name still fits at 390 px.
+- One panel, the Settings popover pattern: heading band, one × top right. In a form or an opened item the × returns to the list; Escape or a press outside closes the panel. A draft survives closing; an opened item does not.
+- Wide screens: a 420 px side panel at full height under the header, with the map visible beside it. Phones: a sheet from edge to edge (6 px margins) between the header and the tab bar.
+- Group: its icon and name always; a switcher only with several groups.
+- Order: help that needs you and your own due check-in as expanded cards; the four actions with icons; then compact rows in Venter på deg, Pågår, Avtalte innsjekker, Tidligere, and "Vis eldre". A row opens into a card.
+- Answers: one primary answer with a check icon; Forsinket and Kontakt meg small with icons; "Jeg trenger hjelp" outlined in red; Flytt frist, Avlys, Trekk meg and Avslutt under ⋯ ("Flere valg").
+- Blue is the main action, red marks help, green is never a button colour.
+- Account (Konto), groups (Grupper), device notifications and sound (Varsler) are in Settings, not in the panel.
+- No explanations on screen except the consequence line when arranging a check-in ("Bo får beskjed hvis det ikke er svart innen 18:15"), which states who will be told.
+- Words follow the terminology register: Meldinger, Viktig, Be om hjelp, Be om innsjekk, Avtal innsjekk, Flytt frist, Ikke svart ennå.
+
+## 10. What the tests prove — and what they do not
+
+| Test | Boundary |
+| --- | --- |
+| `tests/comm.test.ts` (30) | Real server, real Better Auth sessions for six synthetic accounts, real PostgreSQL with RLS: visibility, generations, limits, lifecycles, jobs, push signing, lease fencing, attention across groups, retention. |
+| `tests/groups.test.ts` (8) | Creating groups, invitations accepted and declined, names without e-mail, leaving, deleting, untrusted origin, and every messages route closed when `GC_COMM` is off; config checks for `GC_COMM` and VAPID keys. |
+| `tests/comm-domain.test.ts` (5) | Time-zone gap/overlap, answer table, command schema. |
+| `tests/comm-client.test.ts` (7) | Pending store with fake transports. |
+| `tests/contact-actions.test.ts` (3) | Link building. |
+| `e2e-comm/journeys.spec.ts` (3 × 2) | Three signed-in browsers (sender, recipient, excluded member) at 1280 px and 390 px: audience line, seen rules, help first, offer and choice, check answers, check-in with ⋯, removal; groups created, invited, accepted and left in Settings; attention from another group; axe, overflow and naming checks on the open panel and Settings. |
+
+Not proven: real phones and push services, screen readers, people understanding it without help (usability sessions), load, and anything about production.
+
+## 11. When something goes wrong
+
+| Symptom | Look at |
+| --- | --- |
+| Envelope missing | Build without `VITE_COMM=1`, exercise area, `GC_COMM=off` on the server, or an account outside the synthetic domains (`/api/comm-status` says which). |
+| Invited person sees nothing | They have an account already: the invitation waits in their Settings → Grupper until they press Godta. |
+| Panel says "Får ikke kontakt" | API not reachable on the same origin; check `GC_API_PROXY` or hosting rewrite. |
+| Send gives "Mottakerne er endret" | Someone left/rejoined; the panel reloads people — tick again and send. |
+| A recipient sees nothing | Their generation changed after sending (by design), or they are in another workspace in the group menu. Query `comm_parties` as owner. |
+| Check-in never shows "Ikke svart ennå" | Phase is computed on read; if the page is open, wait for the next refresh. For pushes, check the worker log and `comm_jobs` (state, schedule_rev). |
+| Push never arrives | `GET /api/push/key` 404 → no VAPID keys. Subscription row missing → permission or endpoint refused (allowlist). Job `suppressed` → recipient left, record closed, or no subscription. |
+| Old jobs keep firing | They should be `suppressed`; if not, a write path changed the deadline without incrementing `schedule_rev`. |
+
+## 12. Maintaining it
+
+- **New question:** add it to `CheckPrompt`/`PlanPrompt` and `ANSWERS`, the `prompt` check constraint (new migration), and the words in `comm-i18n.ts`. Tests in `comm-domain.test.ts` check the table is consistent.
+- **Changing limits:** `LIMITS` only; the integration test "sending limits" will tell you which assumptions moved.
+- **Retention:** the defaults in §6 are settings; change them with the `GC_RETAIN_*` variables, never by editing migration 007. The "retention" test shows what each one removes. The owner approves the values before real use.
+- **Recurring check-ins** are a later option: the job table and schedule revision already support it; it needs a recurrence rule on the record and a way to show the next occurrence.
+- **Before real users:** GC-ADR-005 release conditions.

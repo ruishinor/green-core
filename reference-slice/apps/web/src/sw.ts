@@ -49,3 +49,31 @@ for(const region of EXTRA_OFFLINE_REGIONS){
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 // Do not take over an older shell or trigger an implicit reload. The browser
 // activates a fully installed update when the older controlled clients close.
+
+// Web Push (GC-ADR-005). Pushes carry no content. The notice asks the server, with this browser's own
+// sign-in, only how many items are waiting, so names and text never pass through the push service.
+// Every push must show a notice (userVisibleOnly), so a failed lookup still shows a generic one.
+self.addEventListener("push", (event) => {
+  event.waitUntil((async () => {
+    const nb = (self.navigator.language || "nb").toLowerCase().startsWith("en") ? false : true;
+    let help = 0;
+    try {
+      const r = await fetch("/api/push/summary", { credentials: "include", cache: "no-store" });
+      if (r.ok) help = Number((await r.json()).help) || 0;
+    } catch { /* offline: generic notice */ }
+    const title = help ? (nb ? "Noen ber om hjelp" : "Someone is asking for help") : (nb ? "Ny melding" : "New message");
+    await self.registration.showNotification(title, {
+      body: nb ? "Åpne for å se" : "Open to see", tag: "gc-comm", renotify: true, requireInteraction: help > 0,
+      data: { url: "/?comm=1" },
+    } as NotificationOptions);
+  })());
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const url = new URL("/?comm=1", self.location.origin).href;
+    const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of open) if (new URL(c.url).origin === self.location.origin) { await (c as WindowClient).focus(); (c as WindowClient).postMessage({ type: "gc-open-comm" }); return; }
+    await self.clients.openWindow(url);
+  })());
+});

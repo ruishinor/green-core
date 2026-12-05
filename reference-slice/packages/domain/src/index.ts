@@ -155,3 +155,4 @@ export function canWrite(role: Role): boolean {
 export function canManageMembers(role: Role): boolean {
   return role === "owner" || role === "coordinator";
 }
+export * from "./comm.ts";

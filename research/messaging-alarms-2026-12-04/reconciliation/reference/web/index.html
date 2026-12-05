@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="nb"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sjekk inn | Green Core</title><link rel="stylesheet" href="/app.css">
+<script type="module" src="/app.mjs"></script>
+</head><body>
+<header><div><span>Syntetisk øvelse</span><h1>Meldinger og innsjekk</h1></div>
+<form id="profile"><label for="actor">Bytt testperson</label><select id="actor">
+<option value="ada">Ada</option><option value="bo">Bo</option><option value="liv">Liv</option><option value="kim">Kim</option><option value="eli">Eli</option>
+</select><button>Åpne</button></form></header>
+<main>
+<section class="panel" id="signed-out"><p>Velg en testperson.</p></section>
+<div id="workspace" hidden>
+<section class="actions" aria-label="Ny henvendelse">
+<button data-compose="message">Ny melding</button><button data-compose="check">Be om innsjekk</button><button data-compose="plan">Avtal innsjekk</button><button class="help" data-compose="help">Be om hjelp</button>
+</section>
+<section class="panel" id="composer" hidden><h2 id="compose-title"></h2>
+<form id="compose-form">
+<fieldset id="recipient-group"><legend>Til</legend><div id="recipients"></div></fieldset>
+<label id="note-row" for="note">Melding<textarea id="note" maxlength="280" rows="2"></textarea></label>
+<label id="important-row"><input id="important" type="checkbox"> Viktig</label>
+<label id="prompt-row" for="prompt">Spørsmål<select id="prompt">
+<option value="ok">Går det bra?</option><option value="check_in">Kan du sjekke inn?</option>
+<option value="arrived">Har du kommet fram?</option><option value="need_help">Trenger du hjelp?</option>
+</select></label>
+<div id="schedule-fields" hidden>
+<label for="subject">Hvem skal sjekke inn?<select id="subject"></select></label>
+<label for="template">Avtale<select id="template"><option value="expected_return">Tilbake innen</option><option value="arrived">Framme innen</option></select></label>
+<label for="deadline">Frist (lokal tid og UTC-avvik)<input id="deadline" placeholder="2026-12-04T18:00+01:00"></label>
+<label for="zone">Tidssone<input id="zone" value="Europe/Oslo"></label>
+<label for="grace">Ekstra tid (minutter)<input type="number" id="grace" min="1" max="60" value="15"></label>
+<label for="contact">Kontakt<select id="contact"></select></label>
+<label for="activity">Aktivitet (valgfritt)<input id="activity" maxlength="80"></label>
+<label><input id="follow-up" type="checkbox"> Gi beskjed til kontakten ved manglende svar</label>
+</div>
+<div class="actions"><button class="primary" id="send">Send</button><button type="button" id="dismiss">Lukk</button></div>
+</form></section>
+<section class="panel" aria-labelledby="inbox-heading"><div class="inbox-title"><h2 id="inbox-heading">Innboks</h2><button id="refresh">Oppdater</button></div><div id="inbox"></div></section>
+<section class="panel" aria-label="Innstillinger"><details><summary>Varsling og kontakter</summary>
+<div class="actions"><button id="sound">Slå på lyd i fanen</button><button id="notification">Slå på nettleservarsel</button></div>
+<form id="blocking"><label for="block-person">Stopp nye henvendelser fra<select id="block-person"></select></label><button>Blokker</button></form>
+</details></section>
+</div>
+<div class="status" role="status" aria-live="polite" id="status"></div>
+<div id="pending-actions" class="actions" hidden><button id="retry">Prøv igjen</button><button id="discard">Fjern lokalt</button></div>
+</main></body></html>

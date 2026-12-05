@@ -1,0 +1,19 @@
+import { defineConfig, devices } from "@playwright/test";
+// Multi-account communication journeys: a real API server on a disposable database, the app built with
+// messages switched on, and /api forwarded through the preview server so both share one origin.
+const db = { GC_APP_DATABASE_URL: "postgres://gc_app:gc_app_dev@localhost:5432/greencore_test", GC_OWNER_DATABASE_URL: "postgres://gc_owner:gc_owner_dev@localhost:5432/greencore_test" };
+export default defineConfig({
+  testDir: "e2e-comm", timeout: 90_000, retries: 0, workers: 1,
+  reporter: [["list"], ["json", { outputFile: "e2e-comm-results.json" }]],
+  use: { baseURL: "http://localhost:4173", trace: "retain-on-failure", screenshot: "only-on-failure",
+    launchOptions: process.env.GC_CHROMIUM_PATH ? { executablePath: process.env.GC_CHROMIUM_PATH } : {} },
+  webServer: [
+    { command: "node scripts/comm-e2e-server.ts", url: "http://127.0.0.1:8787/livez", reuseExistingServer: false, timeout: 60_000,
+      env: { ...db, GC_BASE_URL: "http://localhost:8787", PORT: "8787", GC_BOOTSTRAP_OWNER_EMAIL: "anna@example.test", GC_COMM_TICK_MS: "1000", GC_COMM: "synthetic" } },
+    { command: "VITE_E2E=1 VITE_COMM=1 npm run build -w @gc/web && GC_API_PROXY=http://127.0.0.1:8787 npm run preview -w @gc/web", url: "http://localhost:4173", reuseExistingServer: false, timeout: 180_000 },
+  ],
+  projects: [
+    { name: "desktop-chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
+    { name: "mobile-chromium", use: { ...devices["Pixel 7"] } },
+  ],
+});

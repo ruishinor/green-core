@@ -35,3 +35,15 @@ Files menu,Filer,Files,"Arbeidsområde og filer, Mer",
 Deleted items,Slettede elementer,Deleted items,Papirkurv,
 Template,Mal,Template,Aktivitetsmal (generic),
 Exercise workspace,Øvingsområde,Exercise workspace,Øvingsarbeidsflate,
+Addressed communication (envelope panel),Meldinger,Messages,"Innboks, chat",GC-ADR-005
+Ask someone to answer a welfare question,Be om innsjekk,Ask to check in,"Statussjekk, ping",GC-ADR-005
+Agreed one-time check-in,Avtal innsjekk / Avtalt innsjekk,Arrange a check-in / Agreed check-in,"Timer, dødmannsknapp",GC-ADR-005
+Request for help from chosen people,Be om hjelp,Ask for help,"Alarm, nødsignal, SOS",GC-ADR-005; never implies emergency services
+Acknowledge without offering,Sett,Seen,"Lest, kvittert",GC-ADR-005 amendment 1 A5
+Offer to help,Jeg kan hjelpe,I can help,Påta meg,GC-ADR-005
+Move a check-in deadline,Flytt frist,Change time,"Utsett, snooze",GC-ADR-005
+No answer yet after the deadline,Ikke svart ennå,No reply yet,"Savnet, alarm",GC-ADR-005; never phrased as danger
+A shared server workspace joined by choice,gruppe,group,"team, kanal",GC-ADR-005 amendment 1 A1
+The personal workspace in the group list,Personlig (Bare deg),Personal (Only you),Privat gruppe,GC-ADR-005 amendment 1 A2
+Who will see what is being sent,Synlig for …,Visible to …,"Mottakerliste, distribusjon",GC-ADR-005 amendment 1 A9
+Rarely used actions on a card,Flere valg (⋯),More options (⋯),"Meny, avansert",GC-ADR-005 amendment 1 A9

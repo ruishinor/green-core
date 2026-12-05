@@ -3,6 +3,7 @@ dist/
 .env
 test-results/
 e2e-results.json
+e2e-comm-results.json
 e2e-artifacts/
 playwright-report/
 validation-output/

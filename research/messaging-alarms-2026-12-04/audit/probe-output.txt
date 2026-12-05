@@ -1,0 +1,39 @@
+(node:1558) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+delay responded { code: 'closed' } 0 []
+invited projection after response {
+  id: 'invite',
+  kind: 'plan',
+  role: 'contact',
+  status: 'expired',
+  rev: 3,
+  sender: 'ada',
+  created: 1796403600000,
+  text: '',
+  urgent: false,
+  prompt: 'expected_return',
+  timing: {
+    at: '2026-12-04T18:20+01:00',
+    zone: 'Europe/Oslo',
+    due: 1796404800000,
+    grace: 10,
+    closeAt: 1796412600000
+  },
+  activityLabel: null,
+  audience: [],
+  response: null,
+  respondedAt: null,
+  responses: [],
+  helper: null,
+  plan: {
+    subject: 'bo',
+    contact: 'liv',
+    contactState: 'invited',
+    missedNoticeOptIn: true
+  }
+}
+need_help answer ok { code: 'accepted', rev: 2 }
+help after 20m expired { code: 'closed' }
+queue ambiguous response clears { unexpected: true } null
+stale recipient selection { code: 'accepted', rev: 1 } Test
+help after eight messages { code: 'slow_down' }
