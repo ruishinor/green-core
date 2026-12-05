@@ -1,7 +1,7 @@
 // Account, groups and notifications in Settings (GC-ADR-005 amendment 1). Shown only when a Green Core
 // server answers; private use without a server sees none of it. Groups are optional and separate:
 // the personal workspace stays private, and each group shows only its own members.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
 import type { GroupIcon } from "@gc/domain";
 import * as api from "./comm-client.ts";
@@ -33,23 +33,44 @@ function Groups() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const answer = async (id: string, accept: boolean) => {
+  // When the focused control goes away (an answered invitation, a group left or deleted), focus moves to
+  // the closest useful control instead of the page, so the keyboard and screen readers keep their place
+  // and Escape still closes Settings.
+  const root = useRef<HTMLDivElement>(null);
+  const refocus = useRef<string | null>(null);
+  useEffect(() => {
+    const want = refocus.current, active = document.activeElement;
+    if (want === null) return;
+    // Leave focus alone if it is already on a control: in this list, or somewhere the person moved it.
+    if (active?.isConnected && (root.current?.contains(active) || active.matches("button, input, select, textarea, a[href]"))) return;
+    refocus.current = null;
+    const el = (want && root.current?.querySelector<HTMLElement>(want))
+      || root.current?.querySelector<HTMLElement>(".settings-invite button, .settings-group-row, .settings-create");
+    el?.focus();
+    // A focus change already queued for the next frame (the panel's own focus handling) can still land on
+    // the page; check once more then.
+    const frame = requestAnimationFrame(() => { if (el?.isConnected && document.activeElement === document.body) el.focus(); });
+    return () => cancelAnimationFrame(frame);
+  });
+  const answer = async (inv: api.Invitation, accept: boolean) => {
     setError(null);
-    try { await api.answerInvitation(id, accept); await reloadGroups(); } catch { setError(w.groupFailed); }
+    refocus.current = accept ? `[data-group-row="${inv.workspace.id}"]` : "";
+    try { await api.answerInvitation(inv.id, accept); await reloadGroups(); } catch { setError(w.groupFailed); }
   };
   // One group at a time: pressing a group opens its own page here; Tilbake returns to the list (N-2).
   const opened = acc.groups.find(g => g.id === openId) ?? null;
+  useEffect(() => { if (openId && !opened) { refocus.current = ""; setOpenId(null); } }, [openId, opened]);
   const close = () => {
     const id = openId; setOpenId(null);
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-group-row="${id}"]`)?.focus());
   };
   if (opened) return <GroupPage g={opened} onBack={close}/>;
-  return <div className="gc-stack settings-groups">
+  return <div className="gc-stack settings-groups" ref={root}>
     {acc.invitations.length > 0 && <ul className="settings-list" aria-label={w.invitations}>
       {acc.invitations.map(i => <li key={i.id} className="settings-invite">
         <span className="settings-item"><CommIcon name={groupIcon(i.workspace.icon)}/><span><strong>{i.workspace.name}</strong><span className="meta-line">{w.invitedBy(i.from)}</span></span></span>
-        <span className="settings-invite-actions"><Button className="primary" onPress={() => void answer(i.id, true)}>{w.accept}</Button>
-          <Button onPress={() => void answer(i.id, false)}>{w.decline}</Button></span>
+        <span className="settings-invite-actions"><Button className="primary" onPress={() => void answer(i, true)}>{w.accept}</Button>
+          <Button onPress={() => void answer(i, false)}>{w.decline}</Button></span>
       </li>)}
     </ul>}
     <ul className="settings-list">

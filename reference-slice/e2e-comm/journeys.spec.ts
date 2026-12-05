@@ -287,8 +287,9 @@ test("groups people join by choice, and what waits in another group", async ({ b
   await expect(inv).toContainText("Invitert av Ada");
   await shot(bo.page, "13-settings-invitation", p);
   await inv.getByRole("button", { name: "Godta" }).click();
-  await expect(SB.getByRole("button", { name: new RegExp("^Hytta " + p) })).toBeVisible();
   await expect(inv).toHaveCount(0);
+  // The answered invitation's buttons are gone; focus moves to the group just joined, not to the page.
+  await expect(SB.getByRole("button", { name: new RegExp("^Hytta " + p) })).toBeFocused();
 
   // Bo looks at Turlag, with the panel open, while Ada switches to the new group and writes to Bo there.
   await reopen(bo.page);
@@ -333,6 +334,7 @@ test("groups people join by choice, and what waits in another group", async ({ b
   await SB2.getByRole("button", { name: new RegExp("^Hytta " + p) }).click();
   await SB2.getByRole("button", { name: "Forlat gruppen" }).click();
   await expect(SB2.getByRole("button", { name: new RegExp("^Hytta " + p) })).toHaveCount(0);
+  await expect(SB2.locator(".settings-group-row").first()).toBeFocused();
   await reopen(bo.page);
   await expect(B.getByRole("combobox", { name: "Gruppe" })).toHaveCount(0);
   await expect(B.getByText("Nøkkelen ligger under steinen")).toHaveCount(0);
