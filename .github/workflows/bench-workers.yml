@@ -13,8 +13,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        workers: [1, 2, 3, 4]
-        project: [comm-all]
+        workers: [2, 3]
+        project: [desktop-chromium, mobile-chromium, mobile-webkit]
+        include:
+          - { project: comm-all, workers: 1 }
+          - { project: comm-all, workers: 2 }
+          - { project: comm-all, workers: 3 }
+          - { project: comm-all, workers: 4 }
     services:
       postgres:
         image: postgis/postgis:18-3.6
@@ -57,7 +62,7 @@ jobs:
             npx --no-install playwright test --project=${{ matrix.project }} > validation-output/run.log 2>&1; rc=$?; report=e2e-results.json
           fi
           end=$(date +%s); kill $VM
-          grep -E '✘|Error:|expect\(|Expected|Received|at .*spec.ts|passed|failed|flaky' validation-output/run.log | head -80
+          tee -a /dev/null < /dev/null; grep -E '✘|Error:|expect\(|Expected|Received|at .*spec.ts|passed|failed|flaky' validation-output/run.log | head -80
           node -e '
             const v=require("fs").readFileSync("validation-output/vmstat.txt","utf8").trim().split("\n").slice(2).map(l=>l.trim().split(/\s+/).map(Number));
             const avg=i=>(v.reduce((a,r)=>a+r[i],0)/v.length).toFixed(1); const max=i=>Math.max(...v.map(r=>r[i]));
