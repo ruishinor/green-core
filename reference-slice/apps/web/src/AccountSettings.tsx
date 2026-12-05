@@ -34,32 +34,31 @@ function Groups() {
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   // When the focused control goes away (an answered invitation, a group left or deleted), focus moves to
-  // the closest useful control instead of the page, so the keyboard and screen readers keep their place
-  // and Escape still closes Settings.
+  // the closest useful control instead of the page or the panel's × (where the popover's own focus
+  // handling may put it first), so the keyboard and screen readers keep their place.
   const root = useRef<HTMLDivElement>(null);
-  const refocus = useRef<string | null>(null);
+  const [refocus, setRefocus] = useState<{ to: string } | null>(null);
   useEffect(() => {
-    const want = refocus.current, active = document.activeElement;
-    if (want === null) return;
-    // Leave focus alone if it is already on a control: in this list, or somewhere the person moved it.
-    if (active?.isConnected && (root.current?.contains(active) || active.matches("button, input, select, textarea, a[href]"))) return;
-    refocus.current = null;
-    const el = (want && root.current?.querySelector<HTMLElement>(want))
-      || root.current?.querySelector<HTMLElement>(".settings-invite button, .settings-group-row, .settings-create");
+    if (!refocus || !root.current) return;
+    setRefocus(null);
+    const el = (refocus.to && root.current.querySelector<HTMLElement>(refocus.to))
+      || root.current.querySelector<HTMLElement>(".settings-invite button, .settings-group-row, .settings-create");
     el?.focus();
     // A focus change already queued for the next frame (the panel's own focus handling) can still land on
     // the page; check once more then.
-    const frame = requestAnimationFrame(() => { if (el?.isConnected && document.activeElement === document.body) el.focus(); });
-    return () => cancelAnimationFrame(frame);
-  });
+    requestAnimationFrame(() => { if (el?.isConnected && document.activeElement === document.body) el.focus(); });
+  }, [refocus]);
   const answer = async (inv: api.Invitation, accept: boolean) => {
     setError(null);
-    refocus.current = accept ? `[data-group-row="${inv.workspace.id}"]` : "";
-    try { await api.answerInvitation(inv.id, accept); await reloadGroups(); } catch { setError(w.groupFailed); }
+    try {
+      await api.answerInvitation(inv.id, accept);
+      await reloadGroups();
+      setRefocus({ to: accept ? `[data-group-row="${inv.workspace.id}"]` : "" });
+    } catch { setError(w.groupFailed); }
   };
   // One group at a time: pressing a group opens its own page here; Tilbake returns to the list (N-2).
   const opened = acc.groups.find(g => g.id === openId) ?? null;
-  useEffect(() => { if (openId && !opened) { refocus.current = ""; setOpenId(null); } }, [openId, opened]);
+  useEffect(() => { if (openId && !opened) { setOpenId(null); setRefocus({ to: "" }); } }, [openId, opened]);
   const close = () => {
     const id = openId; setOpenId(null);
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-group-row="${id}"]`)?.focus());
