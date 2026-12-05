@@ -1,0 +1,14 @@
+# The research API as it runs in CI: Node 24 runs the TypeScript sources directly.
+FROM node:24-bookworm-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY apps/server/package.json apps/server/
+COPY apps/web/package.json apps/web/
+COPY packages/domain/package.json packages/domain/
+COPY packages/sources/package.json packages/sources/
+RUN npm ci --ignore-scripts --omit=dev --workspace @gc/server --include-workspace-root=false
+COPY apps/server apps/server
+COPY packages packages
+USER node
+# Migrations first (they refuse an edited, already applied migration), then the server and its worker.
+CMD ["sh", "-c", "node apps/server/src/migrate.ts && exec node apps/server/src/main.ts"]

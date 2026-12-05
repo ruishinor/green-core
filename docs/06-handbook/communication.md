@@ -18,9 +18,12 @@ Read this as a developer who knows some JavaScript and SQL but has not built a m
 | Place: a map record's point or the device position, on request | Built | Browser journey (record context), manual for geolocation |
 | Call / SMS / e-mail links on private contacts | Built, unit-tested | `tests/contact-actions.test.ts` |
 | Groups people join by choice: create with a name and icon, invite, accept or decline, see members' names, leave, owner removes and deletes | Built, tested | `tests/groups.test.ts`, browser journey "groups people join by choice…" |
-| Attention across groups (badge, other groups with something waiting) | Built, tested | "attention across groups", browser journey |
+| Attention across groups (badge, other groups with something waiting), with unread ordinary messages counted apart from what needs an answer | Built, tested | "attention across groups", "counts an ordinary unread message…", browser journey |
+| Drafts kept while the panel is closed; × in a changed form asks before discarding | Built, tested | browser journey |
+| Settings → Grupper as a compact list; each group opens its own page | Built, tested | browser journey "groups people join by choice…" |
+| Synthetic qualification host (Docker Compose: PostGIS, API with worker, Caddy) | Built; rehearsed locally over HTTP | [synthetic qualification host](../09-operations/synthetic-qualification-host.md) |
 | Server switch `GC_COMM` (off / synthetic) | Built, tested | `tests/groups.test.ts` "keeps every communication route closed…" and config checks |
-| Retention purge with configurable defaults | Built, tested | "retention" in `tests/comm.test.ts` |
+| Retention purge with the owner's accepted periods | Built, tested | "retention" in `tests/comm.test.ts` |
 | Real participants, production server, recurring check-ins, sharing map content in a group | **Not done** | GC-ADR-005 release conditions; A10 |
 
 ## 1. Run it on your machine
@@ -37,7 +40,7 @@ npx vitest run tests/comm.test.ts tests/groups.test.ts tests/comm-domain.test.ts
 npx playwright test -c playwright.comm.config.ts                                         # up to 3 browsers, synthetic accounts
 ```
 
-**Expected:** all vitest tests pass; the browser run prints `6 passed` (three journeys × desktop and phone). Add `GC_COMM_SHOTS=/some/folder` to write light and dark screenshots of every step. The browser config starts the API on port 8787 (it recreates `greencore_test` first), builds the web app with `VITE_COMM=1`, and serves it on 4173 with `/api` forwarded to the API, so the app and API share one origin and one session cookie.
+**Expected:** all vitest tests pass; the browser run prints `12 passed` (three journeys × desktop and phone, each in Chromium and WebKit). Where WebKit is not installed, `--project=desktop-chromium --project=mobile-chromium` runs the 6 Chromium ones; CI installs both. WebKit in Playwright is Safari's engine on Linux, not an iPhone: it does not show iOS keyboards, date pickers or push. Add `GC_COMM_SHOTS=/some/folder` to write light and dark screenshots of every step. The browser config starts the API on port 8787 (it recreates `greencore_test` first), builds the web app with `VITE_COMM=1`, and serves it on 4173 with `/api` forwarded to the API, so the app and API share one origin and one session cookie.
 
 To click through it yourself:
 
@@ -264,8 +267,10 @@ Open help and open check-ins are never deleted, however old. Parties and events 
 
 ## 7. Drawing attention
 
-- **Across groups:** `GET /api/comm/attention` returns, for every group the account is in, counts of help, checks and messages that need the person, and the first item's id. Same query and rules as the inbox, so it can only ever count what the person could open. The envelope's badge is the sum; it is red when any group has help waiting. In the panel, every other group with something waiting is one row ("Hytta · 1 venter", red "1 ber om hjelp") that switches to that group. Opening the panel from a notification goes to the group with help waiting.
-- **App open:** `comm-account.ts` asks for attention every 15 s while visible, on focus and after every command. A rise in help or in anything waiting, in any group, triggers a screen-reader announcement ("Noen ber om hjelp i Hytta", or "Ny melding i Hytta") and, unless turned off in Settings → Varsler, a short tone. Help sounds different. The first look after opening the app is not news and stays silent.
+- **Across groups:** `GET /api/comm/attention` returns, for every group the account is in, counts of help, welfare checks and check-ins that need the person (`help`, `checks`), important messages not yet marked Sett (`messages`), ordinary messages not yet seen (`unread`), their sum (`total`) and the first item's id. Same query and rules as the inbox (`ACTIVE` in `comm.ts`, always for the reading user), so it can only ever count what the person could open. Each item is counted once.
+- **Three levels, highest wins** (`levelOf` in `comm-account.ts`): help waiting in any group makes the badge red; anything else that needs an answer (a check, a due check-in, an important message) gives the normal blue badge; only ordinary unread messages give a quiet badge in the text colour. The number is always the total. In the panel, every other group with something new is one row ("Hytta · 1 venter", "Hytta · 1 ny melding", red "1 ber om hjelp") that switches to that group. Opening the panel goes to the group with the highest level, so a notification about help lands on the help.
+- **In the list:** ordinary unread messages sit in Venter på deg after what needs an answer, and leave it once seen.
+- **App open:** `comm-account.ts` asks for attention every 15 s while visible, on focus and after every command. A rise in help, in any group, gives an urgent screen-reader announcement and the help tone; a rise in anything else that needs an answer gives an announcement and the ordinary tone; a new ordinary message gives a polite announcement ("Ny melding i Hytta") and no sound. Sound can be turned off in Settings → Varsler. The first look after opening the app is not news and stays silent.
 - **Seen:** opening the panel marks nothing. An ordinary message counts as seen when you open it, or when its row has been fully on screen for one second with nothing cut off (`IntersectionObserver` in `Row`). Important messages and help need "Sett".
 - **App closed:** Web Push (`webpush.ts`). VAPID is a signed token (ES256 JWT) that tells the push service which server is allowed to push to this subscription. We send an **empty body**, so the push service never sees names, text or places, and no RFC 8291 encryption is needed. The service worker then calls `/api/push/summary` with the browser's sign-in and shows "Noen ber om hjelp" or "Ny melding"; if that call fails it still shows the generic notice, because browsers require a visible notice for every push. Clicking opens the app with the panel (`?comm=1`).
 - A push accepted by Google, Mozilla or Apple only means the service took it. It does not mean the phone showed it or that anyone saw it. The app never claims that.
@@ -284,7 +289,7 @@ The browser can have several requests in flight when the person switches group o
 | `synthetic` | On for accounts whose e-mail domain is in `GC_COMM_SYNTHETIC_DOMAINS` (default `example.test`; only RFC 2606/6761 reserved names such as `.test`, `.example`, `.invalid`, `.localhost`, `example.com` are accepted). Everyone else gets 404. |
 | `on` | Refused at start until a release decision (GC-ADR-005 release conditions). |
 
-**Minimum hosting for a synthetic qualification** (provider-independent; nothing is bound to a provider and no paid service is needed):
+**Minimum hosting for a synthetic qualification** (provider-independent; nothing is bound to a provider and no paid service is needed). A ready configuration, the checked free options and the recovery steps are in [synthetic qualification host](../09-operations/synthetic-qualification-host.md):
 
 1. One HTTPS origin serving the web app and forwarding `/api` to the API, so they share one cookie. Push needs HTTPS.
 2. Node 24 for the API, kept running (the worker runs inside it), with `GC_COMM=synthetic`, `GC_BASE_URL` set to the HTTPS origin, and `NODE_ENV` not `production` (the reference server refuses production).
@@ -296,15 +301,19 @@ The browser can have several requests in flight when the person switches group o
 
 ## 8. Device and human qualification
 
-Not done yet; needs real phones and a person. Use the synthetic HTTPS configuration in §7b.
+Not done yet; needs real phones and a person. This is the one procedure for the owner; it replaces earlier lists. Automated browser runs (Chromium and WebKit on Linux) do not count for any step here.
+
+**Before:** a host from [synthetic qualification host](../09-operations/synthetic-qualification-host.md) on HTTPS with push keys, three synthetic accounts from `qual-seed.ts`, one Android phone with Chrome, one iPhone with iOS 16.4 or newer, and optionally a laptop. Write results in a copy of the table at the end; record no real names, messages or places.
+
+**A. Push on the phones**
 
 1. Android, Chrome: sign in, open Settings → Varsler, tick "Varsler på denne enheten", allow. Close the app. From another account, send a help request. Expected: a notice "Noen ber om hjelp" within a minute; tapping it opens the panel with the request on top. Repeat with the screen locked and with battery saver on; record the delay.
 2. iPhone (iOS 16.4+): add the app to the Home Screen first (Safari does not allow web push otherwise), open it from there, then step 1.
 3. Turn notifications off in Settings and in the OS; send again. Expected: no notice; the request is still first in the panel.
 4. Sign out on the device; send again. Expected: no notice for the old account.
-5. Record device, OS version, browser, delays and anything that differed. Do not record real names or messages.
+5. Send an ordinary message only. Expected: one notice "Ny melding", no help wording; the app badge shows the quiet colour.
 
-**Owner walkthrough (about 20 minutes, two phones or two browser profiles, synthetic accounts):**
+**B. Walkthrough with a person (about 20 minutes, two phones):**
 
 1. Private first: open the app without signing in. Expected: maps and notes work; no envelope.
 2. Sign in as A in Settings → Konto. Create "Hytta" with the house icon. Invite B's address.
@@ -314,8 +323,13 @@ Not done yet; needs real phones and a person. Use the synthetic HTTPS configurat
 6. As A: Avtal innsjekk for yourself with B told. As B: Godta. As A: open the check-in; ⋯ → Flytt frist; then Jeg er framme.
 7. With A in two groups and something waiting in the other one: the row "… venter" appears; pressing it switches group.
 8. As B: Settings → Grupper → Hytta → Forlat gruppen. Expected: the group and its messages are gone for B.
-9. Repeat 4 to 6 with the phone in dark mode and with a screen reader (TalkBack or VoiceOver): every button has a name; the help card is read first.
-Record what was unclear, in your own words; do not keep real names or messages.
+9. In a new message, type a few words, close the panel, open it again: the text is still there. Press × : "Forkaste endringene?" appears; Fortsett å redigere keeps it.
+10. Ny innsjekk or Flytt frist: the date and time show in Norwegian form (day.month, 24-hour). On a phone set to English the system picker may show AM/PM; the line under the field shows the time as the app reads it. Record what each phone showed.
+11. With the keyboard open on each phone, the send button and × stay reachable.
+
+**C. Screen readers:** repeat B4 to B6 with TalkBack on Android and VoiceOver on iPhone, once in dark mode. Expected: every button has a name; the help card is read first; a new help request is announced; an ordinary message is announced without interrupting.
+
+**Record per step:** device and OS version, browser, pass / differs / fails, delay for push, and what was unclear in the person's own words.
 
 ## 9. The interface rules this follows
 
@@ -323,6 +337,9 @@ Record what was unclear, in your own words; do not keep real names or messages.
 - One panel, the Settings popover pattern: heading band, one × top right. In a form or an opened item the × returns to the list; Escape or a press outside closes the panel. A draft survives closing; an opened item does not.
 - Wide screens: a 420 px side panel at full height under the header, with the map visible beside it. Phones: a sheet from edge to edge (6 px margins) between the header and the tab bar.
 - Group: its icon and name always; a switcher only with several groups.
+- Settings → Grupper: one compact row per group (icon, name, number of people, chevron). The row opens the group's page with Tilbake, members, Inviter (the e-mail field appears only then), and leave or delete with a confirmation. Tilbake returns focus to the row.
+- Drafts: a started message, help request or check-in is kept, per account, group and form, while the panel is closed and the page stays open; it is dropped on sign-out. × in a changed form asks "Forkaste endringene?" with Fortsett å redigere as the default.
+- Dates and times use the device's own picker, which follows the phone's language. When that differs from the app's language a short line under the field shows the chosen time in the app's form (for example "Fredag, 18:15").
 - Order: help that needs you and your own due check-in as expanded cards; the four actions with icons; then compact rows in Venter på deg, Pågår, Avtalte innsjekker, Tidligere, and "Vis eldre". A row opens into a card.
 - Answers: one primary answer with a check icon; Forsinket and Kontakt meg small with icons; "Jeg trenger hjelp" outlined in red; Flytt frist, Avlys, Trekk meg and Avslutt under ⋯ ("Flere valg").
 - Blue is the main action, red marks help, green is never a button colour.
@@ -334,14 +351,15 @@ Record what was unclear, in your own words; do not keep real names or messages.
 
 | Test | Boundary |
 | --- | --- |
-| `tests/comm.test.ts` (30) | Real server, real Better Auth sessions for six synthetic accounts, real PostgreSQL with RLS: visibility, generations, limits, lifecycles, jobs, push signing, lease fencing, attention across groups, retention. |
+| `tests/comm.test.ts` (31) | Real server, real Better Auth sessions for six synthetic accounts, real PostgreSQL with RLS: visibility, generations, limits, lifecycles, jobs, push signing, lease fencing, attention across groups including ordinary unread, retention. |
 | `tests/groups.test.ts` (8) | Creating groups, invitations accepted and declined, names without e-mail, leaving, deleting, untrusted origin, and every messages route closed when `GC_COMM` is off; config checks for `GC_COMM` and VAPID keys. |
 | `tests/comm-domain.test.ts` (5) | Time-zone gap/overlap, answer table, command schema. |
 | `tests/comm-client.test.ts` (7) | Pending store with fake transports. |
 | `tests/contact-actions.test.ts` (3) | Link building. |
-| `e2e-comm/journeys.spec.ts` (3 × 2) | Three signed-in browsers (sender, recipient, excluded member) at 1280 px and 390 px: audience line, seen rules, help first, offer and choice, check answers, check-in with ⋯, removal; groups created, invited, accepted and left in Settings; attention from another group; axe, overflow and naming checks on the open panel and Settings. |
+| `tests/shareable-fields.test.ts` (2) | Every item field is either shareable or personal; a shared copy carries no personal field. |
+| `e2e-comm/journeys.spec.ts` (3 × 4) | Three signed-in browsers (sender, recipient, excluded member) in Chromium and WebKit, at 1280 px and phone size (390 px; iPhone 15 profile in WebKit), Norwegian locale and Oslo time: audience line, seen rules, help first, offer and choice, check answers, check-in with ⋯, removal; groups created, invited, accepted and left in Settings; attention from another group including the quiet badge for an ordinary message; group pages; kept drafts and the discard question; axe, overflow and naming checks on the open panel and Settings. |
 
-Not proven: real phones and push services, screen readers, people understanding it without help (usability sessions), load, and anything about production.
+Not proven: real phones and push services, iOS and Android keyboards and date pickers, screen readers, people understanding it without help (usability sessions), load, and anything about production.
 
 ## 11. When something goes wrong
 

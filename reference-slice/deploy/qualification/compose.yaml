@@ -1,0 +1,61 @@
+# Synthetic-account qualification host for Green Core (handbook §7b, docs/09-operations/synthetic-qualification-host.md).
+# Provider-independent: any Linux machine with Docker Compose, a public DNS name for Caddy's HTTPS,
+# or a local machine behind an HTTPS tunnel. Synthetic accounts only. Not a production deployment.
+#
+#   cp qualification.env.example qualification.env && chmod 600 qualification.env   # fill in the secrets
+#   node ../../scripts/hosting-headers.mjs caddy > headers.caddy
+#   (cd ../.. && VITE_COMM=1 npm run build -w @gc/web)                               # web app into apps/web/dist
+#   docker compose --env-file qualification.env up -d --build
+name: gc-qualification
+services:
+  db:
+    image: postgis/postgis:18-3.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${GC_DB_SUPERUSER_PASSWORD:?set in qualification.env}
+      GC_DB_OWNER_PASSWORD: ${GC_DB_OWNER_PASSWORD:?set in qualification.env}
+      GC_DB_APP_PASSWORD: ${GC_DB_APP_PASSWORD:?set in qualification.env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db-init.sh:/docker-entrypoint-initdb.d/10-green-core.sh:ro
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 10s
+      retries: 10
+  api:
+    build: { context: ../.., dockerfile: deploy/qualification/Dockerfile.api }
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      GC_BASE_URL: ${GC_BASE_URL:?the public https origin}
+      GC_OWNER_DATABASE_URL: postgres://gc_owner:${GC_DB_OWNER_PASSWORD}@db:5432/greencore
+      GC_APP_DATABASE_URL: postgres://gc_app:${GC_DB_APP_PASSWORD}@db:5432/greencore
+      GC_BOOTSTRAP_OWNER_EMAIL: ${GC_BOOTSTRAP_OWNER_EMAIL:-owner@example.test}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set in qualification.env}
+      GC_COMM: synthetic
+      GC_COMM_SYNTHETIC_DOMAINS: ${GC_COMM_SYNTHETIC_DOMAINS:-example.test}
+      GC_VAPID_PUBLIC_KEY: ${GC_VAPID_PUBLIC_KEY:-}
+      GC_VAPID_PRIVATE_KEY: ${GC_VAPID_PRIVATE_KEY:-}
+      GC_VAPID_SUBJECT: ${GC_VAPID_SUBJECT:-mailto:qualification@example.invalid}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      retries: 3
+    # The API listens on 127.0.0.1 only; Caddy shares this network namespace and is the only way in.
+    ports: ["80:80", "443:443"]
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    network_mode: "service:api"
+    depends_on: [api]
+    environment:
+      GC_SITE: ${GC_SITE:?host name, or :80 behind an HTTPS tunnel}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./headers.caddy:/etc/caddy/headers.caddy:ro
+      - ../../apps/web/dist:/srv/web:ro
+      - caddy_data:/data
+volumes:
+  pgdata:
+  caddy_data:

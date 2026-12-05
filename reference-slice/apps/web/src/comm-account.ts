@@ -44,7 +44,7 @@ export async function loadAccount(): Promise<void> {
 }
 
 let regrouping = false;
-let seen: Map<string, { help: number; total: number }> | null = null;
+let seen: Map<string, { help: number; action: number; unread: number }> | null = null;
 export async function refreshAttention(): Promise<void> {
   if (!state.session || !state.status?.enabled) return;
   const epoch = state.epoch;
@@ -61,17 +61,27 @@ export async function refreshAttention(): Promise<void> {
   }
 }
 
-/** A sound and a spoken notice when something new needs the person, in any of their groups. */
+/**
+ * A spoken notice when something new arrives in any group. A tone only for what needs the person
+ * (help sounds different); a new ordinary message is announced politely, without sound.
+ */
+export type Level = "help" | "action" | "unread" | null;
+export function levelOf(g: Pick<AttentionResponse["groups"][number], "help" | "total" | "unread">): Level {
+  return g.help > 0 ? "help" : g.total - g.unread > 0 ? "action" : g.unread > 0 ? "unread" : null;
+}
 function cue(a: AttentionResponse) {
   const before = seen;
-  seen = new Map(a.groups.map(g => [g.id, { help: g.help, total: g.total }]));
+  seen = new Map(a.groups.map(g => [g.id, { help: g.help, action: g.total - g.unread, unread: g.unread }]));
   if (!before) return; // the first look after opening the app is not news
   const w = ct();
-  const help = a.groups.find(g => g.help > (before.get(g.id)?.help ?? 0));
-  const other = a.groups.find(g => g.total > (before.get(g.id)?.total ?? 0));
-  if (!help && !other) return;
-  announce(help ? w.newHelpIn(help.name) : w.newIn(other!.name), true);
-  if (window.localStorage.getItem("gc-comm-sound-v1") !== "0") tone(!!help);
+  const was = (id: string) => before.get(id) ?? { help: 0, action: 0, unread: 0 };
+  const help = a.groups.find(g => g.help > was(g.id).help);
+  const action = a.groups.find(g => g.total - g.unread > was(g.id).action);
+  const unread = a.groups.find(g => g.unread > was(g.id).unread);
+  const sound = window.localStorage.getItem("gc-comm-sound-v1") !== "0";
+  if (help) { announce(w.newHelpIn(help.name), true); if (sound) tone(true); }
+  else if (action) { announce(w.newIn(action.name), true); if (sound) tone(false); }
+  else if (unread) announce(w.newIn(unread.name));
 }
 let audio: AudioContext | null = null;
 function tone(urgent: boolean) {

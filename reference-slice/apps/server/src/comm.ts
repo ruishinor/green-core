@@ -336,7 +336,9 @@ async function change(db: Db, ws: string, user: string, rec: Row, cmd: Exclude<C
 
 // ---------- Reading ----------
 
-const ACTIVE = `((r.kind <> 'message' and r.state <> 'closed') or (r.kind = 'message' and r.important and p.user_id is not null and p.seen_at is null))`;
+// Active: open help, checks and agreements, and every message addressed to this person that they have not
+// seen yet (important or not). Once seen, a message moves to history. $2 is always the reading account.
+const ACTIVE = `((r.kind <> 'message' and r.state <> 'closed') or (r.kind = 'message' and p.user_id is not null and p.seen_at is null and r.created_by <> $2))`;
 
 function activeRows(db: Db, ws: string, user: string) {
   return db.query(`select r.*, gc_comm_role(r.workspace_id, r.id) as my_role, p.seen_at as my_seen from comm_records r
@@ -353,13 +355,16 @@ export async function attention(db: Db, user: string, now = Date.now()): Promise
     where m.user_id = $1 and w.kind = 'shared' order by w.created_at`, [user])).rows;
   const out: AttentionResponse["groups"] = [];
   for (const g of groups) {
-    const views = (await project(db, g.id, user, (await activeRows(db, g.id, user)).rows, now)).filter(v => v.needsAction).sort((a, b) => rank(a) - rank(b));
+    const all = (await project(db, g.id, user, (await activeRows(db, g.id, user)).rows, now)).sort((a, b) => rank(a) - rank(b));
+    const views = all.filter(v => v.needsAction);
+    const unread = all.filter(v => v.kind === "message" && !v.needsAction && v.unseen);
     out.push({
       id: g.id, name: g.name, icon: g.icon,
       help: views.filter(v => v.kind === "help").length,
       checks: views.filter(v => v.kind === "check" || v.kind === "plan").length,
       messages: views.filter(v => v.kind === "message").length,
-      total: views.length, first: views[0]?.id ?? null,
+      unread: unread.length,
+      total: views.length + unread.length, first: views[0]?.id ?? unread[0]?.id ?? null,
     });
   }
   return { now: new Date(now).toISOString(), groups: out };
@@ -394,7 +399,7 @@ function rank(v: RecordView): number {
   if (v.kind === "help") return v.needsAction ? 0 : v.aged ? 4 : 1;
   if (v.kind === "plan" && (v.phase === "overdue" || v.phase === "due") && v.needsAction) return 2;
   if (v.needsAction) return 3;
-  if (v.kind === "message") return 4;
+  if (v.kind === "message" && v.unseen) return 4; // new ordinary messages, after everything that needs an answer
   return 5;
 }
 

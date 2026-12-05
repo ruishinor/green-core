@@ -15,5 +15,8 @@ export default defineConfig({
   projects: [
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
     { name: "mobile-chromium", use: { ...devices["Pixel 7"] } },
+    // Safari's engine. Not an iPhone: no real Safari, home-screen app or push service (handbook §8).
+    { name: "mobile-webkit", use: { ...devices["iPhone 15"] } },
+    { name: "desktop-webkit", use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } } },
   ],
 });

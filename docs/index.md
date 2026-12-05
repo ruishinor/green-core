@@ -30,6 +30,7 @@ Original research text and selected evidence are preserved under research-archiv
 - [GC-ADR-004: county detail map packages delivered in verified parts](04-decisions/GC-ADR-004.md)
 - [GC-ADR-005: messages, help requests and check-ins](04-decisions/GC-ADR-005.md)
 - [Communication handbook (ELI18)](06-handbook/communication.md), [audit dispositions](08-assurance/communication-audit-2026-12-04.md) and [owner reference reconciliation](07-design/communication-reference-reconciliation-2026-12-05.md)
+- [Synthetic qualification host](09-operations/synthetic-qualification-host.md) and [next milestone: sharing map content with a group](10-roadmap/shared-content-milestone.md)
 - [Upstream asset qualification and research audit](../research/agent-skills-audit.md)
 - [Synthetic relationship graph experiment](../data/graph_memory/README.md)
 

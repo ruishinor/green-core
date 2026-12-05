@@ -54,8 +54,18 @@ The owner's brief of 5 December came with a design assessment of the panel as bu
 | **UX-10** "Avsluttet uten svar" on help someone had seen or offered | **Resolved.** Help never closes by time | `comm.test.ts` "is never closed by time…" |
 | **UX-11** Desktop panel covered the map arbitrarily; phone panel cramped | **Resolved.** Side panel beside the map on wide screens; near-full-width sheet on phones | screenshots at 1280 and 390 px |
 
+## Owner acceptance and corrections — 5 December 2026 (second round)
+
+The owner accepted the visual direction, the interaction order, optional groups and selective communication, and set retention and display-name visibility as decisions ([GC-ADR-005, Owner decisions](../04-decisions/GC-ADR-005.md#owner-decisions)). Corrections asked for, and what was done:
+
+| Finding | Disposition | Evidence |
+| --- | --- | --- |
+| **UX-12** An ordinary unread message did not count in the envelope | **Resolved.** Counted as `unread`, apart from what needs an answer; one count per item; three badge levels (red help, blue needs an answer, quiet unread); no sound for ordinary messages | `comm.test.ts` "counts an ordinary unread message as new…"; journey: ordinary message in another group gives the quiet badge and "1 ny melding" (Chromium and WebKit) |
+| **UX-13** Settings → Grupper grew long with many groups | **Resolved.** One compact row per group; management on the group's own page with Tilbake | journey "groups people join by choice…" (focus back on the row) |
+| **UX-14** Dates and times showed US form with AM/PM | **Investigated; native picker kept.** `datetime-local` takes its format from the device or browser language, not the page: headless Chromium shows US form with `--lang nb-NO` too, while the value itself is unaffected. When the device language differs from the app's, a line under the field now shows the chosen time in the app's form. What real phones show goes into owner qualification | handbook §8 B10 |
+| **UX-15** Closing or × could lose a started message | **Resolved.** Drafts kept per account, group and form while the page is open; × in a changed form asks "Forkaste endringene?" | journey: Escape, reopen, ×, Fortsett å redigere |
+
 ## What remains
 
-- Real-device push (AUD-18), a screen-reader pass on the panel, and a usability session (GC-Q15).
-- Owner approval of the retention defaults (GC-ADR-005 A7), which are implemented and configurable.
+- Real-device push (AUD-18), a screen-reader pass on the panel, real-phone date pickers and keyboards, and a usability session (GC-Q15), on a synthetic HTTPS host ([setup](../09-operations/synthetic-qualification-host.md), [procedure](../06-handbook/communication.md#8-device-and-human-qualification)).
 - Measured load and cost on the chosen host (AUD-20).

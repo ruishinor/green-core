@@ -47,6 +47,9 @@ describe("static hosting header policy", () => {
     expect(netlify).toContain("/assets/*\n  Cache-Control: public, max-age=31536000, immutable");
     const nginx = execFileSync(process.execPath, [script, "nginx"], { encoding: "utf8" });
     expect(nginx).toContain("location = /sw.js {");
+    const caddy = execFileSync(process.execPath, [script, "caddy"], { encoding: "utf8" });
+    expect(caddy).toContain('  header X-Content-Type-Options "nosniff"');
+    expect(caddy).toMatch(/@gc\d+ path \/assets\/\*\n  header @gc\d+ Cache-Control "public, max-age=31536000, immutable"/);
     expect(nginx).toContain("location ^~ /assets/ {");
     // nginx drops inherited add_header lines in a location that sets its own.
     const sw = nginx.slice(nginx.indexOf("location = /sw.js {"));

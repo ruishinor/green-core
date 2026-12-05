@@ -18,7 +18,7 @@ The owner's brief of 5 December 2026 ("Autonomous Engineering Completion, Commun
 | R8 | "3.4 Not every active check-in needs an expanded card" | Compact rows grouped as Venter på deg, Avtalte innsjekker, Tidligere; expand when opened | `Row` and `Section`: one row per record with a kind icon, title, one line of state or text, the relevant time and a chevron; sections Venter på deg, Pågår, Avtalte innsjekker, Tidligere, then "Vis eldre". Opening a row shows the full card; × returns to the list | `*-03-recipient-overview-*`, `*-10-*-history-*` | Built. "Pågår" added for my own open requests, which wait for others rather than for me |
 | R9 | "4. Separate communication from account and device settings" | "Lyd ved hjelp …" and "Logget inn som … · Logg ut" leave the panel; Settings gets Varsler and Konto | `AccountSettings.tsx`: Settings has Konto (name, Logg ut), Grupper and Varsler (device notifications when the server has push, sound). The panel shows only communication | `*-12-settings-groups-*`, `*-13-settings-invitation-*` | Built |
 | R10 | Mobile and desktop wireframes | Near-full-width sheet on phones; side panel keeping the map on desktop | `styles.css` `.comm-popover`: at 700 px and wider a 420 px panel at full height under the header, the map visible beside it; below 700 px a sheet from 6 px to 6 px across, between the header and the tab bar | all `mobile-*` and `desktop-*` | Built |
-| R11 | "Notifications across multiple groups" (Familie / Polaris 1 assistance request / Beredskapsgruppe 1 check-in) | The envelope draws attention to anything in any group without merging groups | `GET /api/comm/attention` returns, per group the account is in, only counts (help, checks, messages, total) and the first item's id. The badge sums all groups and turns red when any group has help waiting. In the panel, each other group with something waiting is a row ("Hytta · 1 venter", red "1 ber om hjelp"); pressing it switches to that group | `*-14-other-group-waiting-*` | Built |
+| R11 | "Notifications across multiple groups" (Familie / Polaris 1 assistance request / Beredskapsgruppe 1 check-in) | The envelope draws attention to anything in any group without merging groups | `GET /api/comm/attention` returns, per group the account is in, only counts (help, checks, important messages, ordinary unread, total) and the first item's id. The badge sums all groups; red when any group has help waiting, blue when something needs an answer, quiet when only ordinary messages are unread. In the panel, each other group with something new is a row ("Hytta · 1 venter", "Hytta · 1 ny melding", red "1 ber om hjelp"); pressing it switches to that group | `*-14-other-group-waiting-*` | Built |
 | R12 | (the twelfth image is the second half of R4/R5's comparison, dark theme) | Same as R5 in dark | Same as R5 | `*-01-panel-dark` | Built |
 
 ## Deliberate differences
@@ -32,5 +32,18 @@ The owner's brief of 5 December 2026 ("Autonomous Engineering Completion, Commun
 
 ## Not reproducible from the references alone
 
-- Real phones: the sheet was checked in emulated phone Chromium at 390 px only. WebKit is not installed locally; CI runs the existing suite on mobile WebKit but not the messages journeys.
+- Real phones: the sheet is checked in Chromium at 390 px and in WebKit with the iPhone 15 profile (CI). Neither shows an iOS or Android keyboard, date picker or push.
 - Screen reader and usability sessions: not done (GC-Q15).
+
+## Second round — owner acceptance, 5 December 2026
+
+Accepted as built: visual direction, interaction order, optional groups, selective communication. Corrections (audit UX-12 to UX-15):
+
+| Change | Built | Screenshot |
+| --- | --- | --- |
+| Ordinary unread messages count | `unread` in `/api/comm/attention`; quiet badge (`.comm-badge.quiet`) when nothing else waits; "Hytta · 1 ny melding" row; the message sits in Venter på deg after what needs an answer until seen; no sound | `*-14-other-group-waiting-*` (now an ordinary message: quiet badge, "1 ny melding") |
+| Settings with many groups | `button.settings-group-row` per group (icon, name, people, chevron) and a `GroupPage` with Tilbake, members, Inviter, leave or delete | `*-12-settings-groups-*`, `*-12b-settings-group-page-*` |
+| Dates and times | Native picker kept (follows the device language); readback line under the field when that language differs from the app's | none: the test browsers use the app's language, so the line does not appear; checked on real phones in owner qualification |
+| Drafts and × | Kept per account, group and form while the page is open; "Forkaste endringene?" on × in a changed form | `*-15-discard-draft-*` |
+
+Unchanged on purpose: the order of the panel, the answer hierarchy, compact rows, the side panel and sheet, and the four actions.
