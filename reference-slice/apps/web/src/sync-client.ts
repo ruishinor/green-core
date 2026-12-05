@@ -7,14 +7,19 @@ import { AccountGreenCoreDB } from "./account-db.ts";
 export interface SyncDeps { baseUrl: string; fetch: typeof fetch; headers?: () => Record<string, string> }
 // Scope the request to the identity that owns the cache, not whichever
 // account happens to have the browser cookie when the request is sent.
-function requestHeaders(db: GreenCoreDB, deps: SyncDeps, generation?: string): Record<string, string> {
+function requestHeaders(db: GreenCoreDB, deps: SyncDeps, generation: string): Record<string, string> {
   const supplied = deps.headers?.() ?? {};
-  if (!(db instanceof AccountGreenCoreDB)) return supplied;
-  const headers = Object.fromEntries(Object.entries(supplied).filter(([key]) => !["x-gc-account-id", "x-gc-member-generation"].includes(key.toLowerCase())));
-  // The membership this cache belongs to (group-cache.ts adoptGeneration). The server refuses (412)
-  // a request made for an earlier membership of the same person.
-  return { ...headers, "x-gc-account-id": db.accountId, ...(generation ? { "x-gc-member-generation": generation } : {}) };
+  const headers = Object.fromEntries(Object.entries(supplied).filter(([key]) => {
+    const k = key.toLowerCase();
+    return k !== "x-gc-member-generation" && !(db instanceof AccountGreenCoreDB && k === "x-gc-account-id");
+  }));
+  // The membership this cache belongs to (group-cache.ts adoptGeneration), always from the cache itself,
+  // never from the caller. The server refuses (412) a request made for an earlier membership of the same
+  // person and (428) one that names none.
+  return { ...headers, ...(db instanceof AccountGreenCoreDB ? { "x-gc-account-id": db.accountId } : {}), "x-gc-member-generation": generation };
 }
+/** Raised before anything is sent when this cache cannot say which membership its changes belong to. */
+export const UNKNOWN_MEMBERSHIP = "membership generation unknown";
 /** How long a queued deletion stays on this device so Undo can still take it back (GC-ADR-005 A22).
  * Enforced here, for every caller of syncOnce (the group's map, sending shares later, other tabs). */
 export const DELETE_HOLD_MS = 11_000;
@@ -92,8 +97,11 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
     const key = `cursor:${workspaceId}`;
     // Fail closed before changing queued attempts or contacting the server.
     await readPullCursor(db, key);
+    // Fail closed (GC-PROD-02): without the membership this copy belongs to, nothing is sent or marked
+    // attempted, so queued changes from an unknown membership can never be accepted under the current one.
     const generationValue = (await db.meta.get("membership:" + workspaceId))?.value;
-    const generation = typeof generationValue === "string" ? generationValue : undefined;
+    if (typeof generationValue !== "string" || !/^[0-9]{1,19}$/.test(generationValue)) throw new Error(UNKNOWN_MEMBERSHIP);
+    const generation = generationValue;
     // 1. Push in creation order. Entries stay in the outbox until the server has answered.
     // Read-and-mark is ONE transaction. repo.ts merges new edits into entries with attempts === 0;
     // if reading and marking were separate, an edit merged in between would be overwritten by the

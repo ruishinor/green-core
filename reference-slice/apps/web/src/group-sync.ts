@@ -21,7 +21,7 @@ export function classifySync(report: SyncReport): GroupSyncPhase | GroupGone | "
   if (!error) return "ok";
   if (error === "sync already in progress") return "busy";
   if (/HTTP 404\b/.test(error)) return "removed";
-  if (/HTTP 412\b/.test(error)) return "generation";
+  if (/HTTP (412|428)\b/.test(error) || error === "membership generation unknown") return "generation";
   if (/HTTP (401|409)\b/.test(error)) return "account";
   if (/fetch|network|load failed/i.test(error) || (typeof navigator !== "undefined" && navigator.onLine === false)) return "offline";
   return "failed";

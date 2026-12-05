@@ -1004,3 +1004,6 @@ p.workspace-bar.workspace-notice { padding:8px 12px; }
 .recovery-compare dt { color:var(--muted); font-size:var(--type-meta); }
 .recovery-compare dt.recovery-field-name { grid-column:1 / -1; color:var(--fg); font-weight:600; }
 .recovery-compare dd { margin:0; overflow-wrap:anywhere; }
+.share-colour { display:inline-flex; align-items:center; gap:8px; }
+.share-swatch { inline-size:16px; block-size:16px; border-radius:4px; border:1px solid var(--line); flex:none; }
+.share-earlier, .share-item-earlier { color:var(--muted); }

@@ -6,6 +6,7 @@ const response = (value: unknown) => new Response(JSON.stringify(value), { heade
 describe("sync overlap guards", () => {
   it("refuses an overlapping call for the same database/workspace without invoking its credentials", async () => {
     const name = "overlap-" + crypto.randomUUID(), db = new GreenCoreDB(name), other = new GreenCoreDB(name);
+    await db.meta.put({ key: "membership:workspace", value: "1" });
     let release!: () => void, entered!: () => void;
     const gate = new Promise<void>(r => { release = r; }), started = new Promise<void>(r => { entered = r; });
     let secondCalls = 0;
@@ -23,6 +24,7 @@ describe("sync overlap guards", () => {
   });
   it("does not regress a cursor advanced by another context while a pull was in flight", async () => {
     const db = new GreenCoreDB("cursor-overlap-" + crypto.randomUUID());
+    await db.meta.put({ key: "membership:workspace", value: "1" });
     const requests: string[] = [];
     const f = (async (url: RequestInfo | URL) => {
       requests.push(String(url));

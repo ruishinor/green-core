@@ -144,6 +144,36 @@ export async function createSharedCopies(db: GreenCoreDB, scope: WriteScope, inp
   });
 }
 
+/**
+ * Replace what a shared copy carries while its creation has never been handed to the network
+ * (GC-PROD-01). Only for a copy whose queued create has attempts === 0: the caller checks this inside the
+ * same transaction, and the sync client marks an entry attempted in the transaction that reads it, so the
+ * server cannot already hold the earlier content. The create goes to the end of the queue with a new
+ * operation identity, after any copy it now links to.
+ */
+export async function requeueSharedCopy(db: GreenCoreDB, scope: WriteScope, id: string, value: ItemFields): Promise<void> {
+  if (PERSONAL_ONLY_FIELDS.some(key => Object.hasOwn(value, key))) throw new Error("Personal fields are not shared");
+  const fields = ItemFieldsSchema.parse(value);
+  assertWaypointNames(fields);
+  await db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+    const cur = await db.items.get(id);
+    const queued = await db.outbox.where("workspaceId").equals(scope.workspaceId).filter(e => e.op.itemId === id).toArray();
+    const create = queued.find(e => e.op.type === "create");
+    if (!cur || cur.workspaceId !== scope.workspaceId || cur.version !== 0 || cur.deleted || !create || queued.length !== 1 || create.attempts !== 0)
+      throw new Error("Copy already sent");
+    for (const ref of [fields.relatedItemId, ...(fields.prerequisiteTaskIds ?? [])]) if (ref) {
+      const target = await db.items.get(ref);
+      if (!target || target.workspaceId !== scope.workspaceId) throw new Error("Link outside this group");
+    }
+    const now = iso(), identity = await replica(db, scope.workspaceId);
+    await db.outbox.delete(create.opId);
+    const op: Op = { type: "create", opId: uuid(), itemId: id, fields, clientTime: now, ...identity };
+    await db.outbox.add({ opId: op.opId, workspaceId: scope.workspaceId, op, createdAt: await queueTime(db, scope.workspaceId, now), attempts: 0 });
+    const kept = { id: cur.id, workspaceId: cur.workspaceId, version: 0, deleted: false, createdBy: cur.createdBy, createdAt: cur.createdAt };
+    await db.items.put({ ...fields, ...kept, updatedBy: scope.actor, updatedAt: now, syncState: "pending" } as LocalItem);
+  });
+}
+
 async function writeNewItem(db: GreenCoreDB, workspaceId: string, actor: string, kind: ItemFields["kind"], geometry: Geometry | null, style?: Style, stableId?: string): Promise<LocalItem> {
   const fields = ItemFieldsSchema.parse(newItemFields(kind, geometry, style));
   const now = iso();

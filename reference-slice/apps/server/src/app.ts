@@ -101,13 +101,18 @@ async function requireSession(c: Context<{ Variables: Vars }>, next: () => Promi
 }
 /** A device's cache belongs to one membership. After removal and a new invitation the member gets a new
  * generation, and changes or reads made for the old one are refused (412) instead of being accepted
- * again under the new membership (GC-ADR-005 A21). Requests without the header keep the old behaviour. */
-async function sameGeneration(c: import("pg").PoolClient, ws: string, expected: string | undefined): Promise<boolean> {
-  if (expected === undefined) return true;
-  if (!/^[0-9]{1,19}$/.test(expected)) return false;
+ * again under the new membership (GC-ADR-005 A21). Every push and pull names its membership: a request
+ * without it cannot show which membership its changes were made under and is refused (428), never
+ * treated as the current one (GC-PROD-02, A29). A malformed or earlier generation is refused (412). */
+type GenerationCheck = "ok" | "missing" | "changed";
+async function sameGeneration(c: import("pg").PoolClient, ws: string, expected: string | undefined): Promise<GenerationCheck> {
+  if (expected === undefined || expected === "") return "missing";
+  if (!/^[0-9]{1,19}$/.test(expected)) return "changed";
   const r = await c.query("select gc_member_generation($1, gc_current_user())::text as generation", [ws]);
-  return r.rows[0]?.generation === expected;
+  return r.rows[0]?.generation === expected ? "ok" : "changed";
 }
+const generationRefusal = (check: Exclude<GenerationCheck, "ok">) => check === "missing"
+  ? [{ error: "membership generation required" }, 428] as const : [{ error: "membership changed" }, 412] as const;
 async function roleOf(c: import("pg").PoolClient, ws: string): Promise<Role | null> {
   const r = await c.query("select gc_role($1) as role", [ws]);
   return r.rows[0]?.role ?? null;
@@ -272,11 +277,12 @@ app.post("/api/workspaces/:ws/push", async (c) => {
       await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [ws]);
       const role = await roleOf(db, ws);
       if (!role) return null;
-      if (!(await sameGeneration(db, ws, generation))) return "generation" as const;
+      const check = await sameGeneration(db, ws, generation);
+      if (check !== "ok") return check;
       return applyOp(db, ws, u.id, role, op);
     });
     if (r === null) return c.json({ error: "not found" }, 404);
-    if (r === "generation") return c.json({ error: "membership changed" }, 412);
+    if (r === "missing" || r === "changed") return c.json(...generationRefusal(r));
     results.push(r);
   }
   if (config.enableFaults && c.req.header("x-gc-fault") === "drop-response") {
@@ -362,7 +368,8 @@ app.get("/api/workspaces/:ws/pull", async (c) => {
   const u = c.get("user");
   return asUser(u.id, async (db) => {
     if (!(await roleOf(db, ws))) return c.json({ error: "not found" }, 404);
-    if (!(await sameGeneration(db, ws, c.req.header("x-gc-member-generation")))) return c.json({ error: "membership changed" }, 412);
+    const check = await sameGeneration(db, ws, c.req.header("x-gc-member-generation"));
+    if (check !== "ok") return c.json(...generationRefusal(check));
     return c.json(await pull(db, ws, since));
   });
 });
