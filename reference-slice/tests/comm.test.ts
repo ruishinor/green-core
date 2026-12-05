@@ -178,7 +178,8 @@ describe("selective messaging", () => {
     expect(changed).toMatchObject({ status: "rejected", code: "op_reused" });
     expect((await ada.req(`/api/workspaces/${W}/comm/receipts/${op}`)).status).toBe(200);
     expect((await kim.req(`/api/workspaces/${W}/comm/receipts/${op}`)).status).toBe(404);
-    expect((await liv.inbox(W)).history.filter(x => x.text === "Én gang")).toHaveLength(1);
+    const lb = await liv.inbox(W); // unseen, so still in the active list
+    expect([...lb.active, ...lb.history].filter(x => x.text === "Én gang")).toHaveLength(1);
   });
   it("refuses a command that reached the server after it expired (GC-COM-AUD-02 server side)", async () => {
     const r = await ada.send(W, { record: newId(), action: "help", to: [ref(bo)], text: "", location: null, context: null, validUntil: Date.now() - 1 });
@@ -394,15 +395,17 @@ describe("inbox order and paging (GC-COM-AUD-09)", () => {
   it("keeps open help on top regardless of how many ordinary messages arrive later", async () => {
     const help = newId();
     await liv.send(W, { record: help, action: "help", to: [ref(bo)], text: "", location: null, context: null });
-    // 60 newer ordinary messages to Bo, inserted directly so sending limits do not apply.
+    // 60 newer ordinary messages to Bo, inserted directly so sending limits do not apply. Bo has seen all
+    // but the five newest, which therefore wait in the active list after the help request.
     for (let i = 0; i < 60; i++) {
       const id = newId();
       await owner.query(`insert into comm_records (workspace_id,id,kind,created_by,creator_generation,audience,state,text,created_at)
         values ($1,$2,'message',$3,$4,array[$5],'open',$6, now() + make_interval(secs => $7))`, [W, id, kim.id, gen[kim.id], bo.id, "Melding " + i, i + 1]);
-      await owner.query("insert into comm_parties (workspace_id,record_id,user_id,generation,role) values ($1,$2,$3,$4,'recipient')", [W, id, bo.id, gen[bo.id]]);
+      await owner.query("insert into comm_parties (workspace_id,record_id,user_id,generation,role,seen_at) values ($1,$2,$3,$4,'recipient',$5)", [W, id, bo.id, gen[bo.id], i < 55 ? new Date() : null]);
     }
     const box = await bo.inbox(W);
     expect(box.active[0].id).toBe(help);
+    expect(box.active.filter(v => v.kind === "message" && v.unseen).map(v => v.text).slice(0, 5)).toEqual(["Melding 59", "Melding 58", "Melding 57", "Melding 56", "Melding 55"]);
     expect(box.history).toHaveLength(30);
     expect(box.more).not.toBeNull();
     const next = await bo.inbox(W, box.more!);
@@ -512,6 +515,35 @@ describe("attention across groups", () => {
     expect((await (await anna.req("/api/comm/attention")).json()).groups.find((g: { id: string }) => g.id === W2).help).toBe(0);
     expect((await eli.view(W2, help))!.phase).toBe("open");
     expect(eliRef.id).toBe(eli.id);
+  });
+
+  it("counts an ordinary unread message as new, apart from what needs an answer, until it is seen", async () => {
+    const att = async (p: Person) => ((await (await p.req("/api/comm/attention")).json()) as import("@gc/domain").AttentionResponse).groups.find(g => g.id === W2);
+    const before = (await att(anna))!;
+    const d = await eli.people(W2);
+    const annaRef = { id: anna.id, gen: d.people.find(p => p.id === anna.id)!.gen };
+    const plain = newId(), loud = newId();
+    expect(await eli.send(W2, { record: plain, action: "message", to: [annaRef], text: "Kaffe i morgen?", important: false })).toMatchObject({ status: "accepted" });
+    let a = (await att(anna))!;
+    expect(a).toMatchObject({ unread: before.unread + 1, messages: before.messages, help: before.help, total: before.total + 1 });
+    // It waits in the active list, not in history, and the sender's own copy never counts for the sender.
+    const box = await anna.inbox(W2);
+    expect(box.active.find(v => v.id === plain)).toMatchObject({ needsAction: false, unseen: true });
+    expect(box.history.some(v => v.id === plain)).toBe(false);
+    expect((await att(eli))!.unread).toBe(0);
+    // An important message counts as needing attention, not as merely new.
+    expect(await eli.send(W2, { record: loud, action: "message", to: [annaRef], text: "Stengt vei", important: true })).toMatchObject({ status: "accepted" });
+    a = (await att(anna))!;
+    expect(a).toMatchObject({ unread: before.unread + 1, messages: before.messages + 1, total: before.total + 2 });
+    // Seeing clears each; the ordinary message moves to history.
+    expect(await anna.send(W2, { record: plain, action: "seen" })).toMatchObject({ status: "accepted" });
+    expect(await anna.send(W2, { record: loud, action: "seen" })).toMatchObject({ status: "accepted" });
+    expect(await att(anna)).toMatchObject({ unread: before.unread, messages: before.messages, total: before.total });
+    const after = await anna.inbox(W2);
+    expect(after.active.some(v => v.id === plain)).toBe(false);
+    expect(after.history.some(v => v.id === plain)).toBe(true);
+    // Bo is not in this group: nothing of it reaches Bo.
+    expect(await att(bo)).toBeUndefined();
   });
 });
 

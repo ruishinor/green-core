@@ -4,16 +4,16 @@
 // The panel keeps its state while closed, so a draft survives closing it. Every answer from the server is
 // checked against the account and group it was asked for; a late answer for another scope is dropped.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Button, Dialog, DialogTrigger, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
+import { Button, Dialog, DialogTrigger, Menu, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from "react-aria-components";
 import {
   allowedAnswers, zonedInstants, zonedLabel, LIMITS,
   type Answer, type CheckPrompt, type CommCommand, type DirectoryResponse, type InboxResponse, type PlanPrompt, type RecordView,
 } from "@gc/domain";
 import * as api from "./comm-client.ts";
-import { useAccount, startAccountPolling, refreshAttention, signIn as accountSignIn } from "./comm-account.ts";
+import { useAccount, startAccountPolling, refreshAttention, levelOf, signIn as accountSignIn, type Level } from "./comm-account.ts";
 import { ct } from "./comm-i18n.ts";
 import { CommIcon, groupIcon, type CommIconName } from "./comm-icons.tsx";
-import { getLanguage } from "./i18n.ts";
+import { getLanguage, t } from "./i18n.ts";
 import { CloseButton } from "./ui/CloseButton.tsx";
 import { announce } from "./ui/announce.tsx";
 
@@ -24,6 +24,13 @@ interface HelpSeed { to: string[]; context: CommContext | null }
 type Act = (body: Record<string, unknown> & { action: CommCommand["action"] }, ok?: string) => Promise<boolean>;
 
 const store = () => window.localStorage;
+
+/**
+ * Unsent drafts, in memory only (never written to the device), per account, group and form. Closing the
+ * panel keeps a draft; × in a form with changes asks before discarding it (UI contract N-5).
+ */
+interface Draft { to: string[]; text: string; important: boolean; prompt: CheckPrompt; subject: string; planPrompt: PlanPrompt; when: string; grace: number; notify: boolean }
+const drafts = new Map<string, Draft>();
 
 export function CommPanel({ isOpen, onOpenChange, triggerRef, disabled, request, onShowOnMap, onOpenGroups }: {
   isOpen: boolean; onOpenChange: (open: boolean) => void; triggerRef?: RefObject<HTMLButtonElement | null>; disabled?: boolean;
@@ -53,6 +60,9 @@ export function CommPanel({ isOpen, onOpenChange, triggerRef, disabled, request,
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => startAccountPolling(), []);
+  useEffect(() => () => drafts.clear(), [session?.id]);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const draftKey = session && ws && mode ? `${session.id}:${ws}:${mode}` : null;
 
   // The scope every request belongs to. Answers for an older scope are dropped (account, epoch, group).
   const scopeKey = session && ws ? `${acc.epoch}:${session.id}:${ws}` : null;
@@ -102,13 +112,14 @@ export function CommPanel({ isOpen, onOpenChange, triggerRef, disabled, request,
   // Reopening shows the overview again; an unfinished form stays.
   useEffect(() => { if (isOpen) void refresh(); else setOpenId(null); }, [isOpen]);
 
-  // Opened from a notification or the envelope with help waiting elsewhere: go to that group.
+  // Opened from a notification or the envelope: go where the most important thing waits — help anywhere,
+  // otherwise the first group with something, unless this group has something of the same kind.
   useEffect(() => {
-    if (!isOpen || !acc.attention) return;
-    const here = acc.attention.groups.find(g => g.id === ws);
-    if (here?.help) return;
-    const help = acc.attention.groups.find(g => g.help > 0);
-    if (help && !mode) chooseGroup(help.id);
+    if (!isOpen || !acc.attention || mode) return;
+    const rank = (l: Level) => l === "help" ? 3 : l === "action" ? 2 : l === "unread" ? 1 : 0;
+    const here = rank(levelOf(acc.attention.groups.find(g => g.id === ws) ?? { help: 0, total: 0, unread: 0 }));
+    const best = [...acc.attention.groups].sort((a, b) => rank(levelOf(b)) - rank(levelOf(a)))[0];
+    if (best && rank(levelOf(best)) > here) chooseGroup(best.id);
   }, [isOpen]);
 
   // Contextual entry: open the requested form with its context.
@@ -174,9 +185,16 @@ export function CommPanel({ isOpen, onOpenChange, triggerRef, disabled, request,
   const group = acc.groups.find(g => g.id === ws) ?? null;
   const totals = acc.attention?.groups ?? [];
   const waiting = totals.reduce((n, g) => n + g.total, 0);
-  const anyHelp = totals.some(g => g.help > 0);
+  // The badge counts everything new or waiting; its colour shows the most important: help, then what needs an answer.
+  const level: Level = totals.some(g => g.help > 0) ? "help" : totals.some(g => levelOf(g) === "action") ? "action" : waiting ? "unread" : null;
   const others = totals.filter(g => g.id !== ws && g.total > 0);
   const back = () => { setMode(null); setSeed(null); setContext(null); setOpenId(null); };
+  const leaveForm = () => {
+    const d = draftKey ? drafts.get(draftKey) : undefined;
+    if (d && (d.text.trim() || d.to.length)) { setConfirmDiscard(true); return; }
+    if (draftKey) drafts.delete(draftKey);
+    back();
+  };
   const showOnMap = (close: () => void) => (p: Point) => { close(); onShowOnMap(p); };
 
   // Not signed in to a server with messages: no envelope at all for private use.
@@ -187,19 +205,19 @@ export function CommPanel({ isOpen, onOpenChange, triggerRef, disabled, request,
   return <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
     <Button ref={triggerRef} className="ghost comm-trigger" aria-label={label} isDisabled={disabled}>
       <CommIcon name="envelope" size={22}/>
-      {waiting > 0 && <span className={`comm-badge${anyHelp ? " urgent" : ""}`} aria-hidden="true">{waiting}</span>}
+      {waiting > 0 && <span className={`comm-badge ${level === "help" ? "urgent" : level === "unread" ? "quiet" : ""}`.trim()} aria-hidden="true">{waiting}</span>}
     </Button>
     <Popover placement="bottom end" className="react-aria-Popover comm-popover"><Dialog className="details comm-panel" aria-label={w.messages}>
       {({ close }) => <>
         {/* One ×: in a form or an opened item it returns to the list (N-2); Escape or a press outside closes (N-3). */}
         <div className="dialog-head"><h2 id="comm-head-title">{title}</h2>
-          <CloseButton onPress={(mode || opened) && session ? back : close}/></div>
+          <CloseButton onPress={mode && session ? leaveForm : opened && session ? back : close}/></div>
         {!session ? <SignIn onDone={() => undefined}/> : <>
           {acc.groups.length > 0 ? <GroupBar groups={acc.groups} ws={ws} onChoose={chooseGroup} locked={!!mode}/>
             : <div className="comm-nogroup"><p>{w.noGroups}</p><Button className="primary" onPress={() => { close(); onOpenGroups(); }}>{w.createGroup}</Button></div>}
           {!mode && !opened && others.map(g => <Button key={g.id} className={`comm-elsewhere${g.help ? " urgent" : ""}`} onPress={() => chooseGroup(g.id)}>
             <CommIcon name={groupIcon(g.icon)}/><span className="comm-elsewhere-name">{g.name}</span>
-            <span className="comm-elsewhere-count">{g.help ? w.otherGroupHelp(g.help) : w.otherGroupWaiting(g.total)}</span><CommIcon name="chevron" size={16}/>
+            <span className="comm-elsewhere-count">{g.help ? w.otherGroupHelp(g.help) : g.total > g.unread ? w.otherGroupWaiting(g.total) : w.otherGroupNew(g.unread)}</span><CommIcon name="chevron" size={16}/>
           </Button>)}
           {lost && <p role="alert">{w.lostAccess}</p>}
           {stale && updatedAt && <p className="meta-line comm-stale" role="status">{w.staleSince(clock(updatedAt))}</p>}
@@ -211,12 +229,21 @@ export function CommPanel({ isOpen, onOpenChange, triggerRef, disabled, request,
           </div>)}
           {ws && dir && group && (mode
             ? <Compose key={`${mode}:${ws}`} mode={mode} dir={dir} group={group.name} seed={seed} context={context} busy={!!busy} acc={session.id} ws={ws}
-                onSend={async cmd => { const ok = await run(cmd, w.sent); if (ok) back(); return ok; }}/>
+                draftKey={draftKey!} onSend={async cmd => { const ok = await run(cmd, w.sent); if (ok) { drafts.delete(draftKey!); back(); } return ok; }}/>
             : opened ? <Card v={opened} busy={busy === opened.id} act={actOn(opened)} onHelp={() => openHelpFrom(opened)} onShowOnMap={showOnMap(close)}/>
             : box && <Overview active={active} history={history} more={!!(more ?? box.more)} busy={busy}
                 actOn={actOn} onOpen={setOpenId} onHelp={openHelpFrom} onShowOnMap={showOnMap(close)} onSeen={markSeen} onOlder={() => void loadOlder()}
                 onCreate={m => { setSeed(null); setContext(null); setMode(m); }}/>)}
         </>}
+        <ModalOverlay className="gc-modal-overlay" isOpen={confirmDiscard} isDismissable={false} isKeyboardDismissDisabled>
+          <Modal className="gc-modal"><Dialog role="alertdialog" aria-labelledby="comm-discard-title" className="gc-dialog">
+            <h2 id="comm-discard-title">{t.discardQuestion}</h2>
+            <div className="gc-cluster">
+              <Button autoFocus className="primary" onPress={() => setConfirmDiscard(false)}>{t.keepEditing}</Button>
+              <Button className="danger" onPress={() => { if (draftKey) drafts.delete(draftKey); setConfirmDiscard(false); back(); }}>{t.discardChanges}</Button>
+            </div>
+          </Dialog></Modal>
+        </ModalOverlay>
       </>}
     </Dialog></Popover>
   </DialogTrigger>;
@@ -251,9 +278,11 @@ function Overview({ active, history, more, busy, actOn, onOpen, onHelp, onShowOn
 }) {
   const w = ct();
   const urgent = active.filter(isUrgent);
-  const waiting = active.filter(v => v.needsAction && !isUrgent(v));
+  // New messages wait for the person to read them, after everything that needs an answer.
+  const fresh = (v: RecordView) => v.kind === "message" && !v.needsAction && v.unseen && !v.mine;
+  const waiting = [...active.filter(v => v.needsAction && !isUrgent(v)), ...active.filter(fresh)];
   const plans = active.filter(v => !v.needsAction && v.kind === "plan");
-  const ongoing = active.filter(v => !v.needsAction && v.kind !== "plan");
+  const ongoing = active.filter(v => !v.needsAction && v.kind !== "plan" && !fresh(v));
   const row = (v: RecordView) => <li key={v.id}><Row v={v} onOpen={() => onOpen(v.id)} onSeen={onSeen}/></li>;
   return <div className="comm-overview">
     {urgent.map(v => <Card key={v.id} v={v} busy={busy === v.id} act={actOn(v)} onHelp={() => onHelp(v)} onShowOnMap={onShowOnMap}/>)}
@@ -403,24 +432,33 @@ function zoned(local: string): { at: string; zone: string; instant: number } | n
   return first == null ? null : { at: zonedLabel(first, z), zone: z, instant: first };
 }
 
-function Compose({ mode, dir, group, seed, context, busy, acc, ws, onSend }: {
+function Compose({ mode, dir, group, seed, context, busy, acc, ws, draftKey, onSend }: {
   mode: Exclude<Mode, null>; dir: DirectoryResponse; group: string; seed: HelpSeed | null; context: CommContext | null; busy: boolean; acc: string; ws: string;
-  onSend: (cmd: CommCommand) => Promise<boolean>;
+  draftKey: string; onSend: (cmd: CommCommand) => Promise<boolean>;
 }) {
   const w = ct();
   const helpKey = `gc-comm-help-to-v1:${acc}:${ws}`;
   const ctxIn = context ?? seed?.context ?? null;
   // Help goes to the same people as last time in this group unless a check-in suggests others.
   const initialTo = mode === "help" ? (seed?.to ?? JSON.parse(store().getItem(helpKey) ?? "[]") as string[]).filter(id => dir.people.some(p => p.id === id)) : [];
-  const [to, setTo] = useState<string[]>(initialTo);
-  const [text, setText] = useState("");
-  const [important, setImportant] = useState(false);
-  const [prompt, setPrompt] = useState<CheckPrompt>("ok");
-  const [subject, setSubject] = useState<string>(dir.self.id);
-  const [planPrompt, setPlanPrompt] = useState<PlanPrompt>("arrive_by");
-  const [when, setWhen] = useState(localDefault());
-  const [grace, setGrace] = useState<number>(LIMITS.graceMinutes.default);
-  const [notify, setNotify] = useState(true);
+  // A kept draft wins, except that people who left the group are dropped from it.
+  const kept = drafts.get(draftKey);
+  const present = (ids: string[]) => ids.filter(id => id === dir.self.id || dir.people.some(p => p.id === id));
+  const [to, setTo] = useState<string[]>(kept && !seed ? present(kept.to) : initialTo);
+  const [text, setText] = useState(kept?.text ?? "");
+  const [important, setImportant] = useState(kept?.important ?? false);
+  const [prompt, setPrompt] = useState<CheckPrompt>(kept?.prompt ?? "ok");
+  const [subject, setSubject] = useState<string>(kept && present([kept.subject]).length ? kept.subject : dir.self.id);
+  const [planPrompt, setPlanPrompt] = useState<PlanPrompt>(kept?.planPrompt ?? "arrive_by");
+  const [when, setWhen] = useState(kept?.when ?? localDefault());
+  const [grace, setGrace] = useState<number>(kept?.grace ?? LIMITS.graceMinutes.default);
+  const [notify, setNotify] = useState(kept?.notify ?? true);
+  useEffect(() => {
+    // Help starts with last time's people ticked; that alone is not a change worth asking about.
+    const changed = text.trim() !== "" || (mode === "help" ? to.join() !== initialTo.join() : to.length > 0);
+    if (changed) drafts.set(draftKey, { to, text, important, prompt, subject, planPrompt, when, grace, notify });
+    else drafts.delete(draftKey);
+  }, [to, text, important, prompt, subject, planPrompt, when, grace, notify]);
   const [withContext, setWithContext] = useState(!!ctxIn);
   const [withPlace, setWithPlace] = useState(false);
   const [position, setPosition] = useState<{ point: Point; accuracy: number } | null | "finding" | "failed">(null);
@@ -464,7 +502,7 @@ function Compose({ mode, dir, group, seed, context, busy, acc, ws, onSend }: {
       <div className="comm-row-fields">
         <label className="gc-field">{w.kind}<select value={planPrompt} onChange={e => setPlanPrompt(e.target.value as PlanPrompt)}>
           <option value="arrive_by">{w.prompts.arrive_by}</option><option value="back_by">{w.prompts.back_by}</option></select></label>
-        <label className="gc-field">{w.when}<input type="datetime-local" required value={when} onChange={e => setWhen(e.target.value)}/></label>
+        <WhenField label={w.when} value={when} onChange={setWhen} required/>
       </div>
       <Recipients dir={dir} group={group} selected={to} onChange={setTo} legend={w.whoIsTold} exclude={[subject]}/>
       <p className="meta-line comm-consequence">{notify && toldIds.length && due ? w.consequence(names(toldIds), clock(due.instant + grace * 60_000)) : w.consequenceNone}</p>
@@ -505,6 +543,20 @@ function Compose({ mode, dir, group, seed, context, busy, acc, ws, onSend }: {
 }
 
 // ---------- Opened items ----------
+
+/**
+ * The phone's own date and time picker. It formats the value in the device's language, which can differ
+ * from the app's (an English phone shows "12/05/2026, 02:00 PM" in a Norwegian app). Only then the chosen
+ * time is repeated underneath in the app's own words, so nobody has to translate it.
+ */
+function WhenField({ label, value, onChange, required }: { label: string; value: string; onChange: (v: string) => void; required?: boolean }) {
+  const differs = typeof navigator !== "undefined" && !navigator.language.toLowerCase().startsWith(getLanguage() === "en" ? "en" : "n");
+  const z = differs ? zoned(value) : null;
+  return <label className="gc-field">{label}
+    <input type="datetime-local" required={required} value={value} onChange={e => onChange(e.target.value)}/>
+    {z && <span className="meta-line comm-when">{dayLabel(z.instant)}, {timeOnly(z.instant)}</span>}
+  </label>;
+}
 
 function clock(instant: number): string {
   const lang = getLanguage() === "en" ? "en-GB" : "nb-NO";
@@ -696,7 +748,7 @@ function Plan({ v, busy, act, onHelp, outcome, ctx, place }: {
     {iAmSubject && !closed && <>
       {subject?.answer && !moving && <p className={subject.answer === "need_help" ? "comm-answer urgent" : "comm-answer"}>{w.youAnswered(w.answers[subject.answer])}</p>}
       {moving ? <div className="comm-move">
-        <label className="gc-field">{w.changeTime}<input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)}/></label>
+        <WhenField label={w.changeTime} value={when} onChange={setWhen}/>
         <div className="comm-pair"><Button className="primary comm-wide" isDisabled={busy} onPress={() => void extend()}>{w.save}</Button>
           <Button onPress={() => setMoving(false)}>{w.cancel}</Button></div>
       </div> : <AnswerButtons v={v} busy={busy} onAnswer={async a => { if (await act({ action: "answer", answer: a }, w.answered) && a === "delayed") setMoving(true); }}/>}

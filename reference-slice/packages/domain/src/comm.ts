@@ -157,12 +157,18 @@ export const DirectoryResponse = z.object({
 }).strict();
 export type DirectoryResponse = z.infer<typeof DirectoryResponse>;
 
-/** What needs the account across its groups: counts only, plus the first record to open. */
+/**
+ * What needs the account across its groups: counts only, plus the first record to open.
+ * help: help requests waiting for this person; checks: welfare checks to answer and check-ins that are due,
+ * overdue or need consent; messages: important messages not yet marked "Sett"; unread: ordinary messages
+ * not yet seen. total is their sum, the number on the envelope.
+ */
 export const AttentionResponse = z.object({
   now: z.string(),
   groups: z.array(z.object({
     id: z.uuid(), name: z.string(), icon: z.enum(["people", "home", "shield"]),
-    help: z.number().int(), checks: z.number().int(), messages: z.number().int(), total: z.number().int(), first: z.uuid().nullable(),
+    help: z.number().int(), checks: z.number().int(), messages: z.number().int(), unread: z.number().int(),
+    total: z.number().int(), first: z.uuid().nullable(),
   }).strict()),
 }).strict();
 export type AttentionResponse = z.infer<typeof AttentionResponse>;

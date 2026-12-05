@@ -15,8 +15,15 @@ async function api(email: string, name: string) {
   return ctx;
 }
 
+/** One person's own browser, with the project's device (phone or desktop, Chromium or WebKit) and a Norwegian device. */
 async function person(browser: Browser, email: string, project: string): Promise<{ ctx: BrowserContext; page: Page }> {
-  const ctx = await browser.newContext(project === "mobile-chromium" ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: 1280, height: 800 } });
+  const use = test.info().project.use;
+  const phone = project.startsWith("mobile");
+  const ctx = await browser.newContext({
+    userAgent: use.userAgent, isMobile: use.isMobile, hasTouch: use.hasTouch, deviceScaleFactor: 1,
+    viewport: project === "mobile-chromium" ? { width: 390, height: 844 } : phone ? use.viewport : { width: 1280, height: 800 },
+    locale: "nb-NO", timezoneId: "Europe/Oslo",
+  });
   const page = await ctx.newPage();
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
@@ -98,6 +105,7 @@ test("message, help, welfare check and agreed check-in between three people", as
   await expect(A.getByText("Til Bo")).toBeVisible();
 
   await expect(bo.page.getByRole("button", { name: "Meldinger, 1 venter" })).toBeVisible({ timeout: 20_000 });
+  await expect(bo.page.locator(".comm-badge")).toHaveClass("comm-badge"); // needs attention: the ordinary colour, not red
   await reopen(bo.page);
   // Opening the panel does not count as seeing an important message.
   await bo.page.waitForTimeout(1500);
@@ -258,14 +266,20 @@ test("groups people join by choice, and what waits in another group", async ({ b
   await S.getByRole("radio", { name: "Hjem" }).check();
   await shot(ada.page, "11-settings-create-group", p);
   await S.getByRole("button", { name: "Opprett", exact: true }).click();
-  const row = S.locator(".settings-group", { hasText: "Hytta " + p });
-  await row.locator("summary").click();
-  await expect(row).toContainText("Ada · eier");
-  await row.getByLabel("Inviter med e-post").fill(mail("bo"));
-  await row.getByRole("button", { name: "Inviter", exact: true }).click();
-  await expect(row.getByText(`${mail("bo")} er invitert.`)).toBeVisible();
-  await expect(row).not.toContainText("@example.test ·");
   await shot(ada.page, "12-settings-groups", p);
+  // Each group opens its own page; nothing else is expanded meanwhile.
+  await S.getByRole("button", { name: new RegExp("^Hytta " + p) }).click();
+  const page_ = S.locator(".settings-group-page");
+  await expect(page_.getByRole("heading", { name: "Hytta " + p })).toBeVisible();
+  await expect(page_).toContainText("Ada · eier");
+  await expect(page_.getByLabel("Inviter med e-post")).toHaveCount(0);
+  await page_.getByRole("button", { name: "Inviter", exact: true }).click();
+  await page_.getByLabel("Inviter med e-post").fill(mail("bo"));
+  await shot(ada.page, "12b-settings-group-page", p);
+  await page_.getByRole("button", { name: "Inviter", exact: true }).click();
+  await expect(page_.getByText(`${mail("bo")} er invitert.`)).toBeVisible();
+  await page_.getByRole("button", { name: "Tilbake" }).click();
+  await expect(S.getByRole("button", { name: new RegExp("^Hytta " + p) })).toBeFocused();
 
   // Bo is not in it until Bo accepts.
   const SB = await openSettings(bo.page);
@@ -273,39 +287,54 @@ test("groups people join by choice, and what waits in another group", async ({ b
   await expect(inv).toContainText("Invitert av Ada");
   await shot(bo.page, "13-settings-invitation", p);
   await inv.getByRole("button", { name: "Godta" }).click();
-  await expect(SB.locator(".settings-group", { hasText: "Hytta " + p })).toBeVisible();
   await expect(inv).toHaveCount(0);
+  // The answered invitation's buttons are gone; focus moves to the group just joined, not to the page.
+  await expect(SB.getByRole("button", { name: new RegExp("^Hytta " + p) })).toBeFocused();
 
-  // Ada switches to the new group and writes to Bo there.
+  // Bo looks at Turlag, with the panel open, while Ada switches to the new group and writes to Bo there.
+  await reopen(bo.page);
+  await B.getByRole("combobox", { name: "Gruppe" }).selectOption({ label: "Turlag " + p });
   await reopen(ada.page);
   await A.getByRole("combobox", { name: "Gruppe" }).selectOption({ label: "Hytta " + p });
   await A.getByRole("button", { name: "Ny melding" }).click();
   await A.getByRole("checkbox", { name: "Bo" }).check();
   await expect(A.locator(".comm-audience")).toHaveText("Synlig for Bo");
   await A.getByRole("textbox", { name: "Melding" }).fill("Nøkkelen ligger under steinen");
-  await A.getByRole("checkbox", { name: "Viktig", exact: true }).check();
+  // Closing the panel keeps the draft; × asks before throwing it away.
+  await ada.page.keyboard.press("Escape");
+  await expect(A).toHaveCount(0);
+  await openPanel(ada.page);
+  await expect(A.getByRole("textbox", { name: "Melding" })).toHaveValue("Nøkkelen ligger under steinen");
+  await A.getByRole("button", { name: "Lukk" }).first().click();
+  const discard = ada.page.getByRole("alertdialog", { name: "Forkaste endringene?" });
+  await expect(discard).toBeVisible();
+  await shot(ada.page, "15-discard-draft", p);
+  await discard.getByRole("button", { name: "Fortsett å redigere" }).click();
+  await expect(A.getByRole("textbox", { name: "Melding" })).toHaveValue("Nøkkelen ligger under steinen");
   await A.getByRole("button", { name: "Send", exact: true }).click();
   await expect(A.locator(".comm-groupbar select")).toHaveValue(/.+/);
   await expect(A.getByText("Til Bo")).toBeVisible();
 
-  // Bo, looking at Turlag, sees that something waits in Hytta, and goes there.
-  await reopen(bo.page);
-  await B.getByRole("combobox", { name: "Gruppe" }).selectOption({ label: "Turlag " + p });
+  // Bo, looking at Turlag, sees that something new is in Hytta, and goes there.
   const elsewhere = B.locator(".comm-elsewhere", { hasText: "Hytta " + p });
-  await expect(elsewhere).toContainText("1 venter", { timeout: 20_000 });
+  // An ordinary message: counted on the envelope in the quiet colour, "1 ny melding" for the other group.
+  await expect(elsewhere).toContainText("1 ny melding", { timeout: 20_000 });
   await expect(bo.page.getByRole("button", { name: "Meldinger, 1 venter" })).toBeVisible();
+  await expect(bo.page.locator(".comm-badge")).toHaveClass(/quiet/);
   await shot(bo.page, "14-other-group-waiting", p);
   await elsewhere.click();
   await expect(B.getByRole("combobox", { name: "Gruppe" })).toHaveValue(/.+/);
-  await expect(B.getByText("Nøkkelen ligger under steinen")).toBeVisible();
+  await expect(B.locator(".comm-section", { hasText: "Venter på deg" })).toContainText("Nøkkelen ligger under steinen");
   await expect(B.locator(".comm-elsewhere")).toHaveCount(0);
+  // Shown in full for a second counts as seen: the envelope clears.
+  await expect(bo.page.getByRole("button", { name: "Meldinger", exact: true })).toBeVisible({ timeout: 20_000 });
 
   // Bo leaves; the group and its messages go away for Bo.
   const SB2 = await openSettings(bo.page);
-  const hytta = SB2.locator(".settings-group", { hasText: "Hytta " + p });
-  await hytta.locator("summary").click();
-  await hytta.getByRole("button", { name: "Forlat gruppen" }).click();
-  await expect(SB2.locator(".settings-group", { hasText: "Hytta " + p })).toHaveCount(0);
+  await SB2.getByRole("button", { name: new RegExp("^Hytta " + p) }).click();
+  await SB2.getByRole("button", { name: "Forlat gruppen" }).click();
+  await expect(SB2.getByRole("button", { name: new RegExp("^Hytta " + p) })).toHaveCount(0);
+  await expect(SB2.locator(".settings-group-row").first()).toBeFocused();
   await reopen(bo.page);
   await expect(B.getByRole("combobox", { name: "Gruppe" })).toHaveCount(0);
   await expect(B.getByText("Nøkkelen ligger under steinen")).toHaveCount(0);

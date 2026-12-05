@@ -35,7 +35,7 @@ You should have a clear way to ask for a copy or correction of your account info
 | Actual hosting region, processors, sub-processors, transfers, logs and backup access | No qualified host |
 | Identity verification and recovery, invitation expiry, revocation and device logout | Reference only |
 | Data inventory including items, operations, conflicts, accounts, invitations, memberships, browser stores, logs, exports and backups | Inventory must be verified against deployed revision |
-| Retention by category and justified exceptions, deletion schedule and restore handling | No duration selected; do not implement destructive expiry by assumption |
+| Retention by category and justified exceptions, deletion schedule and restore handling | Communication: owner decision 5 December 2026 (messages, closed welfare checks and closed check-ins 30 days; resolved or cancelled help 90; finished timed work 7; receipts 30; logs 14 days without message content; open help and check-ins never deleted), implemented by `gc_comm_purge` ([GC-ADR-005](../04-decisions/GC-ADR-005.md#owner-decisions)). Map items, operations, accounts, exports and backups: no duration selected; do not implement destructive expiry by assumption |
 | Account access, correction, export and erasure workflow, requester verification and documented exception handling | Limited account snapshot candidate; full workflow outstanding |
 | Shared export authority and participant disclosure; separate backup format and restoration rehearsal | Outstanding |
 | Incident response, contact, notification and escalation | Owner approval and rehearsal outstanding |

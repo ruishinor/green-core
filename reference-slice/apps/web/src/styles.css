@@ -759,6 +759,7 @@ input[type="file"]::file-selector-button { font:inherit; color:var(--color-fg); 
   background:var(--color-accent); color:var(--color-on-accent); font-size:12px; font-weight:600; line-height:18px; text-align:center; }
 .comm-badge.urgent { background:var(--color-danger); }
 :root[data-theme="dark"] .comm-badge.urgent { color:#1b1f23; }
+.comm-badge.quiet { background:var(--fg); color:var(--bg); }
 /* Messages panel (GC-ADR-005): a side panel under the header on wide screens, a near-full-width sheet on phones. */
 .comm-popover { inline-size:min(420px,calc(100vw - 16px)); }
 .comm-panel { inline-size:100%; max-inline-size:none; box-sizing:border-box; max-height:calc(100dvh - 72px); overflow:auto; overscroll-behavior:contain; }
@@ -857,9 +858,14 @@ button.comm-row:hover { background:var(--hover); }
 .settings-list > li { border-bottom:1px solid var(--color-border); }
 .settings-item { display:flex; align-items:center; gap:10px; min-block-size:48px; }
 .settings-item > span { display:grid; min-inline-size:0; overflow-wrap:anywhere; }
-.settings-group > summary { list-style:none; cursor:pointer; padding:0; }
-.settings-group > summary::-webkit-details-marker { display:none; }
-.settings-group-body { padding-block:4px 10px; }
+button.settings-group-row { inline-size:100%; border:0; border-radius:var(--radius-control); background:none; text-align:start; padding:4px 6px; font-weight:400; }
+button.settings-group-row:hover { background:var(--hover); }
+.settings-chevron { margin-inline-start:auto; color:var(--muted); }
+.settings-group-head { display:flex; align-items:center; gap:8px; }
+.settings-group-head h4 { margin:0; font-size:var(--text-section); overflow-wrap:anywhere; min-inline-size:0; }
+.settings-back { inline-size:44px; padding:0; display:inline-flex; align-items:center; justify-content:center; margin-inline-start:-8px; }
+.settings-back-icon { transform:scaleX(-1); }
+.settings-leave { justify-self:start; }
 .settings-members { list-style:none; margin:0; padding:0; display:grid; }
 .settings-members li { display:flex; align-items:center; justify-content:space-between; gap:8px; min-block-size:40px; overflow-wrap:anywhere; }
 .settings-invite { display:grid; gap:4px; padding-block:6px; }

@@ -156,3 +156,14 @@ export function canManageMembers(role: Role): boolean {
   return role === "owner" || role === "coordinator";
 }
 export * from "./comm.ts";
+
+/**
+ * The fields of a personal item that may be copied into a shared workspace when the person deliberately
+ * shares it (shared-content milestone, docs/10-roadmap/shared-content-milestone.md). Personal planning
+ * fields stay behind: shared workspaces refuse them until shared ordering is agreed (WP-C3). The copy is
+ * a new item in the group; the personal original is not moved, linked or changed.
+ */
+export const SHAREABLE_FIELDS = ["kind", "geometry", "title", "note", "style", "verification", "sourceType", "workStatus", "observedAt", "validUntil"] as const satisfies readonly (keyof ItemFields)[];
+export function shareableFields(fields: ItemFields): Pick<ItemFields, typeof SHAREABLE_FIELDS[number]> {
+  return Object.fromEntries(SHAREABLE_FIELDS.map(k => [k, structuredClone(fields[k])])) as Pick<ItemFields, typeof SHAREABLE_FIELDS[number]>;
+}
