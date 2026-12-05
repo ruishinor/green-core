@@ -178,6 +178,14 @@ test("message, help, welfare check and agreed check-in between three people", as
   await reopen(ada.page);
   await A.getByRole("button", { name: "Avtal innsjekk" }).click();
   await A.getByRole("checkbox", { name: "Bo" }).check();
+  // The chosen time is spelled out in the app's own words under the native control, also when the
+  // device language matches (the control's own format is not proof of what was picked).
+  const when = A.locator("input[type=datetime-local]");
+  const year = new Date().getFullYear() + 1;
+  await when.fill(`${year}-03-05T18:30`);
+  await expect(A.locator(".comm-when")).toHaveText(new RegExp(`^[A-ZÆØÅ][a-zæøå]+ 5\\. mars ${year}, 18[:.]30$`));
+  await when.fill(new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 11) + "23:45");
+  await expect(A.locator(".comm-when")).toHaveText(/^(I dag|I morgen), 23[:.]45$/);
   await expect(A.locator(".comm-consequence")).toContainText("Bo får beskjed hvis det ikke er svart innen");
   await shot(ada.page, "08-compose-plan", p);
   await A.locator("form").getByRole("button", { name: "Avtal" }).click();

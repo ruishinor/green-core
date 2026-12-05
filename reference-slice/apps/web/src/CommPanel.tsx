@@ -550,11 +550,13 @@ function Compose({ mode, dir, group, seed, context, busy, acc, ws, draftKey, onS
  * time is repeated underneath in the app's own words, so nobody has to translate it.
  */
 function WhenField({ label, value, onChange, required }: { label: string; value: string; onChange: (v: string) => void; required?: boolean }) {
-  const differs = typeof navigator !== "undefined" && !navigator.language.toLowerCase().startsWith(getLanguage() === "en" ? "en" : "n");
-  const z = differs ? zoned(value) : null;
+  // The native control formats the value after the browser's or the phone's own settings, which
+  // may differ from the app language (for example 12-hour time or month-first dates). The line
+  // under it always says the chosen time in the app language, so the deadline is never ambiguous.
+  const z = value ? zoned(value) : null;
   return <label className="gc-field">{label}
     <input type="datetime-local" required={required} value={value} onChange={e => onChange(e.target.value)}/>
-    {z && <span className="meta-line comm-when">{dayLabel(z.instant)}, {timeOnly(z.instant)}</span>}
+    {z && <span className="meta-line comm-when" data-when={new Date(z.instant).toISOString()}>{dayLabel(z.instant, true)}, {timeOnly(z.instant)}</span>}
   </label>;
 }
 
@@ -575,14 +577,16 @@ function dayDiff(instant: number): number {
 }
 const timeOnly = (instant: number) => new Date(instant).toLocaleTimeString(getLanguage() === "en" ? "en-GB" : "nb-NO", { hour: "2-digit", minute: "2-digit" });
 /** "I dag", "I morgen", a weekday within the week, else a date. */
-function dayLabel(instant: number): string {
+function dayLabel(instant: number, full = false): string {
   const w = ct(), lang = getLanguage() === "en" ? "en-GB" : "nb-NO";
   const diff = dayDiff(instant);
   const cap = (s: string) => s.charAt(0).toLocaleUpperCase(lang) + s.slice(1);
   if (diff === 0) return cap(w.today);
   if (diff === 1) return cap(w.tomorrow);
   if (diff > 1 && diff < 7) return cap(new Date(instant).toLocaleDateString(lang, { weekday: "long" }));
-  return new Date(instant).toLocaleDateString(lang, { day: "numeric", month: "short" });
+  if (!full) return new Date(instant).toLocaleDateString(lang, { day: "numeric", month: "short" });
+  const sameYear = new Date(instant).getFullYear() === new Date().getFullYear();
+  return cap(new Date(instant).toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long", ...(sameYear ? {} : { year: "numeric" }) }));
 }
 
 function outcomeText(v: RecordView): string {

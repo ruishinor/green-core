@@ -887,3 +887,44 @@ button.settings-group-row:hover { background:var(--hover); }
 }
 .contact-actions { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:2px 0 6px; }
 .contact-actions a { display:inline-flex; align-items:center; min-block-size:44px; padding:0 14px; border:1px solid var(--color-control-border); border-radius:10px; color:var(--color-link); text-decoration:none; }
+
+/* Map selector (WorkspaceBar.tsx): which map is shown, and on a group map whether changes have reached the group. */
+.workspace-bar { display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; padding:2px 8px; border-bottom:1px solid var(--line); background:var(--bg); min-height:44px; }
+.workspace-bar.is-group { background:var(--task-progress); border-bottom-color:var(--task-progress-border); }
+.workspace-picker { display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:0 10px; border-radius:var(--radius-control,8px); font-weight:600; max-width:100%; }
+.workspace-picker-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.workspace-picker-chevron { transform:rotate(90deg); flex:none; }
+.workspace-state { display:flex; align-items:center; gap:var(--space-2); margin-left:auto; flex-wrap:wrap; justify-content:flex-end; }
+.workspace-sync, .workspace-review { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 10px; border-radius:999px; font-size:var(--type-meta); }
+.workspace-sync.is-quiet { color:var(--muted); background:transparent; border-color:transparent; }
+.workspace-sync[data-sync="offline"], .workspace-sync[data-sync="failed"] { color:#7a4100; background:#fff4e5; border-color:#f0b566; font-weight:600; }
+:root[data-theme="dark"] .workspace-sync[data-sync="offline"], :root[data-theme="dark"] .workspace-sync[data-sync="failed"] { color:#ffd8a8; background:#3d2a12; border-color:#b07a3a; }
+.workspace-review { font-weight:600; }
+.workspace-tag { font-size:var(--type-meta); color:var(--muted); }
+.workspace-notice { font-size:var(--type-meta); margin:0; }
+p.workspace-bar.workspace-notice { padding:8px 12px; }
+.react-aria-MenuItem[data-selected] .comm-icon, .react-aria-MenuItem[data-selected] { font-weight:600; }
+
+/* Del med gruppe (ShareDialog.tsx) */
+.share-dialog { width:min(440px, calc(100vw - 24px)); }
+.share-dialog label.comm-check, .review-dialog fieldset label { display:flex; align-items:center; gap:10px; margin:0; min-block-size:44px; }
+.share-dialog .comm-check input, .review-dialog fieldset input { display:inline-block; margin:0; inline-size:20px; block-size:20px; flex:none; }
+.share-dialog label.share-item { align-items:flex-start; }
+.share-dialog label.share-item input { margin-top:2px; }
+.share-dialog .comm-search input { display:block; width:100%; margin:4px 0; }
+.share-dialog button, .review-dialog button { align-items:center; justify-content:center; }
+.review-dialog fieldset { border:1px solid var(--line); border-radius:var(--radius-control,8px); margin:var(--space-2) 0 0; padding:8px 12px; }
+.share-dialog .share-group select { display:block; width:100%; margin:4px 0 12px; }
+.share-item { padding:6px 0; }
+.share-item-text { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
+.share-kept { font-style:italic; }
+.share-actions { justify-content:flex-end; margin-top:var(--space-3); }
+.share-dialog .share-actions button, .share-dialog .share-outcome button { display:inline-flex; margin:0; }
+.share-outcome .row-buttons { justify-content:flex-end; align-items:center; }
+.share-dialog .button-link { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 12px; color:var(--link); }
+.share-trigger, .share-context { display:inline-flex; align-items:center; gap:6px; }
+.review-dialog { width:min(520px, calc(100vw - 24px)); }
+.review-dialog .recovery-review ul { list-style:none; padding:0; margin:0; display:grid; gap:var(--space-2); }
+.review-dialog .recovery-review summary { display:list-item; list-style:disclosure-closed inside; padding:10px 0; cursor:pointer; }
+.review-dialog .recovery-review details[open] > summary { list-style-type:disclosure-open; }
+.review-dialog .recovery-review button { display:inline-flex; margin:4px 8px 4px 0; }

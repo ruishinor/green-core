@@ -95,8 +95,13 @@ export function HelpHint({ label, text, children }: { label: string; text: strin
       tooltip.style.visibility = "visible";
     }
 
+    // Close when the anchor scrolls out of view, not on a first report that it is out of view: WebKit can
+    // reveal a focused element a frame after focus, so the first entry may predate that scroll.
+    let seen = false;
     const observer = new IntersectionObserver(entries => {
-      if (!entries[0]?.isIntersecting) close();
+      const visible = entries[entries.length - 1]?.isIntersecting ?? false;
+      if (visible) seen = true;
+      else if (seen) close();
     });
     observer.observe(button);
     place();

@@ -1,0 +1,4 @@
+# This computer only: Caddy on 127.0.0.1, never on the local network.
+services:
+  web:
+    ports: ["127.0.0.1:${GC_LOCAL_PORT:-8080}:80"]

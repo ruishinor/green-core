@@ -18,42 +18,42 @@ const html=(workspaceId:string,reviews:RecoveryReview[],language:"nb"|"en"="en")
 describe("shared conflict review presentation",()=>{
   it("labels snapshot versus intent, escapes content, and does not present partially applied fields as failed",()=>{
     const s=html(ws,[review]);
-    expect(s).toContain("Conflicting change");
-    expect(s).toContain("Last downloaded value");
+    expect(s).toContain("Someone else changed this at the same time");
+    expect(s).toContain("Last fetched from the group");
     expect(s).toContain("last downloaded note");
     expect(s).toContain("&lt;script&gt;synthetic&lt;/script&gt;");
     expect(s).not.toContain("<script>");
     expect(s).not.toContain("possibly applied title");
-    expect(s).toContain("may already have been saved");
-    expect(s).toContain("may have changed");
+    expect(s).toContain("may already be saved");
+    expect(s).toContain("May have changed");
     expect(s).not.toContain("<button");
   });
   it("withholds other-workspace and personal records; pending data cannot masquerade as authoritative",()=>{
     expect(html(other,[review])).not.toContain("synthetic");
     expect(html(PERSONAL_WORKSPACE_ID,[review])).toBe("");
     const s=html(ws,[{...review,pendingChanges:true}],"nb");
-    expect(s).toContain("Andre lokale endringer venter.");
-    expect(s).toContain("Sist nedlastede verdi er ukjent");
+    expect(s).toContain("Du har andre endringer som ikke er sendt ennå.");
+    expect(s).toContain("Siste versjon er ikke hentet ennå");
     expect(s).not.toContain("last downloaded note");
   });
   it("only presents choices for a known eligible patch when the controller provides an action",()=>{
     const onChoice=async()=>({kind:"kept-local" as const,version:2});
     const render=(r:RecoveryReview)=>renderToStaticMarkup(createElement(RecoveryReviewPanel,{workspaceId:ws,reviews:[r],language:"en",onChoice}));
     const s=render(review);
-    expect(s).toContain("Keep the last downloaded value");
-    expect(s).toContain("Save the selected change as a new proposal");
+    expect(s).toContain("Keep the group");
+    expect(s).toContain("Send my change again");
     expect(s).not.toContain("possibly applied title");
     expect(render({...review,pendingChanges:true})).not.toContain("<button");
     expect(render({...review,choiceUnavailable:true})).not.toContain("<button");
-    expect(render({...review,choice:{kind:"queued",version:2,operationId:opId}})).toContain("Check sync status");
+    expect(render({...review,choice:{kind:"queued",version:2,operationId:opId}})).toContain("will be sent again");
   });
   it("labels rejected deletion and tombstone without introducing a replay action",()=>{
     const entry:RecoveryReview["entry"]={...review.entry,op:{type:"delete",opId,itemId:id,baseVersion:1,clientTime:time},
       result:{status:"rejected",opId,reason:"internal detail not intended for display"}};
     const s=html(ws,[{...review,entry,lastPulled:{...review.lastPulled!,deleted:true}}]);
-    expect(s).toContain("Rejected change");
-    expect(s).toContain("The attempt was to delete this item");
-    expect(s).toContain("last downloaded version is deleted");
+    expect(s).toContain("Not accepted");
+    expect(s).toContain("You tried to delete this");
+    expect(s).toContain("deleted from the group");
     expect(s).not.toContain("internal detail not intended for display");
     expect(s).not.toContain("<button");
   });

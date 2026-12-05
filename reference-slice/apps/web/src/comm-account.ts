@@ -6,6 +6,17 @@ import type { AttentionResponse } from "@gc/domain";
 import * as api from "./comm-client.ts";
 import { ct } from "./comm-i18n.ts";
 import { announce } from "./ui/announce.tsx";
+import { forgetAccess, pruneGroups, purgeGroupJournal, rememberAccess } from "./group-cache.ts";
+
+/** A fresh list of groups from the server: remember it for opening group maps offline, and remove
+ * the stored map of any group the account has left or been removed from. */
+function groupsChanged(session: api.Session, groups: api.Group[]) {
+  rememberAccess(localStorage, { accountId: session.id, groups: groups.map(g => ({ id: g.id, name: g.name, icon: g.icon, role: g.role })) });
+  void pruneGroups(session.id, groups.map(g => g.id)).then(gone => {
+    for (const id of gone) purgeGroupJournal(localStorage, session.id, id);
+    if (gone.length) window.dispatchEvent(new CustomEvent("gc-groups-pruned", { detail: gone }));
+  }, () => undefined);
+}
 
 export interface AccountState {
   /** null until checked; false when no server answers (the app is then private-only and shows nothing extra). */
@@ -36,6 +47,7 @@ export async function loadAccount(): Promise<void> {
     const [status, groups, invitations] = await Promise.all([api.status(), api.groups(), api.invitations().catch(() => [])]);
     if (epoch !== state.epoch) return;
     set({ reachable: true, session: s, status, groups, invitations });
+    groupsChanged(s, groups);
     if (status.enabled && status.push) void api.renewPush().catch(() => undefined);
     if (status.enabled) await refreshAttention();
   } catch {
@@ -108,6 +120,7 @@ export async function signIn(email: string, password: string): Promise<boolean> 
 export async function signOut(): Promise<void> {
   set({ epoch: state.epoch + 1, ...signedOut });
   seen = null;
+  forgetAccess(localStorage);
   await api.disablePush().catch(() => undefined);
   await api.signOut();
 }
@@ -117,6 +130,7 @@ export async function reloadGroups(): Promise<void> {
   const [groups, invitations] = await Promise.all([api.groups(), api.invitations().catch(() => state.invitations)]);
   if (epoch !== state.epoch) return;
   set({ groups, invitations });
+  if (state.session) groupsChanged(state.session, groups);
   if (!regrouping) await refreshAttention();
 }
 

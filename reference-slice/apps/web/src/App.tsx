@@ -61,6 +61,16 @@ import { useAppearance } from "./appearance.ts";
 import { workspaceMode, workspaceDbName, workspaceModeUrl, journalNamespace } from "./workspace-mode.ts";
 import { ExerciseDataDialog } from "./ExerciseDataDialog.tsx";
 import { PERSONAL_WORKSPACE_ID } from "./workspace-archive.ts";
+import { createAccountDatabase, type AccountGreenCoreDB } from "./account-db.ts";
+import { activeGroup, canEditGroup, groupUrl } from "./workspace-context.ts";
+import { WorkspaceBar, leaveNotice } from "./WorkspaceBar.tsx";
+import { ShareDialog } from "./ShareDialog.tsx";
+import { useGroupSync, type GroupGone } from "./group-sync.ts";
+import { groupJournal, purgeGroup, purgeGroupJournal } from "./group-cache.ts";
+import { browserSync, shareable } from "./share.ts";
+import { st } from "./share-i18n.ts";
+import { useAccount } from "./comm-account.ts";
+import { CommIcon } from "./comm-icons.tsx";
 import { ItemEditor } from "./ItemEditor.tsx";
 import { draftKey, discardDraft, workspaceDrafts, migrateLegacyFieldDrafts, type FormDraft } from "./form-drafts.ts";
 import { ModalOverlay, Modal } from "react-aria-components";
@@ -81,11 +91,20 @@ import { basemapCached, ensureOfflineBasemap, ensureRegionalPack, type BasemapSt
 
 const MODE = workspaceMode(location.search);
 const EXERCISE = MODE === "exercise";
-const db = new GreenCoreDB(workspaceDbName(MODE));
+// A group's map (chosen in main.tsx, see workspace-context.ts) lives in the signed-in account's
+// database and is written as that account; everything else is the personal map on this device.
+const GROUP = EXERCISE ? null : activeGroup();
+const GROUP_DB: AccountGreenCoreDB | null = GROUP ? createAccountDatabase(GROUP.accountId) : null;
+const db: GreenCoreDB = GROUP_DB ?? new GreenCoreDB(workspaceDbName(MODE));
 export function closeExerciseDatabase() { if (EXERCISE) db.close(); }
-const ACTOR = "local-user"; // replaced by the signed-in user id once accounts exist (WP-08)
-const PERSONAL_WS = PERSONAL_WORKSPACE_ID;
-const JOURNAL_WS = journalNamespace(MODE, PERSONAL_WS);
+const ACTOR = GROUP ? GROUP.accountId : "local-user";
+const WS = GROUP ? GROUP.id : PERSONAL_WORKSPACE_ID;
+const SCOPE = { workspaceId: WS, actor: ACTOR };
+const JOURNAL_WS = GROUP ? groupJournal(GROUP.accountId, GROUP.id) : journalNamespace(MODE, WS);
+/** Personal-only tools (import, archive, templates, places, manual order, waypoint names) stay off a group's map. */
+const PERSONAL = !GROUP;
+const READ_ONLY = !!GROUP && !canEditGroup(GROUP.role);
+const SYNC_DEPS = GROUP ? browserSync() : null;
 const BASEMAP_URL = `${location.origin}/basemap/lillestrom.pmtiles`;
 const OFFLINE_MAP_PREFERENCE = "gc-offline-basemap";
 const OFFLINE_DETAIL_PREFERENCE = "gc-offline-detail-region";
@@ -188,6 +207,11 @@ export function App() {
   // Messages open from the envelope, from a notification (?comm=1) or from a map record.
   const [commOpen,setCommOpen]=useState(()=>COMM_ENABLED&&new URLSearchParams(location.search).has("comm"));
   const comm=useCommRequest();
+  const account = useAccount();
+  // "Del med gruppe" is offered on the personal map to a signed-in person in a group they can add to.
+  const shareGroups = PERSONAL && !EXERCISE && COMM_ENABLED && account.session && account.status?.enabled ? account.groups.filter(g => canEditGroup(g.role)) : [];
+  const canShare = shareGroups.length > 0;
+  const [shareOpen, setShareOpen] = useState<string[] | null>(null);
   const commMarker=useRef<Marker|null>(null);
   useEffect(()=>{
     if(!COMM_ENABLED||!("serviceWorker" in navigator))return;
@@ -204,7 +228,7 @@ export function App() {
   const sourceRecordLock = useRef(false);
   const [sourceRecordBusy, setSourceRecordBusy] = useState(false);
   const recordSourceNote = async (fields: ItemFields) => {
-    if (EXERCISE || workspaceState !== "ready" || sourceRecordLock.current) throw new Error("source note cannot be saved");
+    if (EXERCISE || GROUP || workspaceState !== "ready" || sourceRecordLock.current) throw new Error("source note cannot be saved");
     sourceRecordLock.current = true; setSourceRecordBusy(true);
     try {
       const rows = await importPersonalItems(db, [fields]);
@@ -324,7 +348,20 @@ export function App() {
     (!hiddenKinds.includes(item.kind) || revealedItems.some(revealed => revealed.id === item.id))),
   [geographicItems, hiddenKinds, hiddenIds, revealedItems]);
   const overlaps = mapItems.filter(item => overlapIds.includes(item.id));
-  const reload = useCallback(async () => setItems(await liveItems(db, PERSONAL_WS)), []);
+  const reload = useCallback(async () => setItems(await liveItems(db, WS)), []);
+  const openShare = (ids: string[]) => { if (canShare) guard(() => setShareOpen(ids)); };
+  // Leaving a group's map: after removal nothing of the group stays here, including unsent changes.
+  const leaveGroup = useCallback(async (why: GroupGone) => {
+    if (!GROUP || !GROUP_DB) return;
+    editorDirty.current = false;
+    if (why === "removed") {
+      try { await purgeGroup(GROUP_DB, GROUP.id); } catch { /* the next account refresh removes it */ }
+      purgeGroupJournal(localStorage, GROUP.accountId, GROUP.id);
+      leaveNotice(st().groupGone(GROUP.name));
+    } else leaveNotice(st().groupUnavailable);
+    location.replace(groupUrl(location.href, null));
+  }, []);
+  const groupSync = useGroupSync(GROUP_DB, WS, SYNC_DEPS, () => void reload().catch(() => undefined), why => void leaveGroup(why));
   useEffect(() => {
     if (!sourcesOpen || !sourcesDialog.current || sourcesDialog.current.open) return;
     sourcesDialog.current.showModal();
@@ -357,14 +394,14 @@ export function App() {
     void (async () => {
       try {
         const style = (await db.meta.get("lastStyle"))?.value as Style | undefined;
-        const stored = await liveItems(db, PERSONAL_WS);
-        const name=EXERCISE?"":await readWorkspaceName(db);
+        const stored = await liveItems(db, WS);
+        const name=EXERCISE||GROUP?"":await readWorkspaceName(db);
         if (!active) return;
         setWorkspaceName(name);
         if (style) setLastStyle(style);
         setItems(stored);
         // WP-B3: move the old per-field journal into the drafts table, then list drafts.
-        try { await migrateLegacyFieldDrafts(db, localStorage, JOURNAL_WS, PERSONAL_WS); } catch { /* old entries stay in place */ }
+        if (PERSONAL) try { await migrateLegacyFieldDrafts(db, localStorage, JOURNAL_WS, WS); } catch { /* old entries stay in place */ }
         if (active) void refreshDrafts();
         try {
           const drafts = recoverDrawings(localStorage, () => setDrawingJournalFailed(true), JOURNAL_WS);
@@ -372,7 +409,7 @@ export function App() {
           for (const draft of drafts) {
             try {
               const prior = await db.items.get(draft.id);
-              if (prior && prior.workspaceId === PERSONAL_WS && prior.createdBy === ACTOR && prior.kind === draft.kind)
+              if (prior && prior.workspaceId === WS && prior.createdBy === ACTOR && prior.kind === draft.kind)
                 clearDrawing(localStorage, draft);
               else pending.push(draft);
             } catch {
@@ -449,7 +486,7 @@ export function App() {
     drawingSaveInFlight.current = true;
     setSavingDrawing(true);
     try {
-      const item = await commitPersonalDrawing(db, pending.id, pending.kind, pending.geometry, pending.style);
+      const item = await commitPersonalDrawing(db, pending.id, pending.kind, pending.geometry, pending.style, SCOPE);
       // The returned item is committed; a separate read failure must not cause
       // retrying the create and producing a duplicate.
       setItems(xs => item.deleted ? xs.filter(x => x.id !== item.id) : [...xs.filter(x => x.id !== item.id), item]);
@@ -688,14 +725,14 @@ export function App() {
     guard(() => {
       const now = new Date().toISOString();
       const fields = ItemFieldsSchema.parse(newItemFields(kind, null, lastStyle));
-      const record: LocalItem = { ...fields, id: draft?.recordId ?? crypto.randomUUID(), workspaceId: PERSONAL_WS, version: 0, deleted: false,
+      const record: LocalItem = { ...fields, id: draft?.recordId ?? crypto.randomUUID(), workspaceId: WS, version: 0, deleted: false,
         createdBy: ACTOR, createdAt: now, updatedBy: ACTOR, updatedAt: now, syncState: "local" };
       selectedRef.current = record.id;
       setCreating(record); setRestoreDraft(draft); setPreview(false); setRawSelectedId(record.id);
     });
   };
   const refreshDrafts = useCallback(async () => {
-    try { setFormDrafts(await workspaceDrafts(db, PERSONAL_WS)); } catch { /* recovery list is best effort */ }
+    try { setFormDrafts(await workspaceDrafts(db, WS)); } catch { /* recovery list is best effort */ }
   }, []);
   const closeEditor = (record: LocalItem, wasNew: boolean) => {
     if (view === "map" && !wasNew) { closeMapSelection(); return; }
@@ -767,7 +804,7 @@ export function App() {
   // C-06: drag by the handle (mouse, touch, keyboard Enter → arrows → Enter) with Move up/down as the
   // single-pointer alternative (SC 2.5.7). Only for the whole list; a filtered list cannot be reordered.
   // GridList reads the drag hooks conditionally, so switching them on or off remounts the list (key below).
-  const canDragTasks = planStatusFilter === "all" && tasks.length > 1;
+  const canDragTasks = PERSONAL && planStatusFilter === "all" && tasks.length > 1;
   const { dragAndDropHooks } = useDragAndDrop({
     getItems: keys => [...keys].map(key => ({ "text/plain": tasks.find(task => task.id === key)?.title ?? "" })),
     renderDropIndicator: target => <DropIndicator target={target} className="task-drop-indicator"/>,
@@ -846,7 +883,7 @@ export function App() {
     try {
       await deleteItem(db, id, ACTOR);
       editorDirty.current = false;
-      void discardDraft(db, draftKey(PERSONAL_WS, id)).then(refreshDrafts, () => {});
+      void discardDraft(db, draftKey(WS, id)).then(refreshDrafts, () => {});
       for (const [key, entry] of pendingSettings.current) if (entry.itemId === id) pendingSettings.current.delete(key);
       setItems(xs => xs.filter(x => x.id !== id));
       setSelectedId(current => current === id ? null : current);
@@ -874,7 +911,7 @@ export function App() {
   };
   const download = async () => {
     if (EXERCISE) return;
-    const blob = new Blob([JSON.stringify(toGeoJSON(items, { workspaceName: (await readWorkspaceName(db))||t.workspacePersonal, exportedAt: new Date().toISOString() }), null, 2)], { type: "application/geo+json" });
+    const blob = new Blob([JSON.stringify(toGeoJSON(items, { workspaceName: GROUP ? GROUP.name : (await readWorkspaceName(db))||t.workspacePersonal, exportedAt: new Date().toISOString() }), null, 2)], { type: "application/geo+json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "green-core.geojson"; a.click();
   };
 
@@ -885,10 +922,10 @@ export function App() {
     briefExportLock.current = true; setBriefBusy(true);
     // Read committed rows rather than a possibly stale rendered list.
     try {
-      const committed = await liveItems(db, PERSONAL_WS);
+      const committed = await liveItems(db, WS);
       const stamp=new Date().toISOString();
       const snapshot = format === "html" && includeMap ? await renderBriefMap(committed, db.name,activeRegion.id) : undefined;
-      const name=(await readWorkspaceName(db))||t.workspacePersonal;
+      const name=GROUP ? GROUP.name : (await readWorkspaceName(db))||t.workspacePersonal;
       const body=format==="html"?toBriefHtml(committed,stamp,snapshot,name):toBriefText(committed,stamp,name);
       const url=URL.createObjectURL(new Blob([body],{type:format==="html"?"text/html;charset=utf-8":"text/plain;charset=utf-8"}));
       const link = document.createElement("a");
@@ -951,22 +988,24 @@ export function App() {
             if (k === "export" && workspaceState === "ready") setTransferChoice("export");
             if (k === "import" && workspaceState === "ready" && !selected && !drawing && !pendingDrawing && !taskBusy) setTransferChoice("import");
             if (k === "archive") setArchiveOpen(true);
+            if (k === "share") openShare([]);
           }}>
-            <MenuSection><Header>{t.workspaceMenuHeading}</Header>
+            {PERSONAL && <MenuSection><Header>{t.workspaceMenuHeading}</Header>
               <MenuItem id="workspaceMode" isDisabled={!!selected || !!drawing || !!pendingDrawing || taskBusy || preparednessBusy || savingDrawing || deleting || dependencyBusy || !!statusBusy.length}>{EXERCISE ? t.openPersonalWorkspace : t.openExerciseWorkspace}</MenuItem>
               {EXERCISE && <MenuItem id="exerciseData" isDisabled={workspaceState!=="ready"||!!selected||!!drawing||savingDrawing||taskBusy||preparednessBusy||dependencyBusy||!!statusBusy.length||deleting}>{t.exerciseDataTitle}</MenuItem>}
-            </MenuSection>
+            </MenuSection>}
             <MenuSection><Header>{t.transferMenuHeading}</Header>
-              <MenuItem id="import" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importItems}</MenuItem>
+              {canShare && <MenuItem id="share" isDisabled={workspaceState !== "ready" || !!drawing || !!pendingDrawing || taskBusy}><CommIcon name="share" size={20}/><span>{st().shareWithGroup}</span></MenuItem>}
+              {PERSONAL && <MenuItem id="import" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || taskBusy}>{t.importItems}</MenuItem>}
               <MenuItem id="export" isDisabled={EXERCISE || workspaceState !== "ready"}>{t.exportItems}</MenuItem>
-              <MenuItem id="archive" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}><DownloadIcon/><span>{t.archiveTitle}</span></MenuItem>
-              <MenuItem id="deleted" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || deleting || taskBusy}>{t.deletedItemsTitle}</MenuItem>
+              {PERSONAL && <MenuItem id="archive" isDisabled={EXERCISE || workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing}><DownloadIcon/><span>{t.archiveTitle}</span></MenuItem>}
+              {PERSONAL && <MenuItem id="deleted" isDisabled={workspaceState !== "ready" || !!selected || !!drawing || !!pendingDrawing || deleting || taskBusy}>{t.deletedItemsTitle}</MenuItem>}
             </MenuSection>
           </Menu></Popover>
         </MenuTrigger>
         {COMM_ENABLED&&!EXERCISE&&<CommPanel isOpen={commOpen} onOpenChange={setCommOpen} disabled={!!graphicalEdit||regionChecking} request={comm.request} onShowOnMap={showSharedPlace}
           onOpenGroups={()=>{setCommOpen(false);setSettingsOpen(true);requestAnimationFrame(()=>document.getElementById("settings-groups-title")?.scrollIntoView({block:"start"}));}}/>}
-        <SettingsPanel account={COMM_ENABLED&&!EXERCISE?<AccountSettings/>:undefined} workspace={EXERCISE?<p className="ws-name"><strong>{t.workspaceExercise}</strong></p>:<WorkspaceName name={workspaceName} disabled={workspaceState!=="ready"||!!selected||!!drawing||!!graphicalEdit} onSave={async value=>setWorkspaceName(await saveWorkspaceName(db,value))}/>}
+        <SettingsPanel account={COMM_ENABLED&&!EXERCISE?<AccountSettings/>:undefined} workspace={EXERCISE?<p className="ws-name"><strong>{t.workspaceExercise}</strong></p>:GROUP?<p className="ws-name"><strong>{GROUP.name}</strong></p>:<WorkspaceName name={workspaceName} disabled={workspaceState!=="ready"||!!selected||!!drawing||!!graphicalEdit} onSave={async value=>setWorkspaceName(await saveWorkspaceName(db,value))}/>}
           homeFocus={EXERCISE?undefined:<section className="gc-section home-focus" aria-labelledby="home-focus-title">
             <div className="section-head"><h3 id="home-focus-title">{t.homeFocusHeading}</h3></div>
             <p>{homeFocus?homeFocus.label:t.homeFocusNone}</p>
@@ -979,6 +1018,9 @@ export function App() {
           triggerRef={settingsTrigger} isOpen={settingsOpen} onOpenChange={setSettingsOpen} onSources={EXERCISE ? undefined : () => {sourceOrigin.current="settings";setSettingsOpen(false);setSourcesOpen(true);}} disabled={!!graphicalEdit || regionChecking} appearance={appearance} language={language} languageFailed={languageFailed} changeLanguage={changeLanguage}/>
       </header>
       {EXERCISE && <p className="exercise-banner">{t.exerciseDisclosure}</p>}
+      {COMM_ENABLED && !EXERCISE && <WorkspaceBar group={GROUP} sync={groupSync ?? undefined} db={GROUP_DB ?? undefined}
+        canLeave={() => !editorDirty.current && !drawing && !pendingDrawing && !savingDrawing && !deleting}
+        onReloadGroup={() => location.reload()} onLeave={why => void leaveGroup(why)}/>}
       <PerspectiveTabs label={t.perspectives} view={view} labels={{ map: t.map, list: t.list, plan: t.plan, brief: t.brief, library: t.library }}
         disabled={!!drawing || !!pendingDrawing || !!graphicalEdit || regionChecking || taskBusy || preparednessBusy}
         onSelect={v => guard(() => { setMapFocus(null); setOverlapIds([]); setPreview(false); setSelectedId(null); setView(v); })}/>
@@ -1040,7 +1082,7 @@ export function App() {
         {workspaceState === "ready" && view === "list" && (
           <section data-perspective="list" className="list perspective-panel items-panel" aria-label={t.list} inert={!!pendingDrawing}>
             <h2>{t.list}</h2>
-            <div className="row-buttons item-create-actions">
+            {!READ_ONLY && <><div className="row-buttons item-create-actions">
               <Button data-create-kind="note" isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("note")}><KindIcon kind="note"/>{t.addNote}</Button>
               <Button data-create-kind="resource" isDisabled={taskBusy || !!selected} onPress={() => void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button>
             </div>
@@ -1050,7 +1092,8 @@ export function App() {
                 <Button isDisabled={taskBusy || !!selected || !!drawing || !!pendingDrawing} onPress={() => setCoordinateTarget({ kind: "new" })}>{t.pointByCoordinates}</Button>
                 <Button isDisabled={taskBusy || !!selected || !!drawing || !!pendingDrawing} onPress={()=>setShapeCoordinates("create")}>{t.shapeCoordinateCreate}</Button>
               </div>
-            </details>
+            </details></>}
+            {canShare && items.length > 0 && <Button className="share-trigger" isDisabled={taskBusy || !!selected} onPress={() => openShare([])}><CommIcon name="share" size={18}/>{st().shareWithGroup}</Button>}
             {items.length === 0 ? <div className="empty-list">
               <p>{t.empty}</p>
               <div className="row-buttons">
@@ -1080,8 +1123,8 @@ export function App() {
         {workspaceState === "ready" && view === "plan" && <section data-perspective="plan" className="list perspective-panel plan-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2>
           <div className="row-buttons plan-actions">
-            <Button className="primary" data-create-kind="task" isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>
-            {!EXERCISE && <MenuTrigger>
+            {!READ_ONLY && <Button className="primary" data-create-kind="task" isDisabled={taskBusy} onPress={() => void addLocalItem("task")}>{t.addTask}</Button>}
+            {PERSONAL && !EXERCISE && <MenuTrigger>
               <Button className="templates-trigger" isDisabled={taskBusy || !!selected}>{t.myTemplates} <span aria-hidden="true">▾</span></Button>
               <Popover placement="bottom start"><Menu onAction={key => setTemplatesOpen(key === "save" ? "create" : "list")}>
                 <MenuItem id="use">{t.useTemplate}</MenuItem>
@@ -1097,7 +1140,7 @@ export function App() {
             dragAndDropHooks={canDragTasks ? dragAndDropHooks : undefined}>{visibleTasks.map(i =>
             <GridListItem key={i.id} id={i.id} textValue={i.title || t.untitled(i.kind)} className="task-row" data-task-status={i.workStatus}>
               {canDragTasks && <Button slot="drag" className="drag-handle" aria-label={t.reorderHandle(i.title || t.untitled(i.kind))}><span aria-hidden="true">⠿</span></Button>}
-              <TaskStatusToggle status={i.workStatus} title={i.title || t.untitled(i.kind)} busy={statusBusy.includes(i.id)} onToggle={() => void changeTaskStatus(i, toggledStatus(i.workStatus))}/>
+              <TaskStatusToggle status={i.workStatus} title={i.title || t.untitled(i.kind)} busy={READ_ONLY || statusBusy.includes(i.id)} onToggle={() => void changeTaskStatus(i, toggledStatus(i.workStatus))}/>
               <Button className="row" data-item-row={i.id} onPress={() => { setPreview(false); setSelectedId(i.id); }}>
                 <span className="row-title"><span id={`task-title-${i.id}`}>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}{scheduleSummary(i)}{draftIds.has(i.id) && <span className="row-kind unsaved-tag">{t.unsavedChanges}</span>}</span>
               </Button>{mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="task-map-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}
@@ -1113,15 +1156,15 @@ export function App() {
                   else if (key === "down") void moveTask(i, tasks.indexOf(i) + 1);
                 }}>
                   {/* Edit is the pencil beside this menu. Moving needs the whole list; it is offered only when no filter is active (J-3). */}
-                  {planStatusFilter === "all" && tasks.indexOf(i) > 0 && <MenuItem id="up">{t.moveUp}</MenuItem>}
-                  {planStatusFilter === "all" && tasks.indexOf(i) < tasks.length - 1 && <MenuItem id="down">{t.moveDown}</MenuItem>}
-                  {planStatusFilter === "all" && tasks.indexOf(i) > 1 && <MenuItem id="top">{t.moveToTop}</MenuItem>}
-                  {i.workStatus === "cancelled" ? <MenuItem id="reopen">{t.reopenTask}</MenuItem> : <MenuItem id="cancel" isDisabled={statusBusy.includes(i.id)}>{t.markCancelled}</MenuItem>}
+                  {PERSONAL && planStatusFilter === "all" && tasks.indexOf(i) > 0 && <MenuItem id="up">{t.moveUp}</MenuItem>}
+                  {PERSONAL && planStatusFilter === "all" && tasks.indexOf(i) < tasks.length - 1 && <MenuItem id="down">{t.moveDown}</MenuItem>}
+                  {PERSONAL && planStatusFilter === "all" && tasks.indexOf(i) > 1 && <MenuItem id="top">{t.moveToTop}</MenuItem>}
+                  {READ_ONLY ? null : i.workStatus === "cancelled" ? <MenuItem id="reopen">{t.reopenTask}</MenuItem> : <MenuItem id="cancel" isDisabled={statusBusy.includes(i.id)}>{t.markCancelled}</MenuItem>}
                 </Menu></Popover>
               </MenuTrigger></span></GridListItem>)}</GridList>}
           {unsavedNew("task")}
           <div className="plan-tools">
-          <CoordinationOverview workspaceId={PERSONAL_WS} items={items}/>
+          <CoordinationOverview workspaceId={WS} items={items}/>
           {/* G2: private places and contacts live in Resources only (the Ressurser tab); no second entry here. */}
           {EXERCISE&&<ExercisePlanningPanel key={`planning-${exerciseDataEpoch}`} db={db} items={items} disabled={taskBusy||!!selected} onBusy={busy=>{taskCreation.current=busy;setTaskBusy(busy);}} onApply={async(prep,row)=>{
             const result=await applyExerciseTemplate(prep,db,row,lastStyle);
@@ -1129,7 +1172,7 @@ export function App() {
           }}/> }
           {/* Personal suggestions live in Maler (one place); the exercise area has no Maler menu. */}
           {EXERCISE && <ActivityTemplates disabled={taskBusy||!!selected} onApply={addTemplate}/>}
-          {!EXERCISE && <HouseholdPlaces items={items} disabled={taskBusy||!!selected} canFocus={mapState==="ready"}
+          {PERSONAL && !EXERCISE && <HouseholdPlaces items={items} disabled={taskBusy||!!selected} canFocus={mapState==="ready"}
             onLink={(taskId,expected,targetId)=>updateSetting(taskId,{relatedItemId:targetId},async()=>{
               const next=await linkHouseholdPlace(db,taskId,expected,targetId);
               setItems(xs=>xs.map(x=>x.id===next.id?next:x));
@@ -1181,7 +1224,7 @@ export function App() {
               }}>
                 <MenuItem id="txt">{t.briefExport}</MenuItem>
                 <MenuItem id="html">{t.briefHtmlExport}</MenuItem>
-                <MenuItem id="map">{t.briefMapDownload}</MenuItem>
+                {PERSONAL && <MenuItem id="map">{t.briefMapDownload}</MenuItem>}
               </Menu></Popover>
             </MenuTrigger>{briefBusy && <p role="status">{t.briefMapWorking}</p>}</>}
           </section>
@@ -1212,10 +1255,10 @@ export function App() {
           </div>)}
         {graphicalEdit && core.current && <GraphicalGeometryEditor key={graphicalEdit.item.id} core={core.current} geometry={graphicalEdit.item.geometry!} onClose={endGraphicalEdit} onCommit={async next => {
           const item = graphicalEdit.item;
-          const saved = await replacePersonalGeometry(db, item.id, item.geometry!, next);
+          const saved = await replacePersonalGeometry(db, item.id, item.geometry!, next, SCOPE);
           setItems(xs => xs.map(x => x.id === saved.id ? saved : x));
         }} />}
-        {workspaceState === "ready" && mapState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && !regionChecking && view === "map" && (
+        {workspaceState === "ready" && mapState === "ready" && !READ_ONLY && !drawing && !pendingDrawing && !graphicalEdit && !regionChecking && view === "map" && (
           <MenuTrigger>
             <Button className="fab"><span aria-hidden="true">＋</span> {t.add}</Button>
             <Popover placement="top end"><Menu onAction={(k) => start(k as DrawKind)} aria-label={t.add}>
@@ -1248,9 +1291,10 @@ export function App() {
             <div className="sheet-body">
               {selected.locationLabel && <p className="row-location">{selected.locationLabel}</p>}
               <div className="selection-actions">
-                <Button className="primary" isDisabled={deleting} onPress={() => setPreview(false)}>{t.edit}</Button>
+                {!READ_ONLY && <Button className="primary" isDisabled={deleting} onPress={() => setPreview(false)}>{t.edit}</Button>}
                 <Button isDisabled={deleting} onPress={() => {setHiddenIds(xs=>[...new Set([...xs,selected.id])]);setOverlapIds([]);closeMapSelection();}}>{t.hideMarking}</Button>
-                <Button className="danger" isDisabled={deleting} onPress={remove}>{t.delete}</Button>
+                {!READ_ONLY && <Button className="danger" isDisabled={deleting} onPress={remove}>{t.delete}</Button>}
+                {canShare && <Button className="share-context" aria-label={st().shareWithGroup} data-tip={st().shareWithGroup} isDisabled={deleting} onPress={() => openShare([selected.id])}><CommIcon name="share" size={20}/></Button>}
                 {COMM_ENABLED&&!EXERCISE&&<MenuTrigger>
                   <Button className="comm-context" aria-label={ct().messages}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/></svg></Button>
                   <Popover placement="bottom end"><Menu aria-label={ct().messages} onAction={k=>{comm.open(k==="help"?"help":"plan",commContextFor(selected));setCommOpen(true);}}>
@@ -1264,16 +1308,16 @@ export function App() {
               <CopyContent value={[selected.title,selected.note].filter(Boolean).join("\n")} label={t.itemContent}/>
               <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE}/>
               {selected.kind === "task" && <div className="gc-cluster card-status">
-                <TaskStatusToggle status={selected.workStatus} title={selected.title || t.untitled(selected.kind)} busy={statusBusy.includes(selected.id)} onToggle={() => void changeTaskStatus(selected, toggledStatus(selected.workStatus))}/>
-                {selected.workStatus !== "cancelled" && <Button className="quiet" isDisabled={statusBusy.includes(selected.id)} onPress={() => void changeTaskStatus(selected, "cancelled")}>{t.markCancelled}</Button>}
+                <TaskStatusToggle status={selected.workStatus} title={selected.title || t.untitled(selected.kind)} busy={READ_ONLY || statusBusy.includes(selected.id)} onToggle={() => void changeTaskStatus(selected, toggledStatus(selected.workStatus))}/>
+                {selected.workStatus !== "cancelled" && !READ_ONLY && <Button className="quiet" isDisabled={statusBusy.includes(selected.id)} onPress={() => void changeTaskStatus(selected, "cancelled")}>{t.markCancelled}</Button>}
               </div>}
-              {selected.kind === "task" && !EXERCISE && <TaskPrivateLinks taskId={selected.id}/>}
+              {selected.kind === "task" && PERSONAL && !EXERCISE && <TaskPrivateLinks taskId={selected.id}/>}
               
               {selected.validUntil&&Date.parse(selected.validUntil)<=Date.now()&&<div className="row-kind">{t.validUntil}: {localTime(selected.validUntil)} · {t.overviewPastDate}</div>}
             </div>
           </section>)}
         {selected && !drawing && !graphicalEdit && !preview && (
-          <ItemEditor key={selected.id} panelRef={editorPanel} db={db} workspaceId={PERSONAL_WS} actor={ACTOR} record={selected}
+          <ItemEditor key={selected.id} panelRef={editorPanel} db={db} workspaceId={WS} actor={ACTOR} record={selected}
             isNew={creating?.id === selected.id} restoreDraft={restoreDraft?.recordId === selected.id ? restoreDraft : null}
             language={language} items={items} deleting={deleting}
             onClose={() => guard(() => closeEditor(selected, creating?.id === selected.id))}
@@ -1281,7 +1325,7 @@ export function App() {
             onDirtyChange={dirty => { editorDirty.current = dirty; }} onDraftsChanged={() => void refreshDrafts()}
             linkChoices={record => linkChoices(record, items)} dependencyLabel={dependencyLabel}
             showOnMap={mapState === "ready" && view !== "map" ? showItemOnMap : undefined}
-            allowLocationLabel={!EXERCISE} online={online} hidden={!!pickingLocation}
+            allowLocationLabel={!EXERCISE && PERSONAL} shared={!PERSONAL} readOnly={READ_ONLY} online={online} hidden={!!pickingLocation}
             onPickOnMap={mapState === "ready" && !regionChecking && core.current ? done => {
               // The map is shown for the one tap, then the person returns to the view they came from.
               const from = view;
@@ -1301,7 +1345,7 @@ export function App() {
               setCoordinateTarget({ kind: "edit", id: selected.id, point: [selected.geometry.coordinates[0], selected.geometry.coordinates[1]] });
             }}>{t.editPointCoordinates}</Button>}
             {selected.geometry && selected.geometry.type!=="Point" && (coordinateText(selected.geometry)!==null ? <Button isDisabled={deleting} onPress={()=>setShapeCoordinates(selected)}>{t.shapeCoordinateEdit}</Button> : <p>{t.shapeCoordinateUnsupported}</p>)}
-            {selected.kind === "line" && selected.geometry?.type === "LineString" && <RouteWaypoints key={selected.id} item={selected}
+            {PERSONAL && selected.kind === "line" && selected.geometry?.type === "LineString" && <RouteWaypoints key={selected.id} item={selected}
               onMove={(expected:Line,from,to)=>updateSetting(selected.id,{geometry:expected},async()=>{
                 const next=await movePersonalWaypoint(db,selected.id,ACTOR,expected,from,to);
                 setItems(xs=>xs.map(x=>x.id===next.id?{...x,geometry:next.geometry,updatedAt:x.updatedAt>next.updatedAt?x.updatedAt:next.updatedAt}:x));
@@ -1411,7 +1455,7 @@ export function App() {
           if(geometry.type!=="LineString"&&geometry.type!=="Polygon")throw new Error("unsupported shape");
           queueCompletedDrawing(geometry.type==="LineString"?"line":"area",geometry);
         }else{
-          const next=await replacePersonalGeometry(db,shapeCoordinates.id,shapeCoordinates.geometry!,geometry);
+          const next=await replacePersonalGeometry(db,shapeCoordinates.id,shapeCoordinates.geometry!,geometry,SCOPE);
           setItems(xs=>xs.map(x=>x.id===next.id?next:x));
         }
       }}/>}
@@ -1420,7 +1464,7 @@ export function App() {
           if (coordinateTarget.kind === "new") {
             queueCompletedDrawing("point", { type: "Point", coordinates: point });
           } else {
-            const next = await movePersonalPoint(db, coordinateTarget.id, coordinateTarget.point, point);
+            const next = await movePersonalPoint(db, coordinateTarget.id, coordinateTarget.point, point, SCOPE);
             setItems(xs => xs.map(row => row.id === next.id ? next : row));
           }
         }}/>}
@@ -1441,6 +1485,8 @@ export function App() {
         setTemplatesOpen(null);
         requestAnimationFrame(() => { const opener = document.querySelector<HTMLElement>(".templates-trigger"); if (opener) opener.focus(); else focusRowOrHeading("plan", null); });
       }} onApplied={reload} onApplySuggestion={addTemplate}/>}
+      {shareOpen && account.session && <ShareDialog accountId={account.session.id} groups={shareGroups} items={shareable(items)} initial={shareOpen}
+        onClose={() => setShareOpen(null)}/>}
       {!EXERCISE && archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); setWorkspaceName(await readWorkspaceName(db)); }} />}
       <ModalOverlay className="gc-modal-overlay" isOpen={!!discardPrompt} isDismissable={false} isKeyboardDismissDisabled>
         <Modal className="gc-modal"><Dialog role="alertdialog" aria-labelledby="discard-title" aria-describedby="discard-detail" className="gc-dialog">
@@ -1452,7 +1498,7 @@ export function App() {
               const prompt = discardPrompt, id = selectedRef.current;
               editorDirty.current = false; setDiscardPrompt(null);
               prompt?.action();
-              if (id) void discardDraft(db, draftKey(PERSONAL_WS, id)).then(refreshDrafts, () => {});
+              if (id) void discardDraft(db, draftKey(WS, id)).then(refreshDrafts, () => {});
             }}>{t.discardChanges}</Button>
           </div>
         </Dialog></Modal>

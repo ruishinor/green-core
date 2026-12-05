@@ -1,0 +1,11 @@
+# Keep build contexts small and free of local secrets (deploy/qualification).
+**/node_modules
+**/dist
+.git
+test-results
+e2e-artifacts
+playwright-report
+deploy/qualification/qualification.env
+deploy/qualification/runtime.env
+deploy/qualification/accounts.local.txt
+deploy/qualification/backups
