@@ -7,13 +7,20 @@ import { AccountGreenCoreDB } from "./account-db.ts";
 export interface SyncDeps { baseUrl: string; fetch: typeof fetch; headers?: () => Record<string, string> }
 // Scope the request to the identity that owns the cache, not whichever
 // account happens to have the browser cookie when the request is sent.
-function requestHeaders(db: GreenCoreDB, deps: SyncDeps): Record<string, string> {
+function requestHeaders(db: GreenCoreDB, deps: SyncDeps, generation?: string): Record<string, string> {
   const supplied = deps.headers?.() ?? {};
   if (!(db instanceof AccountGreenCoreDB)) return supplied;
-  const headers = Object.fromEntries(Object.entries(supplied).filter(([key]) => key.toLowerCase() !== "x-gc-account-id"));
-  return { ...headers, "x-gc-account-id": db.accountId };
+  const headers = Object.fromEntries(Object.entries(supplied).filter(([key]) => !["x-gc-account-id", "x-gc-member-generation"].includes(key.toLowerCase())));
+  // The membership this cache belongs to (group-cache.ts adoptGeneration). The server refuses (412)
+  // a request made for an earlier membership of the same person.
+  return { ...headers, "x-gc-account-id": db.accountId, ...(generation ? { "x-gc-member-generation": generation } : {}) };
 }
-export interface SyncReport { pushed: number; duplicates: number; conflicts: number; rejected: number; pulled: number; error?: string }
+/** How long a queued deletion stays on this device so Undo can still take it back (GC-ADR-005 A22).
+ * Enforced here, for every caller of syncOnce (the group's map, sending shares later, other tabs). */
+export const DELETE_HOLD_MS = 11_000;
+const held = (entry: { op: { type: string }; attempts: number; createdAt: string }, now: number) =>
+  entry.op.type === "delete" && entry.attempts === 0 && now - Date.parse(entry.createdAt) < DELETE_HOLD_MS;
+export interface SyncReport { pushed: number; duplicates: number; conflicts: number; rejected: number; pulled: number; error?: string; held?: number }
 
 // Prevent overlapping runs for the same local database and workspace in one JS realm.
 // Web Locks also coordinate separate tabs where supported. Never return another
@@ -85,6 +92,8 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
     const key = `cursor:${workspaceId}`;
     // Fail closed before changing queued attempts or contacting the server.
     await readPullCursor(db, key);
+    const generationValue = (await db.meta.get("membership:" + workspaceId))?.value;
+    const generation = typeof generationValue === "string" ? generationValue : undefined;
     // 1. Push in creation order. Entries stay in the outbox until the server has answered.
     // Read-and-mark is ONE transaction. repo.ts merges new edits into entries with attempts === 0;
     // if reading and marking were separate, an edit merged in between would be overwritten by the
@@ -96,14 +105,17 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
       const rank = { create: 0, patch: 1, delete: 2 } as const;
       const ordered = (await db.outbox.where("workspaceId").equals(workspaceId).sortBy("createdAt"))
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || rank[a.op.type] - rank[b.op.type]);
-      const b = pushBatch(ordered)
+      // A deletion still inside its Undo window, and everything queued after it, waits (order is kept).
+      const now = Date.now(), stop = ordered.findIndex(e => held(e, now));
+      if (stop >= 0) rep.held = ordered.length - stop;
+      const b = pushBatch(stop >= 0 ? ordered.slice(0, stop) : ordered)
         .map((e) => ({ ...e, attempts: e.attempts + 1 }));
       await db.outbox.bulkPut(b);
       return b;
     });
     if (batch.length) {
       const res = await deps.fetch(`${deps.baseUrl}/api/workspaces/${workspaceId}/push`, {
-        method: "POST", cache: "no-store", headers: { "content-type": "application/json", ...requestHeaders(db, deps) },
+        method: "POST", cache: "no-store", headers: { "content-type": "application/json", ...requestHeaders(db, deps, generation) },
         body: JSON.stringify({ ops: batch.map((b) => b.op) }) });
       if (!res.ok) throw new Error(`push HTTP ${res.status}`);
       const parsed = PushResponse.safeParse(await res.json());
@@ -155,7 +167,7 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
     // 2. Pull everything after our cursor. Server state wins for items with no pending local ops.
     let since = await readPullCursor(db, key), more = true;
     while (more) {
-      const res = await deps.fetch(`${deps.baseUrl}/api/workspaces/${workspaceId}/pull?since=${since}`, { cache: "no-store", headers: requestHeaders(db, deps) });
+      const res = await deps.fetch(`${deps.baseUrl}/api/workspaces/${workspaceId}/pull?since=${since}`, { cache: "no-store", headers: requestHeaders(db, deps, generation) });
       if (!res.ok) throw new Error(`pull HTTP ${res.status}`);
       // Validate the entire response before touching IndexedDB, even if a local
       // pending operation would block processing of an earlier row.
@@ -210,8 +222,15 @@ async function syncUnlocked(db: GreenCoreDB, workspaceId: string, deps: SyncDeps
       rep.pulled += progress.pulled;
       since = progress.cursor; more = ("stale" in progress && progress.stale) || (!progress.blocked && page.more);
     }
+    // The last moment this device had everything the group had (shown as "Sist oppdatert").
+    await db.meta.put({ key: `synced-at:${workspaceId}`, value: new Date().toISOString() });
   } catch (e) { rep.error = String((e as Error).message ?? e); }
   return rep;
+}
+/** When this device last completed an update of the group's map, or null. */
+export async function lastSynced(db: GreenCoreDB, workspaceId: string): Promise<string | null> {
+  const v = (await db.meta.get(`synced-at:${workspaceId}`))?.value;
+  return typeof v === "string" && Number.isFinite(Date.parse(v)) ? v : null;
 }
 
 /** Local recovery records are workspace-scoped and never automatically replayed. */

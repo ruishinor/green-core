@@ -4,9 +4,10 @@ import "./ui/tokens.css";
 import "./styles.css";
 import { EXERCISE_SESSION_LOCK, workspaceMode, workspaceModeUrl } from "./workspace-mode.ts";
 import { t } from "./i18n.ts";
-import { enterGroup, groupFromUrl, groupUrl } from "./workspace-context.ts";
+import { enterGroup, groupFromUrl, groupUrl, leaveNotice } from "./workspace-context.ts";
 import { COMM_ENABLED, currentSession, groups, status, HttpError } from "./comm-client.ts";
-import { rememberedAccess } from "./group-cache.ts";
+import { adoptGeneration, rememberedAccess } from "./group-cache.ts";
+import { createAccountDatabase } from "./account-db.ts";
 import { st } from "./share-i18n.ts";
 // The application module reads which map it shows when it loads, so it is loaded only after that is settled.
 let loaded: typeof import("./App.tsx") | null = null;
@@ -60,20 +61,32 @@ async function openGroup(id: string) {
     <p role="status">{message}</p><a className="button primary" href={groupUrl(location.href, null)}>{w.backToMyMap}</a></main>);
   root.render(<main className="list"><p role="status">{w.loadingGroup}</p></main>);
   let ctx: Parameters<typeof enterGroup>[0] | null = null;
+  // The account the server confirmed in this page load, if it answered that far (GC-ADR-005 A21).
+  let confirmed: string | null = null;
   try {
     const session = await currentSession();
     if (!session) return unavailable(w.signInForGroup);
+    confirmed = session.id;
     const [s, gs] = await Promise.all([status(), groups()]);
     const g = gs.find(x => x.id === id);
-    if (s.enabled && g) ctx = { id, name: g.name, icon: g.icon, role: g.role, accountId: session.id };
+    if (s.enabled && g) ctx = { id, name: g.name, icon: g.icon, role: g.role, accountId: session.id, generation: g.generation };
   } catch (e) {
-    // No answer at all (offline): use what this browser last confirmed. A refusal is final.
+    // No answer at all (offline): use what this browser last confirmed. A refusal is final, and so is a
+    // different account: once the server named who is signed in, another account's groups never open.
     if (e instanceof HttpError) return unavailable(w.groupUnavailable);
     const known = rememberedAccess(localStorage);
     const g = known?.groups.find(x => x.id === id);
-    if (known && g) ctx = { ...g, accountId: known.accountId };
+    if (known && g && (confirmed === null || confirmed === known.accountId)) ctx = { ...g, accountId: known.accountId };
   }
   if (!ctx) return unavailable(w.groupUnavailable);
+  // A new membership (removed and invited again) starts from an empty local copy: changes queued for the
+  // earlier membership are not sent under the new one.
+  const db = createAccountDatabase(ctx.accountId);
+  try {
+    const { discarded } = await adoptGeneration(db, id, ctx.generation);
+    if (discarded) leaveNotice(w.earlierChangesDropped(discarded));
+  } catch { /* the server still refuses the earlier membership's changes */ }
+  finally { db.close(); }
   enterGroup(ctx);
   const { App } = await app();
   root.render(<App />);

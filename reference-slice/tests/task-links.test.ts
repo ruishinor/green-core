@@ -52,7 +52,9 @@ test("reject links across workspaces and to other tasks",async()=>{
    const shared=await createItem(db,foreign.workspaceId,"fixture","task",null);
    await expect(patchItem(db,task.id,actor,{relatedItemId:foreign.id})).rejects.toThrow();
    await expect(patchItem(db,task.id,actor,{relatedItemId:otherTask.id})).rejects.toThrow();
-   await expect(patchItem(db,shared.id,"fixture",{relatedItemId:foreign.id})).rejects.toThrow();
+   // Inside one group a task may link to that group's place (GC-ADR-005 A20).
+   expect((await patchItem(db,shared.id,"fixture",{relatedItemId:foreign.id})).relatedItemId).toBe(foreign.id);
+   await expect(patchItem(db,shared.id,"fixture",{relatedItemId:otherTask.id})).rejects.toThrow();
    expect((await db.items.get(task.id))?.relatedItemId).toBeUndefined();
  }finally{await db.delete();}
 });

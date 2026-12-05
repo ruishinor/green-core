@@ -25,7 +25,7 @@ export function moveWaypoint(line: Line, from: number, to: number): Line {
 export async function movePersonalWaypoint(db: GreenCoreDB, id: string, actor: string, expected: Line, from: number, to: number) {
   return db.transaction("rw", db.items, db.outbox, db.meta, async () => {
     const current = await db.items.get(id);
-    if (!current || current.deleted || current.workspaceId !== PERSONAL_WORKSPACE_ID ||
+    if (!current || current.deleted ||
         current.kind !== "line" || current.geometry?.type !== "LineString" ||
         JSON.stringify(current.geometry.coordinates) !== JSON.stringify(expected.coordinates))
       throw new Error("Route changed or unavailable");
@@ -36,10 +36,11 @@ export async function movePersonalWaypoint(db: GreenCoreDB, id: string, actor: s
   });
 }
 
-export async function namePersonalWaypoint(db:GreenCoreDB,id:string,expected:Line,expectedNames:readonly WaypointName[],position:WaypointName["position"],name:string){
+// Stop names belong to the route on whichever map it is: the personal map, or a group's map (A20).
+export async function namePersonalWaypoint(db:GreenCoreDB,id:string,expected:Line,expectedNames:readonly WaypointName[],position:WaypointName["position"],name:string,actor="local-user"){
   return db.transaction("rw",db.items,db.outbox,db.meta,async()=>{
     const row=await db.items.get(id);
-    if(!row||row.deleted||row.workspaceId!==PERSONAL_WORKSPACE_ID||row.kind!=="line"||row.geometry?.type!=="LineString"||
+    if(!row||row.deleted||row.kind!=="line"||row.geometry?.type!=="LineString"||
        JSON.stringify(row.geometry)!==JSON.stringify(expected)||JSON.stringify(row.waypointNames??[])!==JSON.stringify(expectedNames))
       throw Error("Route changed or unavailable");
     const key=positionKey(position);
@@ -47,7 +48,7 @@ export async function namePersonalWaypoint(db:GreenCoreDB,id:string,expected:Lin
     const names=(row.waypointNames??[]).filter(entry=>positionKey(entry.position)!==key);
     const cleaned=name.trim();
     if(cleaned)names.push({position,name:cleaned});
-    return patchItem(db,id,"local-user",{waypointNames:names});
+    return patchItem(db,id,actor,{waypointNames:names});
   });
 }
 export function orderedWaypointLines(item:Item):string[]{

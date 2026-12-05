@@ -1,11 +1,12 @@
 import "fake-indexeddb/auto";
-import { describe, expect, it } from "vitest";
-import { newItemFields, PERSONAL_WORKSPACE_ID, SHAREABLE_FIELDS } from "@gc/domain";
+import { describe, expect, it, vi } from "vitest";
+import { newItemFields, PERSONAL_WORKSPACE_ID, sharedCopyFields } from "@gc/domain";
 import { GreenCoreDB, type LocalItem } from "../apps/web/src/local-db.ts";
 import { createAccountDatabase } from "../apps/web/src/account-db.ts";
 import { createSharedCopies } from "../apps/web/src/repo.ts";
-import { copyFields, personalValues, shareToGroup, shareable } from "../apps/web/src/share.ts";
-import { pruneGroups, purgeGroup, storedGroups, purgeGroupJournal, groupJournal, rememberAccess, rememberedAccess, forgetAccess } from "../apps/web/src/group-cache.ts";
+import { copyFields, flushShares, personalValues, retryShare, shareToGroup, shareable, tally } from "../apps/web/src/share.ts";
+import { adoptGeneration, pruneGroups, purgeGroup, storedGroups, purgeGroupJournal, groupJournal, rememberAccess, rememberedAccess, forgetAccess } from "../apps/web/src/group-cache.ts";
+import { syncOnce } from "../apps/web/src/sync-client.ts";
 import { classifySync, deleteHold, DELETE_HOLD_MS } from "../apps/web/src/group-sync.ts";
 import { dismissRecovery } from "../apps/web/src/recovery-choice.ts";
 import { groupFromUrl, groupUrl } from "../apps/web/src/workspace-context.ts";
@@ -35,26 +36,50 @@ function server(status: "applied" | "rejected" | 404 | "offline" = "applied") {
 }
 
 describe("sharing copies with a group", () => {
-  it("copies only shareable fields to new identities and leaves the personal original untouched", async () => {
+  it("copies what the preview shows to new identities and leaves the personal original untouched", async () => {
     const item = personal();
-    expect(personalValues(item).sort()).toEqual(["dueAt", "locationLabel", "priority", "referenceName"]);
+    expect(personalValues(item)).toEqual(["referenceName"]);
     const [fields] = copyFields([item]);
-    expect(Object.keys(fields!).sort()).toEqual([...SHAREABLE_FIELDS].filter(k => k in item).sort());
+    expect(fields).toEqual(sharedCopyFields(item));
+    expect(fields).toMatchObject({ priority: "high", dueAt: "2026-12-06T08:00:00.000Z", locationLabel: "Hjemme" });
     const db = createAccountDatabase("acc-" + crypto.randomUUID()), group = crypto.randomUUID();
     try {
       await expect(createSharedCopies(db, { workspaceId: PERSONAL_WORKSPACE_ID, actor: db.accountId }, [fields!])).rejects.toThrow(/group/);
-      await expect(createSharedCopies(db, { workspaceId: group, actor: db.accountId }, [{ ...fields!, priority: "high" } as never])).rejects.toThrow(/Personal fields/);
+      await expect(createSharedCopies(db, { workspaceId: group, actor: db.accountId }, [{ ...fields!, referenceName: "x" } as never])).rejects.toThrow(/Personal fields/);
       const { pushed, deps } = server();
-      expect(await shareToGroup(db, group, [item], deps)).toEqual({ state: "shared", count: 1 });
+      const outcome = await shareToGroup(db, group, [item], deps, new Map([[item.id, new Set(["note", "dueAt"] as const)]]));
+      expect(tally(outcome)).toEqual({ shared: 1, queued: 0, uncertain: 0, refused: 0 });
       expect(pushed).toHaveLength(1);
       expect(pushed[0].type).toBe("create");
       expect(pushed[0].itemId).not.toBe(item.id);
-      expect(pushed[0].fields).toEqual(fields);
-      expect(JSON.stringify(pushed)).not.toMatch(/Skuff 2|Hjemme|2026-12-06T08/);
+      expect(pushed[0].fields).toEqual(sharedCopyFields(item, { exclude: ["note", "dueAt"] }));
+      // Left out on purpose, or personal-only: never sent.
+      expect(JSON.stringify(pushed)).not.toMatch(/Skuff 2|Ligger i skuffen|2026-12-06T08|"sortKey"/);
       const [copy] = await db.items.where("workspaceId").equals(group).toArray();
-      expect(copy).toMatchObject({ title: "Ta med kart", createdBy: db.accountId, version: 1 });
-      expect(copy!.priority).toBeUndefined();
-      expect(item.priority).toBe("high");
+      expect(copy).toMatchObject({ title: "Ta med kart", createdBy: db.accountId, version: 1, priority: "high", note: "" });
+      expect(item.note).toBe("Ligger i skuffen");
+    } finally { await db.delete(); }
+  });
+
+  it("links a task to the copy of its place when both are shared, and drops links to what is not", async () => {
+    const db = createAccountDatabase("acc-" + crypto.randomUUID()), group = crypto.randomUUID();
+    const place = personal({ kind: "point", title: "Møteplass", workStatus: "none", priority: undefined, dueAt: undefined });
+    const before = personal({ title: "Hent nøkkel" });
+    const task = personal({ title: "Ta med kart", relatedItemId: place.id, prerequisiteTaskIds: [before.id, crypto.randomUUID()] } as never);
+    try {
+      const { pushed, deps } = server();
+      // The task is listed first; its place and prerequisite are still created before it.
+      await shareToGroup(db, group, [task, place, before], deps);
+      const ids = new Map(pushed.map(op => [op.fields.title, op.itemId]));
+      expect(pushed.map(op => op.fields.title).indexOf("Ta med kart")).toBe(2);
+      const sent = pushed.find(op => op.fields.title === "Ta med kart");
+      expect(sent.fields.relatedItemId).toBe(ids.get("Møteplass"));
+      expect(sent.fields.prerequisiteTaskIds).toEqual([ids.get("Hent nøkkel")]);
+      expect(JSON.stringify(pushed)).not.toContain(place.id);
+      const alone = await shareToGroup(db, crypto.randomUUID(), [task], server().deps);
+      const copy = await db.items.get(alone.copies[0]!.copyId);
+      expect(copy!.relatedItemId).toBeUndefined();
+      expect(copy!.prerequisiteTaskIds).toBeUndefined();
     } finally { await db.delete(); }
   });
 
@@ -73,16 +98,121 @@ describe("sharing copies with a group", () => {
 
   it("reports queued while offline, and keeps nothing the group refused or after removal", async () => {
     const item = personal();
-    for (const [status, expected, left] of [["offline", "queued", 1], ["rejected", "failed", 0], [404, "failed", 0]] as const) {
+    for (const [status, expected, left] of [["offline", "queued", 1], ["rejected", "refused", 0], [404, "refused", 0]] as const) {
       const db = createAccountDatabase("acc-" + crypto.randomUUID()), group = crypto.randomUUID();
+      if (status === "offline") vi.stubGlobal("navigator", { onLine: false });
       try {
         const outcome = await shareToGroup(db, group, [item], server(status).deps);
-        expect(outcome.state).toBe(expected);
+        expect(outcome.copies.map(c => c.state)).toEqual([expected]);
         expect(await db.items.count()).toBe(left);
         expect(await db.outbox.count()).toBe(left);
         expect(await db.recovery.count()).toBe(0);
-      } finally { await db.delete(); }
+      } finally { vi.unstubAllGlobals(); await db.delete(); }
     }
+  });
+
+  it("tells shared, refused and unconfirmed copies apart and retries only what is unconfirmed, without a second copy", async () => {
+    // A group server with an operation log: a repeated operation is answered as a duplicate.
+    const log = new Map<string, any>(), rows: any[] = [];
+    let mode: "mixed" | "lost" | "malformed" | "ok" = "mixed";
+    const fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(url).includes("/push")) return json({ items: [], cursor: 0, more: false });
+      const ops = JSON.parse(String(init!.body)).ops as any[];
+      const results = ops.map(op => {
+        if (log.has(op.opId)) return { ...log.get(op.opId), status: log.get(op.opId).status === "applied" ? "duplicate" : log.get(op.opId).status };
+        const refuse = mode === "mixed" && op.fields.title === "Privat";
+        const r = refuse ? { opId: op.opId, status: "rejected", reason: "role cannot write" } : { opId: op.opId, status: "applied", version: 1, seq: log.size + 1 };
+        log.set(op.opId, r); if (!refuse) rows.push(op.itemId);
+        return r;
+      });
+      if (mode === "lost") throw new TypeError("network connection was lost");
+      if (mode === "malformed") return json({ results: results.slice(1) });
+      return json({ results });
+    }) as typeof globalThis.fetch;
+    const deps = { baseUrl: "https://example.test", fetch };
+    const db = createAccountDatabase("acc-" + crypto.randomUUID()), group = crypto.randomUUID();
+    try {
+      const a = personal({ title: "Møteplass" }), b = personal({ title: "Privat" });
+      const mixed = await shareToGroup(db, group, [a, b], deps);
+      expect(Object.fromEntries(mixed.copies.map(c => [c.title, c.state]))).toEqual({ Møteplass: "shared", Privat: "refused" });
+      expect(await db.items.where("workspaceId").equals(group).count()).toBe(1);
+
+      // The answer is lost after the group took the copies: not confirmed, and a retry sends the same operations.
+      mode = "lost";
+      const c = personal({ title: "Bålplass" }), d = personal({ title: "Vann" });
+      const lost = await shareToGroup(db, group, [c, d], deps);
+      expect(tally(lost)).toMatchObject({ uncertain: 2, shared: 0 });
+      mode = "malformed";
+      const again = await retryShare(db, lost, deps);
+      expect(tally(again).uncertain).toBe(2);
+      mode = "ok";
+      const done = await retryShare(db, again, deps);
+      expect(tally(done)).toMatchObject({ shared: 2, uncertain: 0 });
+      expect(rows).toHaveLength(3);
+      expect(new Set(rows).size).toBe(3);
+      expect(await db.items.where("workspaceId").equals(group).count()).toBe(3);
+    } finally { await db.delete(); }
+  });
+
+  it("after a restart, sharing the same item again reuses the copy still waiting instead of making a second", async () => {
+    const account = "acc-" + crypto.randomUUID(), group = crypto.randomUUID(), item = personal();
+    const first = createAccountDatabase(account);
+    vi.stubGlobal("navigator", { onLine: false });
+    const queued = await shareToGroup(first, group, [item], server("offline").deps).finally(() => vi.unstubAllGlobals());
+    expect(queued.copies[0]!.state).toBe("queued");
+    first.close();
+    const db = createAccountDatabase(account);
+    try {
+      const { pushed, deps } = server();
+      const again = await shareToGroup(db, group, [item], deps);
+      expect(again.copies[0]!.copyId).toBe(queued.copies[0]!.copyId);
+      expect(again.copies[0]!.state).toBe("shared");
+      expect(pushed).toHaveLength(1);
+      expect(await db.items.where("workspaceId").equals(group).count()).toBe(1);
+      // Once confirmed, sharing again is a new, deliberate copy.
+      await shareToGroup(db, group, [item], deps);
+      expect(await db.items.where("workspaceId").equals(group).count()).toBe(2);
+    } finally { await db.delete(); }
+  });
+});
+
+describe("membership generation (GC-ADR-005 A21)", () => {
+  it("drops a copy, its unsent changes and refused changes from an earlier membership, and sends the generation", async () => {
+    const account = "acc-" + crypto.randomUUID(), db = createAccountDatabase(account), ws = crypto.randomUUID();
+    try {
+      expect(await adoptGeneration(db, ws, "7")).toEqual({ reset: false, discarded: 0 });
+      await createSharedCopies(db, { workspaceId: ws, actor: account }, copyFields([personal()]));
+      expect(await adoptGeneration(db, ws, "7")).toEqual({ reset: false, discarded: 0 });
+      const headers: Record<string, string>[] = [];
+      const fetch = (async (_: RequestInfo | URL, init?: RequestInit) => { headers.push(init!.headers as Record<string, string>); return json({ error: "membership changed" }, 412); }) as typeof globalThis.fetch;
+      const report = await syncOnce(db, ws, { baseUrl: "https://example.test", fetch });
+      expect(headers[0]!["x-gc-member-generation"]).toBe("7");
+      expect(classifySync(report)).toBe("generation");
+      expect(await adoptGeneration(db, ws, "9")).toEqual({ reset: true, discarded: 1 });
+      expect(await db.items.where("workspaceId").equals(ws).count()).toBe(0);
+      expect(await db.outbox.where("workspaceId").equals(ws).count()).toBe(0);
+      expect((await db.meta.get("membership:" + ws))?.value).toBe("9");
+    } finally { await db.delete(); }
+  });
+  it("does not send waiting copies from an earlier membership when the connection returns", async () => {
+    const account = "acc-" + crypto.randomUUID(), ws = crypto.randomUUID(), db = createAccountDatabase(account);
+    await adoptGeneration(db, ws, "3");
+    await shareToGroup(db, { id: ws, generation: "3" }, [personal()], server("offline").deps);
+    db.close();
+    const { pushed, deps } = server();
+    await flushShares(account, [{ id: ws, generation: "4" }], deps);
+    expect(pushed).toHaveLength(0);
+    const check = createAccountDatabase(account);
+    try { expect(await check.outbox.count()).toBe(0); } finally { await check.delete(); }
+  });
+  it("a reset found in the server's list is reported apart from a removal", async () => {
+    const account = "acc-" + crypto.randomUUID(), ws = crypto.randomUUID(), gone = crypto.randomUUID(), db = createAccountDatabase(account);
+    try {
+      for (const id of [ws, gone]) { await adoptGeneration(db, id, "1"); await createSharedCopies(db, { workspaceId: id, actor: account }, copyFields([personal()])); }
+      const result = await pruneGroups(account, [{ id: ws, generation: "2" }], () => createAccountDatabase(account));
+      expect([...result]).toEqual([gone]);
+      expect(result.reset).toEqual([ws]);
+    } finally { await db.delete(); }
   });
 });
 
@@ -97,7 +227,7 @@ describe("leaving or losing a group", () => {
         await db.meta.put({ key: `cursor:${ws}`, value: 3 });
       }
       expect((await storedGroups(db)).sort()).toEqual([keep, gone].sort());
-      expect(await pruneGroups(account, [keep], () => createAccountDatabase(account))).toEqual([gone]);
+      expect([...await pruneGroups(account, [keep], () => createAccountDatabase(account))]).toEqual([gone]);
       const check = createAccountDatabase(account);
       try {
         for (const table of [check.items, check.outbox, check.drafts]) expect(await table.where("workspaceId").equals(gone).count()).toBe(0);
@@ -164,6 +294,24 @@ describe("the group map address and sync outcomes", () => {
     expect(classifySync({ ...base, error: "pull HTTP 401" })).toBe("account");
     expect(classifySync({ ...base, error: "TypeError: Failed to fetch" })).toBe("offline");
     expect(classifySync({ ...base, error: "push HTTP 500" })).toBe("failed");
+    expect(classifySync({ ...base, error: "push HTTP 412" })).toBe("generation");
+  });
+  it("keeps a fresh deletion, and what is queued after it, back at the sync boundary for every caller", async () => {
+    const account = "acc-" + crypto.randomUUID(), db = createAccountDatabase(account), ws = crypto.randomUUID();
+    try {
+      const now = Date.now(), { pushed, deps } = server();
+      const op = (type: "delete" | "patch", age: number, at: number) => ({ opId: crypto.randomUUID(), workspaceId: ws, createdAt: new Date(now - age + at).toISOString(), attempts: 0,
+        op: { type, opId: crypto.randomUUID(), itemId: crypto.randomUUID(), baseVersion: 1, clientTime: time, ...(type === "patch" ? { fields: { title: "x" } } : {}) } });
+      await db.outbox.bulkAdd([op("delete", DELETE_HOLD_MS + 5000, 0), op("delete", 1000, 1), op("patch", 1000, 2)] as never);
+      for (const e of await db.outbox.toArray()) e.op.opId = e.opId, await db.outbox.put(e);
+      const report = await syncOnce(db, ws, deps);
+      expect(pushed.map(o => o.type)).toEqual(["delete"]);
+      expect(report.held).toBe(2);
+      expect((await db.outbox.toArray()).every(e => e.attempts === 0)).toBe(true);
+      // flushShares (sending from Mitt kart) goes through the same boundary.
+      await flushShares(account, [ws], deps);
+      expect(pushed).toHaveLength(1);
+    } finally { await db.delete(); }
   });
   it("holds a fresh deletion back for the Undo window", async () => {
     const account = "acc-" + crypto.randomUUID(), db = createAccountDatabase(account), ws = crypto.randomUUID();

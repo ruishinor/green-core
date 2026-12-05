@@ -46,6 +46,29 @@ affected sources and helpers, including generated assets and workflow
 files. A tracked file inventory can be more complete than an archive
 that respects export exclusions. Exclude secrets and private records.
 
+## PR #162 corrective iterations (5 December 2026)
+
+Self-review of the shared-content audit PR against the candidate preflight. Four candidates failed or needed correction; three findings share one family (consumers of a changed field-scope contract, `PERSONAL_PLANNING_FIELDS` narrowed to `PERSONAL_ONLY_FIELDS`, GC-ADR-005 A20) and one is a test-fixture defect.
+
+| Candidate | First failure | Demonstrated cause | Procedure gap |
+| --- | --- | --- | --- |
+| `91d7886` | Component regression probes: `applyOp` read `undefined.some` | `scripts/intake-probes.cjs` stubs `@gc/domain` by name and still named the old export | Preflight step 3 (search every consumer of the old value before the first push) covered `apps/` and `tests/` but not `scripts/`; the probes were not run locally although they need no database |
+| `2f9d909` | Shared-map journey, desktop and mobile WebKit, `shared-map.spec.ts:325`: "Delt med …" instead of "3 elementer ikke bekreftet" | **Test fixture.** The app's service worker controls the page in the production preview build. In WebKit, Playwright's `page.route` is not called for a request that a service worker sees ([Playwright issue 1090](https://github.com/microsoft/playwright/issues/1090)), so the push was never intercepted: it completed with 200, the server stored the three copies once, and "Delt med" was the true outcome. The simulated lost answer was never established in WebKit. In Chromium the route was called. | The repository already uses `serviceWorkers: "block"` for every routed spec in `e2e/` (for example `route-planning.spec.ts`, `location-search.spec.ts`); the new e2e-comm journey did not follow that convention, and the failure was classified before it was observed (the correction assumed a resent request) |
+| `d402be2` | Same assertion, both WebKit profiles | The speculative correction (drop every push until the retry) could not help: the route handler was never invoked | Speculative patch followed by a full 40-minute cycle, against diagnose-bug ("form competing hypotheses and narrow with observations") |
+| `d402be2` review | `saveRecoveryChoice` refused "Din versjon" for a disputed priority or deadline on a group's task | `recovery-choice.ts` still filtered the old list; the browser journey's conflict uses a note | Same consumer gap as `91d7886`; found by the complete inventory the preflight requires after a second failure in a family. Red/green unit test added |
+
+**Evidence for the WebKit cause.** A bounded hosted diagnostic (temporary branch `claude/diag-webkit-route`, run 47550429142, not part of the PR) ran the journey with request logging, service workers allowed and blocked, in desktop and mobile WebKit and desktop Chromium. Allowed: in both WebKit profiles the page saw `POST …/push`, the route handler was never called (`reached false`), the request finished with 200, the server held exactly 3 copies, and the dialog said "Delt med …". Chromium called the handler. Blocked: the handler was called in all three profiles, the server answered (copies applied), the abort reached the page, and the whole journey passed in all three (including the later `**/api/workspaces` and `*.pmtiles` routes, which would have been bypassed in the same way). Product requirements held in every run: one copy per item on the server, no duplicate after retry, truthful confirmation. **Correction:** the journey's two contexts that intercept requests are created with `serviceWorkers: "block"` (Playwright's documented recommendation); the earlier single-loss handler is restored, and an `expect.poll` that the route was actually reached runs before the outcome assertion, so a bypassed simulation now fails with that message instead of a misleading product assertion.
+
+Follow-up work (actionable, not done in PR #162):
+
+1. **Environment parity.** The agent environment cannot download Playwright WebKit or CI artifacts (both blocked by the agent proxy), so WebKit-only failures cannot be reproduced locally or inspected through traces. Either allow those hosts, or add a documented `workflow_dispatch` diagnostic workflow on main that runs one named spec and project with logging, instead of an ad hoc branch.
+2. **CI architecture.** In `reference-intake.yml` the communication journeys run after a failed earlier step (`!cancelled()`) without the database bootstrap, so one probe failure also reports a misleading `role "gc_owner" does not exist`. Gate that step on the database step's success.
+3. **Fast local preflight.** Add the component probes (`node --test scripts/intake-probes.cjs` with TypeScript 5.8) to the documented local preflight; they run in under a second.
+4. **Probe harness coupling.** `intake-probes.cjs` replaces `@gc/domain` with a hand-written stub, so a renamed export breaks it only in CI. Load the real domain package, or assert the stub's keys against the real exports.
+5. **Test determinism.** Make the existing `e2e/` convention explicit in the create-test skill or a shared helper: a browser test that routes or aborts the app's own requests blocks service workers for that context and asserts that the route was reached before asserting on the product's reaction. Check the remaining routed specs in `e2e/` (for example `m1-browser-migration.spec.ts`) against it.
+6. **Skill effectiveness.** The preflight's consumer search should name `scripts/`, workflow files and test helpers explicitly; diagnose-bug should require an observation that distinguishes the competing hypotheses before a CI-only correction is pushed; create-test should ask for one test per changed rule at each consumer.
+7. **Housekeeping.** Delete the inert branch `claude/diag-webkit-route` (it only runs on pushes to itself); the agent could not delete it through the proxy.
+
 ## Review perspectives
 
 Use relevant product, engineering, test, security, operations and
@@ -60,9 +83,10 @@ and the [qualification register](qualification-register.md).
 
 ## Engineering effectiveness milestone (5 December 2026)
 
-Starting point: the PR #162 corrective iterations and their seven follow-up
-actions (recorded on that PR's branch), plus the failed hosted runs of
-3–5 December. Measurements, the worker decision and the test-family audit
+Starting point: the [PR #162 corrective iterations](#pr-162-corrective-iterations-5-december-2026)
+and their seven follow-up actions, plus the failed hosted runs of
+4–5 December. All seven are addressed below or in
+[test execution](test-execution.md). Measurements, the worker decision and the test-family audit
 are in [test execution](test-execution.md).
 
 | Recurring failure | Guidance before | Classification | Control now |

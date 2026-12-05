@@ -7,14 +7,19 @@ import * as api from "./comm-client.ts";
 import { ct } from "./comm-i18n.ts";
 import { announce } from "./ui/announce.tsx";
 import { forgetAccess, pruneGroups, purgeGroupJournal, rememberAccess } from "./group-cache.ts";
+import { activeGroup, leaveNotice } from "./workspace-context.ts";
+import { st } from "./share-i18n.ts";
 
 /** A fresh list of groups from the server: remember it for opening group maps offline, and remove
  * the stored map of any group the account has left or been removed from. */
 function groupsChanged(session: api.Session, groups: api.Group[]) {
-  rememberAccess(localStorage, { accountId: session.id, groups: groups.map(g => ({ id: g.id, name: g.name, icon: g.icon, role: g.role })) });
-  void pruneGroups(session.id, groups.map(g => g.id)).then(gone => {
-    for (const id of gone) purgeGroupJournal(localStorage, session.id, id);
+  rememberAccess(localStorage, { accountId: session.id, groups: groups.map(g => ({ id: g.id, name: g.name, icon: g.icon, role: g.role, generation: g.generation })) });
+  void pruneGroups(session.id, groups.map(g => ({ id: g.id, generation: g.generation }))).then(gone => {
+    for (const id of [...gone, ...(gone.reset ?? [])]) purgeGroupJournal(localStorage, session.id, id);
+    const open = activeGroup()?.id, dropped = open ? gone.discarded?.[open] ?? 0 : 0;
+    if (dropped) leaveNotice(st().earlierChangesDropped(dropped));
     if (gone.length) window.dispatchEvent(new CustomEvent("gc-groups-pruned", { detail: gone }));
+    if (gone.reset?.length) window.dispatchEvent(new CustomEvent("gc-groups-reset", { detail: gone.reset }));
   }, () => undefined);
 }
 
@@ -66,8 +71,10 @@ export async function refreshAttention(): Promise<void> {
     cue(a);
     set({ attention: a });
     // Joined or removed elsewhere (another device, an owner): bring the list of groups up to date.
-    const ids = (xs: { id: string }[]) => xs.map(x => x.id).sort().join();
-    if (!regrouping && ids(a.groups) !== ids(state.groups)) { regrouping = true; void reloadGroups().catch(() => undefined).finally(() => { regrouping = false; }); }
+    // Compare role and membership generation too: a role changed by an owner keeps the same group id.
+    const ids = (xs: { id: string; role?: string; generation?: string }[]) => xs.map(x => `${x.id}:${x.role ?? ""}:${x.generation ?? ""}`).sort().join();
+    const comparable = a.groups.every(g => g.role !== undefined) ? state.groups : state.groups.map(g => ({ id: g.id }));
+    if (!regrouping && ids(a.groups) !== ids(comparable)) { regrouping = true; void reloadGroups().catch(() => undefined).finally(() => { regrouping = false; }); }
   } catch (e) {
     if (epoch === state.epoch && e instanceof api.HttpError && (e.status === 401 || e.status === 409)) void loadAccount();
   }
@@ -120,9 +127,10 @@ export async function signIn(email: string, password: string): Promise<boolean> 
 export async function signOut(): Promise<void> {
   set({ epoch: state.epoch + 1, ...signedOut });
   seen = null;
-  forgetAccess(localStorage);
   await api.disablePush().catch(() => undefined);
-  await api.signOut();
+  // Forget the remembered access after the server has ended the session: other tabs react to the
+  // change and ask the server again, which must then answer "signed out".
+  try { await api.signOut(); } finally { forgetAccess(localStorage); }
 }
 /** After joining, leaving or creating a group. */
 export async function reloadGroups(): Promise<void> {
@@ -134,12 +142,29 @@ export async function reloadGroups(): Promise<void> {
   if (!regrouping) await refreshAttention();
 }
 
+/** Another tab signed out or signed in as someone else: drop what this tab holds and ask again, so a
+ * reply that was already on its way cannot put the earlier account's groups back. */
+export function followOtherTabs(): () => void {
+  const changed = (e: StorageEvent) => {
+    if (e.key !== "gc-group-access-v1" && e.key !== null) return;
+    let now: string | null = null;
+    try { now = e.newValue ? (JSON.parse(e.newValue) as { accountId?: string }).accountId ?? null : null; } catch { /* unreadable: treat as signed out */ }
+    if (now === (state.session?.id ?? null)) return;
+    seen = null;
+    set({ epoch: state.epoch + 1, ...signedOut });
+    void loadAccount();
+  };
+  addEventListener("storage", changed);
+  return () => removeEventListener("storage", changed);
+}
+
 /** Polls the counts every 15 s while the page is visible, and right away when it comes back. */
 export function startAccountPolling(): () => void {
+  const stopFollowing = followOtherTabs();
   void loadAccount();
   const tick = () => { if (document.visibilityState === "visible") void (state.session ? refreshAttention() : loadAccount()); };
   const id = window.setInterval(tick, 15_000);
   document.addEventListener("visibilitychange", tick);
   window.addEventListener("online", tick);
-  return () => { window.clearInterval(id); document.removeEventListener("visibilitychange", tick); window.removeEventListener("online", tick); };
+  return () => { stopFollowing(); window.clearInterval(id); document.removeEventListener("visibilitychange", tick); window.removeEventListener("online", tick); };
 }

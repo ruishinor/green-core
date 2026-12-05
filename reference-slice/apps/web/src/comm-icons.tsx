@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import type { GroupIcon } from "@gc/domain";
 
 export type CommIconName = "message" | "important" | "check" | "plan" | "help" | "pin" | "people" | "home" | "shield"
-  | "lock" | "person" | "chevron" | "done" | "clock" | "phone" | "more" | "plus" | "envelope" | "share" | "sync";
+  | "lock" | "person" | "chevron" | "done" | "clock" | "phone" | "more" | "plus" | "envelope" | "share" | "sync"
+  | "offline" | "alert";
 
 const paths: Record<CommIconName, ReactNode> = {
   message: <path d="M4 5h16v11H9l-5 4Z"/>,
@@ -27,6 +28,8 @@ const paths: Record<CommIconName, ReactNode> = {
   envelope: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/></>,
   share: <><circle cx="6" cy="12" r="2.5"/><circle cx="17.5" cy="6" r="2.5"/><circle cx="17.5" cy="18" r="2.5"/><path d="m8.2 10.8 7-3.6M8.2 13.2l7 3.6"/></>,
   sync: <><path d="M19.5 9A8 8 0 0 0 5 7.5M4.5 15A8 8 0 0 0 19 16.5"/><path d="M19.5 4v5h-5M4.5 20v-5h5"/></>,
+  offline: <><path d="M2.5 9a14 14 0 0 1 5-2.9M11 5.6A14 14 0 0 1 21.5 9M5.5 12.5a9.5 9.5 0 0 1 3.4-2M14 10.6a9.5 9.5 0 0 1 4.5 1.9M9 16a4.5 4.5 0 0 1 6 0"/><circle cx="12" cy="19.3" r="0.9" fill="currentColor"/><path d="m4 3 16 18"/></>,
+  alert: <><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.3" r="0.9" fill="currentColor"/></>,
 };
 
 export function CommIcon({ name, size = 20, className }: { name: CommIconName; size?: number; className?: string }) {
