@@ -108,6 +108,8 @@ PR #163's [latest PR run](https://github.com/ruishinor/green-core/actions/runs/4
 
 Keep the split jobs, profile coverage, zero retries and required aggregate. The diagnostic workflow can match the failing worker count and keeps traces only on failure unless explicitly requested for a small run. If the symptom recurs, compare the same suite and runner class at one and three workers and capture focus, input value and list state. Repeated runs in isolation alone cannot clear a failed full gate.
 
+PR #164's [required run #511](https://github.com/ruishinor/green-core/actions/runs/47565790465) on candidate `2c4c4831` passed the resource-library test but failed the historical overlapping-items journey. The [trace and error context](https://github.com/ruishinor/green-core/actions/runs/47565790465/artifacts/15951484331) show the Add button received a mouse click in phone emulation and note drawing began before any intended task menu item action. The retries waited for a trigger intentionally absent while drawing. The installed React Aria trigger opens on mouse down and on touch completion, and its menu supports releasing the mouse over an item after pressing down on the trigger. This supports an unintended menu action during the mouse click. The shared test helper now uses ordinary touch taps in touch profiles and ordinary clicks on desktop. Workspace search and overlap assertions, product interaction and browser coverage stay in place.
+
 ## Test families: what each protects, where it runs, what it costs
 
 Hosted cost is the serial baseline (run 47510866771), per profile.
