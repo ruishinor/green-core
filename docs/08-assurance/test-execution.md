@@ -98,6 +98,16 @@ per browser job (checkout, Node, fixture, install, browser) takes 0.5–1.5 min.
 That is the price of the parallel jobs. A failure now shows in its own job,
 with its first error in the step summary.
 
+## Post-merge readback and WebKit diagnosis
+
+PR #163's [latest PR run](https://github.com/ruishinor/green-core/actions/runs/47558437829) passed on virtual merge `62f0cd2`. Its tracked tree equals landed `46d9e1e` (`4448b7c5`). Both WebKit jobs reported runner `2.338.2` and image `20261129.15.1`. The [push run #509](https://github.com/ruishinor/green-core/actions/runs/47559482754) finished in 9.1 min and 31.3 summed job minutes, versus 10.0 and 30.0 for the latest PR run, and 36.0 and 36.1 for the [serial #162 push](https://github.com/ruishinor/green-core/actions/runs/47554645999). Job minutes are summed wall times, excluding queue time and billing rounding. Different runs sample different runner contention.
+
+- [The failed job](https://github.com/ruishinor/green-core/actions/runs/47559482754/job/145797270122) reported 107 passes, 11 skips and one failure. After `fill("unmatched")`, `workspace-ownership.spec.ts:43` still found one `Testressurs` button after 5 s. Checks, communication and both Chromium jobs passed. Application and `docs` failed as required. The retained trace ZIP could not be read from the executor (HTTP 503 after successful connector retrieval of the reference).
+- [Same landed revision, isolated](https://github.com/ruishinor/green-core/actions/runs/47560743624): 30/30 passes at one worker. [Diagnostic-only successor `08e81c5`](https://github.com/ruishinor/green-core/actions/runs/47560848673): two whole mobile WebKit repetitions at three workers, 214 passed, 22 skipped, two failures in `item-visibility` and `route-waypoints`, and both resource-library repetitions passed. The 1.48 GB artifact is a cost of tracing every test. Earlier mobile WebKit map interaction failures existed before the CI split, including #152. These observations cannot isolate a worker-count effect from suite composition, trace overhead or runner variation.
+- `App.tsx` filters the resource list directly from the controlled search input. The failed assertion alone cannot distinguish input delivery from stale rendered results. The existing test now checks the input value and that restoring a matching query returns the item. Locally, six targeted repetitions passed with Playwright WebKit 27.2 on Debian 13 at three workers. This is diagnostic coverage, with the original failure mechanism still open. Host dependencies were available as locally extracted Debian packages. The hosted runner uses a different OS image.
+
+Keep the split jobs, profile coverage, zero retries and required aggregate. The diagnostic workflow can match the failing worker count and keeps traces only on failure unless explicitly requested for a small run. If the symptom recurs, compare the same suite and runner class at one and three workers, capture input value and list state, and change the worker setting or product only when the observed failure warrants it. Repeated runs in isolation alone cannot clear a failed full gate.
+
 ## Test families: what each protects, where it runs, what it costs
 
 Hosted cost is the serial baseline (run 47510866771), per profile.
