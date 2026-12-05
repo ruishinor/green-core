@@ -1,0 +1,31 @@
+name: Prepare reference slice
+description: Node, the offline test basemap and frozen dependencies; optionally Playwright browsers. Run after checkout.
+inputs:
+  browsers:
+    description: Space-separated Playwright browsers to install with their system dependencies (empty for none)
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: '26.14.0'
+        package-manager-cache: false
+    - name: Reconstruct exact offline test fixture and install frozen dependencies
+      shell: bash
+      working-directory: reference-slice
+      run: |
+        set -o pipefail
+        mkdir -p validation-output
+        git rev-parse HEAD > validation-output/revision.txt
+        node --version > validation-output/node-version.txt
+        node scripts/assemble-basemap.mjs 2>&1 | tee validation-output/basemap.log
+        npm ci --ignore-scripts 2>&1 | tee validation-output/install.log
+    - name: Install Playwright browsers
+      if: inputs.browsers != ''
+      shell: bash
+      working-directory: reference-slice
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: npx --no-install playwright install --with-deps $BROWSERS

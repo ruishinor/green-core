@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       affected: ${{ steps.scope.outputs.affected }}
+      browser: ${{ steps.scope.outputs.browser }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,21 +41,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          inputs=(reference-slice ':!reference-slice/*.md' .github/actions .github/workflows/reference-intake.yml .github/workflows/docs.yml)
+          # Changes the browser e2e suite cannot see (it builds the web app without the API server).
+          no_e2e=(':!reference-slice/apps/server' ':!reference-slice/tests' ':!reference-slice/e2e-comm' ':!reference-slice/playwright.comm.config.ts' ':!reference-slice/scripts/comm-e2e-server.ts')
           if [[ "$EVENT" == workflow_dispatch ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo "affected=true" >> "$GITHUB_OUTPUT"
-          elif git diff --quiet "$BASE" HEAD -- reference-slice .github/workflows/reference-intake.yml .github/workflows/docs.yml; then
-            echo "affected=false" >> "$GITHUB_OUTPUT"
+            echo "affected=true" >> "$GITHUB_OUTPUT"; echo "browser=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$BASE" HEAD -- "${inputs[@]}"; then
+            echo "affected=false" >> "$GITHUB_OUTPUT"; echo "browser=false" >> "$GITHUB_OUTPUT"
             echo "Application inputs unchanged relative to $BASE; no new application run."
           else
             echo "affected=true" >> "$GITHUB_OUTPUT"
+            if git diff --quiet "$BASE" HEAD -- "${inputs[@]}" "${no_e2e[@]}"; then
+              echo "browser=false" >> "$GITHUB_OUTPUT"
+              echo "Only server, integration-test or communication-journey inputs changed; e2e browser jobs not required."
+            else
+              echo "browser=true" >> "$GITHUB_OUTPUT"
+            fi
           fi
-  reference-intake:
+  # Install, probes, typecheck, integration tests against a disposable database, build and audits.
+  checks:
     needs: scope
     if: needs.scope.outputs.affected == 'true'
     runs-on: ubuntu-latest
-    # The messages journeys now also run in WebKit (12 instead of 6). Runs on this PR took 25-30 minutes
-    # and one slower runner was cut off at 35 while every test had passed so far.
-    timeout-minutes: 45
+    timeout-minutes: 15
     services:
       postgres:
         image: postgis/postgis:18-3.6
@@ -71,8 +80,6 @@ jobs:
       GC_TEST_ADMIN_URL: postgres://postgres:gc_ci_only@127.0.0.1:5432/postgres
       GC_ALLOW_TEST_DB_RESET: '1'
       CI: 'true'
-      GC_RUN_PERF: ${{ inputs.performance && '1' || '0' }}
-      GC_EDITOR_DIAGNOSTICS: ${{ inputs.editor_diagnostics && '1' || '0' }}
     defaults:
       run:
         working-directory: reference-slice
@@ -80,33 +87,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Confirm candidate and lockfile present
-        run: |
-          test -f package-lock.json
-          test -f scripts/intake-probes.cjs
-          mkdir -p validation-output
-          git rev-parse HEAD | tee validation-output/revision.txt
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: '26.14.0'
-          package-manager-cache: false
-      - name: Reconstruct exact offline test fixture
+          fetch-depth: 0
+      - uses: ./.github/actions/prepare-slice
+      - name: Consumer sweep (advisory)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: GC_SWEEP_SUMMARY="$GITHUB_STEP_SUMMARY" node scripts/consumer-sweep.mjs "$BASE"
+      - name: Component regression probes and browser-test conventions
         run: |
           set -o pipefail
-          node scripts/assemble-basemap.mjs 2>&1 | tee validation-output/basemap.log
-      - name: Install frozen dependencies without lifecycle scripts
-        id: install
-        run: |
-          set -o pipefail
-          node --version | tee validation-output/node-version.txt
-          npm --version | tee validation-output/npm-version.txt
-          npm ci --ignore-scripts 2>&1 | tee validation-output/install.log
-      - name: Component regression probes
-        run: |
-          set -o pipefail
-          # The probe harness uses the legacy TypeScript JS compiler API, not the app's TS 7 compiler.
-          npm install --prefix "$RUNNER_TEMP/gc-probe-tools" --no-save --ignore-scripts --no-audit --no-fund typescript@5.8.3
-          GC_TYPESCRIPT_PATH="$RUNNER_TEMP/gc-probe-tools/node_modules/typescript" node --test scripts/intake-probes.cjs 2>&1 | tee validation-output/probes.log
+          npm run probes 2>&1 | tee validation-output/probes.log
       - name: Typecheck
         run: |
           set -o pipefail
@@ -125,18 +117,8 @@ jobs:
           set -o pipefail
           node --test scripts/check-web-publication.test.mjs
           node scripts/check-web-publication.mjs | tee validation-output/publication.json
-      - name: Emulated browser tests
-        run: |
-          set -o pipefail
-          npx --no-install playwright install --with-deps chromium webkit
-          npm run e2e 2>&1 | tee validation-output/playwright.log
-      - name: Communication browser journeys (three accounts, real API and database)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          set -o pipefail
-          npx --no-install playwright test -c playwright.comm.config.ts 2>&1 | tee validation-output/playwright-comm.log
       - name: Audit production dependency advisories
-        if: ${{ always() }}
+        if: ${{ !cancelled() }}
         run: |
           if test -d node_modules; then
             npm audit --omit=dev --audit-level=high --json > validation-output/npm-audit.json
@@ -145,7 +127,7 @@ jobs:
             exit 1
           fi
       - name: Audit complete dependency tree
-        if: ${{ always() }}
+        if: ${{ !cancelled() }}
         run: |
           if test -d node_modules; then
             npm audit --include=dev --include=optional --include=peer --audit-level=high --json > validation-output/npm-audit-full.json
@@ -158,25 +140,125 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: reference-intake-${{ github.sha }}
+          name: checks-${{ github.sha }}
+          path: reference-slice/validation-output/
+          if-no-files-found: warn
+          retention-days: 14
+  # One job per browser profile, so a WebKit failure is reported in minutes and on its own.
+  # Workers per job: measured in docs/08-assurance/test-execution.md.
+  e2e:
+    name: e2e (${{ matrix.project }})
+    needs: scope
+    if: needs.scope.outputs.browser == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: desktop-chromium, browser: chromium, workers: 3 }
+          - { project: mobile-chromium, browser: chromium, workers: 3 }
+          - { project: mobile-webkit, browser: webkit, workers: 3 }
+    env:
+      CI: 'true'
+      GC_PW_WORKERS: ${{ matrix.workers }}
+      GC_RUN_PERF: ${{ inputs.performance && '1' || '0' }}
+      GC_EDITOR_DIAGNOSTICS: ${{ inputs.editor_diagnostics && '1' || '0' }}
+    defaults:
+      run:
+        working-directory: reference-slice
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-slice
+        with:
+          browsers: ${{ matrix.browser }}
+      - name: Emulated browser tests
+        run: |
+          set -o pipefail
+          npm run e2e -- --project=${{ matrix.project }} 2>&1 | tee validation-output/playwright.log
+      - name: Summarize
+        if: ${{ !cancelled() }}
+        run: node scripts/pw-summary.mjs e2e-results.json "e2e ${{ matrix.project }}"
+      - name: Preserve validation evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-${{ matrix.project }}-${{ github.sha }}
           path: |
             reference-slice/validation-output/
             reference-slice/e2e-results.json
-            reference-slice/e2e-comm-results.json
             reference-slice/test-results/
             reference-slice/e2e-artifacts/
+          if-no-files-found: warn
+          retention-days: 14
+  # Multi-account journeys against the real API on its own disposable database.
+  comm:
+    needs: scope
+    if: needs.scope.outputs.affected == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_PASSWORD: gc_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 8
+    env:
+      GC_TEST_ADMIN_URL: postgres://postgres:gc_ci_only@127.0.0.1:5432/postgres
+      GC_ALLOW_TEST_DB_RESET: '1'
+      CI: 'true'
+      GC_PW_WORKERS: 3
+    defaults:
+      run:
+        working-directory: reference-slice
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-slice
+        with:
+          browsers: chromium webkit
+      - name: Bootstrap disposable database
+        run: docker exec -i "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -v dbname=greencore_test -f - < scripts/dev-db-setup.sql
+      - name: Communication browser journeys (three accounts, real API and database)
+        run: |
+          set -o pipefail
+          npx --no-install playwright test -c playwright.comm.config.ts 2>&1 | tee validation-output/playwright-comm.log
+      - name: Summarize
+        if: ${{ !cancelled() }}
+        run: node scripts/pw-summary.mjs e2e-comm-results.json "Communication journeys"
+      - name: Preserve validation evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: comm-${{ github.sha }}
+          path: |
+            reference-slice/validation-output/
+            reference-slice/e2e-comm-results.json
+            reference-slice/test-results/
           if-no-files-found: warn
           retention-days: 14
   application:
     name: application
     if: always()
-    needs: [scope, reference-intake]
+    needs: [scope, checks, e2e, comm]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       SCOPE: ${{ needs.scope.result }}
       AFFECTED: ${{ needs.scope.outputs.affected }}
-      VALIDATION: ${{ needs.reference-intake.result }}
+      BROWSER: ${{ needs.scope.outputs.browser }}
+      CHECKS: ${{ needs.checks.result }}
+      E2E: ${{ needs.e2e.result }}
+      COMM: ${{ needs.comm.result }}
     steps:
       - name: Require applicable validation
         shell: bash
@@ -184,10 +266,10 @@ jobs:
           set -euo pipefail
           if [[ "$SCOPE" != success ]]; then
             echo "Application scope detection failed"; exit 1
-          elif [[ "$AFFECTED" == true && "$VALIDATION" == success ]]; then
-            echo "Affected application validation passed."
-          elif [[ "$AFFECTED" == false && "$VALIDATION" == skipped ]]; then
+          elif [[ "$AFFECTED" == true && "$CHECKS/$COMM" == success/success ]] && [[ "$E2E" == success || ( "$BROWSER" == false && "$E2E" == skipped ) ]]; then
+            echo "Affected application validation passed (e2e: $E2E)."
+          elif [[ "$AFFECTED" == false && "$CHECKS/$E2E/$COMM" == skipped/skipped/skipped ]]; then
             echo "Application inputs unchanged; full application suite not required."
           else
-            echo "Unexpected or failed application validation: $AFFECTED / $VALIDATION"; exit 1
+            echo "Unexpected or failed application validation: affected=$AFFECTED checks=$CHECKS e2e=$E2E comm=$COMM"; exit 1
           fi

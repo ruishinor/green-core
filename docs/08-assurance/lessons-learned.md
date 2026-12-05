@@ -80,3 +80,29 @@ test results, risk counts or release certificates.
 
 See [candidate preflight](../../agents/playbooks/candidate-preflight.md)
 and the [qualification register](qualification-register.md).
+
+## Engineering effectiveness milestone (5 December 2026)
+
+Starting point: the [PR #162 corrective iterations](#pr-162-corrective-iterations-5-december-2026)
+and their seven follow-up actions, plus the failed hosted runs of
+4–5 December. All seven are addressed below or in
+[test execution](test-execution.md). Measurements, the worker decision and the test-family audit
+are in [test execution](test-execution.md).
+
+| Recurring failure | Guidance before | Classification | Control now |
+| --- | --- | --- | --- |
+| Unchanged consumer of a changed contract (PR #162: probe stub in `scripts/`, `recovery-choice.ts`) | Preflight step 3 | Existed, not followed under implementation load; not enforceable. Three fresh agents given only a review task on `91d7886`: with the playbook 2/2 consumers found, without it 1/2 (missed `scripts/`), with playbook and sweep 2/2 | `npm run sweep` (local and CI step summary) lists unchanged users of touched exports; replayed on `91d7886` it lists both |
+| Hand-written stub drifts from the real module | None | Missing | Probes load the real `@gc/domain` exports and fail with the missing name |
+| WebKit `page.route` bypassed by the service worker | Followed by convention in `e2e/`, unwritten | Unwritten convention, not enforceable | Static check in `npm run probes`; one more routed spec (`source-directory`) now blocks service workers |
+| Speculative CI-only correction (`d402be2`) | diagnose-bug: hypotheses narrowed by observation | Existed, ineffective without a cheap way to observe WebKit | `browser-diagnostic` workflow (dispatch) replaces ad hoc branches |
+| Misleading second failure (communication journeys after a probe failure, no database) | None | Missing | Communication journeys run in their own job with their own database bootstrap |
+| Failure detail only in artifacts the agent cannot download | None | Missing | Step summary per job (failed test, first error, slowest tests) and `github` reporter annotations |
+| Superseded PR runs kept running (two 33-minute runs in parallel on 5 December) | None | Missing | `concurrency` cancels a PR's older run |
+
+Not transferred into new written rules: these controls replace prose.
+Remaining limits: the agent environment still cannot download Playwright
+WebKit (`cdn.playwright.dev`, `playwright.download.prss.microsoft.com`) or
+Actions artifacts (Azure blob storage); the hosted diagnostic workflow and
+step summaries are the working route. The three-agent comparison is one
+small same-provider sample on one change, not independent qualification
+(GC-Q02 stays open).

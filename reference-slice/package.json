@@ -14,7 +14,10 @@
     "test": "vitest run",
     "build": "npm run build -w @gc/web",
     "e2e": "playwright test",
-    "migrate": "npm run migrate -w @gc/server"
+    "migrate": "npm run migrate -w @gc/server",
+    "probes": "node scripts/run-probes.mjs",
+    "sweep": "node scripts/consumer-sweep.mjs",
+    "preflight": "node scripts/preflight.mjs"
   },
   "devDependencies": {
     "typescript": "7.0.2",

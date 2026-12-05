@@ -1,5 +1,15 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Engineering effectiveness: parallel CI, measured workers, preflight — 5 December 2026
+
+Owner brief, 5 December 2026: consolidated engineering-effectiveness, testing and CI milestone from the PR #162 findings. Branch `ccr-dc980c87-ium4h9`, PR #163, base main `3cafd88`, merged with main `e91628c` (#162). No product behaviour, wording or deployment change.
+
+Done: the application CI is split into parallel jobs, and the whole run drops from 27.8–36.6 to 6.9 min with the same coverage ([run 47557643967](https://github.com/ruishinor/green-core/actions/runs/47557643967)). The jobs are `checks`, one `e2e` job per browser profile, and `comm` with its own database. Playwright workers are measured at 3 (`GC_PW_WORKERS`); `workers: 1` had no recorded reason. Superseded PR runs are cancelled. e2e jobs skip for server-only changes. A parallel-run race on the journeys' owner account is fixed with a setup project. The new commands are `npm run preflight`, `npm run sweep` (unchanged users of touched exports) and `npm run probes`, which now load the real domain exports and check that routed specs block service workers. A dispatchable `browser-diagnostic` workflow, per-job failure summaries and annotations are added. Skills are amended only at the gaps PR #162 showed. Measurements, the test-family audit and the preserved `claude/diag-webkit-route` evidence: [test execution](../08-assurance/test-execution.md). Guidance classification: [lessons learned](../08-assurance/lessons-learned.md#engineering-effectiveness-milestone-5-december-2026). GC-Q01, Q02 and Q06 observations are recorded; none is closed.
+
+Limits: the agent environment cannot download WebKit or Actions artifacts. `ruishinor/engineering-template` is not accessible to this session, so the transfer is listed on PR #163, not applied. Hosted runner times vary by about ±25 %.
+
+Next: merge #163, then confirm main's post-merge run and delete `claude/diag-webkit-route`. Optionally, use Playwright's clock for the seven time-based waits.
+
 ## Shared-content audit reconciliation (SC-01–SC-08) — 5 December 2026
 
 Owner brief, 5 December 2026 ("Shared-content audit reconciliation and engineering completion", eight binding illustrations): continue from #161 (merged as `3cafd88`). Branch `claude/project-thread-0d8a7s`, base main `3cafd88`. Decisions in [GC-ADR-005 amendment 3](../04-decisions/GC-ADR-005.md) (A20–A28); stages, findings and limits in the [shared-content milestone](shared-content-milestone.md); rules in the [UI contract](../07-design/ui-contract.md); explanation and owner procedure in [handbook §3b and §8 D](../06-handbook/communication.md). Actual scope before this work: stages 1–3 done, 4–5 partial; after it: stage 4 done for planning, stage 5 decided and partly built. The collaboration programme is not complete.

@@ -126,10 +126,13 @@ npm run e2e
 ```
 
 Linux runners may need Playwright's browser system dependencies; the
-hosted workflow uses `playwright install --with-deps chromium webkit`.
+hosted jobs install only the browser each job needs (`--with-deps`).
 Review any requested installation and local privileges first. If unavailable,
 use the existing GitHub workflow; do not silently replace WebKit with
-Chromium. The tested mobile profiles emulate browser engines and viewport
+Chromium. For one failing spec in one profile, run the
+[browser diagnostic](../../.github/workflows/browser-diagnostic.yml)
+workflow on the branch instead of pushing a temporary branch. Playwright
+uses `GC_PW_WORKERS` workers, or half the CPU cores when it is unset. The tested mobile profiles emulate browser engines and viewport
 conditions; they are not physical Android/iPhone devices.
 
 For local UI work only, `npm run dev -w @gc/web` starts Vite; keep the
@@ -141,8 +144,11 @@ establish service-worker or release acceptance.
 Record the exact Git revision, OS/architecture, Node/npm versions, actual
 database and PostGIS versions, commands and exit statuses, first failed
 step, test counts and unexecuted checks. Preserve synthetic logs without
-credentials. The hosted workflow also runs the component probes with a
-separate pinned TypeScript compiler and both dependency audits; this local
+credentials. `npm run preflight` runs the consumer sweep, the component
+probes (with their pinned TypeScript compiler), typecheck, integration
+tests when the disposable database is configured, build and the
+documentation check, and prints what it did not run. The hosted workflow
+also runs both dependency audits and every browser profile; the local
 subset does not claim those checks were executed. Use the
 [preflight](../../agents/playbooks/candidate-preflight.md) and
 [shipping procedure](../../agents/playbooks/shipping.md).
