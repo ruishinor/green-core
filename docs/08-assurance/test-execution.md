@@ -128,6 +128,7 @@ Full mobile WebKit suite, two passes (216 test runs) per row, with the
 | main `67bc2aa` (with #164) | 1 | 0 | 1176 s | [47570282715](https://github.com/ruishinor/green-core/actions/runs/47570282715) |
 | main `67bc2aa` (with #164) | 3 | 0 | 749 s | [47572483312](https://github.com/ruishinor/green-core/actions/runs/47572483312) |
 | `859aade` (before #164) | 2 | 0 | 994 s | [47570284971](https://github.com/ruishinor/green-core/actions/runs/47570284971) |
+| `decb0bd` (this change, with #164) | 2 | 0 | 748 s | [47573940271](https://github.com/ruishinor/green-core/actions/runs/47573940271) |
 | `08e81c5` (before #164) | 3 | 2 | 975 s | [47560848673](https://github.com/ruishinor/green-core/actions/runs/47560848673) |
 
 `859aade` and its 3-worker run 47568530817 (3 failures) used an Add-menu
@@ -138,10 +139,12 @@ kind would have failed the next selection step, and none did.
 Since #164, 3 workers gave 1 failure in 432 WebKit test runs. Single jobs
 run 108 tests with no retries, so that rate fails about one WebKit job in
 five. Every wrong-item choice and the focus race occurred at 3 workers.
-None occurred in 432 runs at 1 or 2 workers. These samples are too small
-to prove that 2 workers removes the failure. It is the fastest setting
-without an observed failure, and it adds about 2 minutes to the WebKit job.
-Mobile WebKit therefore uses 2 workers. Chromium and the communication
+None occurred in 216 runs at 1 worker or in 540 at 2 workers (the rows
+above and the required run [47573944363](https://github.com/ruishinor/green-core/actions/runs/47573944363)).
+These samples cannot prove that 2 workers removes the failure, but 2 is
+the fastest setting without an observed failure. It cost no measurable time
+here: 748 s against 749 s at 3, and the WebKit job (6.4 min) finished before
+desktop Chromium (8.4 min). Mobile WebKit therefore uses 2 workers. Chromium and the communication
 suite stay at 3, with no failure in any hosted run.
 
 Open question for the owner: whether a tap that opens the Add menu can
