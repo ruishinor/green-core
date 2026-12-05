@@ -19,6 +19,17 @@ function load(file, selected, imports = {}, extra = {}) {
   vm.runInNewContext(out.outputText, box);
   return box.exports;
 }
+// The real @gc/domain exports, so a renamed or narrowed export reaches the probes the way it reaches
+// the app (PR #162: a hand-written stub kept an old field list and failed only in CI). Override only
+// what a probe must control, and fail with the missing name instead of reading undefined.
+function domain(overrides = {}) {
+  const real = require(path.join(root, 'packages/domain/src/index.ts'));
+  const values = { ...real, ...overrides };
+  return new Proxy(values, { get(t, k) {
+    if (typeof k === 'string' && !(k in t) && k !== '__esModule' && k !== 'then') throw Error(`@gc/domain has no export "${k}" (used by a probe)`);
+    return t[k];
+  } });
+}
 function table(initial, key) {
   const m = new Map(initial.map(x => [x[key], structuredClone(x)]));
   return { m, get: async k => structuredClone(m.get(k)), put: async x => {m.set(x[key], structuredClone(x));}, add: async x => {if(m.has(x[key])) throw Error("duplicate"); m.set(x[key], structuredClone(x));}, bulkPut: async xs => {for(const x of xs)m.set(x[key], structuredClone(x));}, update: async(k,p)=>{if(m.has(k))m.set(k,{...m.get(k),...structuredClone(p)});}, delete: async k=>m.delete(k), where: field=>({equals:v=>({toArray:async()=>[...m.values()].filter(x=>x[field]===v).map(x=>structuredClone(x)),sortBy:async s=>[...m.values()].filter(x=>x[field]===v).sort((a,b)=>String(a[s]).localeCompare(String(b[s]))).map(x=>structuredClone(x))})}) };
@@ -33,7 +44,7 @@ class ProbeAccountDB {}
 // archived negative-control slice predates this module.
 const modeFile = 'apps/web/src/workspace-mode.ts';
 const mode = fs.existsSync(path.join(root,modeFile)) ? load(modeFile,null,{}, {URL,URLSearchParams}) : undefined;
-const {syncOnce} = load('apps/web/src/sync-client.ts',null,{'@gc/domain':{PushResponse:fixtureSchema,PullResponse:fixtureSchema}, './account-db.ts':{AccountGreenCoreDB:ProbeAccountDB}, ...(mode ? {'./workspace-mode.ts':mode} : {})});
+const {syncOnce} = load('apps/web/src/sync-client.ts',null,{'@gc/domain':domain({PushResponse:fixtureSchema,PullResponse:fixtureSchema}), './account-db.ts':{AccountGreenCoreDB:ProbeAccountDB}, ...(mode ? {'./workspace-mode.ts':mode} : {})});
 const now = '2026-12-01T10:00:00Z';
 function mockDb() {return {items:table([{id:'i',workspaceId:'w',version:1,note:'initial',syncState:'synced'}],'id'),outbox:table([],'opId'),recovery:table([],'opId'),meta:table([],'key'),transaction:async(...args)=>args.at(-1)()};}
 if (mode) test('exercise database fails closed before any network or credential access',async()=>{
@@ -74,7 +85,7 @@ const cancel={...alert,providerId:'a-cancel',msgType:'Cancel',references:['z-ale
 test('CAP cancellation wins independent of identifier and arrival order',()=>{assert.equal(reconcileNotices([alert,cancel]).size,0);assert.equal(reconcileNotices([cancel,alert]).size,0);assert.equal(reconcileNotices([alert,{...cancel,status:'Test'}]).size,1);});
 test('upcoming, in effect, expired, test and restricted notices differ',()=>{assert.equal(isActive(alert,new Date('2026-12-01')),false);assert.equal(noticePhase(alert,new Date('2026-12-01')),'upcoming');assert.equal(isActive(alert,new Date('2026-12-03T12:00:00Z')),true);assert.equal(isActive(alert,new Date('2026-12-04')),false);assert.equal(isActive({...alert,status:'Test'},new Date('2026-12-03T12:00:00Z')),false);assert.equal(isActive({...alert,scope:'Restricted'},new Date('2026-12-03T12:00:00Z')),false);});
 test('production config fails closed',()=>{assert.throws(()=>load('apps/server/src/config.ts',null,{}, {process:{env:{NODE_ENV:'production'}}}),/not qualified for production/);});
-const {applyOp}=load('apps/server/src/sync.ts',null,{'node:util':require('node:util'),'@gc/domain':{PERSONAL_PLANNING_FIELDS:['relatedItemId','priority','dueAt','prerequisiteTaskIds','waypointNames'],canWrite:role=>role!=='viewer',ItemFields:{partial:()=>({parse:x=>x})},conflictingFields:()=>{throw Error('version guard was skipped');}}});
+const {applyOp}=load('apps/server/src/sync.ts',null,{'node:util':require('node:util'),'@gc/domain':domain({ItemFields:{partial:()=>({parse:x=>x})},conflictingFields:()=>{throw Error('version guard was skipped');}})});
 const op={type:'patch',opId:'op',itemId:'item',baseVersion:999,fields:{title:'changed'},clientTime:now};
 test('server rejects base version ahead of authoritative item',async()=>{
   const q=[];const c={query:async(sql,args)=>{q.push(sql); if(sql.includes('from ops'))return {rowCount:0,rows:[]};if(sql.includes('from items'))return {rowCount:1,rows:[{version:2,fields:{},field_versions:{},field_actors:{}}]};if(sql.includes('nextval'))return {rows:[{seq:'3'}]};return {rows:[]};}};

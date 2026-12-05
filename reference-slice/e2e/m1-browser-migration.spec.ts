@@ -26,6 +26,7 @@ test("native IndexedDB upgrade retains a personal task, its pending operation an
   try {
     const p = await target.newPage();
     // A fresh same-origin document without the application or its worker.
+    // sw-route-safe: this new context has no service worker until the app loads after unroute.
     await p.route("**/m1-migration-fixture", route => route.fulfill({
       contentType: "text/html", body: "<!doctype html><title>Synthetic legacy database</title>"
     }));

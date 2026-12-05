@@ -1,50 +1,54 @@
 import { test, expect } from "@playwright/test";
 
-test("manual directory switches municipality without transmitting workspace data", async ({ page }) => {
-  const external: string[] = [];
-  const origin = new URL("/", test.info().project.use.baseURL as string).origin;
-  await page.route("**/*", async route => {
-    if (new URL(route.request().url()).origin !== origin) {
-      external.push(route.request().url());
-      await route.abort();
-    } else await route.continue();
+// The external-request check must see every request; in WebKit page.route misses those a service worker handles.
+test.describe(() => {
+  test.use({ serviceWorkers: "block" });
+  test("manual directory switches municipality without transmitting workspace data", async ({ page }) => {
+    const external: string[] = [];
+    const origin = new URL("/", test.info().project.use.baseURL as string).origin;
+    await page.route("**/*", async route => {
+      if (new URL(route.request().url()).origin !== origin) {
+        external.push(route.request().url());
+        await route.abort();
+      } else await route.continue();
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Innstillinger", exact: true }).click();
+    await page.getByText("Om Green Core", { exact: true }).click();
+    await page.getByRole("button", { name: "Offisielle kilder", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Offisielle kilder" });
+    await expect(dialog.getByRole("tooltip")).toHaveCount(0);
+    await dialog.getByRole("button",{name:"Om Offisielle kilder",exact:true}).click();
+    await expect(dialog.getByRole("tooltip")).toContainText("Åpne lenkene");
+    await page.keyboard.press("Escape");
+    await dialog.getByText("Kommunal informasjon", { exact: true }).click();
+    const select = dialog.getByRole("combobox", { name: "Velg kommune" });
+    await expect(select).toHaveValue("");
+    await expect(dialog.getByRole("link", { name: "Vann og avløp", exact: true })).toHaveCount(0);
+    await select.fill("Lillestrom");
+    // C-08: arrows and Enter choose a suggestion.
+    await select.press("ArrowDown");
+    await expect(dialog.getByRole("listbox",{name:"Forslag til kommuner"}).getByRole("option",{name:"Lillestrøm",exact:true})).toHaveAttribute("aria-selected","true");
+    await select.press("Enter");
+    await expect(dialog.getByRole("link", { name: "Vann og avløp" })).toHaveAttribute("href", "https://www.lillestrom.kommune.no/vann-og-avlop/");
+    await select.fill("Berg");
+    await dialog.getByRole("listbox",{name:"Forslag til kommuner"}).getByRole("option",{name:"Bergen",exact:true}).click();
+    expect(await page.evaluate(() => localStorage.getItem("gc-municipality-v1"))).toBe("bergen");
+    await expect(dialog.getByRole("link", { name: "Vann og avløp" })).toHaveAttribute("href", "https://www.bergen.kommune.no/hvaskjer/tema/meldinger-fra-vaktsentralen");
+    await expect(dialog.getByRole("link", { name: "Bergen", exact: true })).toHaveAttribute("rel", "noopener noreferrer");
+    await select.fill("zzzzzzz");
+    await expect(dialog.getByRole("listbox",{name:"Forslag til kommuner"}).getByRole("option")).toHaveCount(0);
+    await expect(dialog.getByRole("link", { name: "Vann og avløp", exact: true })).toHaveCount(0);
+    await dialog.getByText("Strøm og mobilnett", { exact: true }).click();
+    await expect(dialog.getByRole("link", { name: "Driftsmeldinger – ice" })).toHaveAttribute("href", "https://www.ice.no/driftsmeldinger/");
+    expect(external).toEqual([]);
+    await dialog.getByRole("button", { name: "Lukk", exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+    const settings=page.getByRole("dialog",{name:"Innstillinger"});
+    await expect(settings).toBeVisible();
+    await expect(settings.getByRole("button",{name:"Offisielle kilder"})).toBeVisible();
+    await settings.getByRole("button",{name:"Lukk",exact:true}).click();
   });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Innstillinger", exact: true }).click();
-  await page.getByText("Om Green Core", { exact: true }).click();
-  await page.getByRole("button", { name: "Offisielle kilder", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Offisielle kilder" });
-  await expect(dialog.getByRole("tooltip")).toHaveCount(0);
-  await dialog.getByRole("button",{name:"Om Offisielle kilder",exact:true}).click();
-  await expect(dialog.getByRole("tooltip")).toContainText("Åpne lenkene");
-  await page.keyboard.press("Escape");
-  await dialog.getByText("Kommunal informasjon", { exact: true }).click();
-  const select = dialog.getByRole("combobox", { name: "Velg kommune" });
-  await expect(select).toHaveValue("");
-  await expect(dialog.getByRole("link", { name: "Vann og avløp", exact: true })).toHaveCount(0);
-  await select.fill("Lillestrom");
-  // C-08: arrows and Enter choose a suggestion.
-  await select.press("ArrowDown");
-  await expect(dialog.getByRole("listbox",{name:"Forslag til kommuner"}).getByRole("option",{name:"Lillestrøm",exact:true})).toHaveAttribute("aria-selected","true");
-  await select.press("Enter");
-  await expect(dialog.getByRole("link", { name: "Vann og avløp" })).toHaveAttribute("href", "https://www.lillestrom.kommune.no/vann-og-avlop/");
-  await select.fill("Berg");
-  await dialog.getByRole("listbox",{name:"Forslag til kommuner"}).getByRole("option",{name:"Bergen",exact:true}).click();
-  expect(await page.evaluate(() => localStorage.getItem("gc-municipality-v1"))).toBe("bergen");
-  await expect(dialog.getByRole("link", { name: "Vann og avløp" })).toHaveAttribute("href", "https://www.bergen.kommune.no/hvaskjer/tema/meldinger-fra-vaktsentralen");
-  await expect(dialog.getByRole("link", { name: "Bergen", exact: true })).toHaveAttribute("rel", "noopener noreferrer");
-  await select.fill("zzzzzzz");
-  await expect(dialog.getByRole("listbox",{name:"Forslag til kommuner"}).getByRole("option")).toHaveCount(0);
-  await expect(dialog.getByRole("link", { name: "Vann og avløp", exact: true })).toHaveCount(0);
-  await dialog.getByText("Strøm og mobilnett", { exact: true }).click();
-  await expect(dialog.getByRole("link", { name: "Driftsmeldinger – ice" })).toHaveAttribute("href", "https://www.ice.no/driftsmeldinger/");
-  expect(external).toEqual([]);
-  await dialog.getByRole("button", { name: "Lukk", exact: true }).click();
-  await expect(dialog).not.toBeVisible();
-  const settings=page.getByRole("dialog",{name:"Innstillinger"});
-  await expect(settings).toBeVisible();
-  await expect(settings.getByRole("button",{name:"Offisielle kilder"})).toBeVisible();
-  await settings.getByRole("button",{name:"Lukk",exact:true}).click();
 });
 
 test("source note requires explicit save, survives failure and is usable offline", async ({ page, context }) => {

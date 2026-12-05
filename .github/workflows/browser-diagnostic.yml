@@ -1,0 +1,104 @@
+name: Browser diagnostic
+# Run one spec in one browser profile on a hosted runner, with full traces and optional Playwright API
+# logging, when a failure cannot be reproduced locally (for example WebKit, which the agent environment
+# cannot download). Not a required check. Read the result in the job log and step summary.
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Which configuration
+        type: choice
+        options: [e2e, comm]
+        default: e2e
+      project:
+        description: Browser profile
+        type: choice
+        options: [mobile-webkit, desktop-webkit, desktop-chromium, mobile-chromium]
+        default: mobile-webkit
+      spec:
+        description: Spec path, optionally with :line (e.g. e2e/item-visibility.spec.ts:143)
+        type: string
+        required: true
+      grep:
+        description: Only tests whose title matches (optional)
+        type: string
+        default: ''
+      repeat:
+        description: Repeat each test this many times (intermittent failures)
+        type: number
+        default: 1
+      api_log:
+        description: Log every Playwright API call (DEBUG=pw:api)
+        type: boolean
+        default: false
+  pull_request:
+    paths: [.github/workflows/browser-diagnostic.yml]
+permissions:
+  contents: read
+concurrency:
+  group: browser-diagnostic-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_PASSWORD: gc_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 8
+    env:
+      CI: 'true'
+      GC_TEST_ADMIN_URL: postgres://postgres:gc_ci_only@127.0.0.1:5432/postgres
+      GC_ALLOW_TEST_DB_RESET: '1'
+      # A pull request that changes this file runs a short self-test with these defaults.
+      SUITE: ${{ inputs.suite || 'e2e' }}
+      PROJECT: ${{ inputs.project || 'mobile-webkit' }}
+      SPEC: ${{ inputs.spec || 'e2e/home-focus.spec.ts' }}
+      GREP: ${{ inputs.grep }}
+      REPEAT: ${{ inputs.repeat || 1 }}
+      DEBUG: ${{ inputs.api_log && 'pw:api' || '' }}
+    defaults:
+      run:
+        working-directory: reference-slice
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-slice
+        with:
+          browsers: ${{ contains(inputs.project || 'mobile-webkit', 'webkit') && 'webkit' || 'chromium' }}
+      - name: Bootstrap disposable database
+        if: env.SUITE == 'comm'
+        run: docker exec -i "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -v dbname=greencore_test -f - < scripts/dev-db-setup.sql
+      - name: Run ${{ env.SPEC }} in ${{ env.PROJECT }}
+        run: |
+          set -o pipefail
+          config=playwright.config.ts; report=e2e-results.json
+          if [[ "$SUITE" == comm ]]; then config=playwright.comm.config.ts; report=e2e-comm-results.json; fi
+          echo "REPORT=$report" >> "$GITHUB_ENV"
+          args=(-c "$config" --project="$PROJECT" --repeat-each="$REPEAT" --trace=on --workers=1 "$SPEC")
+          [[ -n "$GREP" ]] && args+=(--grep "$GREP")
+          npx --no-install playwright test "${args[@]}" 2>&1 | tee validation-output/diagnostic.log
+      - name: Summarize
+        if: ${{ !cancelled() }}
+        run: node scripts/pw-summary.mjs "$REPORT" "Diagnostic $SPEC ($PROJECT)"
+      - name: Preserve traces
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: diagnostic-${{ github.run_id }}
+          path: |
+            reference-slice/validation-output/
+            reference-slice/e2e-results.json
+            reference-slice/e2e-comm-results.json
+            reference-slice/test-results/
+          if-no-files-found: warn
+          retention-days: 7
