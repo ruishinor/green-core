@@ -15,6 +15,8 @@ Identify expected versus observed behaviour and revision. Reproduce on the relev
 
 Inspect first failed step, run and tested revision before editing. Distinguish an actual product defect from a stale test oracle, generator, asynchronous readiness, environment or permission failure. Before pushing a correction for a failure you cannot reproduce locally (for example WebKit), get an observation that tells the competing hypotheses apart: run the [browser diagnostic](../../../.github/workflows/browser-diagnostic.yml) workflow on the branch for that spec and profile. Search the affected family before another push; after two avoidable failures in that family use [candidate preflight](../../playbooks/candidate-preflight.md). Do not add blind waits or weaken a meaningful assertion.
 
+If a repeated spec passes in isolation but the suite failed, compare on the same runner class with the failing worker count and surrounding suite. Keep traces from failures by default. Where the symptom could arise from an input that never reached the page, assert the input value separately from the resulting application state.
+
 ## Completion
 
 Root cause or uncertainty, failing/passing evidence, diff, residual limitations. Never claim unexecuted checks or unavailable artifacts.

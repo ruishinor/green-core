@@ -37,8 +37,15 @@ test("resource library reads existing resources and copies content only on reque
  await editor.getByRole("button",{name:"Lagre",exact:true}).click();
  await expect(editor).toHaveCount(0);
  expect(await page.evaluate(()=>(window as any).__copiedValue)).toBeUndefined();
- await library.getByRole("searchbox").fill("Testressurs");
- await expect(library.getByRole("button",{name:"Testressurs",exact:true})).toBeVisible();
- await library.getByRole("searchbox").fill("unmatched");
- await expect(library.getByRole("button",{name:"Testressurs",exact:true})).toHaveCount(0);
+ const search=library.getByRole("searchbox");
+ const resource=library.getByRole("button",{name:"Testressurs",exact:true});
+ // Save returns focus to the new row on a later frame. Begin searching after that handoff.
+ await expect(resource).toBeFocused();
+ await search.fill("Testressurs");
+ await expect(resource).toBeVisible();
+ await search.fill("unmatched");
+ await expect(search).toHaveValue("unmatched");
+ await expect(resource).toHaveCount(0);
+ await search.fill("Testressurs");
+ await expect(resource).toBeVisible();
 });
