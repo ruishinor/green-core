@@ -1010,4 +1010,5 @@ p.workspace-bar.workspace-notice { padding:8px 12px; }
 .settings-member-actions { display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
 .settings-role { min-block-size:44px; max-inline-size:11rem; }
 .settings-delete-account { justify-self:start; color:var(--danger); }
-.settings-delete-dialog p { margin:0; }
+.settings-delete-dialog { border:1px solid var(--line); border-radius:var(--radius); padding:12px; }
+.settings-delete-dialog p, .settings-delete-dialog h4 { margin:0; }

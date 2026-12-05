@@ -50,7 +50,9 @@ const editor = (page: Page) => page.getByRole("region", { name: "Valgt objekt" }
 const shareDialog = (page: Page) => page.getByRole("dialog", { name: "Del med gruppe" });
 const bar = (page: Page) => page.locator(".workspace-bar");
 async function pulled(owner: APIRequestContext, ws: string) {
-  const r = await owner.get(`/api/workspaces/${ws}/pull?since=0`);
+  // Every pull names the caller's current membership (GC-PROD-02).
+  const generation = ((await (await owner.get("/api/workspaces")).json()) as { id: string; generation: string }[]).find(w => w.id === ws)?.generation ?? "";
+  const r = await owner.get(`/api/workspaces/${ws}/pull?since=0`, { headers: { "x-gc-member-generation": generation } });
   expect(r.ok()).toBe(true);
   return (await r.json()).items as any[];
 }

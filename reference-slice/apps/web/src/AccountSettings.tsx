@@ -216,27 +216,24 @@ function DeleteAccount({ accountId }: { accountId: string }) {
     } catch { setError(w.groupFailed); }
     finally { setBusy(false); }
   };
-  return <>
-    <Button className="link-button settings-delete-account" onPress={() => void start()}>{w.deleteAccount}</Button>
-    <ModalOverlay className="gc-modal-overlay" isDismissable={!busy} isOpen={open} onOpenChange={o => { if (!busy) setOpen(o); }}><Modal className="gc-modal">
-      <Dialog role="alertdialog" aria-labelledby="delete-account-title" className="gc-dialog settings-delete-dialog">{({ close }) => <>
-        <h2 id="delete-account-title">{w.deleteAccountTitle}</h2>
-        <p>{w.deleteAccountEffects}</p>
-        <p className="meta-line">{w.deleteAccountNotErased}</p>
-        {blockers && blockers.ownedGroups.length > 0 && <p className="gc-field-error" role="alert">{w.deleteBlockedOwner(blockers.ownedGroups.map(g => g.name).join(", "))}</p>}
-        {blockers && blockers.active > 0 && <p className="gc-field-error" role="alert">{w.deleteBlockedActive(blockers.active)}</p>}
-        {!blocked && unsent > 0 && <p className="gc-field-error">{w.deleteUnsent(unsent)}</p>}
-        {!blocked && <form onSubmit={e => { e.preventDefault(); void submit(); }} className="gc-stack">
-          <label className="gc-field">{w.password}<input type="password" autoComplete="current-password" required autoFocus value={password}
-            aria-invalid={error === w.wrongPassword || undefined} onChange={e => setPassword(e.target.value)}/></label>
-          {error && <p className="gc-field-error" role="alert">{error}</p>}
-          <div className="gc-cluster"><Button className="primary" isDisabled={busy} onPress={close}>{w.keep}</Button>
-            <Button type="submit" className="danger" isDisabled={busy || !password || !blockers} aria-busy={busy || undefined}>{w.deleteAccount}</Button></div>
-        </form>}
-        {blocked && <div className="gc-cluster"><Button autoFocus className="primary" onPress={close}>{t.close}</Button></div>}
-      </>}</Dialog>
-    </Modal></ModalOverlay>
-  </>;
+  // Inline in Settings (like the invitation form), so the confirmation never sits behind the Settings panel.
+  if (!open) return <Button className="link-button settings-delete-account" onPress={() => void start()}>{w.deleteAccount}</Button>;
+  return <section role="alertdialog" aria-labelledby="delete-account-title" aria-describedby="delete-account-effects" className="gc-stack settings-delete-dialog">
+    <h4 id="delete-account-title">{w.deleteAccountTitle}</h4>
+    <p id="delete-account-effects">{w.deleteAccountEffects}</p>
+    <p className="meta-line">{w.deleteAccountNotErased}</p>
+    {blockers && blockers.ownedGroups.length > 0 && <p className="gc-field-error" role="alert">{w.deleteBlockedOwner(blockers.ownedGroups.map(g => g.name).join(", "))}</p>}
+    {blockers && blockers.active > 0 && <p className="gc-field-error" role="alert">{w.deleteBlockedActive(blockers.active)}</p>}
+    {!blocked && unsent > 0 && <p className="gc-field-error">{w.deleteUnsent(unsent)}</p>}
+    {!blocked && <form onSubmit={e => { e.preventDefault(); void submit(); }} className="gc-stack">
+      <label className="gc-field">{w.password}<input type="password" autoComplete="current-password" required autoFocus value={password}
+        aria-invalid={error === w.wrongPassword || undefined} onChange={e => setPassword(e.target.value)}/></label>
+      {error && <p className="gc-field-error" role="alert">{error}</p>}
+      <div className="gc-cluster"><Button className="primary" isDisabled={busy} onPress={() => setOpen(false)}>{w.keep}</Button>
+        <Button type="submit" className="danger" isDisabled={busy || !password || !blockers} aria-busy={busy || undefined}>{w.deleteAccount}</Button></div>
+    </form>}
+    {blocked && <div className="gc-cluster"><Button autoFocus className="primary" onPress={() => setOpen(false)}>{t.close}</Button></div>}
+  </section>;
 }
 
 function Notices({ push }: { push: boolean }) {

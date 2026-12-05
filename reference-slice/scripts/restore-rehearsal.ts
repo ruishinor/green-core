@@ -33,8 +33,8 @@ const password = "synthetic-rehearsal-" + randomUUID();
 const now = () => new Date().toISOString();
 class Client {
   cookie = "";
-  async request(path: string, method = "GET", json?: unknown) {
-    const headers: Record<string,string> = { origin:base };
+  async request(path: string, method = "GET", json?: unknown, extra: Record<string,string> = {}) {
+    const headers: Record<string,string> = { origin:base, ...extra };
     if (this.cookie) headers.cookie = this.cookie;
     if (json !== undefined) headers["content-type"] = "application/json";
     const res = await app.request(base+path,{method,headers,body:json === undefined ? undefined : JSON.stringify(json)});
@@ -48,13 +48,18 @@ class Client {
     assert.ok(this.cookie);
     return (await r.json()).user.id as string;
   }
+  // Every push and pull names the caller's current membership (GC-PROD-02).
+  async member(ws:string) {
+    const list=await (await this.request("/api/workspaces")).json() as {id:string;generation:string}[];
+    return {"x-gc-member-generation":list.find(w=>w.id===ws)?.generation ?? ""};
+  }
   async push(ws:string,op:Op) {
-    const r=await this.request("/api/workspaces/"+ws+"/push","POST",{ops:[op]});
+    const r=await this.request("/api/workspaces/"+ws+"/push","POST",{ops:[op]},await this.member(ws));
     assert.equal(r.status,200);
     return (await r.json()).results[0];
   }
   async pull(ws:string) {
-    const r=await this.request("/api/workspaces/"+ws+"/pull?since=0");
+    const r=await this.request("/api/workspaces/"+ws+"/pull?since=0","GET",undefined,await this.member(ws));
     assert.equal(r.status,200);
     return r.json();
   }
