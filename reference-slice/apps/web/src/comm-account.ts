@@ -152,8 +152,7 @@ export async function accountDeleted(accountId: string): Promise<void> {
   set({ epoch: state.epoch + 1, ...signedOut });
   seen = null;
   try {
-    const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
-    await (await reg?.pushManager?.getSubscription())?.unsubscribe();
+    await (await api.currentPushSubscription())?.unsubscribe();
   } catch { /* the server has already removed the subscription */ }
   forgetAccess(localStorage);
   forgetAccountStorage(localStorage, accountId);

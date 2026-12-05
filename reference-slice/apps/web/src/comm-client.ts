@@ -192,16 +192,20 @@ export async function renewPush(): Promise<void> {
   const key = await pushKey();
   if (key && !sameKey(sub.options.applicationServerKey, b64ToBytes(key))) await enablePush(key);
 }
-export async function disablePush(): Promise<void> {
-  if (!("serviceWorker" in navigator)) return;
+/** This device's push subscription, if it can have one. Without notification permission there is none, and
+ * asking anyway can stall the page in WebKit (desktop WebKit stopped responding after account deletion
+ * until the permission check was added, as pushActive already had). */
+export async function currentPushSubscription(): Promise<PushSubscription | null> {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || typeof Notification === "undefined" || Notification.permission !== "granted") return null;
   const reg = await navigator.serviceWorker.getRegistration();
-  const sub = await reg?.pushManager.getSubscription();
+  return (await reg?.pushManager.getSubscription()) ?? null;
+}
+export async function disablePush(): Promise<void> {
+  const sub = await currentPushSubscription();
   if (!sub) return;
   await call("/api/push/subscriptions", { method: "DELETE", body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => undefined);
   await sub.unsubscribe();
 }
 export async function pushActive(): Promise<boolean> {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window) || Notification.permission !== "granted") return false;
-  const reg = await navigator.serviceWorker.getRegistration();
-  return !!(await reg?.pushManager.getSubscription());
+  return !!(await currentPushSubscription());
 }
