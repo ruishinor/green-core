@@ -869,9 +869,9 @@ button.settings-group-row:hover { background:var(--hover); }
 .settings-members { list-style:none; margin:0; padding:0; display:grid; }
 /* Compact composition (UI contract §Compact composition): a member's name, role and actions stay together
    on one line; when they don't fit, the role and actions move to the next line, never part of the name.
-   --member-name (set from the longest name) lines the roles up across rows. */
+   --member-name (set from the longest name) lines the roles up across rows when the row has room for it. */
 .settings-members li { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; min-block-size:44px; }
-.settings-member-name { flex:0 0 auto; min-inline-size:min(var(--member-name, 0px), 100%); max-inline-size:100%; overflow-wrap:anywhere; }
+.settings-member-name { flex:0 0 auto; min-inline-size:min(var(--member-name, 0px), calc(100% - 13.5rem)); max-inline-size:100%; overflow-wrap:anywhere; }
 .settings-offer { display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; margin:0; }
 .settings-invite { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; padding-block:6px; }
 .settings-invite-actions { display:flex; gap:var(--space-2); }
@@ -1016,7 +1016,7 @@ p.workspace-bar.workspace-notice { padding:8px 12px; }
 .share-colour { display:inline-flex; align-items:center; gap:8px; }
 .share-swatch { inline-size:16px; block-size:16px; border-radius:4px; border:1px solid var(--line); flex:none; }
 .share-earlier, .share-item-earlier { color:var(--muted); }
-.settings-member-actions { display:inline-flex; align-items:center; gap:8px; }
+.settings-member-actions { display:inline-flex; flex-wrap:wrap; align-items:center; gap:8px; max-inline-size:100%; }
 .settings-role { min-block-size:44px; max-inline-size:100%; }
 .settings-delete-account { justify-self:start; color:var(--danger); }
 .settings-delete-dialog { border:1px solid var(--line); border-radius:var(--radius); padding:12px 8px; }
@@ -1027,3 +1027,4 @@ p.workspace-bar.workspace-notice { padding:8px 12px; }
 .gc-dialog > .gc-cluster:last-child, [role="alertdialog"] > .gc-cluster:last-child, [role="alertdialog"] > form > .gc-cluster:last-child { justify-content:center; }
 .file-choice { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
 .file-choice-name { overflow-wrap:anywhere; }
+.copied-from { display:flex; flex-wrap:wrap; align-items:center; gap:0 4px; }

@@ -1312,6 +1312,7 @@ export function App() {
             </div>
             <div className="sheet-body">
               {selected.locationLabel && <p className="row-location">{selected.locationLabel}</p>}
+              {selected.copiedFrom && <p className="meta-line copied-from">{t.copiedFromLine(selected.copiedFrom)}<HelpHint label={t.copiedFrom} text={t.copiedFromHint}/></p>}
               <div className="selection-actions">
                 {!READ_ONLY && <Button className="primary" isDisabled={deleting} onPress={() => setPreview(false)}>{t.edit}</Button>}
                 <Button isDisabled={deleting} onPress={() => {setHiddenIds(xs=>[...new Set([...xs,selected.id])]);setOverlapIds([]);closeMapSelection();}}>{t.hideMarking}</Button>

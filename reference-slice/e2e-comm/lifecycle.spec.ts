@@ -126,6 +126,15 @@ test("change a role, copy to Mitt kart and delete an account", async ({ browser 
   expect(await idaPage.page.evaluate(async () => (await indexedDB.databases()).filter(d => d.name?.startsWith("green-core-account-v1:")).length)).toBe(0);
   await idaPage.page.reload(); await ready(idaPage.page);
   expect(await idaPage.page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).some((i: any) => i.title === "Samlingssted"))).toBe(true);
+  // The copy says where it came from, privately and in its own line: not in the note, no group id (A35).
+  await idaPage.page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
+  await idaPage.page.getByRole("region", { name: "Liste" }).getByRole("button", { name: /Samlingssted/ }).click();
+  const card = idaPage.page.getByRole("region", { name: "Valgt element" });
+  await expect(card.locator(".copied-from")).toHaveText(new RegExp(`^Kopiert fra ${name} · \\d{1,2}\\. [a-zæøå]+\\.? \\d{4}`));
+  await expect(card.getByLabel("Notat")).toHaveValue("Ved skolen");
+  await checkLayout(idaPage.page);
+  await card.locator(".copied-from").scrollIntoViewIfNeeded();
+  await shot(idaPage.page, "31b-copy-origin", p);
   // The group keeps its item; Ida is no longer listed.
   const people = (await (await anna.get(`/api/workspaces/${ws}/people`)).json()).people as any[];
   expect(people.map(x => x.name)).not.toContain("Ida");
@@ -150,6 +159,36 @@ test("change a role, copy to Mitt kart and delete an account", async ({ browser 
 });
 
 const comm = (page: Page) => page.getByRole("dialog", { name: "Meldinger" });
+/** Narrow (320 CSS px) and then enlarged text (root font size 200%, as a larger default text size does):
+ * nothing scrolls sideways, and no person's name is broken over two lines unless it is longer than the
+ * whole row. Settings is opened again at each size (`reopen`), as a person would. Captured for review. */
+async function stress(page: Page, name: string, project: string, reopen: () => Promise<void>) {
+  const size = page.viewportSize()!;
+  const again = async () => { await page.keyboard.press("Escape"); await expect(settings(page)).toHaveCount(0); await reopen(); };
+  await page.setViewportSize({ width: 320, height: size.height });
+  await again();
+  for (const large of [false, true]) {
+    await page.evaluate(l => { document.documentElement.style.fontSize = l ? "200%" : ""; }, large);
+    await page.waitForTimeout(200);
+    const overflow = await horizontalOverflow(page);
+    expect(overflow.scrollWidth, overflow.offenders.join("; ")).toBeLessThanOrEqual(overflow.vw);
+    const panel = await settings(page).evaluate(el => el.scrollWidth - el.clientWidth);
+    expect(panel, "Settings scrolls sideways").toBeLessThanOrEqual(0);
+    const split = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".settings-member-name")].filter(el => {
+      const r = document.createRange(); r.selectNodeContents(el);
+      const lines = new Set([...r.getClientRects()].map(x => Math.round(x.top))).size;
+      const probe = el.cloneNode(true) as HTMLElement;
+      probe.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;min-inline-size:0;max-inline-size:none;inline-size:max-content";
+      el.parentElement!.append(probe); const fits = probe.getBoundingClientRect().width <= el.parentElement!.clientWidth; probe.remove();
+      return lines > 1 && fits;
+    }).map(el => el.textContent));
+    expect(split, "names broken over two lines").toEqual([]);
+    if (shots) await page.screenshot({ path: `${shots}/${project}-${name}-320${large ? "-large-text" : ""}-light.png` });
+  }
+  await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+  await page.setViewportSize(size);
+  await again();
+}
 /** The answers of a confirmation sit centred on its last row (UI contract, compact composition): one row
  * centred as a whole, or, where they wrap, each line centred. */
 async function centred(container: import("@playwright/test").Locator, ...names: string[]) {
@@ -175,7 +214,9 @@ test("hand a group over, end open help before deleting, and another device is re
   const evaMail = mail("eva"), kariMail = mail("kari");
   expect((await anna.post(`/api/workspaces/${ws}/invitations`, { data: { email: evaMail, role: "coordinator" } })).status()).toBe(201);
   expect((await anna.post(`/api/workspaces/${ws}/invitations`, { data: { email: kariMail, role: "member" } })).status()).toBe(201);
-  const eva = await api(evaMail, "Eva"), kari = await api(kariMail, "Kari");
+  // A long name: it moves its role and actions to the next line rather than breaking.
+  const KARI = "Kari Margrethe Nordmann-Haugland";
+  const eva = await api(evaMail, "Eva"), kari = await api(kariMail, KARI);
   const generation = ((await (await anna.get("/api/workspaces")).json()) as any[]).find(w => w.id === ws).generation;
   const place = { type: "create", opId: crypto.randomUUID(), itemId: crypto.randomUUID(), clientTime: new Date().toISOString(),
     fields: { kind: "point", geometry: { type: "Point", coordinates: [11.05, 59.95] }, title: "Vannpost", note: "",
@@ -196,6 +237,7 @@ test("hand a group over, end open help before deleting, and another device is re
     expect(removeBox!.x - (roleBox!.x + roleBox!.width)).toBeLessThan(24);
     expect(roleBox!.x - (nameBox!.x + nameBox!.width)).toBeLessThan(160);
   }
+  await stress(owner.page, "33a-member-rows", p, async () => { await openSettings(owner.page); await S.locator(`[data-group-row="${ws}"]`).click(); });
   await evaRole.selectOption("owner");
   const offer = owner.page.getByRole("alertdialog", { name: `Gi ${name} til Eva?` });
   await expect(offer).toContainText("Eva må godta først. Da blir du koordinator.");
@@ -214,6 +256,7 @@ test("hand a group over, end open help before deleting, and another device is re
   await expect(received).toContainText("Anna vil gi deg gruppen");
   await checkLayout(a.page);
   await shot(a.page, "35-handover-received", p);
+  await stress(a.page, "35-handover-received", p, async () => { await openSettings(a.page); });
   await received.getByRole("button", { name: "Godta" }).click();
   await expect(SE.locator(`[data-group-row="${ws}"]`)).toContainText("eier");
   expect(await roleOf(eva, ws)).toBe("owner");
@@ -223,7 +266,7 @@ test("hand a group over, end open help before deleting, and another device is re
   const dir = await people(eva, ws);
   const help = crypto.randomUUID();
   const sent = await eva.post(`/api/workspaces/${ws}/comm/commands`, { data: { op: crypto.randomUUID(), validUntil: Date.now() + 300_000, record: help,
-    action: "help", to: [dir["Kari"]], text: "", location: null, context: null } });
+    action: "help", to: [dir[KARI]], text: "", location: null, context: null } });
   expect((await sent.json()).status).toBe("accepted");
   const b = await person(browser, evaMail, p);
   await b.page.evaluate(async () => {
@@ -266,6 +309,7 @@ test("hand a group over, end open help before deleting, and another device is re
   expect(await centred(del, "Avbryt", "Se aktive avtaler")).toBe(1);
   await checkLayout(a.page);
   await shot(a.page, "36-delete-arrangements", p);
+  await stress(a.page, "36-delete-arrangements", p, async () => { await openSettings(a.page); await SE.getByRole("button", { name: "Slett konto" }).click(); });
   // The row opens the request in Meldinger, in its own group.
   await row.click();
   await expect(comm(a.page)).toBeVisible();
