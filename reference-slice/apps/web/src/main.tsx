@@ -9,6 +9,7 @@ import { COMM_ENABLED, currentSession, groups, status, HttpError } from "./comm-
 import { adoptGeneration, forgetAccess, rememberedAccess } from "./group-cache.ts";
 import { createAccountDatabase } from "./account-db.ts";
 import { st } from "./share-i18n.ts";
+import { installMenuPressGuard } from "./menu-press.ts";
 // The application module reads which map it shows when it loads, so it is loaded only after that is settled.
 let loaded: typeof import("./App.tsx") | null = null;
 const app = async () => (loaded ??= await import("./App.tsx"));
@@ -16,6 +17,7 @@ const app = async () => (loaded ??= await import("./App.tsx"));
 // The production build does not enable this branch.
 if (import.meta.env.VITE_E2E === "1")
   document.documentElement.dataset.gcTestGeneration = import.meta.env.VITE_E2E_GENERATION ?? "A";
+installMenuPressGuard();
 const root = createRoot(document.getElementById("root")!);
 const groupId = COMM_ENABLED && workspaceMode(location.search) !== "exercise" ? groupFromUrl(location.search) : null;
 if (groupId) void openGroup(groupId);

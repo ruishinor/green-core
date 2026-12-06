@@ -486,16 +486,11 @@ export interface Arrangement { workspaceId: string; group: string; recordId: str
  * The person chose to end their active arrangements and delete the account. Nothing here says that help was
  * received or that anyone arrived: a request, check or check-in they started or agreed to is closed with
  * the outcome `account_deleted`, and the others in it get a notice; help they agreed to give is withdrawn,
- * so the request stays open for the person who asked. A check-in someone proposed to them and they never
- * answered is closed the same way. The caller holds the account's workspace locks, in id order.
+ * so the request stays open for the person who asked. The caller holds the account's workspace locks, in
+ * id order, in the deletion transaction (see releaseOnDeletion for what ends with every deletion).
  */
 export async function endArrangementsForDeletion(db: Db, user: string, now = Date.now()): Promise<number> {
   const b = (await db.query("select gc_account_deletion_blockers() as b")).rows[0].b as { arrangements: Arrangement[] };
-  const proposed = (await db.query(`select r.workspace_id as "workspaceId", r.id as "recordId" from comm_records r
-      join comm_parties p on p.workspace_id = r.workspace_id and p.record_id = r.id
-     where p.user_id = $1 and p.role = 'subject' and p.consent = 'invited' and r.state = 'proposed'
-       and p.generation = gc_member_generation(r.workspace_id, $1)`, [user])).rows as { workspaceId: string; recordId: string }[];
-  const closing = [...b.arrangements.filter(a => a.role !== "helper"), ...proposed];
   for (const a of b.arrangements.filter(a => a.role === "helper")) {
     const rec = (await db.query("select created_by, schedule_rev from comm_records where workspace_id=$1 and id=$2", [a.workspaceId, a.recordId])).rows[0];
     await db.query("update comm_parties set offer='withdrawn' where workspace_id=$1 and record_id=$2 and user_id=$3", [a.workspaceId, a.recordId, user]);
@@ -503,15 +498,60 @@ export async function endArrangementsForDeletion(db: Db, user: string, now = Dat
     await event(db, a.workspaceId, a.recordId, user, "withdraw_offer");
     if (rec && rec.created_by !== user) await push(db, a.workspaceId, a.recordId, rec.schedule_rev, rec.created_by, "withdrawn", now, 20);
   }
-  for (const a of closing) {
-    const rec = (await db.query(`update comm_records set state='closed', outcome='account_deleted', closed_at=now(), closed_by=$3
-        where workspace_id=$1 and id=$2 and state <> 'closed' returning created_by, schedule_rev`, [a.workspaceId, a.recordId, user])).rows[0];
-    if (!rec) continue;
-    await event(db, a.workspaceId, a.recordId, user, "account_deleted");
-    const others = (await db.query(`select user_id from comm_parties where workspace_id=$1 and record_id=$2 and user_id <> $3
-        and (role <> 'watcher' or consent = 'accepted') and consent <> 'declined' and generation = gc_member_generation(workspace_id, user_id)`, [a.workspaceId, a.recordId, user])).rows.map(r => r.user_id as string);
-    for (const w of new Set([...others, ...(rec.created_by !== user ? [rec.created_by as string] : [])]))
-      await push(db, a.workspaceId, a.recordId, rec.schedule_rev, w, "closed", now, 60);
+  for (const a of b.arrangements.filter(a => a.role !== "helper")) await closeForDeletion(db, a.workspaceId, a.recordId, user, now);
+  return b.arrangements.length;
+}
+
+async function closeForDeletion(db: Db, ws: string, record: string, user: string, now: number) {
+  const rec = (await db.query(`update comm_records set state='closed', outcome='account_deleted', closed_at=now(), closed_by=$3
+      where workspace_id=$1 and id=$2 and state <> 'closed' returning created_by, schedule_rev`, [ws, record, user])).rows[0];
+  if (!rec) return;
+  await event(db, ws, record, user, "account_deleted");
+  const others = (await db.query(`select user_id from comm_parties where workspace_id=$1 and record_id=$2 and user_id <> $3
+      and (role <> 'watcher' or consent = 'accepted') and consent <> 'declined' and generation = gc_member_generation(workspace_id, user_id)`, [ws, record, user])).rows.map(r => r.user_id as string);
+  for (const w of new Set([...others, ...(rec.created_by !== user ? [rec.created_by as string] : [])]))
+    await push(db, ws, record, rec.schedule_rev, w, "closed", now, 60);
+}
+
+/**
+ * What ends with any account deletion, with or without active arrangements, because nobody agreed to
+ * anything yet: an offer of help the person asking has not taken up is withdrawn (they are told), and a
+ * check-in someone proposed to the account and it never answered is closed with `account_deleted` (the
+ * person who proposed it is told), so no one keeps waiting for an answer that cannot come.
+ * The caller holds the account's workspace locks, in id order, in the deletion transaction.
+ */
+export async function releaseOnDeletion(db: Db, user: string, now = Date.now()) {
+  const offers = (await db.query(`select r.workspace_id, r.id, r.created_by, r.schedule_rev from comm_records r
+      join comm_parties p on p.workspace_id = r.workspace_id and p.record_id = r.id
+     where p.user_id = $1 and p.offer = 'offered' and r.kind = 'help' and r.state <> 'closed' and r.helper is distinct from $1
+       and p.generation = gc_member_generation(r.workspace_id, $1)
+     order by r.workspace_id, r.id`, [user])).rows;
+  for (const o of offers) {
+    await db.query("update comm_parties set offer='withdrawn' where workspace_id=$1 and record_id=$2 and user_id=$3", [o.workspace_id, o.id, user]);
+    await event(db, o.workspace_id, o.id, user, "withdraw_offer");
+    if (o.created_by !== user) await push(db, o.workspace_id, o.id, o.schedule_rev, o.created_by, "withdrawn", now, 20);
   }
-  return b.arrangements.length + proposed.length;
+  const proposed = (await db.query(`select r.workspace_id, r.id from comm_records r
+      join comm_parties p on p.workspace_id = r.workspace_id and p.record_id = r.id
+     where p.user_id = $1 and p.role = 'subject' and p.consent = 'invited' and r.state = 'proposed'
+       and p.generation = gc_member_generation(r.workspace_id, $1)
+     order by r.workspace_id, r.id`, [user])).rows;
+  for (const r of proposed) await closeForDeletion(db, r.workspace_id, r.id, user, now);
+  return { offers: offers.length, proposed: proposed.length };
+}
+
+/**
+ * The deletion blockers with a fingerprint of the arrangements as they are now (GC-PROD-09): role, state,
+ * confirmed helper and schedule revision of each. Ending arrangements with the account needs the
+ * fingerprint the person was shown, so one added or changed since is never ended without a new look.
+ */
+export async function deletionReview(db: Db) {
+  const b = (await db.query("select gc_account_deletion_blockers() as b")).rows[0].b as { ownedGroups: { id: string; name: string }[]; active: number; arrangements: Arrangement[] };
+  const facts = b.arrangements.length ? (await db.query(`select workspace_id, id, state, coalesce(helper, '') as helper, schedule_rev from comm_records
+      where (workspace_id, id) in (select * from unnest($1::uuid[], $2::uuid[]))`, [b.arrangements.map(a => a.workspaceId), b.arrangements.map(a => a.recordId)])).rows : [];
+  const lines = b.arrangements.map(a => {
+    const f = facts.find(f => f.workspace_id === a.workspaceId && f.id === a.recordId);
+    return [a.workspaceId, a.recordId, a.role, f?.state, f?.helper, f?.schedule_rev].join(":");
+  }).sort();
+  return { ...b, reviewed: createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 32) };
 }

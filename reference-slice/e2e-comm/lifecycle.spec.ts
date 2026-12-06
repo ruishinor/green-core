@@ -111,7 +111,16 @@ test("change a role, copy to Mitt kart and delete an account", async ({ browser 
   const S2 = await openSettings(idaPage.page);
   await S2.getByRole("button", { name: "Slett konto" }).click();
   const confirm = idaPage.page.getByRole("alertdialog", { name: "Slette kontoen?" });
-  await expect(confirm).toContainText("Mitt kart på denne enheten beholdes.");
+  await expect(confirm).toContainText("Det du har delt, blir i gruppene. Mitt kart beholdes.");
+  // What is not deleted is one tap away, not in the way.
+  const more = confirm.getByRole("button", { name: "Hva blir ikke slettet?" });
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await more.click();
+  await expect(confirm).toContainText("Mitt kart på enhetene dine, filer du har lastet ned, og enheter som er uten nett.");
+  // A short confirmation: question, lines and answers centred; the password field keeps its start alignment.
+  expect(await confirm.evaluate(d => [getComputedStyle(d.querySelector("h4")!).textAlign, getComputedStyle(d.querySelector(".gc-confirm-lines")!).textAlign,
+    getComputedStyle(d.querySelector("label")!).textAlign])).toEqual(["center", "center", "start"]);
+  await centred(confirm, "Avbryt", "Slett konto");
   await confirm.getByLabel("Passord").fill("not the password");
   await confirm.getByRole("button", { name: "Slett konto" }).click();
   await expect(confirm.getByRole("alert")).toContainText("Feil passord.");
@@ -153,7 +162,7 @@ test("change a role, copy to Mitt kart and delete an account", async ({ browser 
   await S3.getByRole("button", { name: "Slett gruppen" }).click();
   await olaPage.page.getByRole("alertdialog", { name: /Slette Olas lag/ }).getByRole("button", { name: "Slett gruppen" }).click();
   await expect.poll(async () => ((await (await ola.get("/api/workspaces")).json()) as any[]).some(w => w.id === olaGroup)).toBe(false);
-  expect(await (await ola.get("/api/account/deletion")).json()).toEqual({ ownedGroups: [], active: 0, arrangements: [] });
+  expect(await (await ola.get("/api/account/deletion")).json()).toEqual({ ownedGroups: [], active: 0, arrangements: [], reviewed: expect.any(String) });
   for (const c of [owner.ctx, idaPage.ctx, olaPage.ctx]) await c.close();
   for (const c of [anna, ola, ida]) await c.dispose();
 });
@@ -251,7 +260,8 @@ test("hand a group over, end open help before deleting, and another device is re
   await stress(owner.page, "33a-member-rows", p, async () => { await openSettings(owner.page); await S.locator(`[data-group-row="${ws}"]`).click(); }, () => S.getByRole("button", { name: "Fjern Eva" }));
   await evaRole.selectOption("owner");
   const offer = owner.page.getByRole("alertdialog", { name: `Gi ${name} til Eva?` });
-  await expect(offer).toContainText("Eva må godta først. Da blir du koordinator.");
+  for (const l of ["Eva må godta først.", "Da blir du koordinator."]) await expect(offer.getByText(l, { exact: true })).toBeVisible();
+  expect(await offer.evaluate(d => getComputedStyle(d.querySelector("h2")!).textAlign)).toBe("center");
   await centred(offer, "Avbryt", "Gi videre");
   await checkLayout(owner.page);
   await shot(owner.page, "33-handover-offer", p);
@@ -310,7 +320,8 @@ test("hand a group over, end open help before deleting, and another device is re
   await SE.getByRole("combobox", { name: "Rolle for Anna" }).selectOption("owner");
   await a.page.getByRole("alertdialog", { name: `Gi ${name} til Anna?` }).getByRole("button", { name: "Gi videre" }).click();
   await expect(SE.getByText("Venter på at Anna godtar å bli eier.")).toBeVisible();
-  expect((await anna.post(`/api/ownership/${ws}/accept`)).ok()).toBe(true);
+  const shown = ((await (await anna.get("/api/ownership")).json()) as any[]).find(o => o.workspace.id === ws);
+  expect((await anna.post(`/api/ownership/${ws}/accept`, { data: { offer: shown.id } })).ok()).toBe(true);
   expect(await roleOf(anna, ws)).toBe("owner");
   await SE.getByRole("button", { name: "Tilbake", exact: true }).click();
   await SE.getByRole("button", { name: "Slett konto" }).click();
@@ -338,12 +349,25 @@ test("hand a group over, end open help before deleting, and another device is re
   await del.getByLabel("Passord").fill(PASSWORD);
   await checkLayout(a.page);
   await shot(a.page, "37-delete-end-all", p);
+  // GC-PROD-09: a new request made after the list was shown (here from Eva's other session) is not ended on
+  // the earlier yes. The list comes back with it, nothing has ended, and it takes a new choice.
+  const later = crypto.randomUUID();
+  expect((await (await eva.post(`/api/workspaces/${ws}/comm/commands`, { data: { op: crypto.randomUUID(), validUntil: Date.now() + 300_000, record: later,
+    action: "help", to: [dir[KARI]], text: "", location: null, context: null } })).json()).status).toBe("accepted");
+  await del.getByRole("button", { name: "Avslutt og slett konto" }).click();
+  await expect(del.getByRole("alert").first()).toHaveText("Avtalene er endret siden du så dem. Se over før du sletter.");
+  await expect(del.getByRole("button", { name: new RegExp(`2 aktive forespørsler om hjelp ${name}`) })).toBeVisible();
+  expect(((await (await kari.get(`/api/workspaces/${ws}/comm`)).json()).active as any[]).filter((r: any) => [help, later].includes(r.id))).toHaveLength(2);
+  await checkLayout(a.page);
+  await shot(a.page, "37a-delete-changed", p);
+  await del.getByRole("button", { name: "Avslutt dem sammen med kontoen" }).click();
+  await del.getByLabel("Passord").fill(PASSWORD);
   await del.getByRole("button", { name: "Avslutt og slett konto" }).click();
   await expect(del).toHaveCount(0);
   expect((await eva.get("/api/workspaces")).status()).toBe(401);
   // Kari's view: the request ended because the account was deleted, never as resolved.
   const inbox = await (await kari.get(`/api/workspaces/${ws}/comm`)).json();
-  expect([...inbox.active, ...inbox.history].find((r: any) => r.id === help)).toMatchObject({ outcome: "account_deleted" });
+  for (const id of [help, later]) expect([...inbox.active, ...inbox.history].find((r: any) => r.id === id)).toMatchObject({ outcome: "account_deleted" });
   expect(await roleOf(anna, ws)).toBe("owner");
 
   // 5. GC-PROD-07: the other device comes back online. Its session is refused, its offline change is not

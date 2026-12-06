@@ -209,6 +209,7 @@ function ShareResult({ outcome, busy, onRetry, onClose }: { outcome: ShareOutcom
   const names = (xs: typeof refused) => xs.map(c => c.title || t.untitled(c.kind)).join(", ");
   const total = outcome.copies.length, again = queued.length + uncertain.length;
   const kept = outcome.copies.filter(c => c.kept && c.state !== "refused");
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
   const simple = kept.length ? null : n.shared === total ? w.shared(g.name) : n.queued === total ? w.queued(g.name) : null;
   const line = (icon: Parameters<typeof CommIcon>[0]["name"], tone: string | undefined, label: string, xs: typeof refused, state: string) =>
     xs.length > 0 && <div className="share-line" data-share-state={state}><CommIcon name={icon} size={20} className={tone}/>
@@ -216,13 +217,13 @@ function ShareResult({ outcome, busy, onRetry, onClose }: { outcome: ShareOutcom
   return <div className="share-outcome">
     {simple ? <p role="status" className="share-line">{n.shared === total ? <CommIcon name="done" size={20} className="ok"/> : <CommIcon name="clock" size={20}/>}{simple}</p> :
       <div className="share-lines" role={refused.length ? "alert" : "status"}>
-        {n.shared > 0 && <div className="share-line" data-share-state="shared"><CommIcon name="done" size={20} className="ok"/>
-          <div><strong>{w.sharedCount(n.shared)}</strong></div><span className="share-count" aria-hidden="true">{n.shared}</span></div>}
+        {line("done", "ok", w.sharedLabel, of("shared"), "shared")}
         {line("clock", undefined, w.waiting, queued, "queued")}
         {line("alert", "warn", w.notConfirmed, uncertain, "uncertain")}
         {line("alert", "danger", w.notSharedLabel, refused, "refused")}
-        {(kept.length > 0 || queued.length > 0) && <p className="meta-line share-notes">
-          {[queued.length > 0 && w.sendsWhenOnline, kept.length > 0 && `${w.keptCount(kept.length)}: ${names(kept)}.`].filter(Boolean).join(" ")}</p>}
+        {/* "Sends when online" only while offline: on line, waiting copies go with the next try. */}
+        {(kept.length > 0 || (queued.length > 0 && offline)) && <p className="meta-line share-notes">
+          {[queued.length > 0 && offline && w.sendsWhenOnline, kept.length > 0 && `${w.keptCount(kept.length)}: ${names(kept)}.`].filter(Boolean).join(" ")}</p>}
       </div>}
     <div className="row-buttons share-result-actions">
       {n.shared + again > 0 && <a className="button-link" href={groupUrl(location.href, g.id)}>

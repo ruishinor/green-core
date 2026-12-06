@@ -71,25 +71,29 @@ export const changeRole = (ws: string, id: string, role: "coordinator" | "member
   ok(`/api/workspaces/${ws}/members/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ role }) });
 /** An active arrangement that stands in the way of deleting the account, and the person's part in it. */
 export interface Arrangement { workspaceId: string; group: string; recordId: string; kind: "help" | "check" | "plan"; role: "requester" | "asker" | "organiser" | "subject" | "helper" }
-export interface DeletionBlockers { ownedGroups: { id: string; name: string }[]; active: number; arrangements: Arrangement[] }
+/** reviewed: a fingerprint of the arrangements as listed. Ending them with the account sends it back, so
+ * one added or changed after the list was shown is never ended without a new look (GC-PROD-09). */
+export interface DeletionBlockers { ownedGroups: { id: string; name: string }[]; active: number; arrangements: Arrangement[]; reviewed: string; result?: "blocked" | "changed" }
 export const deletionBlockers = () => json("/api/account/deletion", v => v as DeletionBlockers);
-/** Deletes the signed-in account. "blocked" carries what is in the way; "password" means it was wrong.
- * endArrangements: the person saw the list and chose to end it all with the account (A33). */
-export async function deleteAccount(password: string, endArrangements = false): Promise<"deleted" | "password" | DeletionBlockers> {
-  const r = await call("/api/account/deletion", { method: "POST", body: JSON.stringify(endArrangements ? { password, endArrangements } : { password }) });
+/** Deletes the signed-in account. Blockers come back when something is in the way, or, with result
+ * "changed", when the arrangements to end are no longer the ones shown; "password" means it was wrong.
+ * reviewed: the person saw the list with this fingerprint and chose to end it all with the account (A33). */
+export async function deleteAccount(password: string, reviewed?: string): Promise<"deleted" | "password" | DeletionBlockers> {
+  const r = await call("/api/account/deletion", { method: "POST", body: JSON.stringify(reviewed ? { password, endArrangements: true, reviewed } : { password }) });
   if (r.status === 403) return "password";
   if (r.status === 409) return (await r.json()) as DeletionBlockers;
   if (!r.ok) throw new HttpError(r.status);
   return "deleted";
 }
-/** Handing a group to a coordinator (A34): offers for me to answer, and the one I made, per group. */
-export interface OwnershipOffer { workspace: { id: string; name: string; icon: GroupIcon }; mine: boolean; from: string; to: { id: string; name: string } }
+/** Handing a group to a coordinator (A34): offers for me to answer, and the one I made, per group. id names
+ * this offer; it is new each time the offer is made again (GC-PROD-10). */
+export interface OwnershipOffer { id: string; workspace: { id: string; name: string; icon: GroupIcon }; mine: boolean; from: string; to: { id: string; name: string } }
 export const ownershipOffers = () => json("/api/ownership", v => v as OwnershipOffer[]);
 export const offerOwnership = (ws: string, to: string) => ok(`/api/workspaces/${ws}/ownership`, { method: "POST", body: JSON.stringify({ to }) });
 export const withdrawOwnership = (ws: string) => ok(`/api/workspaces/${ws}/ownership`, { method: "DELETE" });
-/** "gone" when the offer was withdrawn or is out of date. */
-export async function answerOwnership(ws: string, accept: boolean): Promise<"done" | "gone"> {
-  const r = await call(`/api/ownership/${ws}/${accept ? "accept" : "decline"}`, { method: "POST", body: "{}" });
+/** Answers the offer that was shown. "gone" when it was withdrawn, made again since, or is out of date. */
+export async function answerOwnership(offer: OwnershipOffer, accept: boolean): Promise<"done" | "gone"> {
+  const r = await call(`/api/ownership/${offer.workspace.id}/${accept ? "accept" : "decline"}`, { method: "POST", body: JSON.stringify({ offer: offer.id }) });
   if (r.status === 404 || r.status === 409) return "gone";
   if (!r.ok) throw new HttpError(r.status);
   return "done";

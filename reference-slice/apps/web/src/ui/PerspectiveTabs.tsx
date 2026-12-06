@@ -16,6 +16,10 @@ const ICONS: Record<Perspective, string> = {
   library: "M4 4h4v16H4zM10 4h4v16h-4zM16 5l4 1-3 14-4-1z",
 };
 
+// Where a label may break when it does not fit (narrow screen, enlarged text): at a syllable, with a
+// hyphen, instead of being cut off. Soft hyphens are left out of the accessible name.
+const BREAKS: Record<string, string> = { Oversikt: "Over\u00adsikt", Ressurser: "Res\u00adsur\u00adser", Overview: "Over\u00adview", Resources: "Re\u00adsour\u00adces" };
+
 export function PerspectiveTabs({ label, view, labels, disabled, onSelect }: {
   label: string; view: Perspective; labels: Record<Perspective, string>; disabled: boolean;
   onSelect: (view: Perspective) => void;
@@ -35,7 +39,7 @@ export function PerspectiveTabs({ label, view, labels, disabled, onSelect }: {
         aria-selected={v === view} tabIndex={v === view ? 0 : -1}
         disabled={disabled} data-perspective-tab={v} onClick={() => onSelect(v)} onKeyDown={e => move(e, v)}>
         <svg className="perspective-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={ICONS[v]}/></svg>
-        <span className="perspective-label">{labels[v]}</span>
+        <span className="perspective-label">{BREAKS[labels[v]] ?? labels[v]}</span>
       </button>)}
     </div>
   </nav>;

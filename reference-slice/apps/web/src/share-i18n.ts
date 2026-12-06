@@ -18,7 +18,7 @@ const nb = {
     waypointNames: "navn på stopp", referenceName: "referanse", locationLabel: "stedsnavn", sortKey: "rekkefølge" } as Record<string, string>,
   showDetails: (title: string) => `Vis alt som deles: ${title}`,
   position: "Plassering", stopNames: "Navn på stopp", dependsOn: "Etter", status: "Status",
-  sharedCount: (n: number) => n === 1 ? "1 element delt" : `${n} elementer delt`,
+  sharedLabel: "Delt",
   // Per-outcome lines name the items and show the count beside them (GC-ADR-005 A37).
   waiting: "Venter", notConfirmed: "Ikke bekreftet", notSharedLabel: "Ikke delt",
   sendsWhenOnline: "Sendes når du er på nett.",
@@ -74,7 +74,7 @@ const en: ShareWords = {
     waypointNames: "stop names", referenceName: "reference", locationLabel: "place name", sortKey: "order" },
   showDetails: (title) => `Show everything shared: ${title}`,
   position: "Position", stopNames: "Stop names", dependsOn: "After", status: "Status",
-  sharedCount: (n) => n === 1 ? "1 item shared" : `${n} items shared`,
+  sharedLabel: "Shared",
   waiting: "Waiting", notConfirmed: "Not confirmed", notSharedLabel: "Not shared",
   sendsWhenOnline: "Sent when you're online.",
   earlierAttempt: "Waiting for an answer to the last share",

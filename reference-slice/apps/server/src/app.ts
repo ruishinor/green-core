@@ -7,7 +7,7 @@ import { asUser, databaseReady } from "./db.ts";
 import { applyOp, pull } from "./sync.ts";
 import { PushRequest, Role, canManageMembers, ItemFields } from "@gc/domain";
 import { config, commAllowed } from "./config.ts";
-import { applyCommand, receipt, inbox, one, directory, attention, endArrangementsForDeletion } from "./comm.ts";
+import { applyCommand, receipt, inbox, one, directory, attention, endArrangementsForDeletion, releaseOnDeletion, deletionReview } from "./comm.ts";
 import { allowedEndpoint } from "./webpush.ts";
 import { verifyPassword } from "better-auth/crypto";
 
@@ -412,30 +412,44 @@ app.get("/api/account/access", async (c) => {
 // The personal map on the device is never touched by the server; the client clears only account data.
 app.use("/api/account/deletion", requireSession);
 app.get("/api/account/deletion", async (c) => {
-  const r = await asUser(c.get("user").id, db => db.query("select gc_account_deletion_blockers() as b"));
-  return c.json(r.rows[0].b);
+  const r = await asUser(c.get("user").id, db => deletionReview(db));
+  return c.json(r);
 });
+/** Undoes the whole deletion transaction when the account is not deleted after all (GC-PROD-09). */
+class NotDeleted { readonly out: Record<string, unknown>; constructor(out: Record<string, unknown>) { this.out = out; } }
 app.post("/api/account/deletion", async (c) => {
   if (!trusted(c)) return c.json({ error: "untrusted origin" }, 403);
-  // endArrangements: the person saw their active help and check-ins listed and chose to end them (A33).
-  const body = z.object({ password: z.string().min(1).max(256), endArrangements: z.boolean().optional() }).strict().parse(await readJson(c));
+  // endArrangements with reviewed: the person saw these active arrangements listed and chose to end them
+  // (A33). The consent covers exactly what was shown: if one was added or changed since, nothing is ended
+  // and the current list comes back for a new look (GC-PROD-09).
+  const body = z.object({ password: z.string().min(1).max(256), endArrangements: z.boolean().optional(), reviewed: z.string().max(128).optional() })
+    .strict().refine(b => !b.endArrangements || !!b.reviewed, "reviewed is required with endArrangements").parse(await readJson(c));
   const u = c.get("user");
   const cred = await asUser(u.id, db => db.query(`select password from "account" where "userId" = $1 and "providerId" = 'credential' and password is not null`, [u.id]));
   const hash = cred.rows[0]?.password as string | undefined;
   if (!hash || !(await verifyPassword({ hash, password: body.password }))) return c.json({ error: "wrong password" }, 403);
-  const r = await asUser(u.id, async db => {
-    if (body.endArrangements) {
+  try {
+    await asUser(u.id, async db => {
       // The same lock order as gc_delete_account and membership changes, held to the end of the transaction.
       for (const row of (await db.query("select workspace_id from memberships where user_id=$1 order by workspace_id", [u.id])).rows)
         await db.query("select pg_advisory_xact_lock(hashtextextended($1::text, 0))", [row.workspace_id]);
-      const owned = (await db.query("select gc_account_deletion_blockers() as b")).rows[0].b;
-      if (!owned.ownedGroups.length) await endArrangementsForDeletion(db, u.id);
-    }
-    return db.query("select gc_delete_account() as r");
-  });
-  const out = r.rows[0].r as { result: string; ownedGroups?: unknown[]; active?: number };
-  if (out.result === "blocked") return c.json(out, 409);
-  if (out.result !== "deleted") return c.json({ error: "not found" }, 404);
+      const review = await deletionReview(db);
+      if (body.endArrangements && !review.ownedGroups.length) {
+        if (review.reviewed !== body.reviewed) throw new NotDeleted({ result: "changed", ...review });
+        await endArrangementsForDeletion(db, u.id);
+      }
+      // Offers of help not yet taken up, and check-ins proposed to the account and never answered, end with it.
+      await releaseOnDeletion(db, u.id);
+      const out = (await db.query("select gc_delete_account() as r")).rows[0].r as { result: string };
+      // Blocked or gone: nothing above is kept, so a refused deletion never ends an arrangement.
+      if (out.result !== "deleted") throw new NotDeleted(out.result === "blocked" ? { ...out, ...(await deletionReview(db)) } : out);
+    });
+  } catch (e) {
+    if (!(e instanceof NotDeleted)) throw e;
+    const out = e.out;
+    if (out.result === "blocked" || out.result === "changed") return c.json(out, 409);
+    return c.json({ error: "not found" }, 404);
+  }
   // Every session row is gone, so the browser's cookie no longer signs anyone in.
   return c.json({ result: "deleted" });
 });
@@ -461,13 +475,15 @@ app.use("/api/ownership/*", requireSession);
 app.get("/api/ownership", async (c) => {
   const me = c.get("user").id;
   const r = await asUser(me, db => db.query("select * from gc_my_ownership_offers()"));
-  return c.json(r.rows.map(o => ({ workspace: { id: o.workspace_id, name: o.name, icon: o.icon }, mine: o.from_user === me,
+  return c.json(r.rows.map(o => ({ id: o.id, workspace: { id: o.workspace_id, name: o.name, icon: o.icon }, mine: o.from_user === me,
     from: o.from_name, to: { id: o.to_user, name: o.to_name }, at: o.created_at })));
 });
 app.post("/api/ownership/:ws/:answer{accept|decline}", async (c) => {
   if (!trusted(c)) return c.json({ error: "untrusted origin" }, 403);
   const ws = uuid.parse(c.req.param("ws"));
-  const r = await asUser(c.get("user").id, db => db.query("select gc_answer_ownership($1, $2) as r", [ws, c.req.param("answer") === "accept"]));
+  // The answer names the offer that was shown (GC-PROD-10): a withdrawn, replaced or renewed offer is out of date.
+  const body = z.object({ offer: uuid }).strict().parse(await readJson(c));
+  const r = await asUser(c.get("user").id, db => db.query("select gc_answer_ownership($1, $2, $3) as r", [ws, body.offer, c.req.param("answer") === "accept"]));
   const out = r.rows[0].r as string;
   return out === "none" ? c.json({ error: "not found" }, 404) : out === "stale" ? c.json({ error: "stale" }, 409) : c.json({ result: out });
 });
