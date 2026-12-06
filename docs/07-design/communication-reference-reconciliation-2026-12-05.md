@@ -98,3 +98,14 @@ Owner illustrations of 6 December (revised compact targets). Decisions: GC-ADR-0
 | Copy origin "Kopiert fra Vaktlag · 5. des. 2026 ⓘ" | On the card, private, editable, not in the note | `*-31b-copy-origin-*` | Satisfied (card and editor); the field is editable in Flere detaljer |
 | Group Plan card (Frist / Prioritet / Gruppe / Status) | Related values side by side | `*-24b-group-plan-*` | Partly: priority and deadline now share one line beside the status control; the group's name stays in the bar above (not repeated per task), as recorded in the third round |
 
+
+## Fifth round — corrective milestone (6 December 2026)
+
+Owner findings GC-UX-01 and GC-UX-02 with the illustrations of 6 December (centred "Gi Polaris mobile til Eva?", the target "Slette kontoen?" and the four-line share result). Decisions: GC-ADR-005 Amendment 6. Captures in project files `green-core-corrective-2026-12-06`.
+
+| Reference | Target | Evidence | Disposition |
+| --- | --- | --- | --- |
+| GC-UX-01 short confirmation | Title, short lines and both answers centred as one composition | `*-33-handover-offer-*`, leave and delete group; the journey checks `text-align: center` on title and lines | Satisfied. Only short confirmations (class `gc-confirm`) are centred; forms, settings rows, lists and longer prose stay start-aligned, and the password label stays at the start |
+| GC-UX-02 and the target "Slette kontoen?" | Centred title, two short consequence lines, link "Hva blir ikke slettet?", Passord, Avbryt / Slett konto centred, wider panel | `*-32-delete-account-*`, `*-36-*`, `*-37-*`, `*-37a-delete-changed-*` at 390, 320 and enlarged text | Satisfied. The panel uses the section's width with 14–16 px padding. Deviation: the line "Mitt kart beholdes." is kept in the second line, and the detail (Mitt kart on your devices, downloaded files, offline devices) is behind the link rather than in a second paragraph |
+| Four-state share result | Delt 3 / Venter 2 / Ikke bekreftet 1 / Ikke delt 1 with names; "Åpne Vaktlag" left, "Prøv igjen (3)" right; no further panels | `*-27c-share-four-states-*` from one real share with a rejected, an unconfirmed and a waiting batch, desktop and phone | Satisfied, replacing the earlier unit-test-only proof. On a phone the actions wrap with the link first and the retry button at the end. The line "Sendes når du er på nett" appears only when the device is offline |
+| Text enlargement and perspective labels | One relative scale; tab labels whole | rem sizes in settings, sheet heads, toasts and chips; `*-*-320-large-text-*`; tab labels break at a soft hyphen (Over­sikt, Res­sur­ser) instead of being cut | Satisfied in Chromium at 320 px and 200 % text; real-device check in handbook §8 D |
