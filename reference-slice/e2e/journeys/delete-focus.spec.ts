@@ -7,7 +7,10 @@ test("delete moves focus to the next row, Undo stays reachable and restores in p
   await openView(page, "plan");
   for (const title of ["Alfa", "Bravo", "Charlie"]) await addTask(page, title);
   await planRegion(page).getByRole("button", { name: "Bravo", exact: true }).click();
-  await editor(page).getByRole("button", { name: "Slett", exact: true }).click();
+  const sl=editor(page).getByRole("button", { name: "Slett", exact: true }); const sb=await sl.boundingBox();
+  await sl.click(); const t0=Date.now();
+  const probe=async(tag:string)=>console.log("DIAG",tag,Date.now()-t0,JSON.stringify(sb),JSON.stringify(await page.evaluate(()=>{const t=document.querySelector(".toast");return t?{r:t.getBoundingClientRect().toJSON(),hover:t.matches(":hover"),cls:t.className,focus:document.activeElement?.textContent}:null;})));
+  await probe("after-click");
   await expect(editor(page)).toHaveCount(0);
   // Focus lands on the next row's main button, not the page body.
   await expect(page.locator(":focus")).toHaveAttribute("data-item-row", /.+/);
@@ -15,7 +18,7 @@ test("delete moves focus to the next row, Undo stays reachable and restores in p
   // The polite announcer says what happened; the notice itself does not steal focus.
   await expect(page.locator("[data-gc-announcer=polite]")).toHaveText("«Bravo» er slettet.");
   const undo = page.locator(".toast").getByRole("button", { name: "Angre", exact: true });
-  await page.waitForTimeout(8000);
+  await probe("before-wait"); await page.waitForTimeout(4000); await probe("4s"); await page.waitForTimeout(4000); await probe("8s");
   await expect(undo).toBeVisible();
   await undo.focus();
   await page.waitForTimeout(3000); // paused while focused, even past 10 s in total
