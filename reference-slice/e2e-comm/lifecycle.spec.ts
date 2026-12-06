@@ -162,7 +162,7 @@ const comm = (page: Page) => page.getByRole("dialog", { name: "Meldinger" });
 /** Narrow (320 CSS px) and then enlarged text (root font size 200%, as a larger default text size does):
  * nothing scrolls sideways, and no person's name is broken over two lines unless it is longer than the
  * whole row. Settings is opened again at each size (`reopen`), as a person would. Captured for review. */
-async function stress(page: Page, name: string, project: string, reopen: () => Promise<void>) {
+async function stress(page: Page, name: string, project: string, reopen: () => Promise<void>, show?: () => import("@playwright/test").Locator) {
   const size = page.viewportSize()!;
   const again = async () => { await page.keyboard.press("Escape"); await expect(settings(page)).toHaveCount(0); await reopen(); };
   await page.setViewportSize({ width: 320, height: size.height });
@@ -183,6 +183,7 @@ async function stress(page: Page, name: string, project: string, reopen: () => P
       return lines > 1 && fits;
     }).map(el => el.textContent));
     expect(split, "names broken over two lines").toEqual([]);
+    if (show) { await show().scrollIntoViewIfNeeded(); await expect(show()).toBeInViewport(); }
     if (shots) await page.screenshot({ path: `${shots}/${project}-${name}-320${large ? "-large-text" : ""}-light.png` });
   }
   await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
@@ -237,7 +238,7 @@ test("hand a group over, end open help before deleting, and another device is re
     expect(removeBox!.x - (roleBox!.x + roleBox!.width)).toBeLessThan(24);
     expect(roleBox!.x - (nameBox!.x + nameBox!.width)).toBeLessThan(160);
   }
-  await stress(owner.page, "33a-member-rows", p, async () => { await openSettings(owner.page); await S.locator(`[data-group-row="${ws}"]`).click(); });
+  await stress(owner.page, "33a-member-rows", p, async () => { await openSettings(owner.page); await S.locator(`[data-group-row="${ws}"]`).click(); }, () => S.getByRole("button", { name: "Fjern Eva" }));
   await evaRole.selectOption("owner");
   const offer = owner.page.getByRole("alertdialog", { name: `Gi ${name} til Eva?` });
   await expect(offer).toContainText("Eva må godta først. Da blir du koordinator.");
@@ -256,7 +257,7 @@ test("hand a group over, end open help before deleting, and another device is re
   await expect(received).toContainText("Anna vil gi deg gruppen");
   await checkLayout(a.page);
   await shot(a.page, "35-handover-received", p);
-  await stress(a.page, "35-handover-received", p, async () => { await openSettings(a.page); });
+  await stress(a.page, "35-handover-received", p, async () => { await openSettings(a.page); }, () => received.getByRole("button", { name: "Godta" }));
   await received.getByRole("button", { name: "Godta" }).click();
   await expect(SE.locator(`[data-group-row="${ws}"]`)).toContainText("eier");
   expect(await roleOf(eva, ws)).toBe("owner");
@@ -311,7 +312,7 @@ test("hand a group over, end open help before deleting, and another device is re
   expect(await centred(del, "Avbryt", "Se aktive avtaler")).toBe(1);
   await checkLayout(a.page);
   await shot(a.page, "36-delete-arrangements", p);
-  await stress(a.page, "36-delete-arrangements", p, async () => { await openSettings(a.page); await SE.getByRole("button", { name: "Slett konto" }).click(); });
+  await stress(a.page, "36-delete-arrangements", p, async () => { await openSettings(a.page); await SE.getByRole("button", { name: "Slett konto" }).click(); }, () => SE.getByRole("button", { name: "Se aktive avtaler" }));
   // The row opens the request in Meldinger, in its own group.
   await row.click();
   await expect(comm(a.page)).toBeVisible();
