@@ -126,7 +126,7 @@ export const PartyView = z.object({
 export type PartyView = z.infer<typeof PartyView>;
 export const Phase = z.enum(["proposed", "scheduled", "due", "overdue", "open", "closed"]);
 export type Phase = z.infer<typeof Phase>;
-export const Outcome = z.enum(["resolved", "cancelled", "aged", "done", "completed", "declined", "expired"]);
+export const Outcome = z.enum(["resolved", "cancelled", "aged", "done", "completed", "declined", "expired", "account_deleted"]);
 export type Outcome = z.infer<typeof Outcome>;
 
 export const RecordView = z.object({
