@@ -6,7 +6,7 @@ import { EXERCISE_SESSION_LOCK, workspaceMode, workspaceModeUrl } from "./worksp
 import { t } from "./i18n.ts";
 import { enterGroup, groupFromUrl, groupUrl, leaveNotice } from "./workspace-context.ts";
 import { COMM_ENABLED, currentSession, groups, status, HttpError } from "./comm-client.ts";
-import { adoptGeneration, rememberedAccess } from "./group-cache.ts";
+import { adoptGeneration, forgetAccess, rememberedAccess } from "./group-cache.ts";
 import { createAccountDatabase } from "./account-db.ts";
 import { st } from "./share-i18n.ts";
 // The application module reads which map it shows when it loads, so it is loaded only after that is settled.
@@ -65,7 +65,8 @@ async function openGroup(id: string) {
   let confirmed: string | null = null;
   try {
     const session = await currentSession();
-    if (!session) return unavailable(w.signInForGroup);
+    // Signed out according to the server: remembered offline access ends here too (GC-PROD-07).
+    if (!session) { forgetAccess(localStorage); return unavailable(w.signInForGroup); }
     confirmed = session.id;
     const [s, gs] = await Promise.all([status(), groups()]);
     const g = gs.find(x => x.id === id);

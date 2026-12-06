@@ -208,14 +208,14 @@ function GroupPage({ g, onBack }: { g: api.Group; onBack: () => void }) {
           const n = await unsentIn(g.id);
           if (n) setLeaving(n); else void guard(async () => { await api.leaveGroup(g.id); await reloadGroups(); });
         })()}>{w.leaveGroup}</Button>}
-    <ModalOverlay className="gc-modal-overlay" isDismissable isOpen={leaving > 0} onOpenChange={open => { if (!open) setLeaving(0); }}><Modal className="gc-modal">
+    <ModalOverlay className="gc-modal-overlay over-panel" isDismissable isOpen={leaving > 0} onOpenChange={open => { if (!open) setLeaving(0); }}><Modal className="gc-modal">
       <Dialog role="alertdialog" aria-labelledby={`leave-${g.id}`} className="gc-dialog">{({ close }) => <>
         <h2 id={`leave-${g.id}`}>{w.leaveUnsent(g.name, leaving)}</h2>
         <div className="gc-cluster"><Button autoFocus className="primary" onPress={close}>{w.keep}</Button>
           <Button className="danger" onPress={() => { close(); void guard(async () => { await api.leaveGroup(g.id); await reloadGroups(); }); }}>{w.leaveGroup}</Button></div>
       </>}</Dialog>
     </Modal></ModalOverlay>
-    <ModalOverlay className="gc-modal-overlay" isDismissable isOpen={!!offering} onOpenChange={open => { if (!open) setOffering(null); }}><Modal className="gc-modal">
+    <ModalOverlay className="gc-modal-overlay over-panel" isDismissable isOpen={!!offering} onOpenChange={open => { if (!open) setOffering(null); }}><Modal className="gc-modal">
       <Dialog role="alertdialog" aria-labelledby={`offer-${g.id}`} aria-describedby={`offer-effects-${g.id}`} className="gc-dialog">{({ close }) => <>
         <h2 id={`offer-${g.id}`}>{offering && w.offerTitle(g.name, offering.name)}</h2>
         <p id={`offer-effects-${g.id}`}>{offering && w.offerEffects(offering.name)}</p>
@@ -223,7 +223,7 @@ function GroupPage({ g, onBack }: { g: api.Group; onBack: () => void }) {
           <Button className="primary" onPress={() => { const to = offering; close(); if (to) void guard(async () => { await api.offerOwnership(g.id, to.id); await reloadGroups(); }); }}>{w.offerConfirm}</Button></div>
       </>}</Dialog>
     </Modal></ModalOverlay>
-    <ModalOverlay className="gc-modal-overlay" isDismissable isOpen={confirm} onOpenChange={setConfirm}><Modal className="gc-modal">
+    <ModalOverlay className="gc-modal-overlay over-panel" isDismissable isOpen={confirm} onOpenChange={setConfirm}><Modal className="gc-modal">
       <Dialog role="alertdialog" aria-labelledby={`delete-${g.id}`} className="gc-dialog">{({ close }) => <>
         <h2 id={`delete-${g.id}`}>{w.deleteGroupConfirm(g.name)}</h2>
         <div className="gc-cluster"><Button autoFocus className="primary" onPress={close}>{w.keep}</Button>

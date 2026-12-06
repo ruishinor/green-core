@@ -51,7 +51,10 @@ export async function loadAccount(): Promise<void> {
   try {
     const s = await api.currentSession();
     if (epoch !== state.epoch) return;
-    if (!s) { set({ reachable: true, ...signedOut }); return; }
+    // The server says no one is signed in here (signed out elsewhere, ended, or the account deleted on
+    // another device, GC-PROD-07): this browser no longer opens the account's group maps without a
+    // connection. What it stored stays unreadable here until the same account signs in again.
+    if (!s) { forgetAccess(localStorage); set({ reachable: true, ...signedOut }); return; }
     const [status, groups, invitations, offers] = await Promise.all([api.status(), api.groups(), api.invitations().catch(() => []), api.ownershipOffers().catch(() => [])]);
     if (epoch !== state.epoch) return;
     set({ reachable: true, session: s, status, groups, invitations, offers });

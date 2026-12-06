@@ -340,7 +340,7 @@ test("partial outcomes, undo, a new membership while offline, role changes and a
   await expect(D.getByRole("status")).toContainText("3 elementer ikke bekreftet");
   await shot(eva.page, "27-share-not-confirmed", p);
   await checkLayout(eva.page);
-  await D.getByRole("button", { name: "Prøv igjen med 3 elementer" }).click();
+  await D.getByRole("button", { name: "Prøv igjen (3)" }).click();
   await expect(D.getByRole("status")).toHaveText(`Delt med ${lag}.`);
   await eva.page.unroute("**/api/workspaces/*/push");
   const copies = await pulled(anna, g);

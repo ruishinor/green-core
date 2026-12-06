@@ -227,7 +227,7 @@ function ShareResult({ outcome, busy, onRetry, onClose }: { outcome: ShareOutcom
     <div className="row-buttons share-result-actions">
       {n.shared + again > 0 && <a className="button-link" href={groupUrl(location.href, g.id)}>
         <CommIcon name={groupIcon(g.icon)} size={18}/>{w.openGroupMap(g.name)}</a>}
-      {!simple && again > 0 ? <Button className="primary share-retry" isDisabled={busy} aria-label={w.retryCount(again)} onPress={onRetry}>
+      {!simple && again > 0 ? <Button className="primary share-retry" isDisabled={busy} onPress={onRetry}>
         <CommIcon name="sync" size={18}/>{busy ? w.sharing : w.retryShort(again)}</Button>
         : <Button className="primary" isDisabled={busy} onPress={onClose}>{t.close}</Button>}
     </div>

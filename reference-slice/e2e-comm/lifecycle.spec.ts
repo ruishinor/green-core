@@ -135,14 +135,178 @@ test("change a role, copy to Mitt kart and delete an account", async ({ browser 
   const S3 = await openSettings(olaPage.page);
   await S3.getByRole("button", { name: "Slett konto" }).click();
   const blocked = olaPage.page.getByRole("alertdialog", { name: "Slette kontoen?" });
-  await expect(blocked.getByRole("alert")).toContainText("Du eier Olas lag. Slett gruppen først, eller behold kontoen.");
+  await expect(blocked.getByRole("button", { name: "Du eier Olas lag" })).toBeVisible();
+  await expect(blocked.getByRole("alert")).toContainText("Gi gruppen til en koordinator, eller slett den, før du sletter kontoen.");
   await expect(blocked.getByLabel("Passord")).toHaveCount(0);
-  await blocked.getByRole("button", { name: "Lukk" }).click();
-  await S3.locator(`[data-group-row="${olaGroup}"]`).click();
+  // The group row opens that group's own page, where it can be handed over or deleted.
+  await blocked.getByRole("button", { name: "Du eier Olas lag" }).click();
+  await expect(blocked).toHaveCount(0);
   await S3.getByRole("button", { name: "Slett gruppen" }).click();
   await olaPage.page.getByRole("alertdialog", { name: /Slette Olas lag/ }).getByRole("button", { name: "Slett gruppen" }).click();
   await expect.poll(async () => ((await (await ola.get("/api/workspaces")).json()) as any[]).some(w => w.id === olaGroup)).toBe(false);
-  expect(await (await ola.get("/api/account/deletion")).json()).toEqual({ ownedGroups: [], active: 0 });
+  expect(await (await ola.get("/api/account/deletion")).json()).toEqual({ ownedGroups: [], active: 0, arrangements: [] });
   for (const c of [owner.ctx, idaPage.ctx, olaPage.ctx]) await c.close();
   for (const c of [anna, ola, ida]) await c.dispose();
+});
+
+const comm = (page: Page) => page.getByRole("dialog", { name: "Meldinger" });
+/** The answers of a confirmation sit centred on its last row (UI contract, compact composition): one row
+ * centred as a whole, or, where they wrap, each line centred. */
+async function centred(container: import("@playwright/test").Locator, ...names: string[]) {
+  const box = (await container.boundingBox())!, mid = box.x + box.width / 2;
+  const boxes = await Promise.all(names.map(async n => (await container.getByRole("button", { name: n, exact: true }).boundingBox())!));
+  const rows = new Map<number, { x0: number; x1: number }>();
+  for (const b of boxes) { const k = Math.round(b.y); const r = rows.get(k); rows.set(k, r ? { x0: Math.min(r.x0, b.x), x1: Math.max(r.x1, b.x + b.width) } : { x0: b.x, x1: b.x + b.width }); }
+  for (const r of rows.values()) expect(Math.abs((r.x0 + r.x1) / 2 - mid)).toBeLessThan(4);
+  return rows.size;
+}
+const bar = (page: Page) => page.locator(".workspace-bar");
+async function people(ctx: Awaited<ReturnType<typeof api>>, ws: string) {
+  const d = await (await ctx.get(`/api/workspaces/${ws}/comm/people`)).json();
+  return Object.fromEntries([...d.people, d.self].map((x: any) => [x.name ?? "self", { id: x.id, gen: x.gen }]));
+}
+
+test("hand a group over, end open help before deleting, and another device is refused afterwards", async ({ browser }, info) => {
+  test.setTimeout(240_000);
+  const p = info.project.name, mail = (n: string) => `${p}-lc2-${n}-${Date.now()}@example.test`;
+  const anna = await api("anna@example.test", "Anna");
+  const name = "Polaris " + p.split("-")[0];
+  const ws = (await (await anna.post("/api/workspaces", { data: { name, kind: "shared" } })).json()).id as string;
+  const evaMail = mail("eva"), kariMail = mail("kari");
+  expect((await anna.post(`/api/workspaces/${ws}/invitations`, { data: { email: evaMail, role: "coordinator" } })).status()).toBe(201);
+  expect((await anna.post(`/api/workspaces/${ws}/invitations`, { data: { email: kariMail, role: "member" } })).status()).toBe(201);
+  const eva = await api(evaMail, "Eva"), kari = await api(kariMail, "Kari");
+  const generation = ((await (await anna.get("/api/workspaces")).json()) as any[]).find(w => w.id === ws).generation;
+  const place = { type: "create", opId: crypto.randomUUID(), itemId: crypto.randomUUID(), clientTime: new Date().toISOString(),
+    fields: { kind: "point", geometry: { type: "Point", coordinates: [11.05, 59.95] }, title: "Vannpost", note: "",
+      style: { fill: "#1971c2", fillOpacity: 0.3, stroke: "#1971c2", strokeWidth: 2 }, verification: "unverified", sourceType: "own_observation",
+      workStatus: "none", observedAt: null, validUntil: null } };
+  expect((await anna.post(`/api/workspaces/${ws}/push`, { data: { ops: [place] }, headers: { "x-gc-member-generation": generation } })).ok()).toBe(true);
+
+  // 1. Anna offers the group to Eva, a coordinator, from the group's page: name, role and Fjern together.
+  const owner = await person(browser, "anna@example.test", p);
+  const S = await openSettings(owner.page);
+  await S.locator(`[data-group-row="${ws}"]`).click();
+  const evaRole = S.getByRole("combobox", { name: "Rolle for Eva" });
+  await expect(evaRole).toHaveValue("coordinator");
+  const [nameBox, roleBox, removeBox] = await Promise.all([S.getByText("Eva", { exact: true }).boundingBox(), evaRole.boundingBox(), S.getByRole("button", { name: "Fjern Eva" }).boundingBox()]);
+  // Grouped locally: the role follows the name and Fjern follows the role, on one line where they fit.
+  if (p.startsWith("desktop")) {
+    expect(Math.abs(nameBox!.y + nameBox!.height / 2 - (roleBox!.y + roleBox!.height / 2))).toBeLessThan(6);
+    expect(removeBox!.x - (roleBox!.x + roleBox!.width)).toBeLessThan(24);
+    expect(roleBox!.x - (nameBox!.x + nameBox!.width)).toBeLessThan(160);
+  }
+  await evaRole.selectOption("owner");
+  const offer = owner.page.getByRole("alertdialog", { name: `Gi ${name} til Eva?` });
+  await expect(offer).toContainText("Eva må godta først. Da blir du koordinator.");
+  expect(await centred(offer, "Avbryt", "Gi videre")).toBe(1);
+  await checkLayout(owner.page);
+  await shot(owner.page, "33-handover-offer", p);
+  await offer.getByRole("button", { name: "Gi videre" }).click();
+  await expect(S.getByText("Venter på at Eva godtar å bli eier.")).toBeVisible();
+  expect(await roleOf(anna, ws)).toBe("owner");
+  await shot(owner.page, "34-handover-waiting", p);
+
+  // 2. Eva accepts in Settings → Grupper; she owns the group, Anna is a coordinator, at once.
+  const a = await person(browser, evaMail, p);
+  const SE = await openSettings(a.page);
+  const received = SE.locator(`[data-ownership-offer="${ws}"]`);
+  await expect(received).toContainText("Anna vil gi deg gruppen");
+  await checkLayout(a.page);
+  await shot(a.page, "35-handover-received", p);
+  await received.getByRole("button", { name: "Godta" }).click();
+  await expect(SE.locator(`[data-group-row="${ws}"]`)).toContainText("eier");
+  expect(await roleOf(eva, ws)).toBe("owner");
+  expect(await roleOf(anna, ws)).toBe("coordinator");
+
+  // 3. Eva asks Kari for help. A second device of Eva's has the group's map open and edits it offline.
+  const dir = await people(eva, ws);
+  const help = crypto.randomUUID();
+  const sent = await eva.post(`/api/workspaces/${ws}/comm/commands`, { data: { op: crypto.randomUUID(), validUntil: Date.now() + 300_000, record: help,
+    action: "help", to: [dir["Kari"]], text: "", location: null, context: null } });
+  expect((await sent.json()).status).toBe("accepted");
+  const b = await person(browser, evaMail, p);
+  await b.page.evaluate(async () => {
+    const db = (window as any).__gcWorkspace.db, now = new Date().toISOString();
+    await db.items.add({ kind: "note", geometry: null, title: "Mitt eget notat", note: "", style: { fill: "#1971c2", fillOpacity: 0.3, stroke: "#1971c2", strokeWidth: 2 },
+      verification: "unverified", sourceType: "own_observation", workStatus: "none", observedAt: null, validUntil: null, id: crypto.randomUUID(),
+      workspaceId: "00000000-0000-4000-8000-000000000001", version: 0, deleted: false, createdBy: "local-user", createdAt: now, updatedBy: "local-user", updatedAt: now, syncState: "pending" });
+  });
+  await b.page.goto(`/?gc-group=${ws}`); await ready(b.page);
+  await expect(bar(b.page)).toHaveAttribute("data-workspace", "group");
+  expect(await b.page.evaluate(() => localStorage.getItem("gc-group-access-v1"))).toContain(ws);
+  await b.ctx.setOffline(true);
+  await b.page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
+  await b.page.getByRole("region", { name: "Liste" }).getByRole("button", { name: /Vannpost/ }).click();
+  const ed = b.page.getByRole("region", { name: "Valgt element" });
+  await ed.getByLabel("Tittel").fill("Endret på den andre enheten");
+  await ed.getByRole("button", { name: "Lagre", exact: true }).click();
+  await expect(ed).toHaveCount(0);
+
+  // 4. Deleting the account: Eva owns the group, and her help request is open. Both are listed.
+  await SE.getByRole("button", { name: "Slett konto" }).click();
+  const del = a.page.getByRole("alertdialog", { name: "Slette kontoen?" });
+  await expect(del.getByRole("button", { name: `Du eier ${name}` })).toBeVisible();
+  await expect(del.getByRole("button", { name: new RegExp(`1 aktiv forespørsel om hjelp ${name}`) })).toBeVisible();
+  await expect(del.getByLabel("Passord")).toHaveCount(0);
+  // She hands the group back to Anna, who accepts.
+  await del.getByRole("button", { name: `Du eier ${name}` }).click();
+  await SE.getByRole("combobox", { name: "Rolle for Anna" }).selectOption("owner");
+  await a.page.getByRole("alertdialog", { name: `Gi ${name} til Anna?` }).getByRole("button", { name: "Gi videre" }).click();
+  await expect(SE.getByText("Venter på at Anna godtar å bli eier.")).toBeVisible();
+  expect((await anna.post(`/api/ownership/${ws}/accept`)).ok()).toBe(true);
+  expect(await roleOf(anna, ws)).toBe("owner");
+  await SE.getByRole("button", { name: "Tilbake", exact: true }).click();
+  await SE.getByRole("button", { name: "Slett konto" }).click();
+  // Only the help request is left: one row for its group, the actions centred on the last row.
+  await expect(del.getByRole("button", { name: `Du eier ${name}` })).toHaveCount(0);
+  const row = del.getByRole("button", { name: new RegExp(`1 aktiv forespørsel om hjelp ${name}`) });
+  await expect(row).toBeVisible();
+  await expect(del).toContainText("Avslutt avtalene før du sletter kontoen.");
+  expect(await centred(del, "Avbryt", "Se aktive avtaler")).toBe(1);
+  await checkLayout(a.page);
+  await shot(a.page, "36-delete-arrangements", p);
+  // The row opens the request in Meldinger, in its own group.
+  await row.click();
+  await expect(comm(a.page)).toBeVisible();
+  await expect(comm(a.page)).toContainText("Du ba om hjelp");
+  await a.page.keyboard.press("Escape");
+  await a.page.keyboard.press("Escape");
+  await expect(comm(a.page)).toHaveCount(0);
+  // Ending it together with the account: said plainly, password first.
+  const S4 = await openSettings(a.page);
+  await S4.getByRole("button", { name: "Slett konto" }).click();
+  await del.getByRole("button", { name: "Avslutt dem sammen med kontoen" }).click();
+  await expect(del.getByRole("alert")).toContainText("De andre får beskjed, men kanskje ikke med en gang.");
+  await del.getByLabel("Passord").fill(PASSWORD);
+  await checkLayout(a.page);
+  await shot(a.page, "37-delete-end-all", p);
+  await del.getByRole("button", { name: "Avslutt og slett konto" }).click();
+  await expect(del).toHaveCount(0);
+  expect((await eva.get("/api/workspaces")).status()).toBe(401);
+  // Kari's view: the request ended because the account was deleted, never as resolved.
+  const inbox = await (await kari.get(`/api/workspaces/${ws}/comm`)).json();
+  expect([...inbox.active, ...inbox.history].find((r: any) => r.id === help)).toMatchObject({ outcome: "account_deleted" });
+  expect(await roleOf(anna, ws)).toBe("owner");
+
+  // 5. GC-PROD-07: the other device comes back online. Its session is refused, its offline change is not
+  // applied, the group's map closes and is not reopened from what the browser remembered; Mitt kart stays.
+  await b.ctx.setOffline(false);
+  await expect.poll(async () => { await bar(b.page).locator(".workspace-sync").click({ timeout: 2000 }).catch(() => undefined); return b.page.getByText("Dette kartet er ikke tilgjengelig.").count(); }, { timeout: 45_000 }).toBeGreaterThan(0);
+  await shot(b.page, "38-other-device-after-deletion", p);
+  expect((await b.page.request.get("/api/workspaces")).status()).toBe(401);
+  const items = ((await (await anna.get(`/api/workspaces/${ws}/pull?since=0`, { headers: { "x-gc-member-generation": ((await (await anna.get("/api/workspaces")).json()) as any[]).find(w => w.id === ws).generation } })).json()).items as any[]);
+  expect(items.map(i => i.title)).toContain("Vannpost");
+  expect(items.map(i => i.title)).not.toContain("Endret på den andre enheten");
+  await ready(b.page);
+  await expect.poll(() => b.page.evaluate(() => localStorage.getItem("gc-group-access-v1"))).toBeNull();
+  // Without a connection, the group's map does not open from memory.
+  await b.page.route("**/api/**", route => route.abort("internetdisconnected"));
+  await b.page.goto(`/?gc-group=${ws}`);
+  await expect(b.page.getByText("Dette kartet er ikke tilgjengelig.")).toBeVisible();
+  await b.page.unroute("**/api/**");
+  await b.page.goto("/"); await ready(b.page);
+  expect(await b.page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray()).some((i: any) => i.title === "Mitt eget notat"))).toBe(true);
+  for (const c of [owner.ctx, a.ctx, b.ctx]) await c.close();
+  for (const c of [anna, eva, kari]) await c.dispose();
 });

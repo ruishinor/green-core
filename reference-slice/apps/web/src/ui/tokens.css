@@ -86,3 +86,6 @@
    heading band, not only by spacing. */
 :root { --color-section-bg: #f6f8fa; --color-section-head: #e8eef3; --color-brand: #2f7d4f; }
 :root[data-theme="dark"] { --color-section-bg: #1b232b; --color-section-head: #24313d; --color-brand: #6cc08b; }
+/* A confirmation opened from inside a popover panel (Settings) sits above that panel, whose own layer is
+   set by React Aria (z-index 100000). */
+.gc-modal-overlay.over-panel { z-index: 100001; }

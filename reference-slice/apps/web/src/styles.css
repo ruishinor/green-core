@@ -1019,7 +1019,7 @@ p.workspace-bar.workspace-notice { padding:8px 12px; }
 .settings-member-actions { display:inline-flex; align-items:center; gap:8px; }
 .settings-role { min-block-size:44px; max-inline-size:100%; }
 .settings-delete-account { justify-self:start; color:var(--danger); }
-.settings-delete-dialog { border:1px solid var(--line); border-radius:var(--radius); padding:12px; }
+.settings-delete-dialog { border:1px solid var(--line); border-radius:var(--radius); padding:12px 8px; }
 .settings-delete-dialog p, .settings-delete-dialog h4 { margin:0; }
 .settings-delete-dialog .settings-list > li:last-child { border-bottom:0; }
 .settings-delete-hint .link-button { border:0; background:none; color:var(--accent); text-decoration:underline; padding:0; min-inline-size:0; text-align:start; }

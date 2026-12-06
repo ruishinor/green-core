@@ -279,7 +279,7 @@ test("groups people join by choice, and what waits in another group", async ({ b
   await S.getByRole("button", { name: new RegExp("^Hytta " + p) }).click();
   const page_ = S.locator(".settings-group-page");
   await expect(page_.getByRole("heading", { name: "Hytta " + p })).toBeVisible();
-  await expect(page_).toContainText("Ada · eier");
+  await expect(page_.getByRole("listitem").filter({ hasText: "Ada" })).toHaveText(/^Ada\s*Eier$/);
   await expect(page_.getByLabel("Inviter med e-post")).toHaveCount(0);
   await page_.getByRole("button", { name: "Inviter", exact: true }).click();
   await page_.getByLabel("Inviter med e-post").fill(mail("bo"));
