@@ -34,7 +34,7 @@ export async function traceInput(page: Page) {
 }
 
 export async function dumpTrace(page: Page, info: TestInfo) {
-  if (info.status === info.expectedStatus && !process.env.GC_TRACE_ALL) return;
+  // Diagnostic branch: always print.
   const lines: string[] = await page.evaluate(() => (window as any).__trace ?? []).catch(() => ["(no trace)"]);
   console.log(`--- input trace ${info.title} #${info.repeatEachIndex} ---\n${lines.slice(-160).join("\n")}\n--- end trace ---`);
 }
