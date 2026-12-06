@@ -97,7 +97,8 @@ export async function importPersonalItems(db: GreenCoreDB, input: ItemFields[]):
  * items copied in the same go and point to their new personal copies. Who added or changed the item in the
  * group (account identifiers), its version and its group identity are never copied. One transaction.
  */
-export async function copyGroupItemsToPersonal(db: GreenCoreDB, groupId: string, source: readonly LocalItem[]): Promise<LocalItem[]> {
+/** origin: where the copies came from, in the person's words ("Vaktlag · 5. des. 2026"); stays on this device (A35). */
+export async function copyGroupItemsToPersonal(db: GreenCoreDB, groupId: string, source: readonly LocalItem[], origin?: string): Promise<LocalItem[]> {
   if (isExerciseDatabase(db.name)) throw new Error("Not into an exercise");
   const chosen = source.filter(i => !i.deleted && i.workspaceId === groupId && groupId !== PERSONAL_WORKSPACE_ID);
   if (!chosen.length || chosen.length > MAX_IMPORT_ITEMS) throw new Error("Invalid copy count");
@@ -113,6 +114,7 @@ export async function copyGroupItemsToPersonal(db: GreenCoreDB, groupId: string,
       const before = (item.prerequisiteTaskIds ?? []).map(id => ids.get(id)).filter((id): id is string => !!id);
       if (before.length) out.prerequisiteTaskIds = [...new Set(before)];
     }
+    if (origin?.trim()) out.copiedFrom = origin.trim().slice(0, 200);
     const parsed = ItemFieldsSchema.parse(out);
     assertWaypointNames(parsed);
     return parsed;
@@ -296,6 +298,7 @@ export async function patchItem(db: GreenCoreDB, id: string, actor: string, patc
     // Validate the complete candidate inside the same transaction as the write.
     const candidate=ItemFieldsSchema.parse({ ...cur, ...fields });
     if(candidate.referenceName!==undefined&&cur.workspaceId!==PERSONAL_WORKSPACE_ID)throw Error("Reference names require a local workspace");
+    if(candidate.copiedFrom!==undefined&&cur.workspaceId!==PERSONAL_WORKSPACE_ID)throw Error("Copy origins require a local workspace");
     assertWaypointNames(candidate);
     const now = iso();
     const identity = await replica(db, cur.workspaceId);

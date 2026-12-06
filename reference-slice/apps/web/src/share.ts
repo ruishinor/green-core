@@ -12,7 +12,7 @@ import { adoptGeneration, purgeGroup, storedGeneration } from "./group-cache.ts"
 
 /** Personal values that never go with a copy (the personal reference; the manual order is not content). */
 export function personalValues(item: LocalItem): string[] {
-  return PERSONAL_ONLY_FIELDS.filter(key => key !== "sortKey" && isSet((item as Record<string, unknown>)[key]));
+  return PERSONAL_ONLY_FIELDS.filter(key => key !== "sortKey" && key !== "copiedFrom" && isSet((item as Record<string, unknown>)[key]));
 }
 const isSet = (v: unknown) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && v.length === 0);
 

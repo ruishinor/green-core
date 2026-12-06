@@ -31,17 +31,19 @@ export interface AccountState {
   status: api.Status | null;
   groups: api.Group[];
   invitations: api.Invitation[];
+  /** Offers to take over a group (for me to answer) and the one I made (A34). */
+  offers: api.OwnershipOffer[];
   attention: AttentionResponse | null;
   epoch: number;
 }
-let state: AccountState = { reachable: null, session: null, status: null, groups: [], invitations: [], attention: null, epoch: 0 };
+let state: AccountState = { reachable: null, session: null, status: null, groups: [], invitations: [], offers: [], attention: null, epoch: 0 };
 const subscribers = new Set<() => void>();
 function set(patch: Partial<AccountState>) { state = { ...state, ...patch }; for (const f of subscribers) f(); }
 const subscribe = (f: () => void) => { subscribers.add(f); return () => { subscribers.delete(f); }; };
 export const useAccount = () => useSyncExternalStore(subscribe, () => state, () => state);
 export const accountState = () => state;
 
-const signedOut = { session: null, status: null, groups: [], invitations: [], attention: null } satisfies Partial<AccountState>;
+const signedOut = { session: null, status: null, groups: [], invitations: [], offers: [], attention: null } satisfies Partial<AccountState>;
 
 export async function loadAccount(): Promise<void> {
   if (!api.COMM_ENABLED) return;
@@ -50,9 +52,9 @@ export async function loadAccount(): Promise<void> {
     const s = await api.currentSession();
     if (epoch !== state.epoch) return;
     if (!s) { set({ reachable: true, ...signedOut }); return; }
-    const [status, groups, invitations] = await Promise.all([api.status(), api.groups(), api.invitations().catch(() => [])]);
+    const [status, groups, invitations, offers] = await Promise.all([api.status(), api.groups(), api.invitations().catch(() => []), api.ownershipOffers().catch(() => [])]);
     if (epoch !== state.epoch) return;
-    set({ reachable: true, session: s, status, groups, invitations });
+    set({ reachable: true, session: s, status, groups, invitations, offers });
     groupsChanged(s, groups);
     if (status.enabled && status.push) void api.renewPush().catch(() => undefined);
     if (status.enabled) await refreshAttention();
@@ -161,9 +163,9 @@ export async function accountDeleted(accountId: string): Promise<void> {
 /** After joining, leaving or creating a group. */
 export async function reloadGroups(): Promise<void> {
   const epoch = state.epoch;
-  const [groups, invitations] = await Promise.all([api.groups(), api.invitations().catch(() => state.invitations)]);
+  const [groups, invitations, offers] = await Promise.all([api.groups(), api.invitations().catch(() => state.invitations), api.ownershipOffers().catch(() => state.offers)]);
   if (epoch !== state.epoch) return;
-  set({ groups, invitations });
+  set({ groups, invitations, offers });
   if (state.session) groupsChanged(state.session, groups);
   if (!regrouping) await refreshAttention();
 }
@@ -193,4 +195,10 @@ export function startAccountPolling(): () => void {
   document.addEventListener("visibilitychange", tick);
   window.addEventListener("online", tick);
   return () => { stopFollowing(); window.clearInterval(id); document.removeEventListener("visibilitychange", tick); window.removeEventListener("online", tick); };
+}
+
+/** Opens Meldinger on one group, and on one of its records when given (from Settings, A33). */
+export const OPEN_COMM_EVENT = "gc-open-comm-at";
+export function openCommAt(group: string, record?: string) {
+  window.dispatchEvent(new CustomEvent(OPEN_COMM_EVENT, { detail: { group, record } }));
 }

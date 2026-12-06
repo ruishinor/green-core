@@ -69,15 +69,30 @@ export const invite = (ws: string, email: string) => ok(`/api/workspaces/${ws}/i
 export const removeMember = (ws: string, id: string) => ok(`/api/workspaces/${ws}/members/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const changeRole = (ws: string, id: string, role: "coordinator" | "member" | "viewer") =>
   ok(`/api/workspaces/${ws}/members/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ role }) });
-export interface DeletionBlockers { ownedGroups: { id: string; name: string }[]; active: number }
+/** An active arrangement that stands in the way of deleting the account, and the person's part in it. */
+export interface Arrangement { workspaceId: string; group: string; recordId: string; kind: "help" | "check" | "plan"; role: "requester" | "asker" | "organiser" | "subject" | "helper" }
+export interface DeletionBlockers { ownedGroups: { id: string; name: string }[]; active: number; arrangements: Arrangement[] }
 export const deletionBlockers = () => json("/api/account/deletion", v => v as DeletionBlockers);
-/** Deletes the signed-in account. "blocked" carries what is in the way; "password" means it was wrong. */
-export async function deleteAccount(password: string): Promise<"deleted" | "password" | DeletionBlockers> {
-  const r = await call("/api/account/deletion", { method: "POST", body: JSON.stringify({ password }) });
+/** Deletes the signed-in account. "blocked" carries what is in the way; "password" means it was wrong.
+ * endArrangements: the person saw the list and chose to end it all with the account (A33). */
+export async function deleteAccount(password: string, endArrangements = false): Promise<"deleted" | "password" | DeletionBlockers> {
+  const r = await call("/api/account/deletion", { method: "POST", body: JSON.stringify(endArrangements ? { password, endArrangements } : { password }) });
   if (r.status === 403) return "password";
   if (r.status === 409) return (await r.json()) as DeletionBlockers;
   if (!r.ok) throw new HttpError(r.status);
   return "deleted";
+}
+/** Handing a group to a coordinator (A34): offers for me to answer, and the one I made, per group. */
+export interface OwnershipOffer { workspace: { id: string; name: string; icon: GroupIcon }; mine: boolean; from: string; to: { id: string; name: string } }
+export const ownershipOffers = () => json("/api/ownership", v => v as OwnershipOffer[]);
+export const offerOwnership = (ws: string, to: string) => ok(`/api/workspaces/${ws}/ownership`, { method: "POST", body: JSON.stringify({ to }) });
+export const withdrawOwnership = (ws: string) => ok(`/api/workspaces/${ws}/ownership`, { method: "DELETE" });
+/** "gone" when the offer was withdrawn or is out of date. */
+export async function answerOwnership(ws: string, accept: boolean): Promise<"done" | "gone"> {
+  const r = await call(`/api/ownership/${ws}/${accept ? "accept" : "decline"}`, { method: "POST", body: "{}" });
+  if (r.status === 404 || r.status === 409) return "gone";
+  if (!r.ok) throw new HttpError(r.status);
+  return "done";
 }
 export const leaveGroup = (ws: string) => ok(`/api/workspaces/${ws}/membership`, { method: "DELETE" });
 export const deleteGroup = (ws: string) => ok(`/api/workspaces/${ws}`, { method: "DELETE" });

@@ -18,7 +18,7 @@ import { LocationSearch } from "./LocationSearch.tsx";
 import { pointReadback } from "./location-readback.ts";
 
 type Values = {
-  title: string; note: string; workStatus: ItemFields["workStatus"]; referenceName: string;
+  title: string; note: string; workStatus: ItemFields["workStatus"]; referenceName: string; copiedFrom: string;
   priority: "" | NonNullable<ItemFields["priority"]>; dueAt: string; prerequisiteTaskIds: string[];
   relatedItemId: string; sourceType: ItemFields["sourceType"]; verification: ItemFields["verification"];
   observedAt: string; validUntil: string; locationLabel: string;
@@ -28,7 +28,7 @@ const TASK_ONLY = new Set(["workStatus", "priority", "dueAt", "prerequisiteTaskI
 
 function toValues(fields: DraftFields & Pick<ItemFields, "title" | "note" | "workStatus" | "sourceType" | "verification">): Values {
   return {
-    title: fields.title, note: fields.note, workStatus: fields.workStatus, referenceName: fields.referenceName ?? "",
+    title: fields.title, note: fields.note, workStatus: fields.workStatus, referenceName: fields.referenceName ?? "", copiedFrom: fields.copiedFrom ?? "",
     priority: fields.priority ?? "", dueAt: localMinuteField(fields.dueAt ?? null), prerequisiteTaskIds: [...(fields.prerequisiteTaskIds ?? [])],
     relatedItemId: fields.relatedItemId ?? "", sourceType: fields.sourceType, verification: fields.verification,
     observedAt: localMinuteField(fields.observedAt ?? null), validUntil: localMinuteField(fields.validUntil ?? null),
@@ -42,7 +42,7 @@ function toFields(values: Values, kind: ItemFields["kind"]): { fields: DraftFiel
     try { return parseLocalMinute(values[key]); } catch { errors[key] = t.formTimeInvalid; return null; }
   };
   const fields: DraftFields = {
-    title: values.title, note: values.note, referenceName: values.referenceName.trim() || null,
+    title: values.title, note: values.note, referenceName: values.referenceName.trim() || null, copiedFrom: values.copiedFrom.trim() || null,
     sourceType: values.sourceType, verification: values.verification, observedAt: time("observedAt"), validUntil: time("validUntil"),
     locationLabel: values.locationLabel.trim() || null,
   };
@@ -266,6 +266,7 @@ export function ItemEditor(props: {
       </div>}
       {props.locationReadback?.(canLabel ? label => set("locationLabel", label.slice(0, 200)) : undefined)}
       {props.geometryControls}
+      {personal && record.copiedFrom && <p className="meta-line copied-from">{t.copiedFromLine(record.copiedFrom)}<HelpHint label={t.copiedFrom} text={t.copiedFromHint}/></p>}
       {!isNew && <p className="meta-line">{t.lastChanged} <time dateTime={record.updatedAt}>{new Date(record.updatedAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</time>{(personal || record.updatedBy === props.actor) && <> {t.byMe}</>}</p>}
       <details className="more-details" open={moreOpen} onToggle={e => { const open = (e.currentTarget as HTMLDetailsElement).open; setMoreOpen(open); writeMoreOpen(record.kind, open); }}>
         <summary><span className="more-details-label">{t.moreDetails}</span>{summary && <span className="more-details-summary">{summary}</span>}</summary>
@@ -273,6 +274,10 @@ export function ItemEditor(props: {
           {personal && <div className="gc-field">
             <label htmlFor={fieldId("referenceName")}>{t.nameOrReference}</label>
             <input id={fieldId("referenceName")} type="text" maxLength={120} value={values.referenceName} onChange={e => set("referenceName", e.target.value)}/>
+          </div>}
+          {personal && (record.copiedFrom || values.copiedFrom) && <div className="gc-field">
+            <div className="gc-field-label"><label htmlFor={fieldId("copiedFrom")}>{t.copiedFrom}</label><HelpHint label={t.copiedFrom} text={t.copiedFromHint}/></div>
+            <input id={fieldId("copiedFrom")} type="text" maxLength={200} value={values.copiedFrom} onChange={e => set("copiedFrom", e.target.value)}/>
           </div>}
           {isTask && <>
             <div className="gc-field">

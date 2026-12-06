@@ -8,7 +8,7 @@ import { readDrafts, removeMatchingDraft } from "./draft-journal.ts";
 import { parseUtcMinute } from "./item-time.ts";
 
 export type { DraftFields, FormDraft };
-export const EDITABLE_FIELDS = ["title", "note", "workStatus", "referenceName", "priority", "dueAt", "prerequisiteTaskIds",
+export const EDITABLE_FIELDS = ["title", "note", "workStatus", "referenceName", "copiedFrom", "priority", "dueAt", "prerequisiteTaskIds",
   "relatedItemId", "sourceType", "verification", "observedAt", "validUntil", "locationLabel"] as const satisfies readonly (keyof ItemFields)[];
 export type EditableField = typeof EDITABLE_FIELDS[number];
 
@@ -75,7 +75,7 @@ export async function migrateLegacyFieldDrafts(db: GreenCoreDB, store: Store, jo
       const { field, value } = part;
       let next: unknown = value;
       if (TIME_FIELDS.has(field)) { try { next = parseUtcMinute(value); } catch { continue; } } // keep unparseable text in the old journal
-      if (field === "referenceName") next = value.trim() || null;
+      if (field === "referenceName" || field === "copiedFrom") next = value.trim() || null;
       fields[field] = next; base[field] = (item as Record<string, unknown>)[field] ?? null; accepted.push(part);
     }
     if (!accepted.length) continue;

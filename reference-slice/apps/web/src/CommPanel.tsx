@@ -10,7 +10,7 @@ import {
   type Answer, type CheckPrompt, type CommCommand, type DirectoryResponse, type InboxResponse, type PlanPrompt, type RecordView,
 } from "@gc/domain";
 import * as api from "./comm-client.ts";
-import { useAccount, startAccountPolling, refreshAttention, levelOf, signIn as accountSignIn, type Level } from "./comm-account.ts";
+import { useAccount, startAccountPolling, refreshAttention, levelOf, signIn as accountSignIn, OPEN_COMM_EVENT, type Level } from "./comm-account.ts";
 import { ct } from "./comm-i18n.ts";
 import { CommIcon, groupIcon, type CommIconName } from "./comm-icons.tsx";
 import { getLanguage, t } from "./i18n.ts";
@@ -85,6 +85,18 @@ export function CommPanel({ isOpen, onOpenChange, triggerRef, disabled, request,
     if (id === ws || !session) return;
     reset(); setWs(id); store().setItem("gc-comm-group-v1:" + session.id, id);
   };
+  // Settings asks to show one group (and one of its records): a help request or check-in to end first.
+  const showAt = useRef<(group: string, record?: string) => void>(() => undefined);
+  showAt.current = (group, record) => {
+    if (!session || !acc.groups.some(g => g.id === group)) return;
+    if (group !== ws) chooseGroup(group); else { setMode(null); setNotice(null); }
+    setOpenId(record ?? null);
+  };
+  useEffect(() => {
+    const on = (e: Event) => { const d = (e as CustomEvent<{ group: string; record?: string }>).detail; showAt.current(d.group, d.record); };
+    window.addEventListener(OPEN_COMM_EVENT, on);
+    return () => window.removeEventListener(OPEN_COMM_EVENT, on);
+  }, []);
 
   const refresh = useCallback(async () => {
     const key = scopeKey;
