@@ -337,10 +337,13 @@ test("partial outcomes, undo, a new membership while offline, role changes and a
   });
   await D.getByRole("button", { name: "Del kopi" }).click();
   await expect.poll(() => reached, { message: "the push was intercepted and reached the server" }).toBe(true);
-  await expect(D.getByRole("status")).toContainText("3 elementer ikke bekreftet");
+  const unconfirmed = D.locator('[data-share-state="uncertain"]');
+  await expect(unconfirmed).toContainText("Ikke bekreftet");
+  for (const n of ["Rute opp", "Sett opp telt", "Leirplass"]) await expect(unconfirmed).toContainText(n);
+  await expect(unconfirmed.locator(".share-count")).toHaveText("3");
   await shot(eva.page, "27-share-not-confirmed", p);
   await checkLayout(eva.page);
-  await D.getByRole("button", { name: "Prøv igjen med 3 elementer" }).click();
+  await D.getByRole("button", { name: "Prøv igjen (3)" }).click();
   await expect(D.getByRole("status")).toHaveText(`Delt med ${lag}.`);
   await eva.page.unroute("**/api/workspaces/*/push");
   const copies = await pulled(anna, g);

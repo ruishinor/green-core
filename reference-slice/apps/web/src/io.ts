@@ -13,7 +13,8 @@ export function toGeoJSON(items: Item[], meta: { workspaceName: string; exported
       attribution: "Contains user-created content. Basemap © OpenStreetMap contributors (not included)." },
     features: items.filter((i) => !i.deleted).map((i) => {
       // Manual order means nothing outside Green Core; exports are already in display order (D-05).
-      const { geometry, sortKey: _order, ...rest } = i;
+      // Where a personal copy came from stays on this device (A35): an export is passed on like a share.
+      const { geometry, sortKey: _order, copiedFrom: _origin, ...rest } = i;
       return { type: "Feature" as const, id: i.id, geometry, properties: rest };
     }),
   };
@@ -37,7 +38,7 @@ export function fromGeoJSON(json: any): ImportReport {
       return; // Never silently reinterpret a declared Green Core record as foreign data.
     }
     if (json?.greenCore?.format === EXPORT_FORMAT && own.success) {
-      const { relatedItemId, prerequisiteTaskIds, priority, dueAt, sortKey: _order, ...fields } = own.data;
+      const { relatedItemId, prerequisiteTaskIds, priority, dueAt, sortKey: _order, copiedFrom: _origin, ...fields } = own.data;
       // Interchange does not restore record identities. Never bind an imported UUID
       // to a possibly unrelated item in the destination workspace.
       for(const id of [relatedItemId,...(prerequisiteTaskIds??[])])if(id)rep.unresolvedLinks.push({index,sourceItemId:id});

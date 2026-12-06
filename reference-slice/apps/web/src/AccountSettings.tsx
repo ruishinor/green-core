@@ -6,12 +6,16 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
 import type { GroupIcon } from "@gc/domain";
 import * as api from "./comm-client.ts";
-import { useAccount, accountState, accountDeleted, reloadGroups, signOut } from "./comm-account.ts";
+import { useAccount, accountState, accountDeleted, reloadGroups, signOut, openCommAt } from "./comm-account.ts";
 import { announce } from "./ui/announce.tsx";
 import { t } from "./i18n.ts";
 import { ct } from "./comm-i18n.ts";
 import { CommIcon, groupIcon } from "./comm-icons.tsx";
 import { SignIn } from "./CommPanel.tsx";
+
+/** Opens one group's page in Settings → Grupper (from the account deletion steps). */
+const OPEN_GROUP_EVENT = "gc-settings-open-group";
+const openGroupPage = (id: string) => window.dispatchEvent(new CustomEvent(OPEN_GROUP_EVENT, { detail: id }));
 
 export function AccountSettings() {
   const w = ct();
@@ -61,6 +65,22 @@ function Groups() {
       setRefocus({ to: accept ? `[data-group-row="${inv.workspace.id}"]` : "" });
     } catch { setError(w.groupFailed); }
   };
+  const answerOffer = async (o: api.OwnershipOffer, accept: boolean) => {
+    setError(null);
+    try {
+      const r = await api.answerOwnership(o.workspace.id, accept);
+      await reloadGroups();
+      if (r === "gone") setError(w.offerGone);
+      else if (accept) announce(w.nowOwner(o.workspace.name));
+      setRefocus({ to: `[data-group-row="${o.workspace.id}"]` });
+    } catch { setError(w.groupFailed); }
+  };
+  const offers = acc.offers.filter(o => !o.mine);
+  useEffect(() => {
+    const open = (e: Event) => setOpenId((e as CustomEvent<string>).detail);
+    window.addEventListener(OPEN_GROUP_EVENT, open);
+    return () => window.removeEventListener(OPEN_GROUP_EVENT, open);
+  }, []);
   // One group at a time: pressing a group opens its own page here; Tilbake returns to the list (N-2).
   const opened = acc.groups.find(g => g.id === openId) ?? null;
   useEffect(() => { if (openId && !opened) { setOpenId(null); setRefocus({ to: "" }); } }, [openId, opened]);
@@ -70,11 +90,16 @@ function Groups() {
   };
   if (opened) return <GroupPage g={opened} onBack={close}/>;
   return <div className="gc-stack settings-groups" ref={root}>
-    {acc.invitations.length > 0 && <ul className="settings-list" aria-label={w.invitations}>
+    {(acc.invitations.length > 0 || offers.length > 0) && <ul className="settings-list" aria-label={w.invitations}>
       {acc.invitations.map(i => <li key={i.id} className="settings-invite">
         <span className="settings-item"><CommIcon name={groupIcon(i.workspace.icon)}/><span><strong>{i.workspace.name}</strong><span className="meta-line">{w.invitedBy(i.from)}</span></span></span>
         <span className="settings-invite-actions"><Button className="primary" onPress={() => void answer(i, true)}>{w.accept}</Button>
           <Button onPress={() => void answer(i, false)}>{w.decline}</Button></span>
+      </li>)}
+      {offers.map(o => <li key={"offer-" + o.workspace.id} className="settings-invite" data-ownership-offer={o.workspace.id}>
+        <span className="settings-item"><CommIcon name={groupIcon(o.workspace.icon)}/><span><strong>{o.workspace.name}</strong><span className="meta-line">{w.offerFrom(o.from)}</span></span></span>
+        <span className="settings-invite-actions"><Button className="primary" onPress={() => void answerOffer(o, true)}>{w.accept}</Button>
+          <Button onPress={() => void answerOffer(o, false)}>{w.decline}</Button></span>
       </li>)}
     </ul>}
     <ul className="settings-list">
@@ -127,6 +152,9 @@ function GroupPage({ g, onBack }: { g: api.Group; onBack: () => void }) {
     try { return await db.outbox.where("workspaceId").equals(ws).count(); } catch { return 0; } finally { db.close(); }
   };
   const manage = g.role === "owner" || g.role === "coordinator";
+  const acc = useAccount();
+  const offer = acc.offers.find(o => o.mine && o.workspace.id === g.id) ?? null;
+  const [offering, setOffering] = useState<api.Member | null>(null);
   const load = async () => {
     const epoch = accountState().epoch;
     try { const p = await api.groupPeople(g.id); if (epoch === accountState().epoch) setPeople(p.people); } catch { setNotice(w.groupFailed); }
@@ -141,21 +169,30 @@ function GroupPage({ g, onBack }: { g: api.Group; onBack: () => void }) {
       <Button className="ghost settings-back" aria-label={w.back} autoFocus onPress={onBack}><CommIcon name="chevron" size={18} className="settings-back-icon"/></Button>
       <CommIcon name={groupIcon(g.icon)}/><h4>{g.name}</h4>
     </div>
-    {people && <ul className="settings-members" aria-label={w.members(people.length)}>{people.map(p => {
+    {people && <ul className="settings-members" aria-label={w.members(people.length)}
+      style={{ "--member-name": `${Math.min(24, Math.max(...people.map(p => p.name.length))) * 0.6 + 0.5}em` } as React.CSSProperties}>{people.map(p => {
       // Only the owner changes roles (A31); the server checks it again and refuses anyone else.
       const editable = g.role === "owner" && !p.me && p.role !== "owner";
+      // Name, role and actions sit together; when they don't fit, the role and actions move to the next
+      // line, never the name.
       return <li key={p.id}>
-        <span>{p.name}{p.role === "owner" ? ` · ${w.owner}` : !editable && p.role === "coordinator" ? ` · ${w.coordinator}` : ""}</span>
-        {editable && <span className="settings-member-actions">
+        <span className="settings-member-name">{p.name}</span>
+        {editable ? <span className="settings-member-actions">
           <select className="settings-role" aria-label={w.roleFor(p.name)} value={p.role} onChange={e => {
-            const role = e.target.value as "coordinator" | "member" | "viewer";
+            const role = e.target.value as "coordinator" | "member" | "viewer" | "owner";
+            // Ownership is offered, not changed: the coordinator accepts first (A34).
+            if (role === "owner") { setOffering(p); return; }
             void guard(async () => { try { await api.changeRole(g.id, p.id, role); } finally { await load(); } }, w.roleChanged(p.name, w.roles[role] ?? role));
-          }}>{(["coordinator", "member", "viewer"] as const).map(r => <option key={r} value={r}>{w.roles[r]}</option>)}</select>
+          }}>{(["coordinator", "member", "viewer"] as const).map(r => <option key={r} value={r}>{w.roles[r]}</option>)}
+            {p.role === "coordinator" && <option value="owner">{w.makeOwner}</option>}</select>
           <Button className="link-button" aria-label={w.removeMember(p.name)}
             onPress={() => void guard(async () => { await api.removeMember(g.id, p.id); await load(); await reloadGroups(); })}>{w.remove}</Button>
-        </span>}
+        </span>
+        : (p.role === "owner" || p.role === "coordinator") && <span className="meta-line">{w.roles[p.role]}</span>}
       </li>;
     })}</ul>}
+    {offer && <p className="settings-offer"><span className="meta-line">{w.offerWaiting(offer.to.name)}</span>
+      <Button className="link-button" onPress={() => void guard(async () => { await api.withdrawOwnership(g.id); await reloadGroups(); })}>{w.withdraw}</Button></p>}
     {manage && (inviting
       ? <form className="settings-invite-form" onSubmit={e => { e.preventDefault(); const to = email.trim(); if (!to) return;
           void guard(async () => { await api.invite(g.id, to); setEmail(""); setInviting(false); }, w.invited(to)); }}>
@@ -171,14 +208,22 @@ function GroupPage({ g, onBack }: { g: api.Group; onBack: () => void }) {
           const n = await unsentIn(g.id);
           if (n) setLeaving(n); else void guard(async () => { await api.leaveGroup(g.id); await reloadGroups(); });
         })()}>{w.leaveGroup}</Button>}
-    <ModalOverlay className="gc-modal-overlay" isDismissable isOpen={leaving > 0} onOpenChange={open => { if (!open) setLeaving(0); }}><Modal className="gc-modal">
+    <ModalOverlay className="gc-modal-overlay over-panel" isDismissable isOpen={leaving > 0} onOpenChange={open => { if (!open) setLeaving(0); }}><Modal className="gc-modal">
       <Dialog role="alertdialog" aria-labelledby={`leave-${g.id}`} className="gc-dialog">{({ close }) => <>
         <h2 id={`leave-${g.id}`}>{w.leaveUnsent(g.name, leaving)}</h2>
         <div className="gc-cluster"><Button autoFocus className="primary" onPress={close}>{w.keep}</Button>
           <Button className="danger" onPress={() => { close(); void guard(async () => { await api.leaveGroup(g.id); await reloadGroups(); }); }}>{w.leaveGroup}</Button></div>
       </>}</Dialog>
     </Modal></ModalOverlay>
-    <ModalOverlay className="gc-modal-overlay" isDismissable isOpen={confirm} onOpenChange={setConfirm}><Modal className="gc-modal">
+    <ModalOverlay className="gc-modal-overlay over-panel" isDismissable isOpen={!!offering} onOpenChange={open => { if (!open) setOffering(null); }}><Modal className="gc-modal">
+      <Dialog role="alertdialog" aria-labelledby={`offer-${g.id}`} aria-describedby={`offer-effects-${g.id}`} className="gc-dialog">{({ close }) => <>
+        <h2 id={`offer-${g.id}`}>{offering && w.offerTitle(g.name, offering.name)}</h2>
+        <p id={`offer-effects-${g.id}`}>{offering && w.offerEffects(offering.name)}</p>
+        <div className="gc-cluster"><Button autoFocus onPress={close}>{w.cancel}</Button>
+          <Button className="primary" onPress={() => { const to = offering; close(); if (to) void guard(async () => { await api.offerOwnership(g.id, to.id); await reloadGroups(); }); }}>{w.offerConfirm}</Button></div>
+      </>}</Dialog>
+    </Modal></ModalOverlay>
+    <ModalOverlay className="gc-modal-overlay over-panel" isDismissable isOpen={confirm} onOpenChange={setConfirm}><Modal className="gc-modal">
       <Dialog role="alertdialog" aria-labelledby={`delete-${g.id}`} className="gc-dialog">{({ close }) => <>
         <h2 id={`delete-${g.id}`}>{w.deleteGroupConfirm(g.name)}</h2>
         <div className="gc-cluster"><Button autoFocus className="primary" onPress={close}>{w.keep}</Button>
@@ -188,8 +233,14 @@ function GroupPage({ g, onBack }: { g: api.Group; onBack: () => void }) {
   </div>;
 }
 
-/** Deleting the account (GC-ADR-005 A30): what is in the way first, then the password. Nothing is cleared
- * on this device until the server has deleted the account; the personal map is never touched. */
+type Category = "help" | "helping" | "check" | "plan";
+const categoryOf = (a: api.Arrangement): Category => a.role === "helper" ? "helping" : a.kind;
+const categoryIcon: Record<Category, "help" | "check" | "plan"> = { help: "help", helping: "help", check: "check", plan: "plan" };
+
+/** Deleting the account (GC-ADR-005 A30, A33): what is in the way first, then the password. Active help and
+ * check-ins are listed by group; each opens in Meldinger to be ended there, or the person ends them all
+ * together with the account. Nothing is cleared on this device until the server has deleted the account;
+ * the personal map is never touched. */
 function DeleteAccount({ accountId }: { accountId: string }) {
   const w = ct();
   const [open, setOpen] = useState(false);
@@ -198,41 +249,67 @@ function DeleteAccount({ accountId }: { accountId: string }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The person chose to end their open arrangements together with the account.
+  const [endAll, setEndAll] = useState(false);
   const start = async () => {
-    setError(null); setPassword(""); setBlockers(null); setOpen(true);
+    setError(null); setPassword(""); setBlockers(null); setEndAll(false); setOpen(true);
     const db = createAccountDatabase(accountId);
     try { setUnsent(await db.outbox.count()); } catch { setUnsent(0); } finally { db.close(); }
     try { setBlockers(await api.deletionBlockers()); } catch { setError(w.groupFailed); }
   };
-  const blocked = !!blockers && (blockers.ownedGroups.length > 0 || blockers.active > 0);
+  const owned = blockers?.ownedGroups ?? [];
+  const arrangements = blockers?.arrangements ?? [];
+  const blocked = owned.length > 0 || (arrangements.length > 0 && !endAll);
+  // One row per group and kind, as the person would look for them in Meldinger.
+  const rows: { key: string; ws: string; group: string; category: Category; records: string[] }[] = [];
+  for (const a of arrangements) {
+    const category = categoryOf(a), key = `${a.workspaceId}:${category}`;
+    const row = rows.find(r => r.key === key);
+    if (row) row.records.push(a.recordId); else rows.push({ key, ws: a.workspaceId, group: a.group, category, records: [a.recordId] });
+  }
   const submit = async () => {
     if (busy || !password) return;
     setBusy(true); setError(null);
     try {
-      const r = await api.deleteAccount(password);
+      const r = await api.deleteAccount(password, endAll);
       if (r === "password") setError(w.wrongPassword);
-      else if (r !== "deleted") setBlockers(r);
+      else if (r !== "deleted") { setBlockers(r); setEndAll(false); }
       else { setOpen(false); await accountDeleted(accountId); announce(w.accountDeleted); }
     } catch { setError(w.groupFailed); }
     finally { setBusy(false); }
   };
+  const cancel = (focus = false) => <Button autoFocus={focus} isDisabled={busy} onPress={() => setOpen(false)}>{w.cancel}</Button>;
   // Inline in Settings (like the invitation form), so the confirmation never sits behind the Settings panel.
   if (!open) return <Button className="link-button settings-delete-account" onPress={() => void start()}>{w.deleteAccount}</Button>;
-  return <section role="alertdialog" aria-labelledby="delete-account-title" aria-describedby="delete-account-effects" className="gc-stack settings-delete-dialog">
+  return <section role="alertdialog" aria-labelledby="delete-account-title" aria-describedby={blocked ? undefined : "delete-account-effects"} className="gc-stack settings-delete-dialog">
     <h4 id="delete-account-title">{w.deleteAccountTitle}</h4>
-    <p id="delete-account-effects">{w.deleteAccountEffects}</p>
-    <p className="meta-line">{w.deleteAccountNotErased}</p>
-    {blockers && blockers.ownedGroups.length > 0 && <p className="gc-field-error" role="alert">{w.deleteBlockedOwner(blockers.ownedGroups.map(g => g.name).join(", "))}</p>}
-    {blockers && blockers.active > 0 && <p className="gc-field-error" role="alert">{w.deleteBlockedActive(blockers.active)}</p>}
+    {(owned.length > 0 || rows.length > 0) && <ul className="settings-list settings-delete-blockers">
+      {owned.map(g => <li key={g.id}><Button className="settings-item settings-group-row" onPress={() => { setOpen(false); openGroupPage(g.id); }}>
+        <CommIcon name="people"/><span><strong>{w.ownsGroup(g.name)}</strong></span><CommIcon name="chevron" size={16} className="settings-chevron"/>
+      </Button></li>)}
+      {rows.map(r => <li key={r.key}><Button className="settings-item settings-group-row" data-arrangement={r.category}
+        onPress={() => openCommAt(r.ws, r.records.length === 1 ? r.records[0] : undefined)}>
+        <CommIcon name={categoryIcon[r.category]} className={r.category === "help" ? "urgent" : undefined}/>
+        <span><strong>{w.arrangement[r.category](r.records.length)}</strong><span className="meta-line">{r.group}</span></span>
+        <CommIcon name="chevron" size={16} className="settings-chevron"/>
+      </Button></li>)}
+    </ul>}
+    {owned.length > 0 && <p role="alert">{w.deleteBlockedOwner}</p>}
+    {owned.length === 0 && rows.length > 0 && !endAll && <p role="alert" className="settings-delete-hint">{w.deleteEndFirst}{" "}
+      <Button className="link-button" onPress={() => { setError(null); setEndAll(true); }}>{w.endAllInstead}</Button></p>}
+    {endAll && <p role="alert">{w.endAllEffects(arrangements.some(a => a.role === "helper"))}</p>}
+    {!blocked && <p id="delete-account-effects">{w.deleteAccountEffects} <span className="meta-line">{w.deleteAccountNotErased}</span></p>}
     {!blocked && unsent > 0 && <p className="gc-field-error">{w.deleteUnsent(unsent)}</p>}
     {!blocked && <form onSubmit={e => { e.preventDefault(); void submit(); }} className="gc-stack">
       <label className="gc-field">{w.password}<input type="password" autoComplete="current-password" required autoFocus value={password}
         aria-invalid={error === w.wrongPassword || undefined} onChange={e => setPassword(e.target.value)}/></label>
       {error && <p className="gc-field-error" role="alert">{error}</p>}
-      <div className="gc-cluster"><Button className="primary" isDisabled={busy} onPress={() => setOpen(false)}>{w.keep}</Button>
-        <Button type="submit" className="danger" isDisabled={busy || !password || !blockers} aria-busy={busy || undefined}>{w.deleteAccount}</Button></div>
+      <div className="gc-cluster">{cancel()}
+        <Button type="submit" className="danger" isDisabled={busy || !password || !blockers} aria-busy={busy || undefined}>{endAll ? w.endAndDelete : w.deleteAccount}</Button></div>
     </form>}
-    {blocked && <div className="gc-cluster"><Button autoFocus className="primary" onPress={() => setOpen(false)}>{t.close}</Button></div>}
+    {blocked && error && <p className="gc-field-error" role="alert">{error}</p>}
+    {blocked && <div className="gc-cluster">{cancel(rows.length === 0)}
+      {rows.length > 0 && <Button autoFocus className="primary" onPress={() => openCommAt(rows[0].ws)}>{w.seeArrangements}</Button>}</div>}
   </section>;
 }
 

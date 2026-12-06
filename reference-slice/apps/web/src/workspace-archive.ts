@@ -23,7 +23,9 @@ export const EXERCISE_ORDER_ARCHIVE_FORMAT="green-core/exercise-local@4";
 export const PERSONAL_TEMPLATE_ARCHIVE_FORMAT="green-core/personal-local@8";
 // @9 adds the location label on map items (handbook WP-D2). Older versions reject it.
 export const PERSONAL_LOCATION_ARCHIVE_FORMAT="green-core/personal-local@9";
-const PERSONAL_FORMATS=[PERSONAL_ARCHIVE_FORMAT,PERSONAL_LINK_ARCHIVE_FORMAT,PERSONAL_PLAN_ARCHIVE_FORMAT,PERSONAL_WAYPOINT_ARCHIVE_FORMAT,PERSONAL_NAMED_ARCHIVE_FORMAT,PERSONAL_REFERENCE_ARCHIVE_FORMAT,PERSONAL_ORDER_ARCHIVE_FORMAT,PERSONAL_TEMPLATE_ARCHIVE_FORMAT,PERSONAL_LOCATION_ARCHIVE_FORMAT] as const;
+// @10 adds where a copy came from (copiedFrom, GC-ADR-005 A35). Older versions reject it.
+export const PERSONAL_ORIGIN_ARCHIVE_FORMAT="green-core/personal-local@10";
+const PERSONAL_FORMATS=[PERSONAL_ARCHIVE_FORMAT,PERSONAL_LINK_ARCHIVE_FORMAT,PERSONAL_PLAN_ARCHIVE_FORMAT,PERSONAL_WAYPOINT_ARCHIVE_FORMAT,PERSONAL_NAMED_ARCHIVE_FORMAT,PERSONAL_REFERENCE_ARCHIVE_FORMAT,PERSONAL_ORDER_ARCHIVE_FORMAT,PERSONAL_TEMPLATE_ARCHIVE_FORMAT,PERSONAL_LOCATION_ARCHIVE_FORMAT,PERSONAL_ORIGIN_ARCHIVE_FORMAT] as const;
 /** 1 for @1 … 7 for @7; 0 for anything else. Each version accepts everything the earlier ones did. */
 const level=(format:unknown)=>PERSONAL_FORMATS.indexOf(format as never)+1;
 export const EXERCISE_REFERENCE_ARCHIVE_FORMAT="green-core/exercise-local@3";
@@ -90,6 +92,7 @@ function parseArchive(text: string): PersonalArchive {
     if(Object.hasOwn(fields,"referenceName")&&version<6)throw Error("Unsupported reference name");
     if(Object.hasOwn(fields,"sortKey")&&version<7)throw Error("Unsupported manual order");
     if(Object.hasOwn(fields,"locationLabel")&&(version<9||!item.geometry))throw Error("Unsupported location label");
+    if(Object.hasOwn(fields,"copiedFrom")&&version<10)throw Error("Unsupported copy origin");
     assertWaypointNames(item);
     if (item.workspaceId !== PERSONAL_WORKSPACE_ID || item.version !== 0 ||
         item.createdBy !== ACTOR || item.updatedBy !== ACTOR || syncState !== "pending")
@@ -173,7 +176,7 @@ async function snapshotLocal(db: GreenCoreDB): Promise<PersonalArchive> {
       entries: entries.map(({ privateRef: _p, contactRefs: _c, ...entry }) => entry) }));
     if (templates.length && isExerciseDatabase(db.name)) throw Error("Exercise archive cannot contain personal templates");
     return {
-      format: items.some(i=>Object.hasOwn(i,"locationLabel")) ? PERSONAL_LOCATION_ARCHIVE_FORMAT : templates.length ? PERSONAL_TEMPLATE_ARCHIVE_FORMAT : items.some(i=>Object.hasOwn(i,"sortKey"))?PERSONAL_ORDER_ARCHIVE_FORMAT:items.some(i=>Object.hasOwn(i,"referenceName"))?PERSONAL_REFERENCE_ARCHIVE_FORMAT:name!==undefined?PERSONAL_NAMED_ARCHIVE_FORMAT:items.some(i=>Object.hasOwn(i,"waypointNames")) ? PERSONAL_WAYPOINT_ARCHIVE_FORMAT : items.some(hasSchedule) ? PERSONAL_PLAN_ARCHIVE_FORMAT : items.some(i => Object.hasOwn(i, "relatedItemId")) ? PERSONAL_LINK_ARCHIVE_FORMAT : PERSONAL_ARCHIVE_FORMAT,
+      format: items.some(i=>Object.hasOwn(i,"copiedFrom")) ? PERSONAL_ORIGIN_ARCHIVE_FORMAT : items.some(i=>Object.hasOwn(i,"locationLabel")) ? PERSONAL_LOCATION_ARCHIVE_FORMAT : templates.length ? PERSONAL_TEMPLATE_ARCHIVE_FORMAT : items.some(i=>Object.hasOwn(i,"sortKey"))?PERSONAL_ORDER_ARCHIVE_FORMAT:items.some(i=>Object.hasOwn(i,"referenceName"))?PERSONAL_REFERENCE_ARCHIVE_FORMAT:name!==undefined?PERSONAL_NAMED_ARCHIVE_FORMAT:items.some(i=>Object.hasOwn(i,"waypointNames")) ? PERSONAL_WAYPOINT_ARCHIVE_FORMAT : items.some(hasSchedule) ? PERSONAL_PLAN_ARCHIVE_FORMAT : items.some(i => Object.hasOwn(i, "relatedItemId")) ? PERSONAL_LINK_ARCHIVE_FORMAT : PERSONAL_ARCHIVE_FORMAT,
       archivedAt: new Date().toISOString(),
       items,
       outbox: await db.outbox.toArray(),

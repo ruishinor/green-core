@@ -55,6 +55,9 @@ export const ItemFields = z.object({
   sortKey: z.string().regex(/^[0-9A-Za-z]{1,64}$/).nullable().optional(),
   // Where a map item is, in words ("Storgata 1"), chosen by the person (handbook D-06, WP-D2). Not a verified address.
   locationLabel: z.string().trim().min(1).max(200).refine(s=>!/[\u0000-\u001f\u007f]/u.test(s)).nullable().optional(),
+  // Where a copy on the personal map came from, in words the person can change or remove ("Vaktlag · 5. des.
+  // 2026", A35). Private to this device: no group id, no person, no live link; never shared.
+  copiedFrom: z.string().trim().min(1).max(200).refine(s=>!/[\u0000-\u001f\u007f]/u.test(s)).nullable().optional(),
   waypointNames: z.array(z.object({position:Position,name:z.string().min(1).max(80).refine(s=>s===s.trim()&&!/[\u0000-\u001f\u007f]/.test(s),"invalid waypoint name")})).max(100).optional(),
 });
 export type ItemFields = z.infer<typeof ItemFields>;
@@ -62,9 +65,10 @@ export const FIELD_NAMES = Object.keys(ItemFields.shape) as (keyof ItemFields)[]
 // Planning fields that never copy into a group by themselves. Since GC-ADR-005 A20 a group's map may
 // carry its own priority, deadline, place name, stop names and links (GROUP_PLANNING_FIELDS); only the
 // manual order and the personal reference stay personal (PERSONAL_ONLY_FIELDS).
-export const PERSONAL_PLANNING_FIELDS = ["relatedItemId", "priority", "dueAt", "prerequisiteTaskIds", "waypointNames", "referenceName", "sortKey", "locationLabel"] as const;
-/** Refused in a shared workspace: a personal reference and the personal manual order (no shared order rule, WP-C3). */
-export const PERSONAL_ONLY_FIELDS = ["referenceName", "sortKey"] as const satisfies readonly (typeof PERSONAL_PLANNING_FIELDS[number])[];
+export const PERSONAL_PLANNING_FIELDS = ["relatedItemId", "priority", "dueAt", "prerequisiteTaskIds", "waypointNames", "referenceName", "sortKey", "locationLabel", "copiedFrom"] as const;
+/** Refused in a shared workspace: a personal reference, the personal manual order (no shared order rule, WP-C3)
+ * and where a personal copy came from (A35). */
+export const PERSONAL_ONLY_FIELDS = ["referenceName", "sortKey", "copiedFrom"] as const satisfies readonly (typeof PERSONAL_PLANNING_FIELDS[number])[];
 /** References to other records. In a group they must name records of the same group (checked by the server). */
 export const GROUP_REFERENCE_FIELDS = ["relatedItemId", "prerequisiteTaskIds"] as const satisfies readonly (typeof PERSONAL_PLANNING_FIELDS[number])[];
 /** Planning fields a group's map may hold: set there directly, or included on purpose when a copy is shared. */

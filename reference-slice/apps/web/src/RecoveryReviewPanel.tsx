@@ -23,7 +23,7 @@ const copy = {
     keepChosen: "Behold valgt", queued: "Din versjon sendes.", kept: "Du beholdt gruppens versjon.", failed: "Fikk ikke lagret valget. Prøv igjen når kartet er oppdatert.",
     notSet: "Tomt", changed: "Endret", dismiss: "OK", dismissed: "Lukket.", apart: (d: string) => `${d} fra hverandre`,
     tasks: (n: number) => n === 1 ? "1 oppgave" : `${n} oppgaver`, linked: "Koblet", none: "Ingen",
-    labels: { title:"Tittel", note:"Notat", geometry:"Plassering", style:"Farge", verification:"Bekreftelse", sourceType:"Kilde", workStatus:"Status", observedAt:"Observert", validUntil:"Gyldig til", kind:"Type", relatedItemId:"Kobling", priority:"Prioritet", dueAt:"Frist", prerequisiteTaskIds:"Avhengigheter", waypointNames:"Navn på stopp", referenceName:"Referanse",sortKey:"Rekkefølge",locationLabel:"Sted" },
+    labels: { title:"Tittel", note:"Notat", geometry:"Plassering", style:"Farge", verification:"Bekreftelse", sourceType:"Kilde", workStatus:"Status", observedAt:"Observert", validUntil:"Gyldig til", kind:"Type", relatedItemId:"Kobling", priority:"Prioritet", dueAt:"Frist", prerequisiteTaskIds:"Avhengigheter", waypointNames:"Navn på stopp", referenceName:"Referanse",sortKey:"Rekkefølge",locationLabel:"Sted",copiedFrom:"Kopiert fra" },
   },
   en: {
     title: "Choose a version", empty: "Nothing to choose.",
@@ -36,7 +36,7 @@ const copy = {
     keepChosen: "Keep selected", queued: "Your version will be sent.", kept: "You kept the group's version.", failed: "Couldn't save your choice. Try again once the map is up to date.",
     notSet: "Empty", changed: "Changed", dismiss: "OK", dismissed: "Closed.", apart: (d: string) => `${d} apart`,
     tasks: (n: number) => n === 1 ? "1 task" : `${n} tasks`, linked: "Linked", none: "None",
-    labels: { title:"Title", note:"Note", geometry:"Position", style:"Colour", verification:"Verification", sourceType:"Source", workStatus:"Status", observedAt:"Observed", validUntil:"Valid until", kind:"Type", relatedItemId:"Link", priority:"Priority", dueAt:"Deadline", prerequisiteTaskIds:"Dependencies", waypointNames:"Stop names", referenceName:"Reference",sortKey:"Order",locationLabel:"Place" },
+    labels: { title:"Title", note:"Note", geometry:"Position", style:"Colour", verification:"Verification", sourceType:"Source", workStatus:"Status", observedAt:"Observed", validUntil:"Valid until", kind:"Type", relatedItemId:"Link", priority:"Priority", dueAt:"Deadline", prerequisiteTaskIds:"Dependencies", waypointNames:"Stop names", referenceName:"Reference",sortKey:"Order",locationLabel:"Place",copiedFrom:"Copied from" },
   },
 } as const;
 type Language = keyof typeof copy;

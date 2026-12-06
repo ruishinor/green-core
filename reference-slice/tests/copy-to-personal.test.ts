@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { newItemFields, PERSONAL_WORKSPACE_ID } from "@gc/domain";
 import { GreenCoreDB, type LocalItem } from "../apps/web/src/local-db.ts";
 import { createAccountDatabase } from "../apps/web/src/account-db.ts";
-import { copyGroupItemsToPersonal, liveItems, patchItem } from "../apps/web/src/repo.ts";
+import { copyGroupItemsToPersonal, createSharedCopies, liveItems, patchItem } from "../apps/web/src/repo.ts";
+import { sharedCopyFields } from "@gc/domain";
+import { exportPersonalArchive, restorePersonalArchive, PERSONAL_ORIGIN_ARCHIVE_FORMAT } from "../apps/web/src/workspace-archive.ts";
 import { toGeoJSON } from "../apps/web/src/io.ts";
 
 const group = crypto.randomUUID(), member = "account-" + crypto.randomUUID(), time = "2026-12-05T10:00:00.000Z";
@@ -44,5 +46,35 @@ describe("copying from a group's map to Mitt kart", () => {
       await expect(copyGroupItemsToPersonal(personal, group, [other])).rejects.toThrow();
       expect(await personal.items.count()).toBe(2);
     } finally { await personal.delete(); await groupDb.delete(); }
+  });
+
+  it("notes where the copies came from, privately: editable, never shared or exported, kept in a backup (A35)", async () => {
+    const personal = new GreenCoreDB("copy-origin-" + crypto.randomUUID()), restored = new GreenCoreDB("copy-origin-restored-" + crypto.randomUUID());
+    try {
+      const place = groupItem({ title: "Vannpost", note: "Ved skolen" });
+      const [copy] = await copyGroupItemsToPersonal(personal, group, [place], "Vaktlag · 5. des. 2026");
+      // Its own field: the note is unchanged, and nothing names the group's id or the person who made the original.
+      expect(copy).toMatchObject({ title: "Vannpost", note: "Ved skolen", copiedFrom: "Vaktlag · 5. des. 2026" });
+      expect(JSON.stringify(await personal.items.toArray())).not.toContain(group);
+      expect(JSON.stringify(await personal.items.toArray())).not.toContain(member);
+      // The person can change it or remove it.
+      await patchItem(personal, copy!.id, "local-user", { copiedFrom: "Vaktlaget i desember" });
+      expect((await personal.items.get(copy!.id))!.copiedFrom).toBe("Vaktlaget i desember");
+      // Sharing the copy on: the origin is not part of it, and a group refuses it outright.
+      const item = (await personal.items.get(copy!.id))!;
+      expect(sharedCopyFields(item)).not.toHaveProperty("copiedFrom");
+      await expect(createSharedCopies(personal, { workspaceId: group, actor: member }, [{ ...sharedCopyFields(item), copiedFrom: "x" }])).rejects.toThrow(/Personal fields/);
+      // An export file leaves it out; a backup of this device keeps it.
+      expect(JSON.stringify(toGeoJSON([item], { workspaceName: "Mitt kart", exportedAt: time }))).not.toContain("Vaktlaget i desember");
+      const backup = await exportPersonalArchive(personal);
+      expect(JSON.parse(backup).format).toBe(PERSONAL_ORIGIN_ARCHIVE_FORMAT);
+      await restorePersonalArchive(restored, backup);
+      expect((await restored.items.get(copy!.id))!.copiedFrom).toBe("Vaktlaget i desember");
+      // An older backup format cannot carry it.
+      await expect(restorePersonalArchive(new GreenCoreDB("copy-origin-old-" + crypto.randomUUID()), backup.replace(PERSONAL_ORIGIN_ARCHIVE_FORMAT, "green-core/personal-local@9"))).rejects.toThrow();
+      // Removing it leaves an ordinary personal item.
+      await patchItem(personal, copy!.id, "local-user", { copiedFrom: null });
+      expect((await personal.items.get(copy!.id))!.copiedFrom).toBeNull();
+    } finally { await personal.delete(); await restored.delete(); }
   });
 });

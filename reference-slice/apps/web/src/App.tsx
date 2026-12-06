@@ -70,7 +70,7 @@ import { useGroupSync, type GroupGone } from "./group-sync.ts";
 import { groupJournal, purgeGroup, purgeGroupJournal } from "./group-cache.ts";
 import { browserSync, shareable } from "./share.ts";
 import { st } from "./share-i18n.ts";
-import { reloadGroups, useAccount } from "./comm-account.ts";
+import { reloadGroups, useAccount, OPEN_COMM_EVENT } from "./comm-account.ts";
 import { CommIcon } from "./comm-icons.tsx";
 import { ItemEditor } from "./ItemEditor.tsx";
 import { draftKey, discardDraft, workspaceDrafts, migrateLegacyFieldDrafts, type FormDraft } from "./form-drafts.ts";
@@ -221,6 +221,13 @@ export function App() {
     const open=(e:MessageEvent)=>{if(e.data?.type==="gc-open-comm")setCommOpen(true);};
     navigator.serviceWorker.addEventListener("message",open);
     return ()=>navigator.serviceWorker.removeEventListener("message",open);
+  },[]);
+  // From Settings: an arrangement to end before deleting the account opens Meldinger on its group (A33).
+  useEffect(()=>{
+    if(!COMM_ENABLED)return;
+    const open=()=>{setSettingsOpen(false);setCommOpen(true);};
+    window.addEventListener(OPEN_COMM_EVENT,open);
+    return ()=>window.removeEventListener(OPEN_COMM_EVENT,open);
   },[]);
   const sourcesDialog = useRef<HTMLDialogElement>(null);
   const sourceReturnToSettings=useRef(false);
@@ -861,8 +868,11 @@ export function App() {
   };
   const scheduleSummary=(item:LocalItem)=><>
     {item.locationLabel&&<span className="row-kind row-location">{item.locationLabel}</span>}
-    {item.priority&&<span className="row-kind">{t.priority}: {t.priorities[item.priority]}</span>}
-    {item.dueAt&&<span className="row-kind">{t.deadline}: <time dateTime={item.dueAt}>{new Date(item.dueAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO", { weekday: "short", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}</time></span>}
+    {/* Priority and deadline side by side, like the card they summarise (UI contract, compact composition). */}
+    {(item.priority||item.dueAt)&&<span className="row-kind row-schedule">
+      {item.priority&&<span>{t.priority}: {t.priorities[item.priority]}</span>}
+      {item.dueAt&&<span>{t.deadline}: <time dateTime={item.dueAt}>{new Date(item.dueAt).toLocaleString(language === "en" ? "en-GB" : "nb-NO", { weekday: "short", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}</time></span>}
+    </span>}
     {!!pendingPrerequisites(item,items).length&&<span className="row-kind">{t.pendingPrerequisites(pendingPrerequisites(item,items).length)}</span>}
   </>;
   const briefRow = (i: LocalItem) => <li key={i.id} className="brief-item">
@@ -1305,6 +1315,7 @@ export function App() {
             </div>
             <div className="sheet-body">
               {selected.locationLabel && <p className="row-location">{selected.locationLabel}</p>}
+              {selected.copiedFrom && <p className="meta-line copied-from">{t.copiedFromLine(selected.copiedFrom)}<HelpHint label={t.copiedFrom} text={t.copiedFromHint}/></p>}
               <div className="selection-actions">
                 {!READ_ONLY && <Button className="primary" isDisabled={deleting} onPress={() => setPreview(false)}>{t.edit}</Button>}
                 <Button isDisabled={deleting} onPress={() => {setHiddenIds(xs=>[...new Set([...xs,selected.id])]);setOverlapIds([]);closeMapSelection();}}>{t.hideMarking}</Button>
@@ -1501,7 +1512,7 @@ export function App() {
         setTemplatesOpen(null);
         requestAnimationFrame(() => { const opener = document.querySelector<HTMLElement>(".templates-trigger"); if (opener) opener.focus(); else focusRowOrHeading("plan", null); });
       }} onApplied={reload} onApplySuggestion={addTemplate}/>}
-      {copyOpen && GROUP && <CopyToPersonalDialog groupId={GROUP.id} items={items} initial={copyOpen} onClose={() => setCopyOpen(null)}/>}
+      {copyOpen && GROUP && <CopyToPersonalDialog groupId={GROUP.id} groupName={GROUP.name} items={items} initial={copyOpen} onClose={() => setCopyOpen(null)}/>}
       {shareOpen && account.session && <ShareDialog accountId={account.session.id} groups={shareGroups} items={shareable(items)} initial={shareOpen}
         onClose={() => setShareOpen(null)}/>}
       {!EXERCISE && archiveOpen && <ArchiveDialog db={db} onClose={() => setArchiveOpen(false)} onRestored={async () => { await reload(); const style = (await db.meta.get("lastStyle"))?.value as Style | undefined; setLastStyle(style ?? DEFAULT_STYLE); setWorkspaceName(await readWorkspaceName(db)); }} />}

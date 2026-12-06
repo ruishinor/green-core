@@ -62,7 +62,7 @@ describe("deleting one's own account (A30)", () => {
     await second.enter();
     expect((await lise.push(ws, [op("Vannpost")])).status).toBe(200);
     await owner.query("insert into push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, $2, 'k', 'a')", [lise.id, `https://push.example.test/${randomUUID()}`]);
-    expect(await (await lise.req("/api/account/deletion")).json()).toEqual({ ownedGroups: [], active: 0 });
+    expect(await (await lise.req("/api/account/deletion")).json()).toEqual({ ownedGroups: [], active: 0, arrangements: [] });
     // Wrong password or another origin: nothing happens.
     expect((await lise.req("/api/account/deletion", { method: "POST", json: { password: "wrong password here" } })).status).toBe(403);
     expect((await lise.req("/api/account/deletion", { method: "POST", json: { password: PASSWORD }, headers: { origin: "https://elsewhere.example.test" } })).status).toBe(403);
@@ -94,7 +94,7 @@ describe("deleting one's own account (A30)", () => {
     const per = new Person(`lifecycle-per-${randomUUID()}@example.test`, "Per");
     const ws = await group("Nabolaget", { p: per, role: "member" });
     const own = (await (await per.req("/api/workspaces", { method: "POST", json: { name: "Pers gruppe", kind: "shared" } })).json()).id as string;
-    expect(await (await per.req("/api/account/deletion")).json()).toEqual({ ownedGroups: [{ id: own, name: "Pers gruppe" }], active: 0 });
+    expect(await (await per.req("/api/account/deletion")).json()).toEqual({ ownedGroups: [{ id: own, name: "Pers gruppe" }], active: 0, arrangements: [] });
     const blocked = await per.req("/api/account/deletion", { method: "POST", json: { password: PASSWORD } });
     expect(blocked.status).toBe(409);
     expect(await blocked.json()).toMatchObject({ result: "blocked", ownedGroups: [{ id: own, name: "Pers gruppe" }] });
@@ -103,7 +103,8 @@ describe("deleting one's own account (A30)", () => {
     const gen = await per.generation(ws), rec = randomUUID();
     await owner.query(`insert into comm_records (workspace_id, id, kind, created_by, creator_generation, audience, state)
       values ($1, $2, 'help', $3, $4, '{}', 'open')`, [ws, rec, per.id, gen]);
-    expect(await (await per.req("/api/account/deletion")).json()).toEqual({ ownedGroups: [], active: 1 });
+    expect(await (await per.req("/api/account/deletion")).json()).toEqual({ ownedGroups: [], active: 1,
+      arrangements: [{ workspaceId: ws, group: "Nabolaget", recordId: rec, kind: "help", role: "requester" }] });
     expect((await per.req("/api/account/deletion", { method: "POST", json: { password: PASSWORD } })).status).toBe(409);
     expect((await per.pull(ws)).status).toBe(200);
     await owner.query("update comm_records set state='closed', outcome='resolved', closed_at=now() where workspace_id=$1 and id=$2", [ws, rec]);
@@ -144,5 +145,155 @@ describe("changing a member's role (A31)", () => {
     const audit = (await (await anna.req(`/api/workspaces/${ws}/membership-audit`)).json()).events as any[];
     expect(audit.filter(e => e.subject_id === kari.id && e.action === "role_changed").map(e => [e.old_role, e.new_role]))
       .toEqual([["viewer", "member"], ["member", "viewer"]]);
+  });
+});
+
+// Comm records set up directly, as the people in them would have created them.
+async function record(ws: string, by: Person, kind: "help" | "check" | "plan" | "message", state: "proposed" | "open", extra: { helper?: string } = {}) {
+  const id = randomUUID();
+  await owner.query(`insert into comm_records (workspace_id, id, kind, created_by, creator_generation, audience, state, helper)
+    values ($1, $2, $3, $4, $5, '{}', $6, $7)`, [ws, id, kind, by.id, await by.generation(ws), state, extra.helper ?? null]);
+  return id;
+}
+async function party(ws: string, rec: string, p: Person, role: "recipient" | "subject" | "watcher", consent = "none", offer = "none") {
+  await owner.query(`insert into comm_parties (workspace_id, record_id, user_id, generation, role, consent, offer) values ($1,$2,$3,$4,$5,$6,$7)`,
+    [ws, rec, p.id, await p.generation(ws), role, consent, offer]);
+}
+const recordState = (ws: string, rec: string) => owner.query("select state, outcome, helper from comm_records where workspace_id=$1 and id=$2", [ws, rec]).then(r => r.rows[0]);
+const notices = (ws: string, rec: string) => owner.query("select target, topic from comm_jobs where workspace_id=$1 and record_id=$2 and purpose='push'", [ws, rec])
+  .then(r => r.rows.map(j => `${j.target}:${j.topic}`).sort());
+
+describe("check-ins someone else set up for me (GC-PROD-06)", () => {
+  it("an accepted check-in set up by another member stands in the way; being told or watching does not", async () => {
+    const ola = new Person(`lifecycle-ola-${randomUUID()}@example.test`, "Ola");
+    const ws = await group("Turlaget", { p: ola, role: "member" });
+    // Ola is a recipient of a message and a help request, and an accepted watcher on a check-in: none of that blocks.
+    const msg = await record(ws, anna, "message", "open"); await party(ws, msg, ola, "recipient");
+    const help = await record(ws, anna, "help", "open"); await party(ws, help, ola, "recipient");
+    const watched = await record(ws, anna, "plan", "open"); await party(ws, watched, ola, "watcher", "accepted");
+    expect(await (await ola.req("/api/account/deletion")).json()).toMatchObject({ active: 0, arrangements: [] });
+    // A check-in Anna set up for Ola and Ola agreed to: others expect Ola to answer it.
+    const plan = await record(ws, anna, "plan", "open"); await party(ws, plan, ola, "subject", "accepted");
+    expect(await (await ola.req("/api/account/deletion")).json()).toEqual({ ownedGroups: [], active: 1,
+      arrangements: [{ workspaceId: ws, group: "Turlaget", recordId: plan, kind: "plan", role: "subject" }] });
+    const blocked = await ola.req("/api/account/deletion", { method: "POST", json: { password: PASSWORD } });
+    expect(blocked.status).toBe(409);
+    expect(await recordState(ws, plan)).toMatchObject({ state: "open", outcome: null });
+    // Only an invitation Ola has not answered, or one Ola declined, does not stand in the way.
+    await owner.query("update comm_parties set consent='declined' where workspace_id=$1 and record_id=$2", [ws, plan]);
+    expect(await (await ola.req("/api/account/deletion")).json()).toMatchObject({ active: 0 });
+  });
+});
+
+describe("deleting an account after ending its arrangements (A33)", () => {
+  it("ends each arrangement with its own outcome, tells the others, and leaves other people's requests open", async () => {
+    const per = new Person(`lifecycle-per2-${randomUUID()}@example.test`, "Per");
+    const kari = new Person(`lifecycle-kari2-${randomUUID()}@example.test`, "Kari");
+    const ws = await group("Polaris", { p: per, role: "member" }, { p: kari, role: "member" });
+    // Per asked for help; Kari is told.
+    const mine = await record(ws, per, "help", "open"); await party(ws, mine, kari, "recipient");
+    // Anna asked for help and Per agreed to give it.
+    const helping = await record(ws, anna, "help", "open", { helper: per.id }); await party(ws, helping, per, "recipient", "none", "offered");
+    await party(ws, helping, kari, "recipient");
+    // Anna set up a check-in for Per, with Kari watching; and one more Per has not answered yet.
+    const plan = await record(ws, anna, "plan", "open"); await party(ws, plan, per, "subject", "accepted"); await party(ws, plan, kari, "watcher", "accepted");
+    const invited = await record(ws, anna, "plan", "proposed"); await party(ws, invited, per, "subject", "invited");
+    const listed = await (await per.req("/api/account/deletion")).json();
+    expect(listed.arrangements.map((a: any) => [a.recordId, a.role]).sort()).toEqual([[helping, "helper"], [mine, "requester"], [plan, "subject"]].sort());
+    // Without saying so, nothing is ended; with a wrong password, nothing is ended either.
+    expect((await per.req("/api/account/deletion", { method: "POST", json: { password: PASSWORD } })).status).toBe(409);
+    expect((await per.req("/api/account/deletion", { method: "POST", json: { password: "wrong password here", endArrangements: true } })).status).toBe(403);
+    for (const r of [mine, helping, plan]) expect((await recordState(ws, r)).state).toBe("open");
+    expect(await notices(ws, mine)).toEqual([]);
+
+    const done = await per.req("/api/account/deletion", { method: "POST", json: { password: PASSWORD, endArrangements: true } });
+    expect(done.status).toBe(200);
+    expect(await done.json()).toEqual({ result: "deleted" });
+    // Per's own request and the check-ins end as "the account was deleted": never resolved, cancelled or arrived.
+    for (const r of [mine, plan, invited]) expect(await recordState(ws, r)).toMatchObject({ state: "closed", outcome: "account_deleted" });
+    expect(await notices(ws, mine)).toEqual([`${kari.id}:closed`]);
+    expect(await notices(ws, plan)).toEqual([`${anna.id}:closed`, `${kari.id}:closed`].sort());
+    expect(await notices(ws, invited)).toEqual([`${anna.id}:closed`]);
+    // Anna's request stays open for her; she is told Per can no longer help.
+    expect(await recordState(ws, helping)).toEqual({ state: "open", outcome: null, helper: null });
+    expect(await notices(ws, helping)).toEqual([`${anna.id}:withdrawn`]);
+    const events = (await owner.query("select record_id, action from comm_events where actor=$1", [per.id])).rows.map(e => `${e.record_id}:${e.action}`).sort();
+    expect(events).toEqual([`${helping}:withdraw_offer`, `${invited}:account_deleted`, `${mine}:account_deleted`, `${plan}:account_deleted`].sort());
+    expect((await owner.query(`select count(*)::int as n from "user" where id=$1`, [per.id])).rows[0].n).toBe(0);
+  });
+
+  it("still refuses while the account owns a group, and then ends nothing", async () => {
+    const siv = new Person(`lifecycle-siv-${randomUUID()}@example.test`, "Siv");
+    const ws = await group("Familie", { p: siv, role: "member" });
+    (await siv.req("/api/workspaces", { method: "POST", json: { name: "Sivs lag", kind: "shared" } })).ok;
+    const mine = await record(ws, siv, "check", "open");
+    const r = await siv.req("/api/account/deletion", { method: "POST", json: { password: PASSWORD, endArrangements: true } });
+    expect(r.status).toBe(409);
+    expect(await r.json()).toMatchObject({ result: "blocked", ownedGroups: [{ name: "Sivs lag" }], active: 1 });
+    expect(await recordState(ws, mine)).toMatchObject({ state: "open", outcome: null });
+    expect(await notices(ws, mine)).toEqual([]);
+  });
+});
+
+describe("handing a group to another person (A34)", () => {
+  it("needs the coordinator to accept, always leaves exactly one owner, and lets the former owner leave", async () => {
+    const eva = new Person(`owner-eva-${randomUUID()}@example.test`, "Eva");
+    const ida = new Person(`owner-ida-${randomUUID()}@example.test`, "Ida");
+    const tor = new Person(`owner-tor-${randomUUID()}@example.test`, "Tor");
+    await group("Inngang", { p: eva, role: "member" });
+    const ws = (await (await eva.req("/api/workspaces", { method: "POST", json: { name: "Vaktlag", kind: "shared" } })).json()).id as string;
+    for (const [p, role] of [[ida, "coordinator"], [tor, "member"]] as const) {
+      expect((await eva.req(`/api/workspaces/${ws}/invitations`, { method: "POST", json: { email: p.email, role } })).status).toBe(201);
+      await p.enter();
+    }
+    const roles = async () => Object.fromEntries((await owner.query("select user_id, role from memberships where workspace_id=$1", [ws])).rows.map(r => [r.user_id, r.role]));
+    const offer = (by: Person, to: Person, origin?: string) => by.req(`/api/workspaces/${ws}/ownership`, { method: "POST", json: { to: to.id }, headers: origin ? { origin } : {} });
+    // Only the owner offers, only to a coordinator, only from this app.
+    expect((await offer(eva, tor)).status).toBe(409);
+    expect((await offer(ida, tor)).status).toBe(403);
+    expect((await offer(eva, ida, "https://elsewhere.example.test")).status).toBe(403);
+    expect((await offer(eva, ida)).status).toBe(200);
+    expect(await (await ida.req("/api/ownership")).json()).toEqual([{ workspace: { id: ws, name: "Vaktlag", icon: "people" }, mine: false, from: "Eva", to: { id: ida.id, name: "Ida" }, at: expect.any(String) }]);
+    expect(await (await eva.req("/api/ownership")).json()).toMatchObject([{ mine: true, to: { name: "Ida" } }]);
+    expect(await (await tor.req("/api/ownership")).json()).toEqual([]);
+    // Nothing changes until Ida answers; someone else cannot answer for her.
+    expect((await tor.req(`/api/ownership/${ws}/accept`, { method: "POST" })).status).toBe(404);
+    expect((await ida.req(`/api/ownership/${ws}/decline`, { method: "POST" })).status).toBe(200);
+    expect(await roles()).toEqual({ [eva.id]: "owner", [ida.id]: "coordinator", [tor.id]: "member" });
+    expect((await ida.req(`/api/ownership/${ws}/accept`, { method: "POST" })).status).toBe(404);
+    // A new offer that Ida accepts: Ida owns the group, Eva is a coordinator, at once.
+    expect((await offer(eva, ida)).status).toBe(200);
+    const accepted = await ida.req(`/api/ownership/${ws}/accept`, { method: "POST" });
+    expect(await accepted.json()).toEqual({ result: "accepted" });
+    expect(await roles()).toEqual({ [eva.id]: "coordinator", [ida.id]: "owner", [tor.id]: "member" });
+    expect((await eva.req(`/api/workspaces/${ws}/members/${encodeURIComponent(tor.id)}`, { method: "PATCH", json: { role: "viewer" } })).status).toBe(403);
+    expect((await offer(eva, ida)).status).toBe(403);
+    expect((await ida.req(`/api/workspaces/${ws}/members/${encodeURIComponent(tor.id)}`, { method: "PATCH", json: { role: "viewer" } })).status).toBe(200);
+    expect(await (await eva.req("/api/account/deletion")).json()).toMatchObject({ ownedGroups: [] });
+    // An offer ends when its person is no longer a coordinator; accepting it afterwards changes nothing.
+    expect((await offer(ida, eva)).status).toBe(200);
+    expect((await ida.req(`/api/workspaces/${ws}/members/${encodeURIComponent(eva.id)}`, { method: "PATCH", json: { role: "member" } })).status).toBe(200);
+    expect((await eva.req(`/api/ownership/${ws}/accept`, { method: "POST" })).status).toBe(404);
+    expect(await roles()).toEqual({ [eva.id]: "member", [ida.id]: "owner", [tor.id]: "viewer" });
+    // The former owner can leave the group.
+    expect((await eva.req(`/api/workspaces/${ws}/membership`, { method: "DELETE" })).status).toBe(204);
+    expect(await roles()).toEqual({ [ida.id]: "owner", [tor.id]: "viewer" });
+  });
+
+  it("an offer from someone who is no longer the owner is out of date", async () => {
+    const eva = new Person(`owner-eva2-${randomUUID()}@example.test`, "Eva");
+    const ida = new Person(`owner-ida2-${randomUUID()}@example.test`, "Ida");
+    const ws = await group("Lag", { p: eva, role: "coordinator" }, { p: ida, role: "coordinator" });
+    expect((await anna.req(`/api/workspaces/${ws}/ownership`, { method: "POST", json: { to: eva.id } })).status).toBe(200);
+    expect((await anna.req(`/api/workspaces/${ws}/ownership`, { method: "POST", json: { to: ida.id } })).status).toBe(200);
+    // One offer per group: the newer one replaces the older.
+    expect((await eva.req(`/api/ownership/${ws}/accept`, { method: "POST" })).status).toBe(404);
+    expect(await (await anna.req(`/api/workspaces/${ws}/ownership`, { method: "DELETE" })).json()).toEqual({ result: "withdrawn" });
+    expect((await ida.req(`/api/ownership/${ws}/accept`, { method: "POST" })).status).toBe(404);
+    // An offer left over from an owner who no longer is one (set up directly) is refused and removed.
+    await owner.query("insert into ownership_offers (workspace_id, from_user, to_user) values ($1, $2, $3)", [ws, eva.id, ida.id]);
+    expect((await ida.req(`/api/ownership/${ws}/accept`, { method: "POST" })).status).toBe(409);
+    expect((await owner.query("select count(*)::int as n from memberships where workspace_id=$1 and role='owner'", [ws])).rows[0].n).toBe(1);
+    expect((await owner.query("select count(*)::int as n from ownership_offers where workspace_id=$1", [ws])).rows[0].n).toBe(0);
   });
 });

@@ -14,8 +14,8 @@ import { groupUrl } from "./workspace-context.ts";
 import { geometryText } from "./geometry-thumb.tsx";
 import { workspaceDbName } from "./workspace-mode.ts";
 
-export function CopyToPersonalDialog({ groupId, items, initial, onClose }: {
-  groupId: string; items: readonly LocalItem[]; initial: readonly string[]; onClose: () => void;
+export function CopyToPersonalDialog({ groupId, groupName, items, initial, onClose }: {
+  groupId: string; groupName: string; items: readonly LocalItem[]; initial: readonly string[]; onClose: () => void;
 }) {
   const w = st();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -36,7 +36,10 @@ export function CopyToPersonalDialog({ groupId, items, initial, onClose }: {
     if (busy || !picked.length) return;
     setBusy(true); setFailed(false);
     const personal = new GreenCoreDB(workspaceDbName("personal"));
-    try { setDone((await copyGroupItemsToPersonal(personal, groupId, picked)).length); }
+    // Where the copies came from, as words only the person sees and can change (A35): the group's name and
+    // today's date, never the group's id or who made the originals.
+    const origin = `${groupName} · ${new Date().toLocaleDateString(lang === "en" ? "en-GB" : "nb-NO", { day: "numeric", month: "short", year: "numeric" })}`;
+    try { setDone((await copyGroupItemsToPersonal(personal, groupId, picked, origin)).length); }
     catch { setFailed(true); }
     finally { personal.close(); setBusy(false); }
   }

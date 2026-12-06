@@ -126,12 +126,25 @@ Binding illustrations from the shared-content audit; decisions in GC-ADR-005 A20
 - **Connection is shown once.** On a group's map the bar's chip is the only connection state: Oppdatert, Uten nett, Får ikke oppdatert, or "N endringer ikke sendt". The header's offline chip is not repeated there. The time of the last successful update is in the chip's tooltip and accessible name; only when offline or failing does one line appear under the bar: "Sist oppdatert 13:18 · 2 endringer ikke sendt" (the unsent part only when there are any).
 - **Map loading is one short line** with a spinner, "Kartet lastes …", and on failure "Kartet er ikke tilgjengelig." with Prøv igjen. No explanation, no second list button.
 - **Sharing preview.** Each item row: tick box, kind icon, title, one summary line, and a chevron "Vis alt som deles: …" that opens every value that will be copied. Optional values (note, deadline, priority, place name, stop names) have their own tick box; a left-out value is struck through. "Deles ikke: …" appears once inside the details, never under every row. The audience line and Avbryt / Del kopi are unchanged.
-- **Sharing outcome names what happened:** "N elementer delt" (check icon), "N elementer ikke bekreftet" or "N elementer venter" with the names, "N elementer ikke delt" with the names, then "Prøv igjen med N elementer" when a retry can help, and "Åpne G". All shared is the short "Delt med G."
+- **Sharing outcome names what happened:** one line per outcome that occurred, icon, label and names with the count on the right — "N elementer delt", "Venter", "Ikke bekreftet", "Ikke delt" — then "Åpne G" on the left and "Prøv igjen (N)" on the right when a retry can help (GC-ADR-005 A37). All shared is the short "Delt med G."
 - **Velg endring.** One card per item: kind icon, name, the fields in question. Per field two radio cards, "Din versjon" and "Gruppens versjon", nothing chosen in advance; one primary button "Behold valgt", enabled when every field has a choice. Values in words; shapes drawn together in one small frame with the distance between them ("22 m fra hverandre"). The dialog's × postpones the choice.
 - **A task card on a group's map** shows deadline, priority and status like on Mitt kart.
 - **Product completion (GC-ADR-005 Amendment 4).** The sharing details also show colour (a swatch), source, confirmation and times when they differ from the default; a copy waiting for an earlier, unconfirmed share shows "Forrige deling er ikke bekreftet ennå. Den sendes på nytt slik den var." and its tick boxes are fixed. The group's Plan is the compact task overview (status, priority, deadline with weekday and no seconds); the editor opens from a row. Kopier til Mitt kart is a List button and, for a selected item, an icon action beside Del med gruppe. Role is a native select "Rolle for …" beside each member, 44 px high. Account deletion is an inline confirmation inside Settings (`role="alertdialog"`), not a modal over it, so the Settings panel stays where it was; it lists what happens, what is not erased and any reason it is refused, and asks for the password.
 - **File choice is the app's own control.** A file input is a visually hidden `input type=file` inside a label styled as a button, with the chosen file's name or "Ingen fil valgt" beside it in the app's language (`ui/FileChoice.tsx`); the native chooser that opens is the device's.
 - **Deviations recorded:** no Avbryt inside each conflict card (the dialog's × does that); the geometry comparison is a thumbnail in the card, not drawn on the main map; in normal use the last-update time is in the tooltip rather than visible text; a sent copy without an answer is "ikke bekreftet", kept apart from "ikke delt" (refused).
+
+## Compact composition
+
+Owner requirement, 6 December 2026, with the owner's revised illustrations (GC-ADR-005 Amendment 5). It applies to every surface and is checked with the [verify-ui](../../agents/skills/verify-ui/SKILL.md) procedure and the [visual parity](../../agents/playbooks/visual-parity.md) comparison; it is not a separate checklist. Optimise for the clearest, most natural interaction, not for the fewest rows.
+
+- **Horizontal first.** Related information and actions sit on the same row when they fit naturally; a new row is for distinct information, long content or a real separation. No decorative containers; spacing shows what belongs together.
+- **Local, not spread.** Actions sit beside what they act on, close to it, not pushed to the far edge. A member row reads "Ida [Koordinator ▾] Fjern"; repeated rows line their roles and actions up when the row has room for it.
+- **Content-sized controls.** Buttons and selects are as wide as their content; no full-width buttons in rows, dialogs or forms unless the control is the surface's single action on a narrow screen.
+- **Names stay whole.** A person's name is never broken over two lines while the row has room for it: the role, selects and actions move to the next line first. Only a name longer than the whole row wraps.
+- **Confirmations.** The answers of a confirmation dialog (Avbryt / Godta, Behold / Slett, Avbryt / Se aktive avtaler) are centred on its last row; cancel first, the confirming action second. Where they cannot fit on one row they wrap, each line centred. A confirmation opened from inside Settings sits above the Settings panel.
+- **Wrap, don't squeeze.** Wrap when necessary; never shrink a control below 44 × 44 px, truncate a name or consequential value, or scroll sideways to force one row. Check at 320 px and with enlarged text.
+- **One explanation.** Explanations are consolidated into one short line or an ⓘ hint; ordinary, never clinical, legalistic or audit language.
+- **Applied, 6 December 2026:** Settings member rows (name, role select and Fjern grouped, the owner shown as a muted "Eier" beside the name), invitations and ownership offers (name and answers on one row when they fit), account deletion (arrangement rows with chevrons, one line of explanation, Avbryt / Se aktive avtaler centred), the share result (one line per outcome with names and a count on the right, "Åpne G" left and "Prøv igjen (N)" right), and every confirmation dialog's last row.
 
 ## Words
 
@@ -144,7 +157,9 @@ Norwegian text says "uten nett", never "offline".
 - Name the journeys affected (J-1 to J-10, handbook Part 2).
 - Run the unit tests, the affected journey tests and `e2e/a11y/structure.spec.ts` (overflow,
   broken ARIA references, label collisions, label in name, axe screening).
-- Look at the result at 390 and 1280 px in light and dark themes, and with the keyboard.
+- Look at the result at 390 and 1280 px in light and dark themes, and with the keyboard; at 320 px and
+  with enlarged text, check [compact composition](#compact-composition) (grouping, names whole,
+  centred confirmations, no sideways scroll).
 - Record base and head revisions, commands, outcomes and remaining limits in the pull request.
 - Device, screen-reader and usability sessions need people. Prepare them; never report them as done
   unless a person ran them.

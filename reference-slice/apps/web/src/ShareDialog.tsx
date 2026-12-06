@@ -45,13 +45,19 @@ export function ShareDialog({ accountId, groups, items, initial, onClose }: {
   const picked = list.filter(i => chosen.includes(i.id));
   // Copies of these items still waiting for this group from an earlier share (GC-PROD-01). One that may
   // already have reached the group is shown, and sent, exactly as it was then.
-  const [waiting, setWaiting] = useState<ReadonlyMap<string, PendingCopy>>(new Map());
+  // Until this group's waiting copies are known (null), Del kopi is off: what it would send is not known yet
+  // (GC-PROD-04). Switching group looks again for that group.
+  const [waitingFor, setWaitingFor] = useState<{ group: string; map: ReadonlyMap<string, PendingCopy> } | null>(null);
+  const waiting: ReadonlyMap<string, PendingCopy> = waitingFor?.group === groupId ? waitingFor.map : new Map();
+  const known = !groupId || waitingFor?.group === groupId;
+  const [changedNotice, setChangedNotice] = useState(false);
   const listKey = list.map(i => i.id).join();
   useEffect(() => {
     let live = true;
-    if (!groupId) { setWaiting(new Map()); return; }
+    if (!groupId) return;
     const db = createAccountDatabase(accountId);
-    pendingShares(db, groupId, list.map(i => i.id)).then(m => { if (live) setWaiting(m); }, () => { if (live) setWaiting(new Map()); }).finally(() => db.close());
+    pendingShares(db, groupId, list.map(i => i.id)).then(map => { if (live) setWaitingFor({ group: groupId, map }); },
+      () => { if (live) setWaitingFor({ group: groupId, map: new Map() }); }).finally(() => db.close());
     return () => { live = false; };
   }, [accountId, groupId, listKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // The preview is the copy itself: the same fields, with links only to items chosen together.
@@ -74,11 +80,14 @@ export function ShareDialog({ accountId, groups, items, initial, onClose }: {
     const db = createAccountDatabase(accountId);
     try {
       const result = await work(db);
+      // What would be sent changed after the preview was shown: show it again, send nothing (GC-PROD-04).
+      if (result.changed) { setWaitingFor({ group: g.id, map: result.changed }); setChangedNotice(true); return; }
+      setChangedNotice(false);
       try { localStorage.setItem(LAST_GROUP, g.id); } catch { /* convenience only */ }
       setOutcome({ ...result, group: g });
     } finally { db.close(); lock.current = false; setBusy(false); }
   }
-  const share = () => { if (group && picked.length) void run(db => shareToGroup(db, group, picked, browserSync(), left), group); };
+  const share = () => { if (group && picked.length && known) void run(db => shareToGroup(db, group, picked, browserSync(), left, waiting), group); };
   const retry = () => { if (outcome) void run(db => retryShare(db, outcome, browserSync()), outcome.group); };
 
   return <dialog ref={dialog} className="archive-dialog share-dialog" aria-labelledby="share-title" aria-busy={busy || undefined}
@@ -86,7 +95,7 @@ export function ShareDialog({ accountId, groups, items, initial, onClose }: {
     <DialogHead id="share-title" title={w.shareWithGroup} onClose={close} isDisabled={busy}/>
     {outcome ? <ShareResult outcome={outcome} busy={busy} onRetry={retry} onClose={close}/> : <>
       <label className="gc-field share-group">{w.group}
-        <select value={groupId} disabled={busy} onChange={e => setGroupId(e.target.value)}>
+        <select value={groupId} disabled={busy} onChange={e => { setGroupId(e.target.value); setChangedNotice(false); }}>
           {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
         </select>
       </label>
@@ -122,11 +131,12 @@ export function ShareDialog({ accountId, groups, items, initial, onClose }: {
           })}
         </div>
       </fieldset>}
+      {changedNotice && <p className="gc-field-error share-changed" role="alert">{w.previewChanged}</p>}
       <p className="comm-audience" aria-live="polite"><CommIcon name="share" size={16}/>
         {picked.length && group ? w.willShare(picked.length, group.name) : w.noneChosen}</p>
       <div className="row-buttons share-actions">
         <Button isDisabled={busy} onPress={close}>{t.cancel}</Button>
-        <Button className="primary" isDisabled={busy || !picked.length || !group} aria-busy={busy || undefined} onPress={share}>{busy ? w.sharing : w.shareCopy}</Button>
+        <Button className="primary" isDisabled={busy || !picked.length || !group || !known} aria-busy={busy || !known || undefined} onPress={share}>{busy ? w.sharing : w.shareCopy}</Button>
       </div>
     </>}
   </dialog>;
@@ -187,32 +197,39 @@ function ShareDetail({ id, item, copy, fixed, name, left, onToggle }: {
   </div>;
 }
 
-/** The result, per state, with names for what did not go and a retry that sends the same copies. */
+/**
+ * The result, one line per state that actually occurred (GC-PROD-05): shared, waiting (stored here, sent
+ * when on line), not confirmed (sent, no answer: the group may have it) and not shared (refused), each with
+ * the names and a count. Retry sends the same copies again.
+ */
 function ShareResult({ outcome, busy, onRetry, onClose }: { outcome: ShareOutcome & { group: ShareGroup }; busy: boolean; onRetry: () => void; onClose: () => void }) {
   const w = st(), n = tally(outcome), g = outcome.group;
-  const waiting = outcome.copies.filter(c => c.state === "queued" || c.state === "uncertain");
-  const refused = outcome.copies.filter(c => c.state === "refused");
+  const of = (state: ShareOutcome["copies"][number]["state"]) => outcome.copies.filter(c => c.state === state);
+  const queued = of("queued"), uncertain = of("uncertain"), refused = of("refused");
   const names = (xs: typeof refused) => xs.map(c => c.title || t.untitled(c.kind)).join(", ");
-  const total = outcome.copies.length;
+  const total = outcome.copies.length, again = queued.length + uncertain.length;
   const kept = outcome.copies.filter(c => c.kept && c.state !== "refused");
   const simple = kept.length ? null : n.shared === total ? w.shared(g.name) : n.queued === total ? w.queued(g.name) : null;
+  const line = (icon: Parameters<typeof CommIcon>[0]["name"], tone: string | undefined, label: string, xs: typeof refused, state: string) =>
+    xs.length > 0 && <div className="share-line" data-share-state={state}><CommIcon name={icon} size={20} className={tone}/>
+      <div><strong>{label}</strong><span className="meta-line">{names(xs)}</span></div><span className="share-count" aria-hidden="true">{xs.length}</span></div>;
   return <div className="share-outcome">
     {simple ? <p role="status" className="share-line">{n.shared === total ? <CommIcon name="done" size={20} className="ok"/> : <CommIcon name="clock" size={20}/>}{simple}</p> :
       <div className="share-lines" role={refused.length ? "alert" : "status"}>
-        {n.shared > 0 && <p className="share-line"><CommIcon name="done" size={20} className="ok"/><strong>{w.sharedCount(n.shared)}</strong></p>}
-        {waiting.length > 0 && <div className="share-line"><CommIcon name={n.uncertain ? "alert" : "clock"} size={20} className={n.uncertain ? "warn" : undefined}/>
-          <div><strong>{n.uncertain ? w.notConfirmedCount(waiting.length) : w.waitingCount(waiting.length)}</strong>
-            <span className="meta-line">{n.uncertain ? names(waiting) : w.sendsWhenOnline}</span></div></div>}
-        {kept.length > 0 && <div className="share-line"><CommIcon name="clock" size={20}/>
-          <div><strong>{w.keptCount(kept.length)}</strong><span className="meta-line">{names(kept)}</span></div></div>}
-        {refused.length > 0 && <div className="share-line"><CommIcon name="alert" size={20} className="danger"/>
-          <div><strong>{w.notSharedCount(refused.length)}</strong><span className="meta-line">{names(refused)}</span></div></div>}
-        {waiting.length > 0 && <Button className="share-retry" isDisabled={busy} onPress={onRetry}>{busy ? w.sharing : w.retryCount(waiting.length)}</Button>}
+        {n.shared > 0 && <div className="share-line" data-share-state="shared"><CommIcon name="done" size={20} className="ok"/>
+          <div><strong>{w.sharedCount(n.shared)}</strong></div><span className="share-count" aria-hidden="true">{n.shared}</span></div>}
+        {line("clock", undefined, w.waiting, queued, "queued")}
+        {line("alert", "warn", w.notConfirmed, uncertain, "uncertain")}
+        {line("alert", "danger", w.notSharedLabel, refused, "refused")}
+        {(kept.length > 0 || queued.length > 0) && <p className="meta-line share-notes">
+          {[queued.length > 0 && w.sendsWhenOnline, kept.length > 0 && `${w.keptCount(kept.length)}: ${names(kept)}.`].filter(Boolean).join(" ")}</p>}
       </div>}
-    <div className="row-buttons">
-      {n.shared + waiting.length > 0 && <a className="button-link" href={groupUrl(location.href, g.id)}>
+    <div className="row-buttons share-result-actions">
+      {n.shared + again > 0 && <a className="button-link" href={groupUrl(location.href, g.id)}>
         <CommIcon name={groupIcon(g.icon)} size={18}/>{w.openGroupMap(g.name)}</a>}
-      <Button className="primary" isDisabled={busy} onPress={onClose}>{t.close}</Button>
+      {!simple && again > 0 ? <Button className="primary share-retry" isDisabled={busy} onPress={onRetry}>
+        <CommIcon name="sync" size={18}/>{busy ? w.sharing : w.retryShort(again)}</Button>
+        : <Button className="primary" isDisabled={busy} onPress={onClose}>{t.close}</Button>}
     </div>
   </div>;
 }
