@@ -56,7 +56,9 @@ export type CopyState = "shared" | "queued" | "uncertain" | "refused";
 /** `kept`: an earlier share of this item may already have reached the group, so that copy was sent as it
  * was then, not with what was chosen this time (GC-PROD-01). */
 export interface CopyOutcome { sourceId: string; copyId: string; title: string; kind: ItemFields["kind"]; state: CopyState; kept?: boolean }
-export interface ShareOutcome { groupId: string; copies: CopyOutcome[] }
+/** `changed`: the waiting copies differ from what the preview showed in a way that changes what would be
+ * sent (GC-PROD-04). Nothing was written or sent; the preview is shown again with these. */
+export interface ShareOutcome { groupId: string; copies: CopyOutcome[]; changed?: ReadonlyMap<string, PendingCopy> }
 export interface ShareTarget { id: string; generation?: string }
 
 // A copy still waiting to reach the group, remembered per group and personal item. Sharing the same
@@ -94,12 +96,22 @@ const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(
   : value;
 const sameFields = (a: ItemFields, b: ItemFields) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
+/**
+ * Would the copy of this item be sent differently from what the preview showed? The preview showed an
+ * earlier copy that may already be with the group exactly as it was (`reviewed.sent`), or else the new
+ * values. `fields` are the new values with the copies' real identities.
+ */
+function consequential(reviewed: PendingCopy | undefined, actual: PendingCopy | undefined, fields: ItemFields): boolean {
+  if (reviewed?.sent) return !actual?.sent || actual.copyId !== reviewed.copyId || !sameFields(actual.fields, reviewed.fields);
+  return !!actual?.sent && !sameFields(actual.fields, fields);
+}
+
 export async function shareToGroup(db: AccountGreenCoreDB, target: ShareTarget | string, items: readonly LocalItem[], deps: SyncDeps,
-  exclude: Exclusions = new Map()): Promise<ShareOutcome> {
+  exclude: Exclusions = new Map(), reviewed?: ReadonlyMap<string, PendingCopy>): Promise<ShareOutcome> {
   const group = typeof target === "string" ? { id: target } : target;
   const chosen = shareable(items);
   const empty = (state: CopyState): ShareOutcome => ({ groupId: group.id, copies: chosen.map(i => ({ sourceId: i.id, copyId: "", title: i.title, kind: i.kind, state })) });
-  let copies: Map<string, string>, kept: Set<string>;
+  let copies: Map<string, string>, kept: Set<string>, changed: Map<string, PendingCopy> | null;
   try {
     await adoptGeneration(db, group.id, group.generation);
     // Without a known membership nothing is written: the copy could not be sent anyway (GC-PROD-02).
@@ -108,7 +120,7 @@ export async function shareToGroup(db: AccountGreenCoreDB, target: ShareTarget |
     // Reading what is already waiting, choosing identities and writing the copies is ONE transaction
     // (GC-PROD-01b). Two tabs, or a double press, sharing the same item with the same group are
     // serialised by IndexedDB: the second sees the first's copy and reuses it instead of making another.
-    ({ copies, kept } = await db.transaction("rw", db.items, db.outbox, db.meta, async () => {
+    ({ copies, kept, changed } = await db.transaction("rw", db.items, db.outbox, db.meta, async () => {
       const ids = new Map<string, string>(), waiting = new Map<string, PendingCopy>(), held = new Set<string>();
       for (const item of chosen) {
         const p = await pendingCopy(db, group.id, item.id);
@@ -116,6 +128,11 @@ export async function shareToGroup(db: AccountGreenCoreDB, target: ShareTarget |
         ids.set(item.id, p?.copyId ?? uuid());
       }
       const fields = copyFields(ordered, exclude, id => all.has(id) ? ids.get(id) : undefined);
+      // The person confirmed what the preview showed. If an earlier copy was sent meanwhile (background
+      // update, another tab) or the preview had not seen it yet, what would go now can differ: write nothing
+      // and show the preview again with what is actually waiting (GC-PROD-04).
+      if (reviewed && ordered.some((item, i) => consequential(reviewed.get(item.id), waiting.get(item.id), fields[i]!)))
+        return { copies: ids, kept: new Set<string>(), changed: waiting };
       const scope = { workspaceId: group.id, actor: db.accountId };
       // In link order, so a copy is always queued after the copies it links to.
       for (const [i, item] of ordered.entries()) {
@@ -127,9 +144,10 @@ export async function shareToGroup(db: AccountGreenCoreDB, target: ShareTarget |
         else if (p.sent) held.add(item.id);                     // may already be with the group: never changed
         else await requeueSharedCopy(db, scope, p.copyId, f);   // never sent: carries what was just reviewed
       }
-      return { copies: ids, kept: held };
+      return { copies: ids, kept: held, changed: null };
     }));
   } catch { return empty("refused"); }
+  if (changed) return { groupId: group.id, copies: [], changed };
   const outcome: ShareOutcome = { groupId: group.id, copies: chosen.map(i => ({ sourceId: i.id, copyId: copies.get(i.id)!, title: i.title, kind: i.kind,
     state: "queued" as CopyState, ...(kept.has(i.id) ? { kept: true } : {}) })) };
   return settle(db, outcome, await syncOnce(db, group.id, deps));

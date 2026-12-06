@@ -940,11 +940,15 @@ p.workspace-bar.workspace-notice { padding:8px 12px; }
 .share-line { display:flex; gap:10px; align-items:flex-start; margin:0; }
 .share-line > div { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
 .share-line + .share-line { border-top:1px solid var(--line); padding-top:10px; }
+.share-line > div { flex:1; }
 .share-line .comm-icon { flex:none; margin-top:1px; }
 .share-line .ok { color:var(--status-done-mark); }
 .share-line .warn { color:var(--status-cancel-mark); }
 .share-line .danger { color:var(--color-danger); }
-.share-dialog .share-retry { display:flex; width:100%; min-height:44px; }
+.share-line > .share-count { margin-inline-start:auto; padding-inline-start:8px; font-variant-numeric:tabular-nums; color:var(--muted, inherit); }
+.share-notes { margin:0; }
+.share-outcome .share-result-actions { justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.share-dialog .share-retry { display:inline-flex; gap:6px; align-items:center; min-height:44px; }
 .geometry-thumb { flex:none; }
 .geometry-thumb-bg { fill:var(--color-surface); stroke:var(--line); }
 .geometry-thumb-shape { stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }

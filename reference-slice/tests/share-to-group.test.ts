@@ -264,6 +264,81 @@ describe("a changed choice after an earlier share (GC-PROD-01) and two tabs at o
   });
 });
 
+describe("confirming exactly what the preview showed (GC-PROD-04)", () => {
+  function flaky() {
+    let answer = false;
+    const pushed: any[] = [];
+    const fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (String(url).includes("/push")) {
+        const ops = JSON.parse(String(init!.body)).ops; pushed.push(...ops);
+        if (!answer) throw new TypeError("connection reset");
+        return json({ results: ops.map((op: any) => ({ opId: op.opId, status: "applied", version: 1, seq: 1 })) });
+      }
+      return json({ items: [], cursor: 0, more: false });
+    }) as typeof globalThis.fetch;
+    return { pushed, deps: { baseUrl: "https://example.test", fetch }, answer: () => { answer = true; } };
+  }
+
+  it("writes and sends nothing when an earlier copy was sent after the preview was read, and returns what is waiting", async () => {
+    const account = "acc-" + crypto.randomUUID(), db = createAccountDatabase(account), group = crypto.randomUUID();
+    try {
+      await adoptGeneration(db, group, "1");
+      const item = personal({ note: "Notat A" }), net = flaky();
+      // The preview (another tab, or before the lookup finished) saw nothing waiting.
+      const seen = await pendingShares(db, group, [item.id]);
+      expect(seen.size).toBe(0);
+      const first = await shareToGroup(db, member(group), [item], net.deps);
+      expect(first.copies[0]!.state).toBe("uncertain");
+      const before = net.pushed.length, queue = await db.outbox.count();
+      // The person left the note out in the stale preview and confirms.
+      const second = await shareToGroup(db, member(group), [item], net.deps, new Map([[item.id, new Set(["note"] as const)]]), seen);
+      expect(second.copies).toEqual([]);
+      expect(second.changed?.get(item.id)).toMatchObject({ copyId: first.copies[0]!.copyId, sent: true, fields: expect.objectContaining({ note: "Notat A" }) });
+      expect(net.pushed.length).toBe(before);
+      expect(await db.outbox.count()).toBe(queue);
+      // Confirming again with the refreshed preview resends the earlier copy unchanged, once.
+      net.answer();
+      const third = await shareToGroup(db, member(group), [item], net.deps, new Map([[item.id, new Set(["note"] as const)]]), second.changed);
+      expect(third.copies[0]).toMatchObject({ copyId: first.copies[0]!.copyId, state: "shared", kept: true });
+      expect(new Set(net.pushed.map(o => o.opId)).size).toBe(1);
+    } finally { await db.delete(); }
+  });
+
+  it("goes ahead when the waiting copy is the one the preview showed, or when nothing it would send differs", async () => {
+    const account = "acc-" + crypto.randomUUID(), db = createAccountDatabase(account), group = crypto.randomUUID();
+    try {
+      await adoptGeneration(db, group, "1");
+      const item = personal({ note: "Notat A" }), net = flaky();
+      await shareToGroup(db, member(group), [item], net.deps);
+      const seen = await pendingShares(db, group, [item.id]);
+      net.answer();
+      const again = await shareToGroup(db, member(group), [item], net.deps, new Map(), seen);
+      expect(again.changed).toBeUndefined();
+      expect(again.copies[0]!.state).toBe("shared");
+      // A new item with nothing waiting and a preview that saw nothing: shared as usual.
+      const other = personal({ title: "Ny" });
+      const fresh = await shareToGroup(db, member(group), [other], net.deps, new Map(), new Map());
+      expect(fresh.changed).toBeUndefined();
+      expect(fresh.copies[0]!.state).toBe("shared");
+    } finally { await db.delete(); }
+  });
+
+  it("asks again when the earlier copy the preview showed was confirmed meanwhile, because a new copy would be made", async () => {
+    const account = "acc-" + crypto.randomUUID(), db = createAccountDatabase(account), group = crypto.randomUUID();
+    try {
+      await adoptGeneration(db, group, "1");
+      const item = personal(), net = flaky();
+      await shareToGroup(db, member(group), [item], net.deps);
+      const seen = await pendingShares(db, group, [item.id]);
+      net.answer();
+      await retryShare(db, { groupId: group, copies: [{ sourceId: item.id, copyId: seen.get(item.id)!.copyId, title: item.title, kind: item.kind, state: "uncertain" }] }, net.deps);
+      const result = await shareToGroup(db, member(group), [item], net.deps, new Map(), seen);
+      expect(result.changed?.size).toBe(0);
+      expect(await db.items.where("workspaceId").equals(group).count()).toBe(1);
+    } finally { await db.delete(); }
+  });
+});
+
 describe("a copy that cannot name its membership (GC-PROD-02)", () => {
   it("sends nothing and marks nothing attempted without a readable membership", async () => {
     const account = "acc-" + crypto.randomUUID(), db = createAccountDatabase(account), ws = crypto.randomUUID();
