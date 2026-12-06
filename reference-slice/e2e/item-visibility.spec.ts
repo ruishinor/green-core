@@ -2,6 +2,9 @@ import { chooseFromAddMenu } from "./open-add-menu";
 import { closeCardIfOpen } from "./editor-save";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { test, expect } from "@playwright/test";
+import { traceInput, dumpTrace } from "./event-trace";
+test.beforeEach(async ({ page }) => { await traceInput(page); });
+test.afterEach(async ({ page }, info) => { await dumpTrace(page, info); });
 test("filters and visibility preserve local records", async ({page, isMobile}) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
