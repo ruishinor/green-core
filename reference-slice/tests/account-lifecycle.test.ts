@@ -160,8 +160,8 @@ async function party(ws: string, rec: string, p: Person, role: "recipient" | "su
     [ws, rec, p.id, await p.generation(ws), role, consent, offer]);
 }
 const recordState = (ws: string, rec: string) => owner.query("select state, outcome, helper from comm_records where workspace_id=$1 and id=$2", [ws, rec]).then(r => r.rows[0]);
-const notices = (ws: string, rec: string) => owner.query("select target, topic from comm_jobs where workspace_id=$1 and record_id=$2 and purpose='push' order by target, topic", [ws, rec])
-  .then(r => r.rows.map(j => `${j.target}:${j.topic}`));
+const notices = (ws: string, rec: string) => owner.query("select target, topic from comm_jobs where workspace_id=$1 and record_id=$2 and purpose='push'", [ws, rec])
+  .then(r => r.rows.map(j => `${j.target}:${j.topic}`).sort());
 
 describe("check-ins someone else set up for me (GC-PROD-06)", () => {
   it("an accepted check-in set up by another member stands in the way; being told or watching does not", async () => {

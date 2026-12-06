@@ -17,11 +17,11 @@ async function api(email: string, name: string) {
   return ctx;
 }
 const ready = (page: Page) => page.waitForFunction(() => !!(window as any).__gcWorkspace?.db);
-async function person(browser: Browser, email: string, project: string) {
+async function person(browser: Browser, email: string, project: string, serviceWorkers: "allow" | "block" = "allow") {
   const use = test.info().project.use, phone = project.startsWith("mobile");
   const ctx = await browser.newContext({ userAgent: use.userAgent, isMobile: use.isMobile, hasTouch: use.hasTouch, deviceScaleFactor: 1,
     viewport: project === "mobile-chromium" ? { width: 390, height: 844 } : phone ? use.viewport : { width: 1280, height: 800 },
-    locale: "nb-NO", timezoneId: "Europe/Oslo" });
+    locale: "nb-NO", timezoneId: "Europe/Oslo", serviceWorkers });
   const page = await ctx.newPage();
   await page.goto("/"); await ready(page);
   expect((await page.request.post("/api/auth/sign-in/email", { data: { email, password: PASSWORD }, headers: { origin: BASE } })).ok()).toBe(true);
@@ -268,7 +268,9 @@ test("hand a group over, end open help before deleting, and another device is re
   const sent = await eva.post(`/api/workspaces/${ws}/comm/commands`, { data: { op: crypto.randomUUID(), validUntil: Date.now() + 300_000, record: help,
     action: "help", to: [dir[KARI]], text: "", location: null, context: null } });
   expect((await sent.json()).status).toBe("accepted");
-  const b = await person(browser, evaMail, p);
+  // Its requests are routed below to stand for "no connection"; the app's worker must not answer them first.
+  // sw-route-safe: this context is created with serviceWorkers "block" (person's last argument).
+  const b = await person(browser, evaMail, p, "block");
   await b.page.evaluate(async () => {
     const db = (window as any).__gcWorkspace.db, now = new Date().toISOString();
     await db.items.add({ kind: "note", geometry: null, title: "Mitt eget notat", note: "", style: { fill: "#1971c2", fillOpacity: 0.3, stroke: "#1971c2", strokeWidth: 2 },

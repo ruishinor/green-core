@@ -218,9 +218,9 @@ function ShareResult({ outcome, busy, onRetry, onClose }: { outcome: ShareOutcom
       <div className="share-lines" role={refused.length ? "alert" : "status"}>
         {n.shared > 0 && <div className="share-line" data-share-state="shared"><CommIcon name="done" size={20} className="ok"/>
           <div><strong>{w.sharedCount(n.shared)}</strong></div><span className="share-count" aria-hidden="true">{n.shared}</span></div>}
-        {line("clock", undefined, w.waitingCount(queued.length), queued, "queued")}
-        {line("alert", "warn", w.notConfirmedCount(uncertain.length), uncertain, "uncertain")}
-        {line("alert", "danger", w.notSharedCount(refused.length), refused, "refused")}
+        {line("clock", undefined, w.waiting, queued, "queued")}
+        {line("alert", "warn", w.notConfirmed, uncertain, "uncertain")}
+        {line("alert", "danger", w.notSharedLabel, refused, "refused")}
         {(kept.length > 0 || queued.length > 0) && <p className="meta-line share-notes">
           {[queued.length > 0 && w.sendsWhenOnline, kept.length > 0 && `${w.keptCount(kept.length)}: ${names(kept)}.`].filter(Boolean).join(" ")}</p>}
       </div>}

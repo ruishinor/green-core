@@ -15,6 +15,8 @@ Read design principles and affected components. Establish user task and viewport
 
 For affected flows, distinguish empty, loading, error and retry; verify semantic status and actual focus return. Check narrow-screen scroll and clipping, native zoom, keyboard and relevant touch. An emulated screenshot, automated accessibility scan or absence of horizontal scroll cannot establish full accessibility or device acceptance.
 
+Check [compact composition](../../../docs/07-design/ui-contract.md#compact-composition) on the same captures: related information and actions grouped on one row where they fit, actions beside what they affect, content-sized controls, names never broken while the row has room, confirmation answers centred on the last row, wrapping rather than squeezing at 320 px and with enlarged text, one short explanation.
+
 ## Completion
 
 Reproduction, evidence, acceptance outcome and remaining device gaps. Never claim unexecuted checks or unavailable artifacts.

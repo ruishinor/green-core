@@ -6,7 +6,7 @@ Use verify-ui, code-walk from [the skill index](../README.md). Read Levels 0 and
 
 ## Execution
 
-Identify accepted reference and viewport; capture actual UI; compare layout, hierarchy, accessibility and interaction, not only pixels.
+Identify accepted reference and viewport; capture actual UI; compare layout, hierarchy, accessibility and interaction, not only pixels. Compare composition with the [UI contract's compact-composition rule](../../docs/07-design/ui-contract.md#compact-composition): grouping, scanning distance, control widths and where the actions sit, in the actual container widths.
 
 ## Verification and handoff
 

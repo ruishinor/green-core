@@ -84,3 +84,17 @@ All eight stay as accepted in the first two rounds (panel, compose, overview, ch
 | UX-08 Small controls on phones | New controls are at least 44 px; real touch and screen-reader checks stay in handbook §8. |
 
 Captures for this round: `*-21-share-dialog-*`, `*-21b-share-details-*`, `*-24b-group-plan-*`, `*-30-settings-role-*`, `*-31-copy-to-my-map-*`, `*-32-delete-account-*`, and the personal backup and import dialogs (`*-56-backup-*`, `*-54-import-*`).
+
+## Fourth round — final bounded reconciliation (6 December 2026)
+
+Owner illustrations of 6 December (revised compact targets). Decisions: GC-ADR-005 Amendment 5. Captures in project files `green-core-final-reconciliation-2026-12-06` (`*-33*` to `*-38*`, `*-31b-copy-origin-*`, `*-27-*`, `*-24b-*`).
+
+| Reference | Target | Evidence | Disposition |
+| --- | --- | --- | --- |
+| "Slette kontoen?" with active arrangements | Rows "1 aktiv forespørsel om hjelp / Polaris ›", "2 avtalte innsjekker / Familie ›", one line "Avslutt avtalene før du sletter kontoen.", Avbryt / Se aktive avtaler centred | `*-36-delete-arrangements-*` (also at 320 px and with enlarged text); journey checks the centring | Satisfied. Addition required by the decision: one text link "Avslutt dem sammen med kontoen" under the line, the explicit way on when ending them one by one is impractical (`*-37-delete-end-all-*`). At 320 px the two answers wrap, each centred |
+| Mixed share result | "3 elementer delt 3", "Venter / Utstyr, Rute 2", "Ikke bekreftet / Møteplass 1", "Ikke delt / Vannpost 1"; "Åpne Vaktlag" left, "Prøv igjen (3)" right | `*-27-share-not-confirmed-*`; unit tests for each state | Satisfied. Deviation: no heading "Delt med Vaktlag" above the lines, because it would say "delt" when nothing was; the dialog head and "Åpne Vaktlag" name the group. The four-state mix is proved by tests, not by one capture |
+| Member row "Ida [Koordinator] Fjern" | Grouped locally, names whole, selects content-sized | `*-33a-member-rows-*` at 1280, 390, 320 and enlarged text with a 32-character name | Satisfied. A name longer than the whole row is the only one that wraps; role and actions move to the next line first |
+| Confirmation actions centred | Avbryt / Godta centred on the last row | "Gi … til …?" `*-33-handover-offer-*`, deletion, leave and delete group | Satisfied; confirmations from Settings now sit above the panel |
+| Copy origin "Kopiert fra Vaktlag · 5. des. 2026 ⓘ" | On the card, private, editable, not in the note | `*-31b-copy-origin-*` | Satisfied (card and editor); the field is editable in Flere detaljer |
+| Group Plan card (Frist / Prioritet / Gruppe / Status) | Related values side by side | `*-24b-group-plan-*` | Partly: priority and deadline now share one line beside the status control; the group's name stays in the bar above (not repeated per task), as recorded in the third round |
+
