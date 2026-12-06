@@ -316,11 +316,18 @@ describe("handing a group to another person (A34)", () => {
     // date and leaves the new one waiting (GC-PROD-10).
     expect((await offer(eva, ida)).status).toBe(200);
     const first = await current(ida);
-    expect(await (await eva.req(`/api/workspaces/${ws}/ownership`, { method: "DELETE" })).json()).toEqual({ result: "withdrawn" });
+    const withdraw = (p: Person, id: string) => p.req(`/api/workspaces/${ws}/ownership`, { method: "DELETE", json: { offer: id } });
+    expect((await eva.req(`/api/workspaces/${ws}/ownership`, { method: "DELETE" })).status).toBe(400);
+    expect((await withdraw(ida, first)).status).toBe(404);
+    expect(await current(ida)).toBe(first);
+    expect(await (await withdraw(eva, first)).json()).toEqual({ result: "withdrawn" });
+    expect((await withdraw(eva, first)).status).toBe(404);
     expect((await answer(ida, "accept", first)).status).toBe(404);
     expect((await offer(eva, ida)).status).toBe(200);
     const renewed = await current(ida);
     expect(renewed).not.toBe(first);
+    expect((await withdraw(eva, first)).status).toBe(409);
+    expect(await current(ida)).toBe(renewed);
     expect((await answer(ida, "accept", first)).status).toBe(409);
     expect((await answer(ida, "decline", first)).status).toBe(409);
     expect(await current(ida)).toBe(renewed);
@@ -356,7 +363,10 @@ describe("handing a group to another person (A34)", () => {
     expect((await answer(eva, "accept", toEva)).status).toBe(404);
     expect((await answer(eva, "decline", toEva)).status).toBe(404);
     expect(((await (await ida.req("/api/ownership")).json()) as any[]).map(o => o.id)).toEqual([toIda]);
-    expect(await (await anna.req(`/api/workspaces/${ws}/ownership`, { method: "DELETE" })).json()).toEqual({ result: "withdrawn" });
+    const withdraw = (id: string) => anna.req(`/api/workspaces/${ws}/ownership`, { method: "DELETE", json: { offer: id } });
+    expect((await withdraw(toEva)).status).toBe(409);
+    expect(((await (await ida.req("/api/ownership")).json()) as any[]).map(o => o.id)).toEqual([toIda]);
+    expect(await (await withdraw(toIda)).json()).toEqual({ result: "withdrawn" });
     expect((await answer(ida, "accept", toIda)).status).toBe(404);
     // An offer left over from an owner who no longer is one (set up directly) is refused and removed.
     const left = (await owner.query("insert into ownership_offers (workspace_id, from_user, to_user) values ($1, $2, $3) returning id", [ws, eva.id, ida.id])).rows[0].id;
