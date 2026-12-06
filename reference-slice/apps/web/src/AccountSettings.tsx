@@ -192,7 +192,7 @@ function GroupPage({ g, onBack }: { g: api.Group; onBack: () => void }) {
       </li>;
     })}</ul>}
     {offer && <p className="settings-offer"><span className="meta-line">{w.offerWaiting(offer.to.name)}</span>
-      <Button className="link-button" onPress={() => void guard(async () => { await api.withdrawOwnership(g.id); await reloadGroups(); })}>{w.withdraw}</Button></p>}
+      <Button className="link-button" onPress={() => void guard(async () => { const r = await api.withdrawOwnership(offer); await reloadGroups(); if (r === "gone") setNotice(w.offerGone); })}>{w.withdraw}</Button></p>}
     {manage && (inviting
       ? <form className="settings-invite-form" onSubmit={e => { e.preventDefault(); const to = email.trim(); if (!to) return;
           void guard(async () => { await api.invite(g.id, to); setEmail(""); setInviting(false); }, w.invited(to)); }}>

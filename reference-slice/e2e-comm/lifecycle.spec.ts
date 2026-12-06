@@ -34,13 +34,51 @@ async function openSettings(page: Page) {
   await expect(settings(page)).toBeVisible();
   return settings(page);
 }
-async function shot(page: Page, name: string, project: string) {
+async function shot(page: Page, name: string, project: string, target?: import("@playwright/test").Locator) {
   if (!shots) return;
   for (const theme of ["light", "dark"] as const) {
     await page.evaluate(t => document.documentElement.setAttribute("data-theme", t), theme);
+    if (target) { await target.scrollIntoViewIfNeeded(); await expect(target).toBeInViewport(); }
     await page.screenshot({ path: `${shots}/${project}-${name}-${theme}.png` });
   }
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
+}
+// GC-UX-05: computed foreground against the actual nearest opaque surface, in each theme.
+async function checkDeletionLink(page: Page, link: import("@playwright/test").Locator) {
+  const original = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+  const contrast = () => link.evaluate(el => {
+    const rgb = (v: string) => (v.match(/[\d.]+/g) ?? []).map(Number);
+    const luminance = (c: number[]) => c.slice(0, 3).map(x => x / 255)
+      .map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+      .reduce((sum, x, i) => sum + x * [0.2126, 0.7152, 0.0722][i], 0);
+    const fg = luminance(rgb(getComputedStyle(el).color));
+    for (let p: Element | null = el; p; p = p.parentElement) {
+      const c = rgb(getComputedStyle(p).backgroundColor);
+      if (c.length === 3 || c[3] === 1) {
+        const bg = luminance(c);
+        return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+      }
+      if (c.length === 4 && c[3] !== 0) throw Error("Unexpected translucent link surface");
+    }
+    throw Error("No opaque link surface");
+  });
+  try {
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(t => document.documentElement.setAttribute("data-theme", t), theme);
+      await link.scrollIntoViewIfNeeded();
+      expect(await contrast(), theme + " deletion link").toBeGreaterThanOrEqual(4.5);
+      if (!test.info().project.name.startsWith("mobile")) {
+        await link.hover();
+        expect(await contrast(), theme + " hovered deletion link").toBeGreaterThanOrEqual(4.5);
+      }
+      await page.keyboard.press("Tab");
+      await link.focus();
+      await expect(link).toBeFocused();
+      expect(await contrast(), theme + " focused deletion link").toBeGreaterThanOrEqual(4.5);
+    }
+  } finally {
+    await page.evaluate(t => { if (t === null) document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t); }, original);
+  }
 }
 async function checkLayout(page: Page) {
   const overflow = await horizontalOverflow(page);
@@ -77,7 +115,7 @@ test("change a role, copy to Mitt kart and delete an account", async ({ browser 
   await expect.poll(() => roleOf(ola, ws)).toBe("viewer");
   await expect(S.getByRole("combobox", { name: "Rolle for Ola" })).toHaveValue("viewer");
   await checkLayout(owner.page);
-  await shot(owner.page, "30-settings-role", p);
+  await shot(owner.page, "30-settings-role", p, role);
   // Ida is not the owner: no role control in her view of the same group.
   const idaPage = await person(browser, mail("ida"), p);
   const SI = await openSettings(idaPage.page);
@@ -115,6 +153,8 @@ test("change a role, copy to Mitt kart and delete an account", async ({ browser 
   // What is not deleted is one tap away, not in the way.
   const more = confirm.getByRole("button", { name: "Hva blir ikke slettet?" });
   await expect(more).toHaveAttribute("aria-expanded", "false");
+  await shot(idaPage.page, "32-delete-account-clean", p, confirm.getByLabel("Passord"));
+  await checkDeletionLink(idaPage.page, more);
   await more.click();
   await expect(confirm).toContainText("Mitt kart på enhetene dine, filer du har lastet ned, og enheter som er uten nett.");
   // A short confirmation: question, lines and answers centred; the password field keeps its start alignment.
@@ -268,7 +308,14 @@ test("hand a group over, end open help before deleting, and another device is re
   await offer.getByRole("button", { name: "Gi videre" }).click();
   await expect(S.getByText("Venter på at Eva godtar å bli eier.")).toBeVisible();
   expect(await roleOf(anna, ws)).toBe("owner");
-  await shot(owner.page, "34-handover-waiting", p);
+  await shot(owner.page, "34-handover-waiting", p, S.getByRole("button", { name: "Trekk tilbake" }));
+  // Current withdrawal uses the displayed offer identity, and lets the owner offer again.
+  await S.getByRole("button", { name: "Trekk tilbake" }).click();
+  await expect(S.getByText("Venter på at Eva godtar å bli eier.")).toHaveCount(0);
+  expect(((await (await eva.get("/api/ownership")).json()) as any[]).some(o => o.workspace.id === ws)).toBe(false);
+  await evaRole.selectOption("owner");
+  await offer.getByRole("button", { name: "Gi videre" }).click();
+  await expect(S.getByText("Venter på at Eva godtar å bli eier.")).toBeVisible();
 
   // 2. Eva accepts in Settings → Grupper; she owns the group, Anna is a coordinator, at once.
   const a = await person(browser, evaMail, p);
@@ -332,7 +379,8 @@ test("hand a group over, end open help before deleting, and another device is re
   await expect(del).toContainText("Avslutt avtalene før du sletter kontoen.");
   await centred(del, "Avbryt", "Se aktive avtaler");
   await checkLayout(a.page);
-  await shot(a.page, "36-delete-arrangements", p);
+  await checkDeletionLink(a.page, del.getByRole("button", { name: "Avslutt dem sammen med kontoen" }));
+  await shot(a.page, "36-delete-arrangements", p, del.getByRole("button", { name: "Avslutt dem sammen med kontoen" }));
   await stress(a.page, "36-delete-arrangements", p, async () => { await openSettings(a.page); await SE.getByRole("button", { name: "Slett konto" }).click(); }, () => SE.getByRole("button", { name: "Se aktive avtaler" }));
   // The row opens the request in Meldinger, in its own group.
   await row.click();
@@ -348,7 +396,7 @@ test("hand a group over, end open help before deleting, and another device is re
   await expect(del.getByRole("alert")).toContainText("De andre får beskjed, men kanskje ikke med en gang.");
   await del.getByLabel("Passord").fill(PASSWORD);
   await checkLayout(a.page);
-  await shot(a.page, "37-delete-end-all", p);
+  await shot(a.page, "37-delete-end-all", p, del.getByRole("button", { name: "Avslutt og slett konto" }));
   // GC-PROD-09: a new request made after the list was shown (here from Eva's other session) is not ended on
   // the earlier yes. The list comes back with it, nothing has ended, and it takes a new choice.
   const later = crypto.randomUUID();
@@ -359,7 +407,7 @@ test("hand a group over, end open help before deleting, and another device is re
   await expect(del.getByRole("button", { name: new RegExp(`2 aktive forespørsler om hjelp ${name}`) })).toBeVisible();
   expect(((await (await kari.get(`/api/workspaces/${ws}/comm`)).json()).active as any[]).filter((r: any) => [help, later].includes(r.id))).toHaveLength(2);
   await checkLayout(a.page);
-  await shot(a.page, "37a-delete-changed", p);
+  await shot(a.page, "37a-delete-changed", p, del.getByRole("alert").first());
   await del.getByRole("button", { name: "Avslutt dem sammen med kontoen" }).click();
   await del.getByLabel("Passord").fill(PASSWORD);
   await del.getByRole("button", { name: "Avslutt og slett konto" }).click();

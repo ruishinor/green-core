@@ -467,8 +467,10 @@ app.post("/api/workspaces/:ws/ownership", async (c) => {
 app.delete("/api/workspaces/:ws/ownership", async (c) => {
   if (!trusted(c)) return c.json({ error: "untrusted origin" }, 403);
   const ws = uuid.parse(c.req.param("ws"));
-  const r = await asUser(c.get("user").id, db => db.query("select gc_withdraw_ownership($1) as r", [ws]));
-  return c.json({ result: r.rows[0].r });
+  const body = z.object({ offer: uuid }).strict().parse(await readJson(c));
+  const r = await asUser(c.get("user").id, db => db.query("select gc_withdraw_ownership($1, $2) as r", [ws, body.offer]));
+  const out = r.rows[0].r as string;
+  return out === "none" ? c.json({ error: "not found" }, 404) : out === "stale" ? c.json({ error: "stale" }, 409) : c.json({ result: out });
 });
 app.use("/api/ownership", requireSession);
 app.use("/api/ownership/*", requireSession);
