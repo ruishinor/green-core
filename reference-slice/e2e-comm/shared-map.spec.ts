@@ -427,3 +427,74 @@ test("partial outcomes, undo, a new membership while offline, role changes and a
   for (const x of [eva, finn]) await x.ctx.close();
   await anna.dispose();
 });
+
+test("one share with every kind of result: shared, waiting, not confirmed and not shared", async ({ browser }, info) => {
+  test.setTimeout(180_000);
+  const p = info.project.name;
+  const mail = (n: string) => `${p}-sm4-${n}@example.test`;
+  const anna = await api("anna@example.test", "Anna");
+  const lag = "Vaktlag " + p.split("-")[0];
+  const g = (await (await anna.post("/api/workspaces", { data: { name: lag, kind: "shared" } })).json()).id;
+  expect((await anna.post(`/api/workspaces/${g}/invitations`, { data: { email: mail("eva"), role: "member" } })).status()).toBe(201);
+  await (await api(mail("eva"), "Eva")).dispose();
+  const eva = await person(browser, mail("eva"), p, "block");
+  // Seven items. "Møteplass" is a long recorded track, larger than one push may carry with others, so the
+  // copies after it wait for the next push: the client's own batching, nothing staged.
+  await eva.page.evaluate(async () => {
+    const db = (window as any).__gcWorkspace.db, t0 = Date.parse("2026-12-06T08:00:00Z");
+    const at = (i: number) => new Date(t0 + i * 60_000).toISOString();
+    const base = (i: number) => ({ workspaceId: "00000000-0000-4000-8000-000000000001", version: 0, deleted: false, createdBy: "local-user", updatedBy: "local-user",
+      createdAt: at(i), updatedAt: at(i), syncState: "pending", style: { fill: "#d9480f", fillOpacity: 0.3, stroke: "#d9480f", strokeWidth: 2 },
+      verification: "unverified", observedAt: null, validUntil: null, note: "", sourceType: "own_observation", workStatus: "none" });
+    const point = (i: number, title: string, x: number) => ({ ...base(i), id: crypto.randomUUID(), kind: "point", title, geometry: { type: "Point", coordinates: [11.0 + x, 59.95] } });
+    const track = Array.from({ length: 90_000 }, (_, k) => [11.0 + k * 1e-6 + 0.0000001234, 59.9 + Math.sin(k / 500) * 0.01 + 0.0000005678]);
+    const items = [point(0, "Samlingssted", 0.01), point(1, "Utstyr", 0.02),
+      { ...base(2), id: crypto.randomUUID(), kind: "line", title: "Rute", geometry: { type: "LineString", coordinates: [[11, 59.9], [11.02, 59.93]] } },
+      point(3, "Vannpost", 0.03),
+      { ...base(4), id: crypto.randomUUID(), kind: "line", title: "Møteplass", geometry: { type: "LineString", coordinates: track } },
+      point(5, "Matlager", 0.04),
+      { ...base(6), id: crypto.randomUUID(), kind: "line", title: "Alternativ rute", geometry: { type: "LineString", coordinates: [[11, 59.91], [11.03, 59.94]] } }];
+    for (const it of items) await db.items.add(it);
+  });
+  await eva.page.reload(); await ready(eva.page);
+  const D = shareDialog(eva.page);
+  await tab(eva.page, "Liste");
+  await list(eva.page).getByRole("button", { name: "Del med gruppe" }).click();
+  await D.getByRole("button", { name: "Velg alle" }).click();
+  // First push: the group refuses "Vannpost" (it arrives carrying a field only Mitt kart may have), takes the rest of
+  // that push, and "Møteplass" onwards wait. Second push (Prøv igjen): the answer is lost.
+  let pushes = 0;
+  await eva.page.route("**/api/workspaces/*/push", async route => {
+    pushes++;
+    if (pushes === 1) {
+      const body = JSON.parse(route.request().postData()!);
+      for (const op of body.ops) if (op.fields?.title === "Vannpost") op.fields.copiedFrom = "Mitt kart";
+      return route.fulfill({ response: await route.fetch({ postData: JSON.stringify(body) }) });
+    }
+    if (pushes === 2) return route.abort("connectionreset");
+    return route.continue();
+  });
+  await D.getByRole("button", { name: "Del kopi" }).click();
+  const state = (s: string) => D.locator(`[data-share-state="${s}"]`);
+  await expect(state("refused")).toContainText("Vannpost");
+  await expect(state("shared")).toContainText("Samlingssted, Utstyr, Rute");
+  await expect(state("queued")).toContainText("Møteplass, Matlager, Alternativ rute");
+  await D.getByRole("button", { name: "Prøv igjen (3)" }).click();
+  await expect(state("uncertain")).toBeVisible();
+  // All four, each with its names and count; retry covers the waiting and the unconfirmed copies.
+  const lines = await D.locator("[data-share-state]").evaluateAll(xs => xs.map(x => [x.getAttribute("data-share-state"), x.querySelector("strong")?.textContent,
+    x.querySelector(".meta-line")?.textContent, x.querySelector(".share-count")?.textContent]));
+  expect(lines).toEqual([["shared", "Delt", "Samlingssted, Utstyr, Rute", "3"], ["queued", "Venter", "Matlager, Alternativ rute", "2"],
+    ["uncertain", "Ikke bekreftet", "Møteplass", "1"], ["refused", "Ikke delt", "Vannpost", "1"]]);
+  const open = D.getByRole("link", { name: `Åpne ${lag}` }), retry = D.getByRole("button", { name: "Prøv igjen (3)" });
+  await expect(open).toBeVisible(); await expect(retry).toBeVisible();
+  // The group link starts the row and Prøv igjen ends it, also where they wrap.
+  const [lb, rb, db] = [(await open.boundingBox())!, (await retry.boundingBox())!, (await D.locator(".share-result-actions").boundingBox())!];
+  expect(lb.x - db.x).toBeLessThan(2);
+  expect(db.x + db.width - (rb.x + rb.width)).toBeLessThan(2);
+  await checkLayout(eva.page);
+  await shot(eva.page, "27c-share-four-states", p);
+  await eva.page.unroute("**/api/workspaces/*/push");
+  await eva.ctx.close();
+  await anna.dispose();
+});

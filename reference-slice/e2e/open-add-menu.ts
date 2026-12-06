@@ -22,6 +22,12 @@ export async function chooseFromAddMenu(page: Page, name: string) {
         addButtons: document.querySelectorAll(".fab").length,
         menus: document.querySelectorAll('[role="menu"]').length,
         active: document.activeElement?.tagName + (document.activeElement?.className ? "." + String(document.activeElement.className).split(" ")[0] : ""),
+        // Which of the Add button's conditions holds (App.tsx): map inert means not ready, a region check,
+        // or another view; the named regions and dialogs show a drawing, a pending drawing or an open sheet.
+        mapInert: document.querySelector(".map")?.hasAttribute("inert") ?? null,
+        current: [...document.querySelectorAll('[aria-current="page"], [aria-selected="true"]')].map(e => e.textContent?.trim()).slice(0, 3),
+        regions: [...document.querySelectorAll('[role="region"][aria-label], [role="dialog"], [role="alertdialog"], [role="status"]')].map(e => (e.getAttribute("aria-label") || e.textContent || "").trim().slice(0, 40)).filter(Boolean).slice(0, 8),
+        url: location.pathname + location.search + location.hash,
       }));
       console.log(`add-menu retry ${attempt} for "${name}": ${JSON.stringify(state)}`);
     }

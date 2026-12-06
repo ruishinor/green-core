@@ -4,7 +4,7 @@
 .app { display: flex; flex-direction: column; height: 100%; }
 .topbar { display: flex; gap: 4px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--bg); min-height: 52px; }
 .ws-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; } .spacer { flex: 1; }
-.status-chip { font-size: 14px; color: var(--muted); border-radius: 999px; padding: 0 12px; white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+.status-chip { font-size: .875rem; color: var(--muted); border-radius: 999px; padding: 0 12px; white-space: normal; min-width: 0; overflow-wrap: anywhere; }
 .status-chip.offline { color: #7a4100; background: #fff4e5; border-color: #f0b566; font-weight: 600; } .status-chip.warn { border-color: #f0b566; }
 .details { padding: 12px 16px; max-width: 320px; outline: none; } .details p { margin: 0 0 8px; }
 .stage { position: relative; flex: 1; min-height: 0; } .map { position: absolute; inset: 0; }
@@ -21,7 +21,7 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .sheet { bottom: 8px; max-height: 50%; overflow: clip; display: flex; flex-direction: column; z-index: 3; padding: 0; }
 .sheet-head { flex: 0 0 auto; background: var(--bg); display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .sheet-body { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; gap: 10px; padding: 10px 12px 12px; }
-.sheet-kind { flex: 1; text-align: center; color: var(--muted); font-size: 14px; }
+.sheet-kind { flex: 1; text-align: center; color: var(--muted); font-size: .875rem; }
 .group-label { flex-basis: 100%; }
 @media (min-width: 900px) { .sheet { left: auto; right: 64px; width: 380px; top: 8px; bottom: auto; max-height: calc(100% - 16px); } .drawbar { right: auto; width: 460px; } }
 .row-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -78,18 +78,18 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 /* Shape and explicit names are independent of item colour. */
 .kind-icon { flex: 0 0 20px; vertical-align: middle; }
 .react-aria-MenuItem .kind-icon { margin-right: 8px; }
-.row-kind { display: block; color: var(--muted); font-size: 13px; }
+.row-kind { display: block; color: var(--muted); font-size: .8125rem; }
 .task-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: stretch; }
 .quick-status { min-height: 44px; max-width: 116px; min-width: 0; font: inherit; font-size: 14px; color: var(--fg); background: var(--bg); border: 1px solid #6e7781; border-radius: 10px; padding: 4px; }
 .quick-status:focus-visible { outline: 3px solid #0969da; outline-offset: 2px; }
 
 .item-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
 .item-filters > label:first-child { grid-column: 1 / -1; }
-.item-filters label { display: grid; gap: 4px; font-size: 14px; min-width: 0; }
+.item-filters label { display: grid; gap: 4px; font-size: .875rem; min-width: 0; }
 .item-filters input, .item-filters select { width: 100%; min-width: 0; min-height: 44px; padding: 6px; border: 1px solid #6e7781; border-radius: 8px; font: inherit; color: var(--fg); background: var(--bg); }
 .map-card { max-height: 45%; }
 .card-note { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.map-card .sheet-head strong { font-size: 14px; }
+.map-card .sheet-head strong { font-size: .875rem; }
 .source-directory a { display: flex; min-height: 44px; align-items: center; color: #174d87; }
 
 /* Appearance changes UI tokens and compatible basemap paint, never authored geometry. */
@@ -101,11 +101,11 @@ button, .react-aria-Button { min-height: 44px; min-width: 44px; padding: 0 14px;
 .react-aria-Button[data-focus-visible],.react-aria-Radio[data-focus-visible],.quick-status:focus-visible,.brief-item summary:focus-visible {outline-color:var(--focus);}
 .appearance-toggle,.settings-trigger {display:inline-flex;align-items:center;justify-content:center;padding:0;width:44px;flex:0 0 44px;}
 .settings-panel {width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 88px);overflow:auto;}
-.settings-panel h2,.settings-panel h3 {font-size:16px;margin:0 0 8px;}
+.settings-panel h2,.settings-panel h3 {font-size:1rem;margin:0 0 8px;}
 .settings-panel label {display:grid;gap:4px;}
 .settings-panel select {min-height:44px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;}
 .settings-panel summary {min-height:44px;padding:10px 0;cursor:pointer;}
-.settings-panel p {font-size:14px;overflow-wrap:anywhere;}
+.settings-panel p {font-size:.875rem;overflow-wrap:anywhere;}
 @media (max-width:480px) {
  .topbar {display:grid;grid-template-columns:minmax(0,1fr) 44px 44px auto 44px;}
  .topbar .spacer {display:none;}
@@ -206,11 +206,11 @@ a { color: var(--link); }
 .work-stack:not(.has-work).map-work { bottom:96px; }
 .notice-band { flex:0 0 auto; display:flex; justify-content:flex-end; padding:4px 8px; background:var(--bg); }
 .notice-band > .toast { position:relative; inset:auto; width:fit-content; max-width:100%; padding:4px 8px; z-index:auto; }
-.notice-band > .toast-success { font-size:14px; gap:6px; }
+.notice-band > .toast-success { font-size:.875rem; gap:6px; }
 .work-stack > .sheet,.work-stack > .toast { position:relative; inset:auto; width:auto; max-height:none; min-height:0; pointer-events:auto; }
 .work-stack > .sheet { flex:0 1 auto; }
 .work-stack > .toast { flex:0 0 auto; align-self:flex-end; width:fit-content; max-width:100%; padding:4px 8px; z-index:auto; }
-.work-stack > .toast-success { font-size:14px; gap:6px; }
+.work-stack > .toast-success { font-size:.875rem; gap:6px; }
 .work-stack > .toast-success button { padding:0 8px; }
 .map-reset { position:absolute; z-index:2; right:8px; top:108px; display:grid; place-items:center; padding:0; width:44px; height:44px; }
 .map-link-row { display:flex; gap:4px; align-items:stretch; }
@@ -417,7 +417,8 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
   .perspective-tablist { gap: 0; }
   .perspectives [role=tab] { flex-direction: column; gap: 2px; min-height: 56px; border-radius: 0; font-size: .8125rem; }
   .perspective-icon { inline-size: 24px; block-size: 24px; }
-  .perspective-label { overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-inline-size: 100%; }
+  /* Never cut off: a label that does not fit breaks at a syllable (PerspectiveTabs), and the bar grows. */
+  .perspective-label { overflow-wrap: anywhere; hyphens: manual; text-align: center; max-inline-size: 100%; }
   .app > footer { order: 15; }
 }
 /* C4 personal templates (O-4) */
@@ -593,7 +594,7 @@ button.help-trigger {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;disp
 .react-aria-MenuSection + .react-aria-MenuSection { border-top:0; margin-top:6px; padding-top:0; }
 .settings-panel .gc-section { margin-block:10px; padding:0 12px 10px; }
 .settings-panel .gc-section .section-head { margin:0 -12px 8px; padding:6px 12px; }
-.settings-panel .gc-section .section-head h3 { margin:0; font-size:15px; }
+.settings-panel .gc-section .section-head h3 { margin:0; font-size:.9375rem; }
 .settings-panel .gc-section > label { margin-block-end:8px; }
 .settings-panel .gc-section > details:last-child { margin-block-end:-4px; }
 .home-focus { display:grid; gap:8px; }
@@ -971,6 +972,9 @@ p.workspace-bar.workspace-notice { padding:8px 12px; }
 .share-actions { justify-content:flex-end; margin-top:var(--space-3); }
 .share-dialog .share-actions button, .share-dialog .share-outcome button { display:inline-flex; margin:0; }
 .share-outcome .row-buttons { justify-content:flex-end; align-items:center; }
+/* The group link at the start and Prøv igjen at the end, also when they wrap onto two lines. */
+.share-outcome .share-result-actions { justify-content:space-between; }
+.share-outcome .share-result-actions > :last-child { margin-inline-start:auto; }
 .share-dialog .button-link { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 12px; color:var(--link); }
 .share-trigger, .share-context { display:inline-flex; align-items:center; gap:6px; }
 .review-dialog { width:min(520px, calc(100vw - 24px)); }
@@ -1019,13 +1023,21 @@ p.workspace-bar.workspace-notice { padding:8px 12px; }
 .settings-member-actions { display:inline-flex; flex-wrap:wrap; align-items:center; gap:8px; max-inline-size:100%; }
 .settings-role { min-block-size:44px; max-inline-size:100%; }
 .settings-delete-account { justify-self:start; color:var(--danger); }
-.settings-delete-dialog { border:1px solid var(--line); border-radius:var(--radius); padding:12px 8px; }
+/* Bleeds into the card's own padding: more room between the border and the text without a narrower text column. */
+.settings-delete-dialog { border:1px solid var(--line); border-radius:var(--radius); margin-inline:-6px; padding:16px 14px; }
 .settings-delete-dialog p, .settings-delete-dialog h4 { margin:0; }
 .settings-delete-dialog .settings-list > li:last-child { border-bottom:0; }
-.settings-delete-hint .link-button { border:0; background:none; color:var(--accent); text-decoration:underline; padding:0; min-inline-size:0; text-align:start; }
+.settings-delete-dialog .link-button { border:0; background:none; color:var(--accent); text-decoration:underline; padding:0; min-inline-size:0; min-block-size:44px; }
+/* Short confirmations (UI contract, compact composition): the question, its few short lines and the answers
+   are centred; lists, fields and longer text inside them keep their start alignment. */
+.gc-confirm > h2, .gc-confirm > h4, .gc-confirm > p, .gc-confirm-lines { text-align:center; }
+.gc-confirm-lines { display:grid; gap:4px; }
+.gc-confirm-lines p { margin:0; }
 /* Confirmation dialogs: the answers sit centred on the last row (UI contract §Compact composition). */
 .gc-dialog > .gc-cluster:last-child, [role="alertdialog"] > .gc-cluster:last-child, [role="alertdialog"] > form > .gc-cluster:last-child { justify-content:center; }
 .file-choice { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
 .file-choice-name { overflow-wrap:anywhere; }
 .copied-from { display:flex; flex-wrap:wrap; align-items:center; gap:0 4px; }
 .row-schedule { display:flex; flex-wrap:wrap; column-gap:12px; }
+/* menu-press.ts: while the click that opened a menu is held in place, the menu does not take that pointer. */
+html[data-menu-press] .react-aria-Popover[data-trigger="MenuTrigger"] { pointer-events:none; }
