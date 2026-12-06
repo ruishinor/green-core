@@ -19,7 +19,14 @@ export async function traceInput(page: Page) {
     let menus = 0, hint = "";
     new MutationObserver(() => {
       const m = document.querySelectorAll("[role=menu]").length;
-      if (m !== menus) { log(`menus ${menus}->${m} ${[...document.querySelectorAll("[role=menuitem]")].map(e => e.textContent?.trim()).join("|")}`); menus = m; }
+      if (m !== menus) {
+        const r = (e: Element | null) => { const b = e?.getBoundingClientRect(); return b ? `${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}` : "-"; };
+        const pop = document.querySelector("[role=menu]")?.closest("[data-placement], .react-aria-Popover") ?? null;
+        const vv = window.visualViewport;
+        log(`menus ${menus}->${m} pop=${r(pop)} placement=${pop?.getAttribute("data-placement")} style=${(pop as HTMLElement | null)?.style.cssText.slice(0, 120)} fab=${r(document.querySelector(".fab"))} vv=${vv ? `${Math.round(vv.offsetTop)}+${Math.round(vv.height)}/${innerHeight} scroll=${scrollY}` : "-"} active=${document.activeElement?.tagName}`);
+        menus = m;
+        if (m) requestAnimationFrame(() => log(`menu next frame pop=${r(document.querySelector("[role=menu]")?.closest(".react-aria-Popover") ?? null)}`));
+      }
       const h = document.querySelector(".drawbar p")?.textContent ?? "";
       if (h !== hint) { log(`drawing hint "${h.slice(0, 40)}"`); hint = h; }
     }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
