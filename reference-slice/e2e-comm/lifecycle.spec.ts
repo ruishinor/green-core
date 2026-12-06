@@ -198,6 +198,16 @@ async function centred(container: import("@playwright/test").Locator, ...names: 
   const rows = new Map<number, { x0: number; x1: number }>();
   for (const b of boxes) { const k = Math.round(b.y); const r = rows.get(k); rows.set(k, r ? { x0: Math.min(r.x0, b.x), x1: Math.max(r.x1, b.x + b.width) } : { x0: b.x, x1: b.x + b.width }); }
   for (const r of rows.values()) expect(Math.abs((r.x0 + r.x1) / 2 - mid)).toBeLessThan(4);
+  // One row whenever they fit: a wrap is only allowed when the answers side by side are wider than the
+  // row (narrow screens, enlarged text, or a wider fallback font such as on the Linux CI runners).
+  if (rows.size > 1) {
+    const row = await container.getByRole("button", { name: names[0], exact: true }).evaluate(b => {
+      const c = b.parentElement!, cs = getComputedStyle(c);
+      return { inner: c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), gap: parseFloat(cs.columnGap) || 0 };
+    });
+    const side = boxes.reduce((w, b) => w + b.width, 0) + row.gap * (boxes.length - 1);
+    expect(side, "answers wrap although they fit on one row").toBeGreaterThan(row.inner - 1);
+  }
   return rows.size;
 }
 const bar = (page: Page) => page.locator(".workspace-bar");
@@ -242,7 +252,7 @@ test("hand a group over, end open help before deleting, and another device is re
   await evaRole.selectOption("owner");
   const offer = owner.page.getByRole("alertdialog", { name: `Gi ${name} til Eva?` });
   await expect(offer).toContainText("Eva må godta først. Da blir du koordinator.");
-  expect(await centred(offer, "Avbryt", "Gi videre")).toBe(1);
+  await centred(offer, "Avbryt", "Gi videre");
   await checkLayout(owner.page);
   await shot(owner.page, "33-handover-offer", p);
   await offer.getByRole("button", { name: "Gi videre" }).click();
@@ -309,7 +319,7 @@ test("hand a group over, end open help before deleting, and another device is re
   const row = del.getByRole("button", { name: new RegExp(`1 aktiv forespørsel om hjelp ${name}`) });
   await expect(row).toBeVisible();
   await expect(del).toContainText("Avslutt avtalene før du sletter kontoen.");
-  expect(await centred(del, "Avbryt", "Se aktive avtaler")).toBe(1);
+  await centred(del, "Avbryt", "Se aktive avtaler");
   await checkLayout(a.page);
   await shot(a.page, "36-delete-arrangements", p);
   await stress(a.page, "36-delete-arrangements", p, async () => { await openSettings(a.page); await SE.getByRole("button", { name: "Slett konto" }).click(); }, () => SE.getByRole("button", { name: "Se aktive avtaler" }));
