@@ -67,7 +67,7 @@ jobs:
           # Measurement metadata only (bounds, sizes, digests); no map bytes.
           cat "$RUNNER_TEMP/gc-county-staging/counties.json"
       - name: Upload measurement record only
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: county-measurements-${{ github.run_id }}
           path: ${{ runner.temp }}/gc-county-staging/counties.json
@@ -166,7 +166,7 @@ jobs:
           # App catalog (no map bytes): copy into apps/web/src/reference-data/county-packages.json.
           cat "$RUNNER_TEMP/county-packages.json"
       - name: Upload catalog only
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: county-catalog-${{ github.run_id }}
           path: ${{ runner.temp }}/county-packages.json

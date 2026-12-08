@@ -41,7 +41,7 @@ jobs:
           done
       - name: Retain verified acquisition staging files in private repository only
         if: github.event.repository.private == true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: regional-source-staging-${{ github.run_id }}
           path: ${{ runner.temp }}/gc-map-staging/
@@ -51,7 +51,7 @@ jobs:
 
       - name: Retain measurements and notices only when repository is public or visibility is unknown
         if: github.event.repository.private != true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: regional-source-measurements-${{ github.run_id }}
           path: |
