@@ -67,14 +67,13 @@ jobs:
       CI: 'true'
       GC_TEST_ADMIN_URL: postgres://postgres:gc_ci_only@127.0.0.1:5432/postgres
       GC_ALLOW_TEST_DB_RESET: '1'
-      # TEMPORARY GC-PROD-11 candidate-only diagnostic: revert these defaults before merge.
-      # This existing pull_request trigger is used because workflow_dispatch is unavailable to this execution session.
+      # A pull request that changes this file runs a short self-test with these defaults.
       SUITE: ${{ inputs.suite || 'e2e' }}
-      PROJECT: ${{ inputs.project || 'mobile-chromium' }}
-      SPEC: ${{ inputs.spec || 'e2e/journeys/delete-focus.spec.ts' }}
-      GREP: ${{ inputs.grep || 'delete moves focus|Undo timing: focus' }}
-      REPEAT: ${{ inputs.repeat || 24 }}
-      WORKERS: ${{ inputs.workers || '3' }}
+      PROJECT: ${{ inputs.project || 'mobile-webkit' }}
+      SPEC: ${{ inputs.spec || 'e2e/home-focus.spec.ts' }}
+      GREP: ${{ inputs.grep }}
+      REPEAT: ${{ inputs.repeat || 1 }}
+      WORKERS: ${{ inputs.workers || '1' }}
       TRACE: ${{ inputs.trace_all && 'on' || 'retain-on-failure' }}
       DEBUG: ${{ inputs.api_log && 'pw:api' || '' }}
     defaults:
@@ -86,7 +85,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/prepare-slice
         with:
-          browsers: ${{ contains(inputs.project || 'mobile-chromium', 'webkit') && 'webkit' || 'chromium' }}
+          browsers: ${{ contains(inputs.project || 'mobile-webkit', 'webkit') && 'webkit' || 'chromium' }}
       - name: Bootstrap disposable database
         if: env.SUITE == 'comm'
         run: docker exec -i "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -v dbname=greencore_test -f - < scripts/dev-db-setup.sql
