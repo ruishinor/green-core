@@ -6,7 +6,7 @@ The canonical skills are original, portable Markdown instructions in this direct
 
 | Entry point | What to do | Load only as needed |
 | --- | --- | --- |
-| Resume | Establish current state, dependencies and next useful task | resume-project, setup-green-core |
+| Resume | Establish current state, dependencies and next useful task | resume-project, setup-green-core; [reconciliation assignment](templates/reconciliation.md) for a full project-state reconciliation |
 | Investigate | Reproduce a defect, inspect a source or clarify a material unknown | investigate, diagnose-bug, qualify-source, grill-mission, code-walk |
 | Implement | Make the smallest justified change; preserve existing contracts | implement-feature, domain-modeling |
 | Verify | Check behaviour and affected failure modes on the relevant surface | create-test, review-checklist, verify-ui |
