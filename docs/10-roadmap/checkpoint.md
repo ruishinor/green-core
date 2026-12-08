@@ -1,5 +1,9 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Supplemental research intake – 8 December 2026
+
+[GC-VW virtual-world research disposition](../02-research/virtual-world-intake-2026-12-08.md): the second-generation Perplexity assignment was interrupted before delivery. Recovered mapless test/launcher archived as research only; no app changes. Location labels require geometry; use ordinary title/note for mapless records. Six synthetic Chromium checks reported passing, raw output unavailable, persistent-launcher smoke result unknown. Actual WoW map, native addon and supported interoperability unresolved; targeted investigations recommended, no implementation or distribution authorized. Main at intake: PR #169, `51f386891765ac080c0c8a84913edc36f81ab5bd`; independently read [post-merge CI 47642091609](https://github.com/ruishinor/green-core/actions/runs/47642091609) failed mobile Chromium (job 146058572569); PR #170 and dependency PRs #171/#172 were open. This record does not supersede the corrective milestone below. All production, real participant, physical-device and M1 qualification holds remain. Local recovery hashes and script syntax checked; no local checkout to execute candidate preflight or full docs checker. Hosted validation required before merging this documentation-only intake.
+
 ## Final corrective milestone: WebKit drawing, GC-PROD-09/10, GC-UX-01/02 — 6 December 2026
 
 Owner assignment "Final bounded corrective and qualification milestone" (option A). Branch `claude/project-thread-cs6mbx`, base main `d4599ea` (PR #168). Decisions: [GC-ADR-005 Amendment 6](../04-decisions/GC-ADR-005.md) (A39–A43); layout: [UI contract, compact composition](../07-design/ui-contract.md#compact-composition); reference record: [fifth round](../07-design/communication-reference-reconciliation-2026-12-05.md#fifth-round--corrective-milestone-6-december-2026).
