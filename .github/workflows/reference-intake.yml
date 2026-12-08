@@ -193,46 +193,6 @@ jobs:
             reference-slice/e2e-artifacts/
           if-no-files-found: warn
           retention-days: 14
-  # TEMPORARY GC-PROD-11 qualification; remove before merge. Existing gates unchanged.
-  undo-diagnostic:
-    name: GC-PROD-11 focused mobile Chromium (temporary)
-    needs: scope
-    if: needs.scope.outputs.browser == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env:
-      CI: 'true'
-      GC_PW_WORKERS: 3
-      GC_RUN_PERF: '0'
-      GC_EDITOR_DIAGNOSTICS: '0'
-    defaults:
-      run:
-        working-directory: reference-slice
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/prepare-slice
-        with:
-          browsers: chromium
-      - name: Repeat real journey and controlled focus timing
-        run: |
-          set -o pipefail
-          npm run e2e -- --project=mobile-chromium --workers=3 --repeat-each=24 --grep 'delete moves focus|Undo timing: focus' --trace=retain-on-failure e2e/journeys/delete-focus.spec.ts 2>&1 | tee validation-output/undo-diagnostic.log
-      - name: Summarize
-        if: ${{ !cancelled() }}
-        run: node scripts/pw-summary.mjs e2e-results.json "GC-PROD-11 diagnostic"
-      - name: Preserve validation evidence
-        if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: undo-diagnostic-${{ github.sha }}
-          path: |
-            reference-slice/validation-output/
-            reference-slice/e2e-results.json
-            reference-slice/test-results/
-          if-no-files-found: warn
-          retention-days: 14
   # Multi-account journeys against the real API on its own disposable database.
   comm:
     needs: scope
