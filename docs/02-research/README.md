@@ -5,3 +5,5 @@ The prior discovery report, independent greenfield assessment, executive summary
 For each finding record ID, source link, access date, source version, finding, evidence confidence, applicability confidence, limitations, alternatives and disposition. Mark documentary verification separately from execution. A research recommendation does not establish an accepted architecture.
 
 Next research: reconcile architecture, reuse-first code inspection, Norwegian data-source acquisition, interaction and geospatial engineering, persistence/offline/collaboration, security and operational sustainability. Prefer executable experiments to repeated broad reconnaissance.
+
+[Virtual-world research intake, 8 December 2026](virtual-world-intake-2026-12-08.md): partial transcript-derived findings and archived mapless experiment; do not treat the interrupted programme as a complete deliverable. Targeted map, native interaction and interoperability questions remain open.
