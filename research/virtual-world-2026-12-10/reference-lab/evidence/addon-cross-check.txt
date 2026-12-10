@@ -1,0 +1,5 @@
+PASS copy-paste export accepted: 2 notes, 0 rejected
+PASS quotes, backslash and missing spot survive the export
+PASS saved file read: 2 notes, 0 skipped
+PASS saved file and copy-paste export describe the same notes
+SUMMARY failures=0

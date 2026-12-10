@@ -1,0 +1,52 @@
+# Handbook section C sequence, run 2026-12-10T17:41:49Z, Linux, Node v22.23.5; submodule from a local path instead of GitHub
+== git -C vendor/green-core rev-parse HEAD
+6bfc86db554167c28785e8acc055d153b2ea82f7
+== node make-workspace.mjs .
+Workspace files written to <workspace>. Next: add the Green Core submodule, then npm install (see the handbook, section C).
+== npm install
+added 21 packages in 2s
+== npm run typecheck
+exit=0
+== npm test
+ok 1 - coordinate packing matches HandyNotes getCoord/getXY
+ok 2 - worked example: Elwynn Forest 1429 marker position on the canvas, at any display size
+ok 3 - HandyNotes file: notes are read, old-format entries reported, character names never returned
+ok 4 - GreenCoreVW add-on file: notes with and without a position
+ok 5 - the reader refuses code and malformed files instead of running or guessing
+ok 6 - the reader keeps key types: [1429] and ["1429"] are different
+ok 7 - interchange: valid document round-trips; bad notes are reported, not dropped silently
+ok 8 - interchange: wrong format, wrong game flavor and Green Core files are refused whole
+ok 9 - virtual positions can never look like WGS84 in the interchange record
+ok 10 - re-reading a HandyNotes file: same note updates, new note adds, vanished note is reported and kept
+ok 11 - player-typed coordinates and the HandyNotes command
+# tests 11
+# pass 11
+# fail 0
+ok 1 - records: add with and without a spot; geometry stays null; list per map
+ok 2 - records: edit, move, delete and Undo keep item and placement together
+ok 3 - HandyNotes import: first read adds, second read changes nothing, a vanished note is marked not deleted
+ok 4 - backup: round trip into an empty workspace; refuses a non-empty one and foreign files
+ok 5 - Green Core's civilian importers refuse the workspace backup
+# tests 5
+# pass 5
+# fail 0
+== npm run check:ui
+PASS image stored with its size: "Map 1429 image saved: 1002 × 668 px."
+PASS import result: "4 notes read: 4 new, 0 changed, 0 no longer in the game file, 1 could not be read."
+PASS map 1429 shows its 3 game notes
+PASS game notes placed within 1 px (0.02, 0.01, 0.01)
+PASS notes from the game are read-only here
+PASS placing a note commits it where clicked, no editor opened (Note added at 24.9, 74.9. error 0.66 px)
+PASS task without a spot listed
+PASS after reload: image and all 4 pins are back
+PASS Delete then Undo puts the note back in the same place
+PASS pins take keyboard focus and have a name
+PASS backup: 6 placements, image sizes only
+PASS only the workspace database exists
+PASS restore refuses a workspace that has data, and changes nothing
+PASS cancelling the delete question keeps everything
+PASS Delete all workspace data empties the workspace after confirmation
+PASS restore brings back all records and spots; pictures are chosen again (map 1429 rows: 5, spot error 0.66 px)
+PASS no requests outside the local server; only own blob: URLs (3: blob)
+PASS no page errors 
+SUMMARY failures=0

@@ -1,0 +1,19 @@
+PASS image stored with its size: "Map 1429 image saved: 1002 × 668 px."
+PASS import result: "4 notes read: 4 new, 0 changed, 0 no longer in the game file, 1 could not be read."
+PASS map 1429 shows its 3 game notes
+PASS game notes placed within 1 px (0.02, 0.01, 0.01)
+PASS notes from the game are read-only here
+PASS placing a note commits it where clicked, no editor opened (Note added at 24.9, 74.9. error 0.66 px)
+PASS task without a spot listed
+PASS after reload: image and all 4 pins are back
+PASS Delete then Undo puts the note back in the same place
+PASS pins take keyboard focus and have a name
+PASS backup: 6 placements, image sizes only
+PASS only the workspace database exists
+PASS restore refuses a workspace that has data, and changes nothing
+PASS cancelling the delete question keeps everything
+PASS Delete all workspace data empties the workspace after confirmation
+PASS restore brings back all records and spots; pictures are chosen again (map 1429 rows: 5, spot error 0.66 px)
+PASS no requests outside the local server; only own blob: URLs (3: blob)
+PASS no page errors 
+SUMMARY failures=0
