@@ -10,6 +10,10 @@ PASS Delete then Undo puts the note back in the same place
 PASS pins take keyboard focus and have a name
 PASS backup: 6 placements, image sizes only
 PASS only the workspace database exists
-PASS no requests outside the local server; only own blob: URLs (2: blob)
+PASS restore refuses a workspace that has data, and changes nothing
+PASS cancelling the delete question keeps everything
+PASS Delete all workspace data empties the workspace after confirmation
+PASS restore brings back all records and spots; pictures are chosen again (map 1429 rows: 5, spot error 0.66 px)
+PASS no requests outside the local server; only own blob: URLs (3: blob)
 PASS no page errors 
 SUMMARY failures=0

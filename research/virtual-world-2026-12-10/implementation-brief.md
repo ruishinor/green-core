@@ -8,7 +8,7 @@ A small browser workspace, running locally, where the owner can see one Forever 
 
 ## Inputs (read first)
 
-- `reference-lab/workspace-seed/src/` — start from these four files (`db.ts`, `records.ts`, `import-handynotes.ts`, `backup.ts`; 5/5 tests, typecheck clean). They already implement steps 2, 3, 4 (data part) and 7 (backup part) below.
+- `reference-lab/workspace-seed/src/` — start from these four files (`db.ts`, `records.ts`, `import-handynotes.ts`, `backup.ts`; 5/5 tests, typecheck clean). Together with `src/main.ts`, `index.html` and `reference-lab/make-workspace.mjs`, they already implement steps 1–8 in a minimal form (typecheck clean; 11 + 5 tests; 18/18 browser checks, from an empty folder). The remaining work is review, Windows verification with the owner's real files, and the polish listed under "Remaining work".
 - `research/virtual-world-2026-12-10/research.md` §1–§6 in `ruishinor/green-core` (map identity, coordinates, reuse classification, exchange, recommendation).
 - `reference-lab/vw-core/` (reader, interchange, coordinates; 11 tests), `reference-lab/viewer/` (percentage placement; Chromium check), `reference-lab/build-probe/` (Vite + pinned Green Core; 4/4), `reference-lab/gc-reuse-probe/probe.mjs` (B1–B14: what Green Core accepts and refuses).
 - Stage 0 results from the owner: actual UiMapID(s), image size(s), confirmation that the reference viewer read their `HandyNotes.lua`. If any differ from the research expectations, stop and report before building.
@@ -40,6 +40,15 @@ Node 24.11+ (Green Core's engine floor), TypeScript 7.0.2, Vite 8.4.0, dexie 4.4
 - vitest: the copied `vw-core` tests pass unchanged; records: create/edit/delete/Undo keep item and placement consistent; a forced failure after both writes leaves neither (as probe B9); `geometry` is `null` on every record; import of the synthetic fixture twice → second run reports 0 new; removing a note from the fixture → `missingSince` set, item kept; backup → wipe → restore gives identical items and placements; Green Core's `fromGeoJSON` and `restorePersonalArchive` refuse the workspace backup and notes export; the backup refuses a `green-core/personal-local@*` file presented on its own.
 - Playwright (synthetic schematic only): pins at 10/10, 42/65, 90/90 within 1 px at two sizes and 2× zoom; keyboard can reach and open a pin card; no request leaves `localhost`; only database `gc-vw-forever-v1` exists.
 - Owner: R5 alignment with the real exported image; one week of ordinary use (handbook E).
+
+## Remaining work after the seed
+
+- Run `make-workspace.mjs` into the new repository and keep all existing tests passing.
+- Owner-side: Stage 0 results (R1–R5) recorded; first real import; real picture alignment.
+- Narrow-screen layout and a check at 390 px width; visible focus on all controls in both light and dark system themes.
+- Due date, priority and prerequisite controls in the list (Green Core's `patchItem` already validates them; the seed only shows Done).
+- Manual reorder (`moveInOrder`) in the list.
+- An honest "no image for this map yet" state instead of an empty frame.
 
 ## Out of scope (refuse if asked implicitly)
 

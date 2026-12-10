@@ -9,7 +9,7 @@ Isolated reference code and raw verification output for this research package. N
 | [vw-core/](vw-core/) | Reading HandyNotes and add-on saved files safely; the interchange record; coordinate maths | Yes: 11/11 `node --test vw-core/test/*.test.mjs` |
 | [viewer/](viewer/) | Showing one zone image with correctly placed notes; a local check page for the owner's real image and notes file | Yes: 15/15 in Chromium (`node viewer/check-viewer.mjs`) |
 | [workspace-seed/](workspace-seed/README.md) | Starter data layer for the first slice (database, records, HandyNotes mirror, backup) | Yes: 5/5 tests; TypeScript 7.0.2 typecheck clean |
-| [make-workspace.mjs](make-workspace.mjs) | Assembles the first-slice workspace (files, configs, tests) into an empty repository | Yes: from an empty folder, typecheck clean, 11/11 + 5/5 tests, 14/14 browser checks ([evidence](evidence/handbook-sequence.txt)) |
+| [make-workspace.mjs](make-workspace.mjs) | Assembles the first-slice workspace (files, configs, tests) into an empty repository | Yes: from an empty folder, typecheck clean, 11/11 + 5/5 tests, 18/18 browser checks ([evidence](evidence/handbook-sequence.txt)) |
 | [addon/](addon/README.md) | Smallest own add-on (conditional alternative) | Logic only: 15/15 under Lua 5.1.5 with stubs, 4/4 cross-check. **Not run in the game.** |
 | [evidence/](evidence/) | Raw output of the runs above, plus the files the Lua test wrote | — |
 

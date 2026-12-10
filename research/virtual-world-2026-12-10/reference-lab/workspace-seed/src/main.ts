@@ -4,7 +4,7 @@ import { toPercent, hnnewCommand } from "vw-core";
 import { VwDB } from "./db.ts";
 import { addRecord, editRecord, removeRecord, undoRemove, recordsOnMap } from "./records.ts";
 import { importHandyNotes } from "./import-handynotes.ts";
-import { makeBackup } from "./backup.ts";
+import { makeBackup, restoreBackup } from "./backup.ts";
 
 const db = new VwDB();
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -76,7 +76,18 @@ $<HTMLInputElement>("image").addEventListener("change", async (e) => {
   const file = (e.target as HTMLInputElement).files?.[0]; if (!file) return;
   const bmp = await createImageBitmap(file);
   await db.vwImages.put({ uiMapId: map(), blob: file, width: bmp.width, height: bmp.height, source: "wow.export", addedAt: new Date().toISOString() });
-  say(`Map ${map()} image saved: ${bmp.width} × ${bmp.height} px.`); await showImage(); await render();
+  say(`Map ${map()} image saved: ${bmp.width} × ${bmp.height} px.`); $<HTMLInputElement>("restore").addEventListener("change", async (e) => {
+  const file = (e.target as HTMLInputElement).files?.[0]; if (!file) return;
+  if (await db.items.count() || await db.vwPlacements.count()) { say("Restore only works into an empty workspace. Back up, then use \"Delete all workspace data\" first."); return; }
+  try { await restoreBackup(db, await file.text()); say("Backup restored. Choose the map images again."); }
+  catch (err) { say(`Nothing was restored: ${(err as Error).message}`); }
+  await showImage(); await render();
+});
+$("wipe").addEventListener("click", async () => {
+  if (!confirm("Delete all notes, tasks and map images in this workspace? This cannot be undone. Notes in the game are not affected.")) return;
+  db.close(); await db.delete(); location.reload();
+});
+await showImage(); await render();
 });
 $<HTMLInputElement>("handynotes").addEventListener("change", async (e) => {
   const file = (e.target as HTMLInputElement).files?.[0]; if (!file) return;
@@ -92,5 +103,16 @@ $("backup").addEventListener("click", async () => {
     a.href = URL.createObjectURL(new Blob([await makeBackup(db)], { type: "application/json" }));
     a.download = `forever-workspace-${new Date().toISOString().slice(0, 10)}.json`; a.click();
   } catch (err) { say(`Backup failed: ${(err as Error).message}`); }
+});
+$<HTMLInputElement>("restore").addEventListener("change", async (e) => {
+  const file = (e.target as HTMLInputElement).files?.[0]; if (!file) return;
+  if (await db.items.count() || await db.vwPlacements.count()) { say("Restore only works into an empty workspace. Back up, then use \"Delete all workspace data\" first."); return; }
+  try { await restoreBackup(db, await file.text()); say("Backup restored. Choose the map images again."); }
+  catch (err) { say(`Nothing was restored: ${(err as Error).message}`); }
+  await showImage(); await render();
+});
+$("wipe").addEventListener("click", async () => {
+  if (!confirm("Delete all notes, tasks and map images in this workspace? This cannot be undone. Notes in the game are not affected.")) return;
+  db.close(); await db.delete(); location.reload();
 });
 await showImage(); await render();

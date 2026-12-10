@@ -64,7 +64,7 @@ w("package.json", JSON.stringify({ name: "green-core-vw", private: true, type: "
   description: "Forever virtual workspace (experiment). Uses Green Core's data layer from vendor/green-core, unmodified.",
   engines: { node: ">=24.11" },
   scripts: {
-    dev: "vite", build: "vite build", preview: "vite preview --port 4173 --strictPort", typecheck: "tsc -p tsconfig.json",
+    dev: "vite --port 5175 --strictPort", build: "vite build", preview: "vite preview --port 4175 --strictPort", typecheck: "tsc -p tsconfig.json",
     "test:core": "node --test lib/vw-core/test/vw-core.test.mjs",
     "test:data": "node --experimental-transform-types --no-warnings --import ./tests/register.mjs --test tests/data.test.mjs",
     test: "npm run test:core && npm run test:data",
@@ -86,7 +86,7 @@ w("README.md", `# green-core-vw — Forever virtual workspace (experiment)
 
 Private, local-only experiment. See the handbook in ruishinor/green-core: research/virtual-world-2026-12-10/implementation-handbook.md.
 
-- \`npm run dev\` — open the workspace at the address Vite prints.
+- \`npm run dev\` — open http://localhost:5175/ (always this port: the browser keeps the data per address).
 - \`npm test\` — reader and data-layer tests.
 - \`npm run typecheck\`, \`npm run check:ui\` — type check; build and browser check with synthetic files.
 

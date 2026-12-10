@@ -26,6 +26,16 @@ Evidence labels: **SRC** direct source-code or generated-API observation · **RT
 | --- | --- | --- | --- | --- | --- |
 | S7 | HandyNotes, `https://github.com/Nevcairiel/HandyNotes` | commit `438a54761c0bbf949abd6e60cac05967f47b15e4` (2 Oct 2026); TOC `## Interface: 120100,11509,16001,20506,50504`; `## SavedVariables: HandyNotesDB, HandyNotes_HandyNotesDB` | SRC: treats `WOW_PROJECT_CAMELOT` as Mainline. Built-in module `HandyNotes_HandyNotes.lua`: Alt+right-click on world map or `/hnnew [x, y]` (player position via HereBeDragons) opens an edit frame; saved as `HandyNotes_HandyNotesDB.global[uiMapID][coord] = {title, desc, icon, cont}`; `coord = floor(x*10000+0.5)*10000 + floor(y*10000+0.5)` (`HandyNotes.lua:263`). Notes show on world map and minimap. No stable identifier, timestamp, status or export. | Not identified | Not executed in the game here. Storage layout is internal, not a published interchange contract. |
 
+## Install locations and tools (secondary, verify locally)
+
+| ID | Source | Accessed | What it says | Limits |
+| --- | --- | --- | --- | --- |
+| S10 | CurseForge blog "WoW Forever: migrate add-ons from beta to live" (https://blog.curseforge.com/wow-forever-migrate-addons-beta-to-live/) and guides such as https://www.fdaytalk.com/how-to-install-addons-in-wow-forever/ | 10 Dec 2026 | Add-ons in `World of Warcraft\_forever_\Interface\AddOns`; `WTF` beside it | Not Blizzard documentation; handbook asks the owner to confirm |
+| S11 | warcraft.wiki.gg "Saved variables" and "World of Warcraft File Locations" (https://warcraft.wiki.gg/wiki/Saved_variables) | 10 Dec 2026 | Account-wide saved files under `WTF\Account\<ACCOUNT>\SavedVariables` | General WoW behaviour, not Forever-specific |
+| S12 | wow.export README (`81cc25e`) | 10 Dec 2026 | Install by downloading from https://www.kruithne.net/wow.export/ | MIT (repository) |
+
+Tools used for the executed checks: Node 22.23.5; Lua 5.1.5 (Debian package `lua5.1`); Playwright with pre-installed Chromium; npm packages pinned to Green Core's versions (dexie 4.4.7, zod 4.6.7, fake-indexeddb 6.2.8, @tmcw/togeojson 7.1.4, vite 8.4.0, typescript 7.0.2).
+
 ## Green Core (this repository)
 
 | ID | Source | Revision | What it establishes |
