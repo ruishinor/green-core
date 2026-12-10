@@ -191,6 +191,14 @@ alone is not sufficient to diagnose the failure.
   established. Connected repository access does not expose the required
   owner billing, runner settings or check-run annotation endpoints.
 
+- 9 December 2026 recurrence: [48231329209](https://github.com/ruishinor/green-core/actions/runs/48231329209)
+  and both attempts of [48232266386](https://github.com/ruishinor/green-core/actions/runs/48232266386)
+  (#178) failed with zero steps. This time the `docs` check-run annotation
+  was readable and states the cause: "recent account payments have failed
+  or your spending limit needs to be increased". Read the annotation
+  (`check-runs/{id}/annotations`) first; it can classify the failure
+  without owner billing access.
+
 ### Recovery order
 
 1. Stop repeated identical hosted retries and unnecessary parallel candidate
