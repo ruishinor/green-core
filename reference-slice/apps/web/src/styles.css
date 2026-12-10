@@ -1027,7 +1027,7 @@ p.workspace-bar.workspace-notice { padding:8px 12px; }
 .settings-delete-dialog { border:1px solid var(--line); border-radius:var(--radius); margin-inline:-6px; padding:16px 14px; }
 .settings-delete-dialog p, .settings-delete-dialog h4 { margin:0; }
 .settings-delete-dialog .settings-list > li:last-child { border-bottom:0; }
-.settings-delete-dialog .link-button { border:0; background:none; color:var(--accent); text-decoration:underline; padding:0; min-inline-size:0; min-block-size:44px; }
+.settings-delete-dialog .link-button { border:0; background:none; color:var(--color-link); text-decoration:underline; padding:0; min-inline-size:0; min-block-size:44px; }
 /* Short confirmations (UI contract, compact composition): the question, its few short lines and the answers
    are centred; lists, fields and longer text inside them keep their start alignment. */
 .gc-confirm > h2, .gc-confirm > h4, .gc-confirm > p, .gc-confirm-lines { text-align:center; }
