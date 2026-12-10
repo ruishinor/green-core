@@ -205,7 +205,12 @@ alone is not sufficient to diagnose the failure.
    pushes while the allocation failure is known. Preserve all branches,
    review findings and successful application logs. Do not close or
    merge a candidate merely because a separate application job passed.
-2. Account owner: open GitHub Settings, Billing and licensing, Usage,
+2. Most likely cause (owner experience, about 19 of 20 cases): the
+   repository is private and the account's Actions usage is exhausted.
+   On 10 December 2026 the owner made the repository public, which
+   removes the private-repository allowance from the path. Owner only;
+   agents do not change repository visibility.
+3. Otherwise, account owner: open GitHub Settings, Billing and licensing, Usage,
    Budgets and alerts, and Payment information. Check Actions included
    compute usage, any stop-usage budget, overdue payments, and the
    exact message on the failed run's summary. See
@@ -215,11 +220,11 @@ alone is not sufficient to diagnose the failure.
    runbook. If the account is within allowance and has no payment or policy
    restriction, open GitHub Support with the run URLs, no-runner/zero-step
    evidence and UTC failure interval; do not send credentials.
-3. Once the restriction is resolved, run one existing documentation-only
+4. Once the restriction is resolved, run one existing documentation-only
    candidate through the unchanged aggregate gate. Confirm a runner,
    executed steps, successful required status and correct current base.
    If it still fails before allocation, stop and return to account support.
-4. Reconcile overlapping application candidates before running full suites.
+5. Reconcile overlapping application candidates before running full suites.
    Use #127 and #136 for complementary personal-workspace work, #109 for
    basemap palette, #71 for online nationwide mapping, #124/#137 for offline
    integrity/measurement, and #139 for consolidated shared recovery.
