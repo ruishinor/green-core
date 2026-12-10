@@ -15,7 +15,6 @@ on:
       - reference-slice/test-assets/basemap/county-e2e.json
 permissions:
   contents: read
-  actions: read
 jobs:
   county-browser:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
@@ -58,25 +57,25 @@ jobs:
         with:
           node-version: '26.14.0'
           package-manager-cache: false
-      - name: Retrieve exact historical staging archive, no publication
+      - name: Reacquire the explicitly qualified Bergen staging input
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git rev-parse HEAD
-          archive="$RUNNER_TEMP/gc-regional.zip"
-          curl --fail --silent --show-error --location --connect-timeout 10 --max-time 120 --max-filesize 57735427 \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header "Accept: application/vnd.github+json" \
-            https://api.github.com/repos/ruishinor/green-core/actions/artifacts/15615658379/zip -o "$archive"
-          printf '%s  %s\n' '311d6dabde4ebf409cd081fd9ef83e435e037f020395f8f87f041799480c811a' "$archive" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/gc-pmtiles-cli" "$RUNNER_TEMP/gc-regional-staging"
+          archive="$RUNNER_TEMP/gc-pmtiles-cli/release.tar.gz"
+          curl --fail --location --connect-timeout 10 --max-time 120 --max-filesize 17444324 \
+            https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Linux_x86_64.tar.gz -o "$archive"
+          printf '%s  %s\n' '3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f' "$archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP/gc-pmtiles-cli" --no-same-owner --no-same-permissions pmtiles
+          ulimit -f 65536
+          node reference-slice/scripts/acquire-regional-package.mjs "$RUNNER_TEMP/gc-pmtiles-cli/pmtiles" "$RUNNER_TEMP/gc-regional-staging/bergen-detail" bergen-detail
+          staged="$RUNNER_TEMP/gc-regional-staging/bergen-detail/bergen-detail.pmtiles"
+          test "$(wc -c < "$staged")" = 3722900
+          printf '%s  %s\n' 'a962386b4e58e45852b848ad3367cf79a89be217ceb3a5bd43f47f6a1391d0fa' "$staged" | sha256sum -c -
           pack="reference-slice/apps/web/public/basemap/bergen-detail.pmtiles"
           test ! -e "$pack"
-          unzip -p "$archive" bergen-detail/bergen-detail.pmtiles > "$pack"
-          test "$(wc -c < "$pack")" = 3721423
-          printf '%s  %s\n' 'd157a026b77a47555a2dc4582c886e0f009403cebcee8585ddbba12d5fc2b3ce' "$pack" | sha256sum -c -
-          rm "$archive"
+          cp "$staged" "$pack"
       - name: Frozen install and focused browser exercise
         working-directory: reference-slice
         env:
@@ -94,6 +93,6 @@ jobs:
         run: |
           rm -f reference-slice/apps/web/public/basemap/bergen-detail.pmtiles
           rm -rf reference-slice/apps/web/dist
-          rm -f "$RUNNER_TEMP/gc-regional.zip"
+          rm -rf "$RUNNER_TEMP/gc-regional-staging" "$RUNNER_TEMP/gc-pmtiles-cli"
       # Browser evidence may contain test map tiles. Do not upload traces,
       # screenshots, archives or generated builds to this public repository.

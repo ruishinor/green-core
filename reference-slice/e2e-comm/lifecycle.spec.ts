@@ -100,7 +100,7 @@ async function qualifySurface(page: Page, project: string, name: string, scope: 
       for (const theme of ["light", "dark"]) {
         await page.evaluate(({ theme, large }) => { document.documentElement.setAttribute("data-theme", theme); document.documentElement.style.fontSize = large ? "200%" : ""; }, { theme, large: mode.large });
         await expect(scope).toBeVisible();
-        await expect.poll(async () => { const o = await horizontalOverflow(page); return o.scrollWidth - o.vw; }, name + " page reflow").toBeLessThanOrEqual(0);
+        await expect.poll(async () => { const o = await horizontalOverflow(page); return o.scrollWidth <= o.vw ? [] : [`${o.scrollWidth} > ${o.vw}`, ...o.offenders]; }, name + " page reflow " + mode.width + (mode.large ? " enlarged" : "") + " " + theme).toEqual([]);
         await expect.poll(() => scope.evaluate(el => el.scrollWidth - el.clientWidth), name + " surface reflow").toBeLessThanOrEqual(1);
         for (const t of targets) {
           await t.locator.scrollIntoViewIfNeeded();
