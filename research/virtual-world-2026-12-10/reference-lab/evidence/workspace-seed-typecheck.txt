@@ -1,0 +1,24 @@
+== npx tsc -p tsconfig.seed.json (TypeScript 7.0.2): exit 0, no diagnostics
+== files checked:
+gc/apps/web/src/draft-journal.ts
+gc/apps/web/src/exercise-planning-types.ts
+gc/apps/web/src/local-db.ts
+gc/apps/web/src/ordering.ts
+gc/apps/web/src/personal-templates.ts
+gc/apps/web/src/point-coordinates.ts
+gc/apps/web/src/preparedness.ts
+gc/apps/web/src/repo.ts
+gc/apps/web/src/sort-key.ts
+gc/apps/web/src/task-planning.ts
+gc/apps/web/src/template-identities.ts
+gc/apps/web/src/workspace-archive.ts
+gc/apps/web/src/workspace-mode.ts
+gc/apps/web/src/workspace-name.ts
+gc/packages/domain/src/comm.ts
+gc/packages/domain/src/index.ts
+vw/reference-lab/vw-core/lua-literal.mjs
+vw/reference-lab/vw-core/vw-core.mjs
+vw/reference-lab/workspace-seed/src/backup.ts
+vw/reference-lab/workspace-seed/src/db.ts
+vw/reference-lab/workspace-seed/src/import-handynotes.ts
+vw/reference-lab/workspace-seed/src/records.ts
