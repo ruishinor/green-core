@@ -90,7 +90,13 @@ export async function deleteAccount(password: string, reviewed?: string): Promis
 export interface OwnershipOffer { id: string; workspace: { id: string; name: string; icon: GroupIcon }; mine: boolean; from: string; to: { id: string; name: string } }
 export const ownershipOffers = () => json("/api/ownership", v => v as OwnershipOffer[]);
 export const offerOwnership = (ws: string, to: string) => ok(`/api/workspaces/${ws}/ownership`, { method: "POST", body: JSON.stringify({ to }) });
-export const withdrawOwnership = (ws: string) => ok(`/api/workspaces/${ws}/ownership`, { method: "DELETE" });
+/** Withdraws only the offer the owner saw; a newer offer remains waiting. */
+export async function withdrawOwnership(offer: OwnershipOffer): Promise<"done" | "gone"> {
+  const r = await call(`/api/workspaces/${offer.workspace.id}/ownership`, { method: "DELETE", body: JSON.stringify({ offer: offer.id }) });
+  if (r.status === 404 || r.status === 409) return "gone";
+  if (!r.ok) throw new HttpError(r.status);
+  return "done";
+}
 /** Answers the offer that was shown. "gone" when it was withdrawn, made again since, or is out of date. */
 export async function answerOwnership(offer: OwnershipOffer, accept: boolean): Promise<"done" | "gone"> {
   const r = await call(`/api/ownership/${offer.workspace.id}/${accept ? "accept" : "decline"}`, { method: "POST", body: JSON.stringify({ offer: offer.id }) });
