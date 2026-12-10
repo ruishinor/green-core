@@ -5,7 +5,8 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { measureOfflinePackage } from "./measure-offline-package.mjs";
 
-const BUILD = "20261130";
+// Explicit staging requalification pin; never silently select a different build.
+const BUILD = "20261209";
 const SOURCE = "https://build.protomaps.com/" + BUILD + ".pmtiles";
 const MAX_BYTES = 64 * 1024 * 1024;
 export const regions = {

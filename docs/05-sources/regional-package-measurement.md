@@ -100,3 +100,8 @@ local checkout/dependencies unavailable. Record actual hosted outcomes.
 | 34 Innlandet | 378.6 | Total | 2,697.9 |
 
 Bounding rectangles overlap neighbouring counties and the sea, so the total is larger than one national extract would be. Delivery in verified parts: [GC-ADR-004](../04-decisions/GC-ADR-004.md). Not yet published; hosting is an owner decision.
+
+
+## Explicit regional input requalification – 10 December 2026
+
+The historical 20261130 daily build and artifact 15615658379 now return HTTP 404. The existing fixture and historical measurements remain unchanged; the old staged Bergen runtime identity must not be silently replaced. [County measurement 48489479999](https://github.com/ruishinor/green-core/actions/runs/48489479999) succeeded with build `20261209`; downloaded measurement artifact 16373194206 confirms that source URL, 15 measured counties and 2,868,842,897 bytes in aggregate. The provider documents limited daily-build retention and ODbL Produced Work attribution. The new explicit acquisition candidate pins `20261209` for the same four fixed staging rectangles and existing verified CLI. This is not a measurement of those rectangles or a qualification of their runtime yet. Require actual verified extraction results, explicit new Bergen identity and current runtime evidence before integration. Public repository: metadata and notices only; no new package, map tile, trace containing staged cartography or generated build may be uploaded. No release registry, live acquisition or production permission changes.
