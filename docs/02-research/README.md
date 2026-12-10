@@ -7,3 +7,5 @@ For each finding record ID, source link, access date, source version, finding, e
 Next research: reconcile architecture, reuse-first code inspection, Norwegian data-source acquisition, interaction and geospatial engineering, persistence/offline/collaboration, security and operational sustainability. Prefer executable experiments to repeated broad reconnaissance.
 
 [Virtual-world research intake, 8 December 2026](virtual-world-intake-2026-12-08.md): partial transcript-derived findings and archived mapless experiment; do not treat the interrupted programme as a complete deliverable. Targeted map, native interaction and interoperability questions remain open.
+
+[TAKwerx ecosystem capability inventory, 9 December 2026](takwerx-capability-inventory-2026-12-09.md): consolidated marketplace, infra-TAK operational/ETL and public repository portfolio research, with evidence limits and Green Core dispositions. Live market catalogue, runtime and reuse qualification outstanding. No implementation authorization.
