@@ -13,7 +13,7 @@ import type { SearchResult } from "./location-search.ts";
 import { GreenCoreDB, requestPersistence, type LocalItem } from "./local-db.ts";
 import { sortItems, isSorted } from "./ordering.ts";
 import { Announcer, announce } from "./ui/announce.tsx";
-import { rowAfterDeletion, focusRowOrHeading } from "./ui/row-focus.ts";
+import { rowAfterDeletion, focusRowOrHeading, focusSavedRowWhenRendered } from "./ui/row-focus.ts";
 import { CloseButton, EditButton, useBackdropClose } from "./ui/CloseButton.tsx";
 import { TaskStatusToggle } from "./ui/TaskStatusToggle.tsx";
 import { PerspectiveTabs } from "./ui/PerspectiveTabs.tsx";
@@ -311,17 +311,8 @@ export function App() {
   const pendingSettings = useRef(new Map<string, { itemId: string; work: Promise<boolean> }>());
   const [toast, setToast] = useState<{ key: "stylePreferenceFailed" | "actionFailed" | "prerequisiteError" | "undoTooLate" | "deleted" | "statusChanged" | "briefExportFailed"; undo?: () => void; title?: string; message?: string; anchorId?: string } | null>(null);
   const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? (creating && creating.id === selectedId ? creating : null), [items, selectedId, creating]);
-  // A browser frame is not a guarantee that React has committed the saved row.
-  // Consume the handoff only after both the editor and the committed list have updated.
+  // A saved row can appear after the App's commit (React Aria collection).
   const savedRowFocus = useRef<{ view: typeof view; id: string } | null>(null);
-  useLayoutEffect(() => {
-    const pending = savedRowFocus.current;
-    if (!pending) return;
-    if (pending.view !== view) { savedRowFocus.current = null; return; }
-    if (selectedId !== null || !items.some(item => item.id === pending.id)) return;
-    savedRowFocus.current = null;
-    focusRowOrHeading(view, pending.id);
-  }, [items, selectedId, view]);
   // Only successful deletion notices expire. Failed writes and recovery errors
   // remain visible. Deleted Items retains recovery after the notice disappears.
   // The deletion notice stays for 10 s and pauses while hovered or focused, so
@@ -778,11 +769,11 @@ export function App() {
   };
   const onEditorSaved = (record: LocalItem, wasNew: boolean) => {
     editorDirty.current = false;
+    if (view !== "map") savedRowFocus.current = { view, id: record.id };
     setItems(xs => [...xs.filter(x => x.id !== record.id), record]);
     if (view === "map" && !wasNew) { setPreview(true); return; } // return to the selection card
     selectedRef.current = null;
     setCreating(null); setRestoreDraft(null); setRawSelectedId(null);
-    if (view !== "map") savedRowFocus.current = { view, id: record.id };
   };
   const addTemplate = async (id: TemplateId, indices: number[]) => {
     if (taskCreation.current || selected) throw Error("Workspace busy");
@@ -858,6 +849,23 @@ export function App() {
   const finishedBriefTasks=remainingBriefItems.filter(i=>i.kind==="task");
   const nonTaskBriefItems=remainingBriefItems.filter(i=>i.kind!=="task");
   const visibleTasks = tasks.filter(i => matchesStatusFilter(i.workStatus, planStatusFilter));
+  const visibleLibraryResources = items.filter(i=>i.kind==="resource"&&(!libraryQuery.trim()||`${i.title} ${i.note}`.toLocaleLowerCase(language).includes(libraryQuery.trim().toLocaleLowerCase(language))));
+  useLayoutEffect(() => {
+    const pending = savedRowFocus.current;
+    if (!pending) return;
+    if (pending.view !== view) { savedRowFocus.current = null; return; }
+    if (selectedId !== null || !items.some(item => item.id === pending.id)) return;
+    const record = items.find(item => item.id === pending.id)!;
+    const visible = view === "plan" ? record.kind === "task" && matchesStatusFilter(record.workStatus, planStatusFilter)
+      : view === "list" ? visibleItems.some(item => item.id === pending.id)
+      : view === "library" ? record.kind === "resource" && (!libraryQuery.trim() || `${record.title} ${record.note}`.toLocaleLowerCase(language).includes(libraryQuery.trim().toLocaleLowerCase(language)))
+      : view === "brief";
+    const complete = () => { if (savedRowFocus.current === pending) savedRowFocus.current = null; };
+    // A row intentionally excluded by a filter should return focus to the heading.
+    if (!visible) { complete(); focusRowOrHeading(view, null); return; }
+    return focusSavedRowWhenRendered(view, pending.id, complete);
+  }, [items, selectedId, view, visibleItems, planStatusFilter, libraryQuery, language]);
+
   const dependencyLabel=(task:LocalItem,id:string)=>{
     const target=prerequisiteTarget(task,id,items);
     return target?(target.title||t.untitled("task"))+" · "+t.workStatuses[target.workStatus]:t.prerequisiteUnavailable;
@@ -1222,7 +1230,7 @@ export function App() {
           <Button className="primary" data-create-kind="resource" isDisabled={taskBusy||!!selected} onPress={()=>void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button></div>
           <section className="gc-section" aria-labelledby="things-title"><div className="section-head"><HelpHint label={t.thingsAndPlaces} text={t.thingsHelp}><h3 id="things-title">{t.thingsAndPlaces}</h3></HelpHint></div>
           {!items.some(i=>i.kind==="resource")&&<p className="section-empty">{t.noResources}</p>}
-          <ul>{items.filter(i=>i.kind==="resource"&&(!libraryQuery.trim()||`${i.title} ${i.note}`.toLocaleLowerCase(language).includes(libraryQuery.trim().toLocaleLowerCase(language)))).map(i=><li key={i.id} className="library-resource-row"><Button className="row" data-item-row={i.id} onPress={()=>{setPreview(false);setSelectedId(i.id);}}><KindIcon kind="resource"/><span className="row-title">{i.title||t.untitled(i.kind)}</span></Button><CopyContent value={[i.title,i.note].filter(Boolean).join("\n")} label={t.libraryResources}/>{i.geometry&&mapState==="ready"&&<Button onPress={()=>showItemOnMap(i)}>{t.showOnMap}</Button>}</li>)}</ul></section>
+          <ul>{visibleLibraryResources.map(i=><li key={i.id} className="library-resource-row"><Button className="row" data-item-row={i.id} onPress={()=>{setPreview(false);setSelectedId(i.id);}}><KindIcon kind="resource"/><span className="row-title">{i.title||t.untitled(i.kind)}</span></Button><CopyContent value={[i.title,i.note].filter(Boolean).join("\n")} label={t.libraryResources}/>{i.geometry&&mapState==="ready"&&<Button onPress={()=>showItemOnMap(i)}>{t.showOnMap}</Button>}</li>)}</ul></section>
           <PreparednessPanel key={`library-${exerciseDataEpoch}`} mode={MODE} online={online} onBusy={setPreparednessBusy} libraryQuery={libraryQuery} libraryMode canFocus={mapState==="ready"&&!selected&&!taskBusy&&!preparednessBusy&&!regionChecking&&!deleting&&!drawing&&!pendingDrawing&&!graphicalEdit} onFocus={showPreparednessOnMap}/>
         </section>}
         {workspaceState === "ready" && view === "brief" && <section data-perspective="brief" className="list perspective-panel overview-panel" aria-label={t.brief}>

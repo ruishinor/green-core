@@ -75,7 +75,7 @@ jobs:
       # A pull request that changes this file runs a short self-test with these defaults.
       SUITE: ${{ inputs.suite || 'e2e' }}
       PROJECT: ${{ matrix.project }}
-      SPEC: ${{ inputs.spec || 'e2e/(workspace-ownership|journeys/drag-order|archive|offline-norway|add-menu-release)\.spec\.ts' }}
+      SPEC: ${{ inputs.spec || 'e2e/(workspace-ownership|journeys/drag-order|journeys/form-commit|perspectives|archive|offline-norway|add-menu-release)\.spec\.ts' }}
       GREP: ${{ inputs.grep }}
       REPEAT: ${{ inputs.repeat || 6 }}
       WORKERS: ${{ inputs.workers || (matrix.project == 'mobile-webkit' && '2' || '3') }}

@@ -115,3 +115,26 @@ test("D-12: ordinary editor shows title, note, status and keeps the rest under M
   await sheet.getByRole("combobox", { name: "Prioritet" }).selectOption("high");
   await expect(sheet.locator(".more-details-summary")).toHaveText("Navn eller referanse: Ola N. · Prioritet: Høy");
 });
+
+// The heading fallback is intentional only if the committed record is filtered out.
+test("J-1: a saved task excluded by the active Plan filter returns focus to the heading", async ({ page }) => {
+  await boot(page);
+  await openView(page, "plan");
+  const plan = planRegion(page);
+  // The filter only appears after the first task exists.
+  await plan.getByRole("button", { name: "Legg til oppgave" }).click();
+  await editor(page).getByRole("textbox", { name: "Tittel" }).fill("Første oppgave");
+  await editor(page).getByRole("button", { name: "Lagre", exact: true }).click();
+  await expect(plan.getByRole("button", { name: "Første oppgave", exact: true })).toBeFocused();
+  const filter = plan.getByRole("combobox", { name: "Filtrer oppgavestatus" });
+  await filter.selectOption("done");
+  await plan.getByRole("button", { name: "Legg til oppgave" }).click();
+  await editor(page).getByRole("textbox", { name: "Tittel" }).fill("Ny åpen oppgave");
+  await editor(page).getByRole("button", { name: "Lagre", exact: true }).click();
+  await expect(editor(page)).toHaveCount(0);
+  await expect(plan.getByRole("heading", { name: "Plan", exact: true })).toBeFocused();
+  await expect(plan.getByRole("button", { name: "Ny åpen oppgave", exact: true })).toHaveCount(0);
+  await filter.selectOption("all");
+  await expect(plan.getByRole("button", { name: "Ny åpen oppgave", exact: true })).toBeVisible();
+  await expect(filter).toBeFocused();
+});
