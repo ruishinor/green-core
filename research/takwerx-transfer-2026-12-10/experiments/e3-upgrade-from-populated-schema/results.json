@@ -1,0 +1,11 @@
+{
+  "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)", "postgis": "3.4.2",
+  "ledger": ["001_core.sql", "002_membership_conflict_rls.sql", "003_field_replicas.sql", "004_member_management.sql", "005_invitation_identity.sql", "006_membership_audit.sql", "007_communication.sql", "008_group_membership.sql", "009_account_deletion.sql", "010_ownership_and_deletion.sql", "011_bound_answers.sql", "012_bound_withdrawal.sql"],
+  "offer_created_at_010_has_id_after_011": true,
+  "old_signature_removed": true,
+  "withdraw_with_wrong_offer": "stale",
+  "withdraw_with_upgraded_offer_id": "withdrawn",
+  "offers_left": 0,
+  "members_intact": 2,
+  "migrate_and_populate_ms": 586
+}
