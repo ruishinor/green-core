@@ -132,3 +132,7 @@ Owner instruction, 4 December 2026 14:42 Oslo: "Merge mergeable, push to product
 ## Production alias readback – 8 December 2026
 
 Read-only Vercel deployment lookup by `green-core-web.vercel.app` returned READY production deployment `dpl_E2mdYdUKzgapXtjUQuViP4BFwwUZ`, project `green-core-web`, source `da1371b87308b7e791faa9967e770725341bfeb7` (PR #157), alias present and alias error null. This supersedes the older observed provider revision as current metadata, not the earlier historical release evidence. Current main at readback `a09402516ca7156672f29cb7a0aef288bbe02671` is newer. No fresh live rendering, HTTP, offline restart, source or physical-device smoke performed; no provider writes, promotion, server activation or release authorization. Existing holds remain; production deployment is not operational qualification.
+
+## Production deployment readback – 10 December 2026
+
+Read-only Vercel deployment listing for `green-core-web` again returned latest READY production deployment `dpl_E2mdYdUKzgapXtjUQuViP4BFwwUZ` at `da1371b87308b7e791faa9967e770725341bfeb7` (#157); no later deployment exists. Main is `574bbe0` (#177). Provider metadata only; no live smoke, provider write or release authorization. Hosted CI is currently blocked by an Actions billing/spending-limit allocation (see the [checkpoint](../10-roadmap/checkpoint.md)); no release could be qualified even if requested.
