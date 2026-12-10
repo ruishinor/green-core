@@ -39,7 +39,7 @@ test("resource library reads existing resources and copies content only on reque
  expect(await page.evaluate(()=>(window as any).__copiedValue)).toBeUndefined();
  const search=library.getByRole("searchbox");
  const resource=library.getByRole("button",{name:"Testressurs",exact:true});
- // Save returns focus to the new row on a later frame. Begin searching after that handoff.
+ // Save returns focus to the committed row. Begin searching after that handoff.
  await expect(resource).toBeFocused();
  await search.fill("Testressurs");
  await expect(resource).toBeVisible();
@@ -47,5 +47,21 @@ test("resource library reads existing resources and copies content only on reque
  await expect(search).toHaveValue("unmatched");
  await expect(resource).toHaveCount(0);
  await search.fill("Testressurs");
+ await expect(resource).toBeVisible();
+ await search.fill("");
+ await expect(search).toHaveValue("");
+ await expect(resource).toBeVisible();
+ expect(await page.evaluate(()=>(window as any).__copiedValue)).toBeUndefined();
+ // Explicit copying uses the resource row only; reopening and saving it returns focus again.
+ await library.locator(".library-resource-row").filter({hasText:"Testressurs"}).getByRole("button",{name:"Kopier ressurser",exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>(window as any).__copiedValue)).toBe("Testressurs\nFiktiv kontakt 123");
+ await resource.focus();
+ await page.keyboard.press("Enter");
+ await expect(editor.getByRole("textbox",{name:"Tittel",exact:true})).toHaveValue("Testressurs");
+ await editor.getByRole("button",{name:"Lagre",exact:true}).click();
+ await expect(editor).toHaveCount(0);
+ await expect(resource).toBeFocused();
+ await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
+ await page.getByRole("navigation").getByRole("tab",{name:"Ressurser",exact:true}).click();
  await expect(resource).toBeVisible();
 });

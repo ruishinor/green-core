@@ -311,6 +311,17 @@ export function App() {
   const pendingSettings = useRef(new Map<string, { itemId: string; work: Promise<boolean> }>());
   const [toast, setToast] = useState<{ key: "stylePreferenceFailed" | "actionFailed" | "prerequisiteError" | "undoTooLate" | "deleted" | "statusChanged" | "briefExportFailed"; undo?: () => void; title?: string; message?: string; anchorId?: string } | null>(null);
   const selected = useMemo(() => items.find((i) => i.id === selectedId) ?? (creating && creating.id === selectedId ? creating : null), [items, selectedId, creating]);
+  // A browser frame is not a guarantee that React has committed the saved row.
+  // Consume the handoff only after both the editor and the committed list have updated.
+  const savedRowFocus = useRef<{ view: typeof view; id: string } | null>(null);
+  useLayoutEffect(() => {
+    const pending = savedRowFocus.current;
+    if (!pending) return;
+    if (pending.view !== view) { savedRowFocus.current = null; return; }
+    if (selectedId !== null || !items.some(item => item.id === pending.id)) return;
+    savedRowFocus.current = null;
+    focusRowOrHeading(view, pending.id);
+  }, [items, selectedId, view]);
   // Only successful deletion notices expire. Failed writes and recovery errors
   // remain visible. Deleted Items retains recovery after the notice disappears.
   // The deletion notice stays for 10 s and pauses while hovered or focused, so
@@ -771,8 +782,7 @@ export function App() {
     if (view === "map" && !wasNew) { setPreview(true); return; } // return to the selection card
     selectedRef.current = null;
     setCreating(null); setRestoreDraft(null); setRawSelectedId(null);
-    const focusView = view;
-    requestAnimationFrame(() => requestAnimationFrame(() => focusRowOrHeading(focusView, record.id)));
+    if (view !== "map") savedRowFocus.current = { view, id: record.id };
   };
   const addTemplate = async (id: TemplateId, indices: number[]) => {
     if (taskCreation.current || selected) throw Error("Workspace busy");

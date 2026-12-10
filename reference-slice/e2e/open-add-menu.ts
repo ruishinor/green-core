@@ -4,9 +4,9 @@ import { expect, type Page } from "@playwright/test";
  * Open the map's Add menu and choose one kind. The Add button is only rendered
  * while the map is idle, so a state change just after a Save (for example a
  * coverage recheck) can unmount it and its open menu between the two clicks.
- * Reopen in that case instead of waiting for a menu that no longer exists, and
- * log what was seen so the CI log shows the cause. Test timing only; the
- * application is unchanged.
+ * Reopen only before selecting an item. A selection can take effect even when
+ * the automation action reports a timeout; repeating it would act on a new
+ * state. Keep the normal test deadline for the single selection action.
  */
 export async function chooseFromAddMenu(page: Page, name: string) {
   const add = page.getByRole("button", { name: /^(Legg til|Add)$/ });
@@ -33,6 +33,8 @@ export async function chooseFromAddMenu(page: Page, name: string) {
     }
     if (!(await item.isVisible())) await add[activate]({ timeout: 5_000 });
     await expect(item).toBeVisible({ timeout: 3_000 });
-    await item[activate]({ timeout: 3_000 });
   }).toPass({ timeout: 45_000 });
+  // Do not retry a dispatched selection. Consumers assert the chosen kind and
+  // its subsequent behaviour; the test-wide deadline remains in force.
+  await item[activate]();
 }

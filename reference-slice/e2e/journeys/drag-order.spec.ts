@@ -24,13 +24,23 @@ test("J-3: dragging a task by its handle reorders the list and survives reload",
   // Wait for each step of the keyboard drag so the test does not outrun the drag session under load.
   await expect(taskRows(page).filter({ hasText: "Pakk vann" })).toHaveAttribute("data-dragging", "true");
   const position = () => planRegion(page).locator(".task-drop-indicator").evaluateAll(els => els.findIndex(el => el.hasAttribute("data-drop-target")));
-  await page.keyboard.press("ArrowDown");
+  const indicators = planRegion(page).locator(".task-drop-indicator");
+  const active = planRegion(page).locator(".task-drop-indicator[data-drop-target]").getByRole("button");
+  // The initial target can settle asynchronously. An increasing ordinal alone
+  // does not prove that the selected target is after the last task.
   await expect.poll(position).toBeGreaterThanOrEqual(0);
-  const first = await position();
-  await page.keyboard.press("ArrowDown");
-  await expect.poll(position).toBeGreaterThan(first);
+  await expect(active).toBeFocused();
+  const last = (await indicators.count()) - 1;
+  for (let step = 0; step < last && (await position()) < last; step++) {
+    const previous = await position();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(position).toBeGreaterThan(previous);
+    await expect(active).toBeFocused();
+  }
+  await expect(active).toHaveAttribute("aria-label", "Sett inn etter Lad hodelykt");
   await page.keyboard.press("Enter");
   await expect(taskTitles(page)).toHaveText(["Sjekk veimeldinger", "Lad hodelykt", "Pakk vann"]);
+  await expect(page.locator("[data-gc-announcer=polite]")).toHaveText("«Pakk vann» er flyttet til plass 3 av 3.");
   await page.reload();
   await boot(page);
   await openView(page, "plan");
