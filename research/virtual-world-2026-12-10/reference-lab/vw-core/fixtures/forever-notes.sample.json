@@ -1,0 +1,9 @@
+{
+  "format": "green-core-vw/forever-notes@1",
+  "flavor": "forever",
+  "exportedAt": "2026-12-10T12:00:00.000Z",
+  "notes": [
+    { "id": "hn:1429:42006500", "source": "handynotes", "uiMapId": 1429, "x": 0.42, "y": 0.65, "title": "Synthetic test note", "text": "" },
+    { "id": "ws:7f1c2d40-0000-4000-8000-000000000001", "source": "workspace", "uiMapId": 1429, "x": null, "y": null, "title": "Synthetic plan with no exact spot", "text": "Zone known, position not" }
+  ]
+}
