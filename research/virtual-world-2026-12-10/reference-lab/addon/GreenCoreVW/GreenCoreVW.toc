@@ -1,0 +1,7 @@
+## Interface: 16001
+## Title: Green Core VW (research)
+## Notes: Location notes for WoW: Forever: /gcvw add, /gcvw, /gcvw go, /gcvw del, /gcvw export
+## Version: 0.1.0
+## SavedVariables: GCVW_DB
+
+GreenCoreVW.lua
