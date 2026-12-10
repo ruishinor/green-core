@@ -5,6 +5,7 @@ Isolated reference code and raw verification output for this research package. N
 | Folder | What it answers | Executed here |
 | --- | --- | --- |
 | [gc-reuse-probe/](gc-reuse-probe/README.md) | Which Green Core code runs without terrestrial geography? | Yes: 14/14, Node 22.23.5 |
+| [build-probe/](build-probe/README.md) | Can a separate workspace bundle unmodified Green Core files from a pinned checkout and run them in a browser? | Yes: typecheck, Vite build, 4/4 in Chromium |
 | [vw-core/](vw-core/) | Reading HandyNotes and add-on saved files safely; the interchange record; coordinate maths | Yes: 11/11 `node --test vw-core/test/*.test.mjs` |
 | [viewer/](viewer/) | Showing one zone image with correctly placed notes; a local check page for the owner's real image and notes file | Yes: 15/15 in Chromium (`node viewer/check-viewer.mjs`) |
 | [addon/](addon/README.md) | Smallest own add-on (conditional alternative) | Logic only: 15/15 under Lua 5.1.5 with stubs, 4/4 cross-check. **Not run in the game.** |

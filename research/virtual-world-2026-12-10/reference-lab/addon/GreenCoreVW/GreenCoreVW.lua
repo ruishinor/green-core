@@ -124,7 +124,7 @@ function ns.showExport()
     hint:SetText("Press Ctrl+C to copy, then paste into the workspace.")
     local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 16, -40) ; scroll:SetPoint("BOTTOMRIGHT", -34, 16)
-    local box = CreateFrame("EditBox", nil, scroll) ; box:SetMultiLine(true) ; box:SetFontObject(ChatFontNormal)
+    local box = CreateFrame("EditBox", nil, scroll) ; box:SetMultiLine(true) ; box:SetMaxLetters(0) ; box:SetFontObject(ChatFontNormal) -- 0 = no limit (verify in game)
     box:SetWidth(460) ; box:SetAutoFocus(true) ; box:SetScript("OnEscapePressed", function() f:Hide() end)
     scroll:SetScrollChild(box) ; f.box = box ; exportFrame = f
   end

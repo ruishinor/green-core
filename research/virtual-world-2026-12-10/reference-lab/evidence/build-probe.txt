@@ -1,0 +1,20 @@
+== typecheck
+tsc exit=0
+== build
+transforming...
+✓ 116 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                  0.21 kB │ gzip:  0.19 kB
+dist/assets/index-CbealvpJ.js  213.22 kB │ gzip: 64.87 kB
+
+✓ built in 113ms
+== browser
+first load: {"items":1,"placements":1,"archiveFormat":"green-core/personal-local@1","databases":["gc-vw-forever-v1"]}
+after reload: {"items":2,"placements":2,"archiveFormat":"green-core/personal-local@1","databases":["gc-vw-forever-v1"]}
+PASS bundled Green Core write path created an item and a placement in the browser
+PASS both survive a page reload (second run adds one more)
+PASS only the isolated database exists; no civilian 'green-core' database
+PASS no network requests outside the local server (0)
+SUMMARY failures=0
+check exit=0
