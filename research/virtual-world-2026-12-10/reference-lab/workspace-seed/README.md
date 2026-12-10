@@ -8,8 +8,10 @@ Research reference for [implementation-brief.md](../../implementation-brief.md) 
 | `src/records.ts` | The only writer: Green Core's `repo.ts` + placement in one transaction; `geometry` always `null` |
 | `src/import-handynotes.ts` | Mirrors `HandyNotes.lua`: add, update, mark missing (never delete) |
 | `src/backup.ts` | Backup = Green Core's own archive + placements; restore all-or-nothing into an empty workspace |
+| `src/main.ts`, `index.html` | Minimal page: map image per uiMapID, pins, place mode, list, task without spot, Delete/Undo, Copy `/hnnew`, import, backup |
+| `vite.config.ts` | Aliases `@gc/domain`, `gc-web`, `vw-core` (here pointing at the build probe's pinned checkout) |
 
-Executed here (unmodified Green Core at `6bfc86d`, Node 22.23.5, in-memory IndexedDB): 5/5 tests ([evidence](../evidence/workspace-seed-tests.txt)); TypeScript 7.0.2 typecheck of these files together with the 16 Green Core files they import: no diagnostics ([evidence](../evidence/workspace-seed-typecheck.txt), config `../build-probe/tsconfig.seed.json`).
+Executed here (unmodified Green Core at `6bfc86d`, Node 22.23.5): data layer 5/5 tests (in-memory IndexedDB) ([evidence](../evidence/workspace-seed-tests.txt)); TypeScript 7.0.2 typecheck of these files together with the 16 Green Core files they import: no diagnostics ([evidence](../evidence/workspace-seed-typecheck.txt), config `../build-probe/tsconfig.seed.json`).
 
 Run the tests (after `npm ci --ignore-scripts` in `../gc-reuse-probe`, whose `node_modules` they reuse):
 
@@ -17,4 +19,8 @@ Run the tests (after `npm ci --ignore-scripts` in `../gc-reuse-probe`, whose `no
 node --experimental-transform-types --no-warnings --import ./test/register.mjs --test test/seed.test.mjs
 ```
 
-Not included and not run: the map and list views (the [viewer](../viewer/) shows the placement technique), and anything in the game client.
+Page check in Chromium with synthetic files only, after `vite build`: 14/14 ([evidence](../evidence/workspace-seed-ui.txt)) — image stored with size, HandyNotes import result, game notes within 0.02 px, read-only mirror, place-mode click commits without an editor (≤1 px; browser mouse positions are whole pixels), task without spot, reload keeps everything, Delete/Undo, keyboard focus and names on pins, backup contents, only `gc-vw-forever-v1` exists, no requests except the page's own `blob:` URLs, no page errors.
+
+To build and check here: `ln -s ../build-probe/vendor vendor; ln -s ../build-probe/node_modules node_modules` (after the build probe's setup), then `node_modules/.bin/vite build` and `node test/check-ui.mjs`.
+
+Not run: anything in the game client; screen readers; narrow screens; real map images or real `HandyNotes.lua` files.

@@ -1,5 +1,5 @@
 == npx tsc -p tsconfig.seed.json (TypeScript 7.0.2): exit 0, no diagnostics
-== files checked:
+== files checked (now including src/main.ts):
 gc/apps/web/src/draft-journal.ts
 gc/apps/web/src/exercise-planning-types.ts
 gc/apps/web/src/local-db.ts
@@ -21,4 +21,5 @@ vw/reference-lab/vw-core/vw-core.mjs
 vw/reference-lab/workspace-seed/src/backup.ts
 vw/reference-lab/workspace-seed/src/db.ts
 vw/reference-lab/workspace-seed/src/import-handynotes.ts
+vw/reference-lab/workspace-seed/src/main.ts
 vw/reference-lab/workspace-seed/src/records.ts

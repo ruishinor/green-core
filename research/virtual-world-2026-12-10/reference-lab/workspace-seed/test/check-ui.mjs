@@ -1,0 +1,63 @@
+// End-to-end check of the seed page in Chromium with synthetic files only. Run after `vite build`.
+import { createRequire } from "node:module"; import http from "node:http"; import { readFile, writeFile, mkdtemp } from "node:fs/promises";
+import path from "node:path"; import os from "node:os"; import { fileURLToPath } from "node:url";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const here = path.dirname(fileURLToPath(import.meta.url)), dist = path.join(here, "../dist"), lab = path.join(here, "../..");
+const types = { ".html": "text/html", ".js": "text/javascript" };
+const server = http.createServer(async (q, r) => { const p = path.join(dist, new URL(q.url, "http://x").pathname.replace(/\/$/, "/index.html"));
+  try { r.writeHead(200, { "content-type": types[path.extname(p)] ?? "application/octet-stream" }).end(await readFile(p)); } catch { r.writeHead(404).end(); } }).listen(0, "127.0.0.1");
+await new Promise(r => server.once("listening", r)); const url = `http://127.0.0.1:${server.address().port}/`;
+const browser = await chromium.launch();
+const tmp = await mkdtemp(path.join(os.tmpdir(), "vw-ui-"));
+// Synthetic PNG: render the schematic SVG at its natural size.
+const shot = await browser.newPage({ viewport: { width: 1002, height: 668 } });
+await shot.setContent(`<style>body{margin:0}</style>${await readFile(path.join(lab, "viewer/zone-schematic.svg"), "utf8")}`);
+const png = path.join(tmp, "forever-1429-synthetic.png"); await shot.screenshot({ path: png }); await shot.close();
+const ctx = await browser.newContext({ viewport: { width: 1300, height: 1000 }, acceptDownloads: true });
+const page = await ctx.newPage();
+const ext = [], errs = []; page.on("request", q => { if (!q.url().startsWith(url)) ext.push(q.url()); }); page.on("pageerror", e => errs.push(String(e)));
+let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail++; };
+const status = () => page.textContent("#status");
+async function pinError(id, x, y) { const img = await page.locator("#map-img").boundingBox(); const b = await page.locator(`.pin[data-id="${id}"]`).boundingBox();
+  return Math.hypot(b.x + b.width / 2 - img.x - x * img.width, b.y + b.height / 2 - img.y - y * img.height); }
+const idOf = (ext) => page.evaluate(async (ext) => { const r = indexedDB.open("gc-vw-forever-v1"); const db = await new Promise(res => r.onsuccess = () => res(r.result));
+  const t = db.transaction("vwPlacements").objectStore("vwPlacements").index("externalId").get(ext); const v = await new Promise(res => t.onsuccess = () => res(t.result)); db.close(); return v?.itemId; }, ext);
+
+await page.goto(url);
+await page.setInputFiles("#image", png); await page.waitForFunction(() => document.getElementById("status").textContent.includes("image saved"));
+ok((await status()).includes("1002 × 668"), `image stored with its size: "${await status()}"`);
+await page.setInputFiles("#handynotes", path.join(lab, "vw-core/fixtures/HandyNotes.synthetic.lua"));
+await page.waitForFunction(() => document.getElementById("status").textContent.includes("notes read"));
+ok((await status()) === "4 notes read: 4 new, 0 changed, 0 no longer in the game file, 1 could not be read.", `import result: "${await status()}"`);
+ok(await page.locator(".pin").count() === 3, "map 1429 shows its 3 game notes");
+const errs1 = [await pinError(await idOf("hn:1429:42006500"), 0.42, 0.65), await pinError(await idOf("hn:1429:10001000"), 0.1, 0.1), await pinError(await idOf("hn:1429:90009000"), 0.9, 0.9)];
+ok(errs1.every(e => e <= 1), `game notes placed within 1 px (${errs1.map(e => e.toFixed(2)).join(", ")})`);
+ok(await page.locator(`#row-${await idOf("hn:1429:42006500")} input[aria-label="Title"]`).evaluate(e => e.readOnly), "notes from the game are read-only here");
+await page.click("#place");
+const img = await page.locator("#map-img").boundingBox();
+await page.mouse.click(img.x + 0.25 * img.width, img.y + 0.75 * img.height);
+await page.waitForFunction(() => document.querySelectorAll(".pin").length === 4);
+const known = new Set([await idOf("hn:1429:42006500"), await idOf("hn:1429:10001000"), await idOf("hn:1429:90009000")]);
+const placedId = await page.evaluate((k) => [...document.querySelectorAll(".pin")].map(p => p.dataset.id).find(id => !k.includes(id)), [...known]);
+const placedErr = placedId ? await pinError(placedId, 0.25, 0.75) : Infinity;
+// Mouse events carry whole CSS pixels, so the stored spot can differ from the requested one by up to ~1 px.
+ok(placedErr <= 1.5, `placing a note commits it where clicked, no editor opened (${await status()} error ${placedErr.toFixed(2)} px)`);
+await page.click("#place");
+await page.click("#add-task");
+await page.waitForFunction(() => [...document.querySelectorAll("li")].some(li => li.textContent.includes("task · no exact spot")));
+ok(true, "task without a spot listed");
+await page.reload(); await page.waitForFunction(() => document.querySelectorAll(".pin").length === 4);
+ok(!(await page.locator("#map-img").isHidden()), "after reload: image and all 4 pins are back");
+await page.click(`#row-${placedId} button:text("Delete")`); await page.waitForFunction(() => document.querySelectorAll(".pin").length === 3);
+await page.click("#undo"); await page.waitForFunction(() => document.querySelectorAll(".pin").length === 4);
+ok(Math.abs((await pinError(placedId, 0.25, 0.75)) - placedErr) < 0.01, "Delete then Undo puts the note back in the same place");
+await page.locator(`.pin[data-id="${placedId}"]`).focus();
+ok(await page.evaluate(() => document.activeElement?.classList.contains("pin") && !!document.activeElement.getAttribute("aria-label")), "pins take keyboard focus and have a name");
+const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#backup")]);
+const backupPath = path.join(tmp, "backup.json"); await dl.saveAs(backupPath);
+const backup = JSON.parse(await readFile(backupPath, "utf8"));
+ok(backup.format === "green-core-vw/forever-backup@1" && backup.placements.length === 6 && backup.images[0]?.width === 1002 && !("blob" in backup.images[0]), `backup: ${backup.placements.length} placements, image sizes only`);
+ok(JSON.stringify(await page.evaluate(async () => (await indexedDB.databases()).map(d => d.name))) === '["gc-vw-forever-v1"]', "only the workspace database exists");
+ok(ext.every(u => u.startsWith("blob:" + url.slice(0, -1))), `no requests outside the local server; only own blob: URLs (${ext.length}: ${[...new Set(ext.map(u => u.split(":")[0]))].join(",") || "none"})`);
+ok(errs.length === 0, `no page errors ${errs.join(" | ")}`);
+await browser.close(); server.close(); console.log(`SUMMARY failures=${fail}`); process.exit(fail ? 1 : 0);
