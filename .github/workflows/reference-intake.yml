@@ -216,6 +216,7 @@ jobs:
       GC_ALLOW_TEST_DB_RESET: '1'
       CI: 'true'
       GC_PW_WORKERS: 3
+      GC_COMM_QUAL_SHOTS: validation-output/qualification-shots
     defaults:
       run:
         working-directory: reference-slice

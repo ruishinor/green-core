@@ -134,6 +134,8 @@ test("J-1: a saved task excluded by the active Plan filter returns focus to the 
   await expect(editor(page)).toHaveCount(0);
   await expect(plan.getByRole("heading", { name: "Plan", exact: true })).toBeFocused();
   await expect(plan.getByRole("button", { name: "Ny åpen oppgave", exact: true })).toHaveCount(0);
+  await filter.focus(); // selectOption does not itself move keyboard focus.
+  await expect(filter).toBeFocused();
   await filter.selectOption("all");
   await expect(plan.getByRole("button", { name: "Ny åpen oppgave", exact: true })).toBeVisible();
   await expect(filter).toBeFocused();
