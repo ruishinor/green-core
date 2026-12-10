@@ -55,6 +55,40 @@ Rendering: one zone is a single image of about 1000 × 670 px (Classic-era zone 
 
 The executed coordinate checks are in [reference-lab](reference-lab/README.md) (see §4). The 0.42/0.65 values are a synthetic example, not a claimed landmark position.
 
-## 2. Stage status
+## 2. Green Core reuse (priority B)
 
-Stage A (map identity, coordinates, representation): **complete for a decision**; remaining unknowns need the game client (§7). Stages B–D follow below as they are completed.
+### Runtime-verified reuse probe
+
+[`reference-lab/gc-reuse-probe`](reference-lab/gc-reuse-probe/README.md) runs **unmodified** Green Core source (`repo.ts`, `local-db.ts`, `workspace-archive.ts`, `io.ts`, `@gc/domain`) headlessly in Node 22.23.5 with an in-memory IndexedDB, under an isolated database name. Raw output: [evidence/gc-reuse-probe.txt](reference-lab/evidence/gc-reuse-probe.txt) and [.json](reference-lab/evidence/gc-reuse-probe.json). Run on branch head `f49ad7b`, whose `reference-slice/` tree is identical to main `6bfc86d` (`git diff --stat 6bfc86d HEAD -- reference-slice` empty). **14/14 checks passed** (RT):
+
+| Check | Result |
+| --- | --- |
+| B1 | A `GreenCoreDB` subclass under the name `gc-vw-forever-v1` opens with Green Core's v1–v5 schema plus one extra table `vwPlacements`; the civilian `green-core` database is never created. |
+| B2–B5 | Geometry-less notes and tasks: create, edit, priority, due date, prerequisites, manual order (fractional keys), cycle refusal, delete and Undo all work through the real write path. |
+| B6 | GC-VW-01 still holds: `locationLabel` on a geometry-less record is refused (`repo.ts:260`). |
+| B7 | **New constraint:** a task's `relatedItemId` must point to an item *with geometry*; a task cannot link to a geometry-less virtual note. |
+| B8 | **Hazard:** `Point [0.42, 0.65]` and `[42, 65]` are accepted as WGS84 (they would sit in the Gulf of Guinea and northern Russia); only pixel-sized values fail. The domain cannot detect a virtual coordinate put in `geometry`. |
+| B9 | A Green Core item and its virtual placement commit **atomically** in one outer Dexie transaction; a failure after both writes leaves neither. |
+| B10 | Records and placements survive closing and reopening the database. |
+| B11 | Green Core's personal archive exports and restores the isolated database, but **does not include** the placement table. |
+| B12–B13 | Green Core's GeoJSON import and archive restore both **refuse** a virtual-world interchange file. |
+| B14 | The archive of the isolated database uses the civilian format `green-core/personal-local@7`: a game archive restored into the civilian app **would be accepted** (confirms GC-VW-07: profile separation is not semantic separation). |
+
+### Component classification
+
+| Class | Components (exact paths, revision `6bfc86d`) | Evidence |
+| --- | --- | --- |
+| 1. Directly reusable, unmodified | `@gc/domain` schemas except `Geometry` use (`ItemFields`, `Op`, `newItemFields`); `apps/web/src/repo.ts` (`createItem`, `patchItem`, `deleteItem`, `restoreDeletedItem`, `liveItems`, `moveInOrder`); `local-db.ts` `GreenCoreDB` under another name; `task-planning.ts`; `sort-key.ts`; `ordering.ts`; `workspace-archive.ts` `exportPersonalArchive`/`restorePersonalArchive` (items only). Import closure of `repo.ts` is 7 local files + `@gc/domain` + `dexie`; no MapLibre, DOM or network. | RT (probe), SRC |
+| 2. Reusable with a small adapter | Placement side table (subclass + outer transaction, B9); an own backup wrapper that bundles the Green Core archive **plus** placements and an explicit `flavor: "forever"` tag (B11, B14); small React controls `ui/TaskStatusToggle.tsx`, `ui/SearchCombobox.tsx` (only React/react-aria dependencies) if the workspace uses React. | RT (B9–B11), SRC |
+| 3. Only after meaningful refactoring | `ItemEditor.tsx` (pulls `location-search.ts`, `location-readback.ts`, `point-coordinates.ts`); `ArchiveDialog.tsx`, `DeletedItemsDialog.tsx` (terrestrial coordinate helpers); `App.tsx` (1,537 lines tying map, sync, preparedness and sources together); task→place links (`relatedItemId` requires geometry); `Geometry` would need a coordinate-frame discriminator — a canonical domain change, not authorized. | SRC, RT (B7) |
+| 4. Unsuitable | `map-core.ts` (MapLibre + Terra Draw + PMTiles, WGS84 only), `map-sources.ts`, `offline-basemap.ts`, `offline-pack.ts`, `region-catalog.ts`, `location-search.ts`, `utm-readback.ts`, `NearbyAddressReadback.tsx`, `shelter-reference.ts`, preparedness overlays, server sync (`apps/server/src/sync.ts`); `io.ts` GeoJSON/KML/GPX export (writes WGS84 semantics; exporting virtual positions through it would forge terrestrial data). | SRC |
+
+### What this means
+
+- An isolated workspace **can** exercise real Green Core code — the local write path, task planning, ordering, Undo, archive and persistence — without touching the civilian architecture. It **cannot** reuse the map, drawing, editor or sync layers without refactoring the canonical app.
+- Minimum data model to stop virtual records being treated as terrestrial: keep `geometry: null` on every virtual record; put the position in a separate placement record with an explicit frame (`flavor`, `uiMapId`, `x`, `y`); use a separate database name; use an own interchange and backup format that Green Core importers refuse (B12–B13); never pass virtual records through `io.ts` exports. Storage separation (database name) and semantic separation (frame-tagged placement, `geometry` null, own formats) are different things; both are needed.
+- Challenge to the reuse assumption: the reusable part is the **unglamorous** part (local records, tasks, Undo, archive). A separate lightweight implementation would need about the same amount of workspace code, but would exercise no Green Core code. Reuse is justified only if exercising those paths under real use is a goal — the original purpose says it is. The cost is a build step (Vite, as Green Core uses) and a pinned Green Core revision.
+
+## 3. Stage status
+
+Stage A: complete for a decision. Stage B: complete. Stages C–D follow.
