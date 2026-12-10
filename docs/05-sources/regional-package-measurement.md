@@ -105,3 +105,14 @@ Bounding rectangles overlap neighbouring counties and the sea, so the total is l
 ## Explicit regional input requalification – 10 December 2026
 
 The historical 20261130 daily build and artifact 15615658379 now return HTTP 404. The existing fixture and historical measurements remain unchanged; the old staged Bergen runtime identity must not be silently replaced. [County measurement 48489479999](https://github.com/ruishinor/green-core/actions/runs/48489479999) succeeded with build `20261209`; downloaded measurement artifact 16373194206 confirms that source URL, 15 measured counties and 2,868,842,897 bytes in aggregate. The provider documents limited daily-build retention and ODbL Produced Work attribution. The new explicit acquisition candidate pins `20261209` for the same four fixed staging rectangles and existing verified CLI. This is not a measurement of those rectangles or a qualification of their runtime yet. Require actual verified extraction results, explicit new Bergen identity and current runtime evidence before integration. Public repository: metadata and notices only; no new package, map tile, trace containing staged cartography or generated build may be uploaded. No release registry, live acquisition or production permission changes.
+
+Hosted [acquisition 48495201729](https://github.com/ruishinor/green-core/actions/runs/48495201729) passed on candidate `a34f645dc0b094cc50cbcf1f38d212262f3c414e`. Downloaded measurement-only ZIP 16377250196, SHA-256 `fd010fca7880e92632a07d729808976de209fec61fd51ace3af7ca4deb3da153`, CRC passed; exactly four measurement JSONs and four attribution notices, no PMTiles. Reported verified identities:
+
+| Region | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Mainland overview | 54,963,697 | `1acd6b25b0036c535efc2d51a53ec17f94d63478b2e99c61c58d8a3975947689` |
+| Svalbard overview | 1,052,062 | `10a12cd6b11e3ebe378a0e8b70f2a4b261ddcfcf032908eb745315c26dfc1d84` |
+| Jan Mayen overview | 226,947 | `a178559024737d878b01ca5360f0e019e1f3f45be59e1f428b5188fb23bfe030` |
+| Bergen detail | 3,722,900 | `a962386b4e58e45852b848ad3367cf79a89be217ceb3a5bd43f47f6a1391d0fa` |
+
+The new runtime candidate replaces the expired historical ZIP dependency with the existing bounded acquisition tool in the same disposable runner job. It independently checks the exact measured Bergen bytes and SHA-256 before staging, uses the test-only catalog entry with the new date and accurate daily-build credit, retains every existing corrupt/missing/cache/offline/render/export/workspace identity assertion, and removes the staged bytes and build afterwards. No package artifacts, no production registry change. The earlier historical archive remains a separate qualification record. A future expiry or different digest must fail closed; explicitly requalify a new source and identity, never automatically float the pin. No independent readback of the new map bytes outside the runner. Current runtime validation pending.
