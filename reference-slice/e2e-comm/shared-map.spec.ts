@@ -285,7 +285,9 @@ test("share copies with a group and keep working on the group's map", async ({ b
   // its own target while Playwright is still scrolling (run 48495487188, attempt 1).
   await expect(bo.page.getByText(`Du er ikke lenger med i ${turlag}.`)).toBeVisible({ timeout: 20_000 });
   await expect(bar(bo.page)).toHaveCount(1);
-  await expect(bar(bo.page)).toHaveAttribute("data-workspace", "personal");
+  // With no remaining groups the personal map shows the notice-only bar, not the selector.
+  await expect.poll(() => new URL(bo.page.url()).searchParams.get("gc-group")).toBeNull();
+  await expect(bo.page.locator(".workspace-bar.is-group")).toHaveCount(0);
   expect(await localRows(bo.page, g1)).toBe(0);
   await bo.page.goto(`/?gc-group=${g1}`);
   await expect(bo.page.getByText("Dette kartet er ikke tilgjengelig.")).toBeVisible();

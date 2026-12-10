@@ -1058,3 +1058,6 @@ html[data-menu-press] .react-aria-Popover[data-trigger="MenuTrigger"] { pointer-
  .topbar .appearance-toggle,.topbar .more-menu,.topbar .comm-trigger,.topbar .settings-trigger {grid-row:2;}
  .topbar .status-chip.has-status {grid-row:3;}
 }
+
+/* Reserve clearance for the sticky Settings heading when scrolling to controls. */
+.settings-panel {scroll-padding-block-start:calc(2.5rem + 24px);scroll-padding-block-end:12px;}

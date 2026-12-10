@@ -120,7 +120,13 @@ async function qualifySurface(page: Page, project: string, name: string, scope: 
             }
           }
           if (qualificationShots && t.capture && project !== "mobile-webkit" && (mode.width !== 320 || mode.large)) {
-            await t.locator.scrollIntoViewIfNeeded();
+            // Center the requested target below the sticky heading before capture.
+            await t.locator.evaluate(el => el.scrollIntoView({ block: "center", inline: "nearest" }));
+            await expect.poll(() => t.locator.evaluate(el => {
+              const rect = el.getBoundingClientRect();
+              const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+              return hit !== null && (hit === el || el.contains(hit));
+            }), name + " " + t.label + " unobscured capture").toBe(true);
             await page.screenshot({ path: qualificationShots + "/" + project + "-" + name + "-" + t.label + "-" + mode.width + (mode.large ? "-large" : "") + "-" + theme + ".png" });
           }
         }
