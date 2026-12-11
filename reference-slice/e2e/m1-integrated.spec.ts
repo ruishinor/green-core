@@ -20,6 +20,10 @@ const byTitle = async (page: Page, title: string) => (await active(page)).find((
 async function tap(page: Page, fx: number, fy: number, touch: boolean) {
   const box = (await page.locator(".maplibregl-canvas").boundingBox())!;
   const x = box.x + box.width * fx, y = box.y + box.height * fy;
+  // The drawing bar, search and notices cover part of the map on short phones (iPhone 15 emulation).
+  // Tap only where the person would actually reach the map.
+  const hit = await page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.classList.contains("maplibregl-canvas") ?? false, [x, y]);
+  if (!hit) throw new Error(`Map is covered at ${fx},${fy}; choose a visible map position`);
   if (touch) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
   // Keep consecutive placements apart from MapLibre's double-tap zoom.
   await page.waitForTimeout(touch ? 550 : 150);
@@ -90,7 +94,7 @@ test("M1: a personal workspace outside the fixture works offline from capture to
     await describe(page, "line", "Gangvei til fjellheisen", "Brøytet, men glatt.", isMobile);
 
     await chooseFromAddMenu(page, "Område");
-    for (const [x, y] of [[0.30, 0.25], [0.60, 0.25], [0.62, 0.40], [0.32, 0.42]]) await tap(page, x!, y!, isMobile);
+    for (const [x, y] of [[0.55, 0.36], [0.80, 0.36], [0.80, 0.52], [0.56, 0.54]]) await tap(page, x!, y!, isMobile);
     await expect(toolbar.getByText(/4 punkter/)).toBeVisible();
     await toolbar.getByRole("button", { name: "Ferdig", exact: true }).click();
     await expect.poll(async () => (await active(page)).length).toBe(3);

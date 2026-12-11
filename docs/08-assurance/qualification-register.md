@@ -1,5 +1,9 @@
 # Engineering and product qualification register
 
+## 11 December 2026 – GC-PROD-12 closed, integrated M1 journey
+
+GC-PROD-12 closed by [#181](https://github.com/ruishinor/green-core/pull/181) (merged `577cf9e` after full CI 48696008471 on head `d2f25b7`): delayed post-save focus and three test-oracle corrections, classified in the PR; issue #165 closed. Reopen on a new trace, not on a single unrelated failure. GC-Q07/Q11/Q12: the integrated M1 benchmark now runs as one hosted journey outside the fixture ([#185](https://github.com/ruishinor/green-core/pull/185), `e2e/m1-integrated.spec.ts`); emulated evidence only. Physical Android/iPhone, native keyboard, larger text, screen reader, installed mode and the week of use remain with the owner ([procedure](../06-handbook/personal-workspace.md)). Regional offline detail outside Lillestrøm waits for county package hosting (WP-2.6).
+
 ## 10 December 2026 – PRs merged and new open finding
 
 GC-PROD-10 withdrawal binding and GC-UX-05 deletion-link contrast landed with #170 at `34e0ede` after current-base CI (all browser profiles and comm). Remaining for both: enlarged-text/320 px visual review and real-device/human acceptance (handbook §8 E5). Dependencies #171 and #172 landed; details in the [checkpoint](../10-roadmap/checkpoint.md).

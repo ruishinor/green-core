@@ -1,5 +1,39 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## M1 personal workspace completion – 11 December 2026
+
+Owner assignment "Complete the dependable personal workspace (M1)". Base main `e2410d8` (#184). Self-review only; no independent reviewer.
+
+**Integrated.** [#181](https://github.com/ruishinor/green-core/pull/181) (GC-PROD-12 and issue #165): brought to current main by update-branch (merge), head `d2f25b7`; full CI [48696008471](https://github.com/ruishinor/green-core/actions/runs/48696008471) passed all nine jobs on that head; merged as `577cf9e`. Diff re-read: production changes limited to post-save row focus, the phone Settings popover and the 320 px top bar. Local rendered check of `d2f25b7` at 320 px (100 % and 200 % root text) and 390 px (200 %), light and dark: document width equals viewport, Settings inside the viewport. Hosted capture artifacts could not be downloaded here (artifact storage host refused by this environment's proxy). Issue #165 closed by the merge. Post-merge main run [48698354946](https://github.com/ruishinor/green-core/actions/runs/48698354946) on `577cf9e` passed all nine jobs.
+
+**Candidate [#185](https://github.com/ruishinor/green-core/pull/185).** `e2e/m1-integrated.spec.ts` runs the roadmap's integrated M1 benchmark as one offline session in Tromsø with the downloaded Norway overview: point, line and semi-transparent area by ordinary tap/click, title and note, coordinate correction with stable identity, a note with source and observation time saved after a synthetic failed write, a resource, list search, a task linked to the area and marked done, text brief, deletion and Undo, offline restart at the chosen home view, backup and restore into an empty browser. A refused restore now names its reason (workspace already has content, or not a Green Core backup) and that nothing changed, instead of one four-cause message; Norwegian grammar of the empty-only help fixed. Local: `npm run preflight` passed (integration tests not run: no disposable database); 17/17 affected unit tests; archive, deleted-recovery, exercise-lifecycle and m1-integrated 10/10 in desktop and mobile Chromium. Axe (WCAG 2 A/AA, 2.2 AA rules) on all five views at 320 px, 390 px with 200 % text and 1280 px: no violations, no horizontal overflow (empty workspace). Hosted CI on #185 first head `966385f` ([48698794633](https://github.com/ruishinor/green-core/actions/runs/48698794633)): desktop and mobile Chromium and comm passed; mobile WebKit failed only the new journey, with 2 of 4 area corners registered. Classified as a test placement defect: on the shorter iPhone 15 viewport the top corners fell under the drawing bar. Reproduced locally with an iPhone 15-sized Chromium profile (new guard reports "Map is covered at 0.3,0.25"); corners moved into the visible map and every tap now checks that the map is actually under it. No product change.
+
+**What the exercise showed.** Capture, editing, saving, search, planning, brief, offline restart, Undo and backup/restore all completed outside the fixture in emulated Chromium. Offline outside Lillestrøm only the Norway overview exists (max zoom 9): at street scale the map shows "Mindre detaljer her uten nett." County detail packages are implemented (GC-ADR-004, #153) but the production catalog is empty because hosting is an owner decision (R2 chosen, then postponed, 4 December). The map opens on Lillestrøm unless the person sets "Sett som hovedfokus"; that is the accepted design, and the owner checklist starts with it.
+
+**M1 work list** (roadmap M1 exit gate and integrated benchmark, by stable ID):
+
+| Requirement | Status 11 Dec | Next |
+| --- | --- | --- |
+| P0 saving, drafts, Undo, deletion recovery (WP-1.3–1.5, UX-02/10/14) | Implemented; emulated integrated run passes | Real-device check (owner checklist A, C) |
+| P0 failed writes keep work (WP-1.11, GC-P01) | Implemented; failed save then retry in integrated run | — |
+| P1.2/P1.3 online Norway map and address search (WP-1.7, WP-2.10) | Implemented; online Kartverket not reachable from this agent environment, not re-run here | Real-device check online |
+| P1.4 regional offline map outside the fixture (WP-2.6, WP-3.6) | Overview only; county packages implemented, not published | **Owner decision: R2 hosting** |
+| P1.5 coordinate entry and correction (WP-1.4, WP-1.8, WP-1.12) | Implemented; in integrated run | — |
+| P2 notes/resources with source and time, search, filters (WP-1.6) | Implemented; in integrated run | — |
+| P3 linked task, status, brief (WP-4.1, WP-3.10) | Implemented; in integrated run | Print/PDF on a device |
+| Backup and restore into an empty workspace (WP-1.11, GC-P02) | Implemented; clearer refusal in #185 | Owner checklist C5 |
+| Android/iPhone, native keyboard, larger text, screen reader, installed mode (WP-1.1, UX-11, GC-Q07) | Not done; needs devices | **Owner checklist A–D** |
+| Week of personal use and owner acceptance (M1 exit gate) | Not started | **Owner checklist E** |
+| WSL2 setup run (WP-0.3) | Not done | Optional for M1 personal use; §8 commands unchanged |
+| A device-reachable build of the candidate | Production is #157 `da1371b`, older than main | **Owner decision: release** |
+
+One owner procedure: [personal workspace on real phones](../06-handbook/personal-workspace.md). M1 is not complete: engineering slice delivered, final acceptance outstanding (devices, week of use, owner acceptance, county map hosting decision, release decision).
+
+**Confidentiality.** The repository is public since 10 December (to restore free CI). Research under `research/`, `research-archive/`, `docs/02-research/` and open draft #183 is publicly readable. Raised privately with the owner; no visibility, history or branch change made. No research added in this work.
+
+**Unchanged.** GC-PROD-11 stays closed. #183 (virtual-world research) not merged and out of scope. No deployment; production remains #157. Vercel read-only listing 11 December: latest READY production `dpl_E2mdYdUKzgapXtjUQuViP4BFwwUZ` at `da1371b`.
+
+
 ## Current state – open PRs resumed after CI restoration – 10 December 2026
 
 Owner instruction, 10 December 2026: "resume any work that is still waiting, such as 178, merge when mergeable accordingly." Each PR was brought to current main with GitHub's update-branch (merge, no history rewrite) and merged only after the required `docs` check passed on that exact head.
