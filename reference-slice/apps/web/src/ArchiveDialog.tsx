@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { GreenCoreDB } from "./local-db.ts";
-import { exportPersonalArchive, restorePersonalArchive, MAX_ARCHIVE_BYTES } from "./workspace-archive.ts";
+import { exportPersonalArchive, restorePersonalArchive, ArchiveRestoreError, MAX_ARCHIVE_BYTES } from "./workspace-archive.ts";
 import { DialogHead, useBackdropClose } from "./ui/CloseButton.tsx";
 import { t } from "./i18n.ts";
 import { HelpHint } from "./HelpHint.tsx";
@@ -28,14 +28,17 @@ export function ArchiveDialog({ db, onClose, onRestored }: { db: GreenCoreDB; on
         try { a.click(); } finally { a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); }
         setMessage(t.archiveDownloaded);
       } else {
-        if (!file || file.size > MAX_ARCHIVE_BYTES) throw new Error("invalid file size");
+        if (!file || file.size > MAX_ARCHIVE_BYTES) throw new ArchiveRestoreError("invalid", "invalid file size");
         await restorePersonalArchive(db, await file.text());
         setFile(null);
         if (fileInput.current) fileInput.current.value = "";
         try { await onRestored(); setMessage(t.archiveRestored); }
         catch { setMessage(t.archiveRestoreRefresh); }
       }
-    } catch { setError(true); setMessage(t.archiveError); }
+    } catch (failure) {
+      setError(true);
+      setMessage(failure instanceof ArchiveRestoreError ? (failure.reason === "not-empty" ? t.archiveNotEmpty : t.archiveInvalid) : t.archiveError);
+    }
     finally { lock.current = false; setBusy(false); }
   }
   const backdrop = useBackdropClose(onClose, () => !lock.current);

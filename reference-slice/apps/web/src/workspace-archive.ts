@@ -191,14 +191,21 @@ async function snapshotLocal(db: GreenCoreDB): Promise<PersonalArchive> {
 /** Validate first, then restore atomically into a completely empty local database.
  * Never delete, merge or overwrite existing data. A malformed input changes nothing.
  */
+/** Why a personal restore was refused, so the person can be told what to do. Nothing is written in either case. */
+export class ArchiveRestoreError extends Error {
+  constructor(readonly reason: "not-empty" | "invalid", message: string) { super(message); }
+}
 export async function restorePersonalArchive(db: GreenCoreDB, text: string): Promise<void> {
   if (isExerciseDatabase(db.name)) throw new Error("Exercise archive is not supported");
-  return restoreLocal(db, parseArchive(text));
+  let snapshot: PersonalArchive;
+  try { snapshot = parseArchive(text); }
+  catch (error) { throw new ArchiveRestoreError("invalid", error instanceof Error ? error.message : "Invalid archive"); }
+  return restoreLocal(db, snapshot);
 }
 async function restoreLocal(db: GreenCoreDB, snapshot: PersonalArchive): Promise<void> {
   await db.transaction("rw", [db.items, db.outbox, db.meta, db.recovery, db.templates], async () => {
     if (await db.items.count() || await db.outbox.count() || await db.meta.count() || await db.recovery.count() || await db.templates.count())
-      throw new Error("Restore requires an empty local database");
+      throw new ArchiveRestoreError("not-empty", "Restore requires an empty local database");
     await db.items.bulkAdd(snapshot.items);
     await db.outbox.bulkAdd(snapshot.outbox);
     if (snapshot.lastStyle !== null)

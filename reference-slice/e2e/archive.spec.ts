@@ -32,6 +32,11 @@ test("personal archive interface restores into fresh browser and refuses overwri
     await p.waitForFunction(() => (window as any).__gc?.ready === true);
     await open(p);
     const input = p.locator('input[type="file"]');
+    // A file that is not a backup is refused with its own reason, and nothing is written.
+    await input.setInputFiles({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from('{"title":"Ikke en sikkerhetskopi"}') });
+    await p.getByRole("button", { name: "Gjenopprett fra valgt fil" }).click();
+    await expect(p.getByRole("alert")).toHaveText("Filen er ikke en sikkerhetskopi fra Green Core, eller den er skadet. Ingenting er endret.");
+    expect(await p.evaluate(() => (window as any).__gc.db.items.count())).toBe(0);
     await input.setInputFiles({ name: "workspace.json", mimeType: "application/json", buffer: data });
     await p.getByRole("button", { name: "Gjenopprett fra valgt fil" }).click();
     await expect(p.getByText("Arbeidsområdet er gjenopprettet.", { exact: true })).toBeVisible();
@@ -40,7 +45,7 @@ test("personal archive interface restores into fresh browser and refuses overwri
     await expect.poll(() => p.evaluate(async () => (await (window as any).__gc.db.items.toArray())[0]?.id)).toBe(archive.items[0].id);
     await input.setInputFiles({ name: "workspace.json", mimeType: "application/json", buffer: data });
     await p.getByRole("button", { name: "Gjenopprett fra valgt fil" }).click();
-    await expect(p.getByRole("alert")).toContainText("Handlingen kunne ikke fullføres");
+    await expect(p.getByRole("alert")).toHaveText("Sikkerhetskopien ble ikke lagt inn fordi dette arbeidsområdet allerede har innhold. Ingenting er endret. Gjenopprett i en nettleser eller på en enhet der Green Core ikke er brukt før.");
     await expect(input).not.toHaveValue("");
     await expect(p.getByRole("button", { name: "Gjenopprett fra valgt fil" })).toBeEnabled();
     expect(await p.evaluate(() => (window as any).__gc.db.items.count())).toBe(1);
