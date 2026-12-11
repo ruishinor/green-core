@@ -1,0 +1,48 @@
+{
+  "files": {
+    "catalog.json": {
+      "sha256": "3518c7298a831c8c2742a042beadb2478b3142651a561cdd3876b3b369412a4d",
+      "bytes": 42391,
+      "verifies": true
+    },
+    "takportal-verified.json": {
+      "sha256": "026647774d3ab798c62595bb9b849772e33951157c51c1b408d4a60581b795c1",
+      "bytes": 242,
+      "verifies": true
+    },
+    "takserver-tested.json": {
+      "sha256": "d76150dd84b8e920f4934956aa036b0926d685b2e28c9b86c781f7a66e82884f",
+      "bytes": 285,
+      "verifies": true
+    }
+  },
+  "serial": 202611240417,
+  "entries": 42,
+  "bundled_in_infra_tak": {
+    "sha256": "3518c7298a831c8c2742a042beadb2478b3142651a561cdd3876b3b369412a4d",
+    "serial": 202611240417,
+    "identical_to_repo": true
+  },
+  "cases": {
+    "genuine, floor = own serial": {
+      "accepted": true,
+      "reason": "accepted serial 202611240417"
+    },
+    "one bit flipped": {
+      "accepted": false,
+      "reason": "signature does not verify"
+    },
+    "same JSON re-serialised": {
+      "accepted": false,
+      "reason": "signature does not verify"
+    },
+    "genuine but floor above serial (rollback)": {
+      "accepted": false,
+      "reason": "serial 202611240417 below floor 202611240418 (rollback refused)"
+    },
+    "signature for another file": {
+      "accepted": false,
+      "reason": "signature does not verify"
+    }
+  }
+}

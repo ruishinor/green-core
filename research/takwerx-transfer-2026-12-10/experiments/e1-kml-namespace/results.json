@@ -1,0 +1,205 @@
+{
+  "chromium": "158.0.8127.88",
+  "node": "v22.23.5",
+  "results": [
+    {
+      "fixture": "F1 well-formed baseline",
+      "variant": "as-is",
+      "chromium": {
+        "accepted": true,
+        "features": 1,
+        "names": [
+          "Møteplass nord"
+        ]
+      },
+      "xmldom": {
+        "ok": true,
+        "errors": []
+      },
+      "addedDeclarations": []
+    },
+    {
+      "fixture": "F1 well-formed baseline",
+      "variant": "repaired",
+      "chromium": {
+        "accepted": true,
+        "features": 1,
+        "names": [
+          "Møteplass nord"
+        ]
+      },
+      "xmldom": {
+        "ok": true,
+        "errors": []
+      },
+      "addedDeclarations": []
+    },
+    {
+      "fixture": "F2 undeclared xsi on attribute (desktop-GIS export pattern)",
+      "variant": "as-is",
+      "chromium": {
+        "accepted": false,
+        "features": 0,
+        "message": "This page contains the following errors:error on line 2 at column 55: Attribute xsi:schemaLocation prefix is unboundBelow is a rendering of the page up to the f"
+      },
+      "xmldom": {
+        "ok": false,
+        "errors": [
+          "Error constructing the DOM: NamespaceError: prefix is non-null and namespace is null"
+        ]
+      },
+      "addedDeclarations": []
+    },
+    {
+      "fixture": "F2 undeclared xsi on attribute (desktop-GIS export pattern)",
+      "variant": "repaired",
+      "chromium": {
+        "accepted": true,
+        "features": 2,
+        "names": [
+          "Vannpost 1",
+          "Vannpost 2"
+        ]
+      },
+      "xmldom": {
+        "ok": true,
+        "errors": []
+      },
+      "addedDeclarations": [
+        "xsi"
+      ]
+    },
+    {
+      "fixture": "F3 undeclared prefix on element",
+      "variant": "as-is",
+      "chromium": {
+        "accepted": false,
+        "features": 0,
+        "message": "This page contains the following errors:error on line 2 at column 101: Element ext:note prefix is unboundBelow is a rendering of the page up to the first error."
+      },
+      "xmldom": {
+        "ok": false,
+        "errors": [
+          "Error constructing the DOM: NamespaceError: prefix is non-null and namespace is null"
+        ]
+      },
+      "addedDeclarations": []
+    },
+    {
+      "fixture": "F3 undeclared prefix on element",
+      "variant": "repaired",
+      "chromium": {
+        "accepted": true,
+        "features": 1,
+        "names": [
+          "Samlingspunkt"
+        ]
+      },
+      "xmldom": {
+        "ok": true,
+        "errors": []
+      },
+      "addedDeclarations": [
+        "ext"
+      ]
+    },
+    {
+      "fixture": "F4 declared gx extension (valid)",
+      "variant": "as-is",
+      "chromium": {
+        "accepted": true,
+        "features": 1,
+        "names": [
+          "Rute"
+        ]
+      },
+      "xmldom": {
+        "ok": true,
+        "errors": []
+      },
+      "addedDeclarations": []
+    },
+    {
+      "fixture": "F4 declared gx extension (valid)",
+      "variant": "repaired",
+      "chromium": {
+        "accepted": true,
+        "features": 1,
+        "names": [
+          "Rute"
+        ]
+      },
+      "xmldom": {
+        "ok": true,
+        "errors": []
+      },
+      "addedDeclarations": []
+    },
+    {
+      "fixture": "F5 undeclared gx extension",
+      "variant": "as-is",
+      "chromium": {
+        "accepted": false,
+        "features": 0,
+        "message": "This page contains the following errors:error on line 2 at column 104: Element gx:balloonVisibility prefix is unboundBelow is a rendering of the page up to the "
+      },
+      "xmldom": {
+        "ok": false,
+        "errors": [
+          "Error constructing the DOM: NamespaceError: prefix is non-null and namespace is null"
+        ]
+      },
+      "addedDeclarations": []
+    },
+    {
+      "fixture": "F5 undeclared gx extension",
+      "variant": "repaired",
+      "chromium": {
+        "accepted": true,
+        "features": 1,
+        "names": [
+          "Rute"
+        ]
+      },
+      "xmldom": {
+        "ok": true,
+        "errors": []
+      },
+      "addedDeclarations": [
+        "gx"
+      ]
+    },
+    {
+      "fixture": "F6 genuinely malformed (unclosed tag) - must still fail",
+      "variant": "as-is",
+      "chromium": {
+        "accepted": false,
+        "features": 0,
+        "message": "This page contains the following errors:error on line 2 at column 93: Unexpected closing tag: {http://www.opengis.net/kml/2.2}Document != {http://www.opengis.ne"
+      },
+      "xmldom": {
+        "ok": false,
+        "errors": [
+          "Opening and ending tag mismatch: \"Placemark\" != \"Document\""
+        ]
+      },
+      "addedDeclarations": []
+    },
+    {
+      "fixture": "F6 genuinely malformed (unclosed tag) - must still fail",
+      "variant": "repaired",
+      "chromium": {
+        "accepted": false,
+        "features": 0,
+        "message": "This page contains the following errors:error on line 2 at column 93: Unexpected closing tag: {http://www.opengis.net/kml/2.2}Document != {http://www.opengis.ne"
+      },
+      "xmldom": {
+        "ok": false,
+        "errors": [
+          "Opening and ending tag mismatch: \"Placemark\" != \"Document\""
+        ]
+      },
+      "addedDeclarations": []
+    }
+  ]
+}
