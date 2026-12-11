@@ -280,9 +280,14 @@ test("share copies with a group and keep working on the group's map", async ({ b
   const people = (await (await anna.get(`/api/workspaces/${g1}/people`)).json()).people as any[];
   const boId = people.find(x => x.name === "Bo").id;
   expect((await anna.delete(`/api/workspaces/${g1}/members/${boId}`)).status()).toBe(204);
-  await bar(bo.page).locator(".workspace-sync").click();
+  // The next automatic update must remove access without the person pressing a control.
+  // A forced sync click here can race the successful navigation to Mitt kart, destroying
+  // its own target while Playwright is still scrolling (run 48495487188, attempt 1).
   await expect(bo.page.getByText(`Du er ikke lenger med i ${turlag}.`)).toBeVisible({ timeout: 20_000 });
   await expect(bar(bo.page)).toHaveCount(1);
+  // With no remaining groups the personal map shows the notice-only bar, not the selector.
+  await expect.poll(() => new URL(bo.page.url()).searchParams.get("gc-group")).toBeNull();
+  await expect(bo.page.locator(".workspace-bar.is-group")).toHaveCount(0);
   expect(await localRows(bo.page, g1)).toBe(0);
   await bo.page.goto(`/?gc-group=${g1}`);
   await expect(bo.page.getByText("Dette kartet er ikke tilgjengelig.")).toBeVisible();

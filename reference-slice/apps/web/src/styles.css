@@ -1041,3 +1041,23 @@ p.workspace-bar.workspace-notice { padding:8px 12px; }
 .row-schedule { display:flex; flex-wrap:wrap; column-gap:12px; }
 /* menu-press.ts: while the click that opened a menu is held in place, the menu does not take that pointer. */
 html[data-menu-press] .react-aria-Popover[data-trigger="MenuTrigger"] { pointer-events:none; }
+
+/* Settings remains inside the phone viewport when it is resized while open.
+   React Aria can retain its previous inline left offset until the anchor moves. */
+@media (max-width:480px) {
+ .settings-popover {left:auto!important;right:12px!important;max-width:calc(100vw - 24px);}
+ .settings-popover .settings-panel {width:min(320px,calc(100vw - 26px));}
+}
+/* Five 44px controls and the full product mark cannot share a 320px row. */
+@media (max-width:360px) {
+ .topbar,.topbar:has(.comm-trigger) {grid-template-columns:minmax(0,1fr) repeat(4,44px);}
+ .topbar:has(.comm-trigger) {grid-template-columns:minmax(0,1fr) repeat(5,44px);}
+ .topbar .brand,.topbar:has(.has-status) .brand {grid-column:1/-1;grid-row:1;}
+ .topbar .brand-name {white-space:normal;overflow-wrap:anywhere;}
+ .topbar .status-chip.normal-status {grid-row:2;}
+ .topbar .appearance-toggle,.topbar .more-menu,.topbar .comm-trigger,.topbar .settings-trigger {grid-row:2;}
+ .topbar .status-chip.has-status {grid-row:3;}
+}
+
+/* Reserve clearance for the sticky Settings heading when scrolling to controls. */
+.settings-panel {scroll-padding-block-start:calc(2.5rem + 24px);scroll-padding-block-end:12px;}

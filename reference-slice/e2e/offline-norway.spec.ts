@@ -94,10 +94,13 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
     await rendered.close();
 
     // Lost storage is disclosed and the existing local map still opens.
-    await page.evaluate(key => caches.delete(key), cacheName);
+    expect(await page.evaluate(key => caches.delete(key), cacheName)).toBe(true);
     await page.reload();
-    await expect(page.getByText(/Det lagrede kartet over Fastlands-Norge mangler/)).toBeVisible();
+    // The overview check starts after map initialization. Establish the local
+    // map and its usable control before asserting the missing-overview notice.
     await expect(basemap).toHaveAttribute("data-map-mode", "local");
+    await expect(basemap).toBeEnabled();
+    await expect(page.getByText(/Det lagrede kartet over Fastlands-Norge mangler/)).toBeVisible();
   } finally {
     await context.setOffline(false);
   }

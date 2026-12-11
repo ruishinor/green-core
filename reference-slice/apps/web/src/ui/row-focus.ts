@@ -24,3 +24,36 @@ export function focusRowOrHeading(view: string, id: string | null): void {
   if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
   heading.focus();
 }
+
+// A collection (notably Plan) may materialize its row in a later internal
+// commit. Wait for the actual, connected focus target instead of counting
+// frames or assuming the parent render means the collection is mounted.
+// Stop when the person starts another interaction; never reclaim their focus.
+export function focusSavedRowWhenRendered(view: string, id: string, done: () => void): () => void {
+  const root = panel(view);
+  if (!root) { done(); return () => {}; }
+  const selector = `[data-item-row="${CSS.escape(id)}"]`;
+  let stopped = false;
+  const cleanup = () => {
+    if (stopped) return;
+    stopped = true;
+    observer.disconnect();
+    document.removeEventListener("pointerdown", finish, true);
+    document.removeEventListener("keydown", finish, true);
+  };
+  const finish = () => { cleanup(); done(); };
+  const tryFocus = () => {
+    if (stopped) return;
+    if (!root.isConnected) { finish(); return; }
+    const row = root.querySelector<HTMLElement>(selector);
+    if (!row || !row.getClientRects().length || row.closest("[inert]")) return;
+    row.focus();
+    if (document.activeElement === row) finish();
+  };
+  const observer = new MutationObserver(tryFocus);
+  observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-item-row", "tabindex", "disabled", "aria-hidden", "inert", "hidden"] });
+  document.addEventListener("pointerdown", finish, true);
+  document.addEventListener("keydown", finish, true);
+  tryFocus();
+  return cleanup;
+}

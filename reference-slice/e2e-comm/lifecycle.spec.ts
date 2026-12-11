@@ -7,6 +7,7 @@ import { horizontalOverflow, brokenAriaRefs, labelInNameViolations, axeViolation
 const BASE = "http://localhost:4173";
 const PASSWORD = "correct horse battery";
 const shots = process.env.GC_COMM_SHOTS;
+const qualificationShots = process.env.GC_COMM_QUAL_SHOTS;
 const PERSONAL = "00000000-0000-4000-8000-000000000001";
 
 async function api(email: string, name: string) {
@@ -43,10 +44,9 @@ async function shot(page: Page, name: string, project: string, target?: import("
   }
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
 }
-// GC-UX-05: computed foreground against the actual nearest opaque surface, in each theme.
-async function checkDeletionLink(page: Page, link: import("@playwright/test").Locator) {
-  const original = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
-  const contrast = () => link.evaluate(el => {
+// GC-UX-05: computed foreground against the actual nearest opaque surface.
+function deletionLinkRatio(link: import("@playwright/test").Locator) {
+  return link.evaluate(el => {
     const rgb = (v: string) => (v.match(/[\d.]+/g) ?? []).map(Number);
     const luminance = (c: number[]) => c.slice(0, 3).map(x => x / 255)
       .map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
@@ -62,6 +62,10 @@ async function checkDeletionLink(page: Page, link: import("@playwright/test").Lo
     }
     throw Error("No opaque link surface");
   });
+}
+async function checkDeletionLink(page: Page, link: import("@playwright/test").Locator) {
+  const original = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+  const contrast = () => deletionLinkRatio(link);
   try {
     for (const theme of ["light", "dark"]) {
       await page.evaluate(t => document.documentElement.setAttribute("data-theme", t), theme);
@@ -80,6 +84,60 @@ async function checkDeletionLink(page: Page, link: import("@playwright/test").Lo
     await page.evaluate(t => { if (t === null) document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t); }, original);
   }
 }
+
+// GC-UX-02/05 and GC-QUAL-01: qualify the rendered current lifecycle surfaces,
+// including scrollable confirmations. A trial click checks reachability without
+// triggering consent, withdrawal, deletion, or role changes. Screenshots use
+// synthetic accounts and the ordinary fixture, never a staged regional map.
+type QualTarget = { locator: import("@playwright/test").Locator; label: string; action?: boolean; link?: boolean; capture?: boolean };
+async function qualifySurface(page: Page, project: string, name: string, scope: import("@playwright/test").Locator, targets: QualTarget[]) {
+  const viewport = page.viewportSize()!;
+  const original = await page.evaluate(() => ({ theme: document.documentElement.getAttribute("data-theme"), font: document.documentElement.style.fontSize }));
+  const modes = project.startsWith("mobile") ? [{ width: 390, large: false }, { width: 320, large: false }, { width: 320, large: true }] : [{ width: viewport.width, large: false }];
+  try {
+    for (const mode of modes) {
+      await page.setViewportSize({ width: mode.width, height: viewport.height });
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate(({ theme, large }) => { document.documentElement.setAttribute("data-theme", theme); document.documentElement.style.fontSize = large ? "200%" : ""; }, { theme, large: mode.large });
+        await expect(scope).toBeVisible();
+        await expect.poll(async () => { const o = await horizontalOverflow(page); return o.scrollWidth <= o.vw ? [] : [`${o.scrollWidth} > ${o.vw}`, ...o.offenders]; }, name + " page reflow " + mode.width + (mode.large ? " enlarged" : "") + " " + theme).toEqual([]);
+        await expect.poll(() => scope.evaluate(el => el.scrollWidth - el.clientWidth), name + " surface reflow").toBeLessThanOrEqual(1);
+        for (const t of targets) {
+          await t.locator.scrollIntoViewIfNeeded();
+          await expect(t.locator).toBeInViewport({ ratio: t.action ? 0.9 : 0 });
+          if (t.link) expect(await deletionLinkRatio(t.locator), name + " " + theme + " text contrast").toBeGreaterThanOrEqual(4.5);
+          if (t.action) {
+            await expect(t.locator).toBeEnabled();
+            await t.locator.click({ trial: true });
+            await page.keyboard.press("Tab");
+            await t.locator.focus();
+            await expect(t.locator).toBeFocused();
+            if (t.link) {
+              expect(await deletionLinkRatio(t.locator), name + " " + theme + " focused text contrast").toBeGreaterThanOrEqual(4.5);
+              await expect.poll(() => t.locator.evaluate(el => {
+                const s = getComputedStyle(el); return s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2;
+              }), name + " keyboard focus indicator").toBe(true);
+            }
+          }
+          if (qualificationShots && t.capture && project !== "mobile-webkit" && (mode.width !== 320 || mode.large)) {
+            // Center the requested target below the sticky heading before capture.
+            await t.locator.evaluate(el => el.scrollIntoView({ block: "center", inline: "nearest" }));
+            await expect.poll(() => t.locator.evaluate(el => {
+              const rect = el.getBoundingClientRect();
+              const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+              return hit !== null && (hit === el || el.contains(hit));
+            }), name + " " + t.label + " unobscured capture").toBe(true);
+            await page.screenshot({ path: qualificationShots + "/" + project + "-" + name + "-" + t.label + "-" + mode.width + (mode.large ? "-large" : "") + "-" + theme + ".png" });
+          }
+        }
+      }
+    }
+  } finally {
+    await page.evaluate(({ theme, font }) => { if (theme === null) document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", theme); document.documentElement.style.fontSize = font; }, original);
+    await page.setViewportSize(viewport);
+  }
+}
+
 async function checkLayout(page: Page) {
   const overflow = await horizontalOverflow(page);
   expect(overflow.scrollWidth, overflow.offenders.join("; ")).toBeLessThanOrEqual(overflow.vw);
@@ -116,6 +174,7 @@ test("change a role, copy to Mitt kart and delete an account", async ({ browser 
   await expect(S.getByRole("combobox", { name: "Rolle for Ola" })).toHaveValue("viewer");
   await checkLayout(owner.page);
   await shot(owner.page, "30-settings-role", p, role);
+  await qualifySurface(owner.page, p, "member-role", S, [{ locator: role, label: "role", action: true, capture: true }]);
   // Ida is not the owner: no role control in her view of the same group.
   const idaPage = await person(browser, mail("ida"), p);
   const SI = await openSettings(idaPage.page);
@@ -154,9 +213,22 @@ test("change a role, copy to Mitt kart and delete an account", async ({ browser 
   const more = confirm.getByRole("button", { name: "Hva blir ikke slettet?" });
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await shot(idaPage.page, "32-delete-account-clean", p, confirm.getByLabel("Passord"));
+  await qualifySurface(idaPage.page, p, "ordinary-delete", confirm, [
+    { locator: more, label: "disclosure-link", action: true, link: true, capture: true },
+    { locator: confirm.getByLabel("Passord"), label: "password", action: true },
+    { locator: confirm.getByRole("button", { name: "Slett konto", exact: true }), label: "final", capture: true },
+    { locator: confirm.getByRole("button", { name: "Avbryt" }), label: "cancel", action: true },
+  ]);
+  await expect(confirm.getByRole("button", { name: "Slett konto", exact: true })).toBeDisabled();
+  await confirm.getByRole("button", { name: "Avbryt" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(S2.getByRole("button", { name: "Slett konto" })).toBeVisible();
+  await S2.getByRole("button", { name: "Slett konto" }).click();
+  await expect(more).toHaveAttribute("aria-expanded", "false");
   await checkDeletionLink(idaPage.page, more);
   await more.click();
   await expect(confirm).toContainText("Mitt kart på enhetene dine, filer du har lastet ned, og enheter som er uten nett.");
+  await qualifySurface(idaPage.page, p, "expanded-deletion", confirm, [{ locator: confirm.getByLabel("Passord"), label: "password", action: true }, { locator: confirm.getByRole("button", { name: "Avbryt" }), label: "cancel", action: true }]);
   // A short confirmation: question, lines and answers centred; the password field keeps its start alignment.
   expect(await confirm.evaluate(d => [getComputedStyle(d.querySelector("h4")!).textAlign, getComputedStyle(d.querySelector(".gc-confirm-lines")!).textAlign,
     getComputedStyle(d.querySelector("label")!).textAlign])).toEqual(["center", "center", "start"]);
@@ -166,6 +238,7 @@ test("change a role, copy to Mitt kart and delete an account", async ({ browser 
   await expect(confirm.getByRole("alert")).toContainText("Feil passord.");
   await checkLayout(idaPage.page);
   await shot(idaPage.page, "32-delete-account", p);
+  await qualifySurface(idaPage.page, p, "incorrect-password", confirm, [{ locator: confirm.getByLabel("Passord"), label: "password", action: true }, { locator: confirm.getByRole("button", { name: "Slett konto", exact: true }), label: "final", action: true }]);
   await confirm.getByLabel("Passord").fill(PASSWORD);
   await confirm.getByRole("button", { name: "Slett konto" }).click();
   await expect(confirm).toHaveCount(0);
@@ -196,6 +269,7 @@ test("change a role, copy to Mitt kart and delete an account", async ({ browser 
   await expect(blocked.getByRole("button", { name: "Du eier Olas lag" })).toBeVisible();
   await expect(blocked.getByRole("alert")).toContainText("Gi gruppen til en koordinator, eller slett den, før du sletter kontoen.");
   await expect(blocked.getByLabel("Passord")).toHaveCount(0);
+  await qualifySurface(olaPage.page, p, "owned-blocker", blocked, [{ locator: blocked.getByRole("button", { name: "Du eier Olas lag" }), label: "owned", action: true }]);
   // The group row opens that group's own page, where it can be handed over or deleted.
   await blocked.getByRole("button", { name: "Du eier Olas lag" }).click();
   await expect(blocked).toHaveCount(0);
@@ -309,6 +383,7 @@ test("hand a group over, end open help before deleting, and another device is re
   await expect(S.getByText("Venter på at Eva godtar å bli eier.")).toBeVisible();
   expect(await roleOf(anna, ws)).toBe("owner");
   await shot(owner.page, "34-handover-waiting", p, S.getByRole("button", { name: "Trekk tilbake" }));
+  await qualifySurface(owner.page, p, "waiting-offer", S, [{ locator: S.getByRole("button", { name: "Trekk tilbake" }), label: "withdraw", action: true, capture: true }]);
   // Current withdrawal uses the displayed offer identity, and lets the owner offer again.
   await S.getByRole("button", { name: "Trekk tilbake" }).click();
   await expect(S.getByText("Venter på at Eva godtar å bli eier.")).toHaveCount(0);
@@ -381,6 +456,7 @@ test("hand a group over, end open help before deleting, and another device is re
   await checkLayout(a.page);
   await checkDeletionLink(a.page, del.getByRole("button", { name: "Avslutt dem sammen med kontoen" }));
   await shot(a.page, "36-delete-arrangements", p, del.getByRole("button", { name: "Avslutt dem sammen med kontoen" }));
+  await qualifySurface(a.page, p, "arrangements-blocker", del, [{ locator: del.getByRole("button", { name: "Avslutt dem sammen med kontoen" }), label: "termination-link", action: true, link: true, capture: true }, { locator: del.getByRole("button", { name: "Se aktive avtaler" }), label: "inspect", action: true }]);
   await stress(a.page, "36-delete-arrangements", p, async () => { await openSettings(a.page); await SE.getByRole("button", { name: "Slett konto" }).click(); }, () => SE.getByRole("button", { name: "Se aktive avtaler" }));
   // The row opens the request in Meldinger, in its own group.
   await row.click();
@@ -397,6 +473,7 @@ test("hand a group over, end open help before deleting, and another device is re
   await del.getByLabel("Passord").fill(PASSWORD);
   await checkLayout(a.page);
   await shot(a.page, "37-delete-end-all", p, del.getByRole("button", { name: "Avslutt og slett konto" }));
+  await qualifySurface(a.page, p, "terminate-and-delete", del, [{ locator: del.getByRole("button", { name: "Avslutt og slett konto" }), label: "final", action: true, capture: true }, { locator: del.getByRole("button", { name: "Avbryt" }), label: "cancel", action: true }]);
   // GC-PROD-09: a new request made after the list was shown (here from Eva's other session) is not ended on
   // the earlier yes. The list comes back with it, nothing has ended, and it takes a new choice.
   const later = crypto.randomUUID();
@@ -408,6 +485,7 @@ test("hand a group over, end open help before deleting, and another device is re
   expect(((await (await kari.get(`/api/workspaces/${ws}/comm`)).json()).active as any[]).filter((r: any) => [help, later].includes(r.id))).toHaveLength(2);
   await checkLayout(a.page);
   await shot(a.page, "37a-delete-changed", p, del.getByRole("alert").first());
+  await qualifySurface(a.page, p, "changed-arrangements", del, [{ locator: del.getByRole("alert").first(), label: "notice", capture: true }, { locator: del.getByRole("button", { name: "Avslutt dem sammen med kontoen" }), label: "renew-consent", action: true, link: true }]);
   await del.getByRole("button", { name: "Avslutt dem sammen med kontoen" }).click();
   await del.getByLabel("Passord").fill(PASSWORD);
   await del.getByRole("button", { name: "Avslutt og slett konto" }).click();

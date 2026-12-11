@@ -15,7 +15,7 @@ export function SettingsPanel({appearance,language,languageFailed,changeLanguage
  const [aboutOpen,setAboutOpen]=useState(false);
  return <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
   <Button ref={triggerRef} className="ghost settings-trigger" aria-label={t.settings} isDisabled={disabled}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M10 2h4l.7 3 2 .9 2.7-1.6 2.8 2.8-1.6 2.7.9 2 3 .7v4l-3 .7-.9 2 1.6 2.7-2.8 2.8-2.7-1.6-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.6L2 21l1.6-2.7-.9-2L0 15.5v-4l2.7-.7.9-2L2 6.1l2.8-2.8 2.7 1.6 2-.9Z" transform="translate(2 1) scale(.83)"/><circle cx="12" cy="12" r="3"/></svg></Button>
-  <Popover placement="bottom end"><Dialog className="details settings-panel" aria-label={t.settings}>
+  <Popover className="react-aria-Popover settings-popover" placement="bottom end"><Dialog className="details settings-panel" aria-label={t.settings}>
    {({close})=><>
     <div className="dialog-head"><h2>{t.settings}</h2><CloseButton onPress={close}/></div>
     {workspace&&<section className="gc-section settings-workspace" aria-labelledby="settings-workspace-title"><div className="section-head"><h3 id="settings-workspace-title">{t.workspaceMenuHeading}</h3></div>{workspace}</section>}
