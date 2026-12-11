@@ -68,6 +68,9 @@ describe("local-only personal workspace archive v1", () => {
       const text = await exportPersonalArchive(source);
       await target.meta.put({ key: "existing", value: "preserve" });
       await expect(restorePersonalArchive(target, text)).rejects.toThrow(/empty local database/);
+      await expect(restorePersonalArchive(target, text)).rejects.toMatchObject({ reason: "not-empty" });
+      await expect(restorePersonalArchive(target, "{}")).rejects.toMatchObject({ reason: "invalid" });
+      await expect(restorePersonalArchive(target, "not json")).rejects.toMatchObject({ reason: "invalid" });
       expect(await target.meta.toArray()).toEqual([{ key: "existing", value: "preserve" }]);
       expect(await target.items.count()).toBe(0);
       expect(await target.outbox.count()).toBe(0);
