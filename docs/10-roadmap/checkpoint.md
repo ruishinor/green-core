@@ -25,9 +25,11 @@ Owner assignment "Complete the dependable personal workspace (M1)". Base main `e
 | Android/iPhone, native keyboard, larger text, screen reader, installed mode (WP-1.1, UX-11, GC-Q07) | Not done; needs devices | **Owner checklist A–D** |
 | Week of personal use and owner acceptance (M1 exit gate) | Not started | **Owner checklist E** |
 | WSL2 setup run (WP-0.3) | Not done | Optional for M1 personal use; §8 commands unchanged |
-| A device-reachable build of the candidate | Production is #157 `da1371b`, older than main | **Owner decision: release** |
+| A device-reachable build of the candidate | Released 14 Dec: main `3c64b6e` in production | — |
 
-One owner procedure: [personal workspace on real phones](../06-handbook/personal-workspace.md). M1 is not complete: engineering slice delivered, final acceptance outstanding (devices, week of use, owner acceptance, county map hosting decision, release decision).
+One owner procedure: [personal workspace on real phones](../06-handbook/personal-workspace.md). M1 is not complete: engineering slice delivered, final acceptance outstanding (devices, week of use, owner acceptance, county map hosting decision).
+
+**Release, 14 December 2026.** On owner approval, main `3c64b6e` is live at [green-core-web.vercel.app](https://green-core-web.vercel.app) as `dpl_569twkFqhB6TYah7Jo1CkLcMDdtP`; rollback `dpl_E2mdYdUKzgapXtjUQuViP4BFwwUZ` (#157). Details and readback limits in [operations](../09-operations/README.md). Hosted Actions jobs are again refused for a billing/spending-limit problem, so no hosted check can run until that is fixed.
 
 **Confidentiality.** The repository is public since 10 December (to restore free CI). Research under `research/`, `research-archive/`, `docs/02-research/` and open draft #183 is publicly readable. Raised privately with the owner; no visibility, history or branch change made. No research added in this work.
 
