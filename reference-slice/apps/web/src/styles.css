@@ -198,7 +198,8 @@ a { color: var(--link); }
   radial-gradient(circle at 25% 70%, #3e5a2c 0 22%, transparent 23%),
   radial-gradient(circle at 60% 80%, #6b6a4a 0 16%, transparent 17%),
   linear-gradient(160deg, #2f4a26 0 40%, #4d5f36 40% 68%, #39522d 68%); }
-.map-switch ~ .preview-legend { top:auto; bottom:60px; }
+/* The overlay key can wrap. Keep it above both Layers and Add. */
+.map-switch ~ .preview-legend { top:auto; bottom:96px; inset-inline-start:12px; max-width:calc(100% - 24px); }
 
 /* Feedback and work panel share one layout stack: never cover its controls. */
 .work-stack { position:absolute; left:8px; right:8px; bottom:8px; max-height:50%; z-index:3; display:flex; flex-direction:column; gap:6px; pointer-events:none; }
@@ -723,7 +724,6 @@ input[type="file"]::file-selector-button { font:inherit; color:var(--color-fg); 
   radial-gradient(circle at 25% 70%, #3e5a2c 0 22%, transparent 23%),
   radial-gradient(circle at 60% 80%, #6b6a4a 0 16%, transparent 17%),
   linear-gradient(160deg, #2f4a26 0 40%, #4d5f36 40% 68%, #39522d 68%); }
-.map-switch ~ .preview-legend { inset-inline-start:96px; }
 .layers-panel { margin:auto auto 96px 12px; inline-size:min(360px, calc(100vw - 24px)); max-block-size:calc(100dvh - 120px); }
 .layers-panel .gc-section { margin-block:10px; }
 .layers-panel .map-type-tiles { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px; margin-block-end:10px; }

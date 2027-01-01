@@ -206,6 +206,8 @@ export function App() {
   const [homeFocus, setHomeFocus] = useState<HomeFocus|null>(() => readHomeFocus(localStorage));
   const [homeFocusFailed, setHomeFocusFailed] = useState(false);
   const lastOnline = useRef<boolean|null>(null);
+  // A reconnect must not bring the preferred provider back at a private place.
+  const keepPlaceLocal = useRef(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [settingsOpen,setSettingsOpen]=useState(false);
   // Messages open from the envelope, from a notification (?comm=1) or from a map record.
@@ -566,8 +568,12 @@ export function App() {
     setOnlineMapFailed(false);
     if (remember) references.backgroundChosen(mode);
     if (remember && !EXERCISE) saveMapPreference(localStorage, mode);
-    try { core.current.setBasemap(mode, onlineMapFailed); setMapMode(mode); }
-    catch { setMapMode("local"); setOnlineMapFailed(true); }
+    try {
+      core.current.setBasemap(mode, onlineMapFailed);
+      setMapMode(mode);
+      if (mode !== "local") keepPlaceLocal.current = false;
+      return true;
+    } catch { setMapMode("local"); setOnlineMapFailed(true); return false; }
   };
   useEffect(() => {
     if (!online && mapMode !== "local") {
@@ -581,7 +587,7 @@ export function App() {
   useEffect(() => {
     if (mapState !== "ready" || EXERCISE) return;
     const was = lastOnline.current; lastOnline.current = online;
-    if (!online || was === true || mapMode !== "local") return;
+    if (!online || was === true || mapMode !== "local" || keepPlaceLocal.current) return;
     // Only an explicit "Uten nett" choice keeps the offline map; a download does not.
     const mode = preferredMapMode(readMapPreference(localStorage), online, EXERCISE, ONLINE_MAP_BY_DEFAULT, SATELLITE);
     if (mode !== "local") chooseMap(mode, false);
@@ -656,8 +662,15 @@ export function App() {
   };
   const showPreparednessOnMap=(place:{longitude:number;latitude:number})=>{
     if(!core.current||mapState!=="ready"||selected||drawing||pendingDrawing||graphicalEdit||regionChecking||deleting||taskBusy||preparednessBusy)return;
-    // The explicit action enables only the existing read-only projection for
-    // this workspace; never create a map item or switch the basemap provider.
+    // Remove online tiles now. The reference effects also detach live layers
+    // and cancel centre lookups before the focus effect moves the camera.
+    // Resources also exposes local private places over a group map.
+    if (!EXERCISE) {
+      if (!chooseMap("local", false)) return;
+      keepPlaceLocal.current = true;
+      references.preparePrivateFocus();
+      setSearchPlace(null);
+    }
     setShowPlaces(true);setOverlapIds([]);setSelectedId(null);setPreview(false);setView("map");
     setMapFocus({geometry:{type:"Point",coordinates:[place.longitude,place.latitude]}});
   };
@@ -1132,7 +1145,11 @@ export function App() {
           </Button>}
         {pickingLocation && <div className="map-pick-banner" role="status">{t.pickOnMapPrompt} <Button autoFocus onPress={() => pickingLocation(null)}>{t.cancel}</Button></div>}
         {view==="map"&&mapState==="ready"&&(showPlaces||showExercise)&&<div className="preview-legend" role="status">
-          {overlayFailed?t.preparednessOverlayFailed:<>{showPlaces&&(EXERCISE?t.exercisePreviewLegend:t.preparednessLegend)}{showPlaces&&showExercise?" · ":""}{showExercise&&t.exercisePreviewLegend}</>}
+          {overlayFailed ? t.preparednessOverlayFailed : <>
+            {showPlaces && (EXERCISE ? t.exercisePreviewLegend : t.preparednessLegend)}
+            {showPlaces && !EXERCISE && mapMode === "local" && !references.live && references.parcels !== "live" && ` · ${t.preparednessOfflineMap}`}
+            {showPlaces && showExercise ? " · " : ""}{showExercise && t.exercisePreviewLegend}
+          </>}
         </div>}
         {workspaceState !== "ready" && <section className="list" aria-label={t.statusDetails}>
           {workspaceState === "loading" ? <p role="status">{t.workspaceLoading}</p> : <>

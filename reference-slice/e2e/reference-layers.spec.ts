@@ -20,6 +20,7 @@ async function fixture(page: Page) {
     const { hostname, pathname, searchParams } = url;
     calls.push(url);
     const json = (value: unknown) => route.fulfill({ headers, json: value });
+    if (hostname === "cache.kartverket.no") return route.fulfill({ headers, contentType: "image/png", body: boundary });
     if (hostname === "metadata.maptiles.arcgis.com") {
       const past = pathname.includes("_2018_");
       return json({ features: [{ attributes: {
@@ -117,6 +118,64 @@ const labels = (page: Page) => page.evaluate(() => {
   const m = (window as any).__gc.core.map;
   const id = "gc-ref-50-addresses-houses";
   return !m.getLayer(id) ? null : m.queryRenderedFeatures({ layers: [id] }).map((f: any) => f.properties.house);
+});
+
+test("showing a private place stops live providers before moving and through reconnect", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const { open, button, calls } = await fixture(page);
+  const layers = page.getByRole("button", { name: "Kartlag", exact: true });
+  await open();
+  await button("Kart").click();
+  await expect(layers).toHaveAttribute("data-map-mode", "topo");
+  await open();
+  await button("Eiendomsgrenser").click();
+  await button("Bildekart").click();
+  await expect(page.locator(".ref-switch")).toContainText("15.05.2025");
+  await expect.poll(() => labels(page)).toContain("19B");
+  await expect.poll(() => calls.some(u => u.hostname === "wms.geonorge.no")).toBe(true);
+
+  await page.getByRole("tab", { name: "Ressurser" }).click();
+  const panel = page.locator(".preparedness-panel");
+  await panel.getByLabel("Kort navn").fill("Privat sted");
+  await panel.getByText("Søk med koordinater", { exact: true }).click();
+  await panel.getByLabel("Lengdegrad (WGS84)").fill("11.074321");
+  await panel.getByLabel("Breddegrad (WGS84)").fill("59.962291");
+  await panel.getByRole("button", { name: "Lagre", exact: true }).click();
+  const show = panel.getByRole("button", { name: "Vis på kart", exact: true });
+  await expect(show).toBeEnabled();
+  calls.length = 0;
+  await show.click();
+  await expect.poll(async () => (await read(page)).center).toEqual([11.074321, 59.962291]);
+  await expect.poll(() => page.evaluate(() => {
+    const map = (window as any).__gc.core.map;
+    return !!map.getLayer("gc-private-places-point") &&
+      map.queryRenderedFeatures({ layers: ["gc-private-places-point"] }).length > 0;
+  }), { timeout: 15_000 }).toBe(true);
+  await page.evaluate(() => (window as any).__gc.core.map.setZoom(17));
+  // Cover both delayed coordinate requests (imagery date and house numbers).
+  await page.waitForTimeout(800);
+  expect(calls.map(u => u.hostname)).toEqual([]);
+  await expect(layers).toHaveAttribute("data-map-mode", "local");
+  const legend = page.locator(".preview-legend");
+  await expect(legend).toContainText("Kart uten nett");
+  await expect(legend).toBeInViewport({ ratio: 1 });
+  const key = (await legend.boundingBox())!;
+  const add = (await page.locator(".fab").boundingBox())!;
+  expect(key.y + key.height <= add.y || key.x + key.width <= add.x).toBe(true);
+  await expect(page.locator(".ref-switch")).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("gc-map-mode-v1"))).toBe("topo");
+  await context.setOffline(true);
+  await page.waitForFunction(() => !navigator.onLine);
+  await context.setOffline(false);
+  await page.waitForFunction(() => navigator.onLine);
+  await open();
+  await expect(button("Uten nett")).toHaveAttribute("aria-pressed", "true");
+  await expect(button("Eiendomsgrenser")).toHaveAttribute("aria-pressed", "false");
+  expect(calls.map(u => u.hostname)).toEqual([]);
+  await button("Bildekart").click();
+  await expect.poll(() => calls.some(u => u.hostname === "metadata.maptiles.arcgis.com")).toBe(true);
+  await expect(page.locator(".preview-legend")).not.toContainText("Kart uten nett");
+  expect((await read(page)).center).toEqual([11.074321, 59.962291]);
 });
 
 test("bundled house numbers appear only on bare offline detail at close zoom", async ({page,context})=>{

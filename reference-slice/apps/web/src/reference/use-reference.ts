@@ -433,6 +433,8 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
     usesParcelLabels:usesParcelLabels && !photoRoads, searchPoints, searchId,
     topographic, streetNumbers, setStreetNumbers, buildings, setBuildings, info, address, inspect, dismiss: () => { query.current?.abort(); setAddress(undefined); setInfo(null); },
     inImage, inParcels, covers, hasLimit, boundaryCount, backgroundChosen, supersede,
+    // Retain verified local layers, as when the connection goes away.
+    preparePrivateFocus: () => { supersede(); leaveNetwork(); },
     showDetailChoice:plainMap && localStreets, detailNumbers, setDetailNumbers,
     landscape, fitSaved: () => { if (saved) locateArea(saved); },
     show: (next: Picture) => { supersede(); show(next); },
