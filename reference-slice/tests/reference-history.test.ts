@@ -87,7 +87,7 @@ describe("fixed-window historical references", () => {
     ));
     const result = await acquireHistory("n5", lillestrom, signal);
     expect(result).toMatchObject({ dates: ["1975"], sheet: "CQ046-5-4", pixelMetres: 0.5 });
-    expect(checkImage).toHaveBeenCalledWith(expect.any(Blob), 1536, 1536, true);
+    expect(checkImage).toHaveBeenCalledWith(expect.any(Blob), 1536, 1536, "paper");
     expect(request(0).searchParams.get("LAYERS")).toBe("n5raster_foerstegang");
     expect(Object.fromEntries(request(1).searchParams)).toMatchObject({
       REQUEST: "GetFeatureInfo", QUERY_LAYERS: "n5raster_foerstegang_metadata", X: "768", Y: "768",
