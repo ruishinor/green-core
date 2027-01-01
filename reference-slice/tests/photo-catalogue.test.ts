@@ -3,7 +3,7 @@ import proj4 from "proj4";
 import { historyChoices } from "../apps/web/src/reference/history.ts";
 import { osloGrid } from "../apps/web/src/reference/oslo.ts";
 import { hasCentreDetail } from "../apps/web/src/reference/projected-grid.ts";
-import { projectsAt, readProjects } from "../apps/web/src/reference/projects.ts";
+import { finerInYear, projectsAt, readProjects } from "../apps/web/src/reference/projects.ts";
 import { aerialViewer } from "../apps/web/src/reference/presentation.ts";
 import { square, type Point } from "../apps/web/src/reference/area.ts";
 
@@ -38,6 +38,20 @@ it("uses project dates, keeps flights on the same day and separates other produc
   expect(readProjects({ projects: [{ projectId: 55, projectName: "Year only", metadata: {
     photoDate: "1961-02-10", year: 1962, publishedDate: "2020-01-01",
   } }] })[0].date).toBeUndefined();
+});
+
+it("offers a finer orthophoto from the same year without displacing the newest project", () => {
+  const rows = readProjects({projects:[
+    project(1, 1, "2025-09-02", 0.25), project(2, 1, "2025-06-11", 0.10),
+    project(3, 9, "2025-05-19", 0.08), project(4, 1, "2025-05-17", 0.08),
+    project(5, 6, "2025-06-12", 0.03), project(6, 7, "2025-06-10", 0.05),
+    project(7, 1, "2024-09-02", 0.04), project(8, 1, "invalid", 0.01),
+    project(9, 1, "2025-04-15", 0.079999999)
+  ]});
+  expect(finerInYear(rows,rows[0])).toMatchObject({id:3});
+  expect(rows[0].id).toBe(1);
+  for (const row of rows.filter(r=>[3,5,6,7,8].includes(r.id))) expect(finerInYear(rows,row)).toBeUndefined();
+  expect(finerInYear(rows,{...rows[0],metres:undefined})).toBeUndefined();
 });
 
 it("rejects ambiguous or unusable identifiers and never opens a link supplied by a project", () => {

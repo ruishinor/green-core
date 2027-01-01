@@ -11,6 +11,7 @@
 .ref-panel form .ref-detail input { min-height: 0; flex: none; }
 .ref-choice { border-bottom: 1px solid var(--line); margin-top: 6px; }
 .ref-choice select { width: 100%; }
+.ref-choice button:not(.help-trigger) { margin-bottom: 8px; }
 .ref-import label, .ref-panel .ref-filter { align-items: stretch; flex-direction: column; }
 .ref-import input { max-width: 100%; }
 .ref-import input::file-selector-button { min-height: 44px; }

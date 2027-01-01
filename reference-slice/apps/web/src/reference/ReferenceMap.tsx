@@ -49,6 +49,8 @@ function SourceDetails({ r, language }: Props) {
             "Opptaksdagen kan variere i bildet.", "Acquisition days can vary within the image.")}</>}
       </p>}
       {kind.startsWith("lyr") && <p>{say("Katalogår for området. Opptakene kan variere innenfor bildet.", "Area catalogue year. Capture dates may vary within the image.")}</p>}
+      {kind.startsWith("trd-") && <p>{say("Kommunens fotodato for hele kartlaget. Enkelte bilder kan være tatt en annen dag.",
+        "The municipality gives one date for the whole layer. Individual photographs can have different dates.")}</p>}
       {kind === "bergen-2022" && <p>{say("Satt sammen av opptak fra juni til september 2022.", "Multiple flights from June to September 2022.")}</p>}
       {isFlight(kind) && photo && <p>
         {say("Prosjekt", "Survey")} · {areaDates(kind, photo.dates, language)}.
@@ -66,7 +68,7 @@ function SourceDetails({ r, language }: Props) {
       {photo?.file && <p>
         {photo.file.provenance.type === "oam"
           ? <a href={"https://api.openaerialmap.org/meta/" + photo.file.provenance.item} target="_blank" rel="noreferrer">OpenAerialMap</a>
-          : say("Kilde og dato fra filen", "Source and date supplied in the file")}
+          : say("Kilde og dato fra filen. Opptaksdagen kan variere i bildet.", "The file supplies the source and date. Capture days can vary across the image.")}
         {photo.file.metadataDate && <> · {say("Kildeopplysninger", "Source record")} {dateText(photo.file.metadataDate, language)}</>}
         <br/>{say("Fil laget", "File created")} {dateText(photo.file.generatedAt.slice(0,10), language)}
       </p>}

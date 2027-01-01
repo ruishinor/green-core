@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import type { Language } from "../i18n.ts";
 import type { Point } from "./area.ts";
-import { projectsAt, type Project } from "./projects.ts";
+import { finerInYear, projectsAt, type Project } from "./projects.ts";
 import { aerialViewer, dateText, wording } from "./presentation.ts";
 
 type Props = { center: Point; language: Language };
 
-function ProjectChoice({ center, language, projects, initial, label }: Props & {
-  projects: Project[]; initial: Project; label: string;
+function ProjectChoice({ center, language, projects, initial, alternative, label }: Props & {
+  projects: Project[]; initial: Project; alternative?: Project; label: string;
 }) {
   const say = wording(language);
   const [selected, setSelected] = useState(initial);
+  const other = selected === initial ? alternative : selected === alternative ? initial : undefined;
+  const grid = (size:number) => size.toLocaleString(language === "nb" ? "nb-NO" : "en-GB", { maximumSignificantDigits: 4 }) + " m/px";
   const types = {
     ortho: say("Ortofoto", "Orthophoto"), infrared: say("Infrarødt", "Infrared"),
     satellite: say("Satellitt", "Satellite"), rectified: say("Rektifisert foto", "Rectified photo"),
@@ -24,11 +26,14 @@ function ProjectChoice({ center, language, projects, initial, label }: Props & {
         </option>)}
       </select>
     </label>
-    <div>{types[selected.type]} · {selected.date ? dateText(selected.date, language) : say("ukjent dato", "date unknown")}
-      {selected.metres !== undefined && " · " + selected.metres.toLocaleString(language === "nb" ? "nb-NO" : "en-GB", { maximumSignificantDigits: 4 }) + " m/px"}</div>
+    <div aria-live="polite">{types[selected.type]} · {selected.date ? dateText(selected.date, language) : say("ukjent dato", "date unknown")}
+      {selected.metres !== undefined && " · " + grid(selected.metres)}</div>
     <a className="ref-viewer" target="_blank" rel="noreferrer" href={aerialViewer(center, selected.id)}>
       {say("Åpne", "Open")} {selected.name} {say("i ny fane", "in new tab")}
     </a>
+    {other?.date && other.metres !== undefined && <button type="button" onClick={() => setSelected(other)}>
+      {say("Bytt til", "Switch to")} {grid(other.metres)} · {dateText(other.date, language)}
+    </button>}
   </div>;
 }
 
@@ -63,7 +68,7 @@ export function PhotoCatalogue({ center, language }: Props) {
     {first && <>
       <p role="status">{projects.length} {say("prosjekter. Fotodatoen gjelder prosjektet. Enkelte bilder kan være tatt en annen dag.",
         "projects. Dates refer to projects. Individual photographs may be from a different day.")}</p>
-      <ProjectChoice center={center} language={language} projects={projects} initial={first} label={say("Velg prosjekt", "Choose project")}/>
+      <ProjectChoice center={center} language={language} projects={projects} initial={first} alternative={finerInYear(projects,first)} label={say("Velg prosjekt", "Choose project")}/>
       {last && <ProjectChoice center={center} language={language} projects={projects} initial={last} label={say("Sammenlign med", "Compare with")}/>}
     </>}
     <a className="ref-viewer" target="_blank" rel="noreferrer" href={aerialViewer(center)}>

@@ -55,6 +55,25 @@ export function readProjects(value: unknown): Project[] {
     || (a.metres ?? Infinity) - (b.metres ?? Infinity) || a.id - b.id);
 }
 
+// A later regional flight can have a coarser grid than the local survey.
+// Compare only dated orthophotos, at the precision shown in the selector.
+// readProjects already orders tied grids by the more recent date first.
+export function finerInYear(projects: Project[], first: Project) {
+  if (first.type !== "ortho" || !first.metres || !first.date) return;
+  const year = first.date.slice(0, 4);
+  let best = Number(first.metres.toPrecision(4));
+  let choice: Project | undefined;
+  for (const candidate of projects) {
+    if (candidate.type !== "ortho" || !candidate.metres || candidate.date?.slice(0, 4) !== year) continue;
+    const grid = Number(candidate.metres.toPrecision(4));
+    if (grid < best) {
+      choice = candidate;
+      best = grid;
+    }
+  }
+  return choice;
+}
+
 export async function projectsAt(center: Point, signal: AbortSignal) {
   const [x,y] = center;
   if (!(x >= 3 && x <= 33 && y >= 57 && y <= 72)) throw new AreaError("outside");

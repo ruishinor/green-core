@@ -16,6 +16,7 @@ test("photo project search is explicit, tied to the current map centre and keeps
     await route.fulfill({ headers, json: { projects: [
       { projectId: 123, projectName: "Eldre bilde", metadata: { orthophotoType: 2, photoDate: "1941-04-02", pixelSize: 0.20 } },
       { projectId: 321, projectName: "Flere flygninger over det samme området", metadata: { orthophotoType: 1, photoDate: "2023-06-05", pixelSize: 0.08 } },
+      { projectId: 320, projectName: "Lokal fotografering", metadata: { orthophotoType: 9, photoDate: "2023-05-12", pixelSize: 0.05 } },
       { projectId: 444, projectName: "Testmosaikk", metadata: { orthophotoType: 6, photoDate: "2025-01-15" } },
     ] } });
   });
@@ -34,6 +35,17 @@ test("photo project search is explicit, tied to the current map centre and keeps
   await expect(links.first()).toHaveAttribute("href", /&id=321$/);
   await expect(links.last()).toHaveAttribute("href", /&id=123$/);
   await expect(panel).toContainText("Ortofoto · 05.06.2023 · 0,08 m/px");
+  const shortcut=panel.getByRole("button",{name:/Bytt til/});
+  await expect(shortcut).toHaveText("Bytt til 0,05 m/px · 12.05.2023");
+  await shortcut.focus();
+  await shortcut.press("Enter");
+  await expect(shortcut).toBeFocused();
+  await expect(links.first()).toHaveAttribute("href", /&id=320$/);
+  await expect(panel.getByLabel("Velg prosjekt")).toHaveValue("320");
+  await expect(links.last()).toHaveAttribute("href", /&id=123$/);
+  await expect(shortcut).toHaveText("Bytt til 0,08 m/px · 05.06.2023");
+  await shortcut.click();
+  await expect(links.first()).toHaveAttribute("href", /&id=321$/);
   await panel.getByLabel("Sammenlign med").selectOption("444");
   await expect(panel).toContainText("Satellitt · 15.01.2025");
   expect(calls).toHaveLength(1);
