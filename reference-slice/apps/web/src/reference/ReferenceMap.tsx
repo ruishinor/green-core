@@ -176,7 +176,7 @@ export function ReferencePanel(props: Props & { online: boolean; close: () => vo
       <button type="button" aria-pressed={!!r.parcels} disabled={!online && !r.parcels} onClick={() => r.boundaries(r.parcels ? null : "live")}>{say("Eiendomsgrenser", "Boundaries")}</button>
     </div>
     {r.topographic && <label><input type="checkbox" checked={r.streetNumbers} disabled={r.buildings && r.zoom >= 18} onChange={e => r.setStreetNumbers(e.target.checked)} />{say("Husnummer ved nærvisning", "House numbers at close zoom")}</label>}
-    {r.canLabel && <label><input type="checkbox" checked={r.labels} onChange={e => r.setLabels(e.target.checked)} />{r.filePhoto
+    {r.canLabel && <label><input type="checkbox" checked={r.labels} onChange={e => r.setLabels(e.target.checked)} />{r.usesParcelLabels
       ? say("Veier og husnummer fra eiendomskartet", "Roads and house numbers from the parcel map")
       : say("Dagens veier og husnummer", "Modern roads and house numbers")}</label>}
     {r.parcels && <>

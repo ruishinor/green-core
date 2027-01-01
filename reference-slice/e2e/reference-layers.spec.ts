@@ -29,6 +29,11 @@ async function fixture(page: Page) {
       if (state.fail === "image") return route.fulfill({ headers, status: 204 });
       return route.fulfill({ headers, contentType: "image/jpeg", body: image });
     }
+    if (hostname === "tiles-eu1.arcgis.com") {
+      if (state.fail === "centre") return route.fulfill({headers,contentType:"image/png",body:boundary});
+      if (state.fail === "edge" && !pathname.endsWith("/43851/132599")) return route.fulfill({headers,status:404});
+      return route.fulfill({headers,contentType:"application/octet-stream",body:image});
+    }
     if (hostname === "tiles.openfreemap.org") {
       if (pathname === "/planet") return json({ maxzoom: 14, tiles: [
         "https://tiles.openfreemap.org/planet/20261227_080001_pt/{z}/{x}/{y}.pbf",
@@ -150,6 +155,42 @@ test("hybrid, history and boundaries preserve the camera, authored selection and
   expect((await read(page)).rows).toEqual(initial.rows);
 });
 
+test("a municipal survey checks the centre before its neighbours and never stores a missing tile", async ({page}) => {
+  const {open,sheet,state,library,button,expand,calls} = await fixture(page);
+  await page.setViewportSize({width:320,height:760});
+  await page.evaluate(() => {
+    (window as any).__gc.core.map.jumpTo({center:[11.088859,59.998033],zoom:17});
+  });
+  const initial = await read(page);
+  await open(); await expand();
+  await library.locator("select").selectOption("lillestrom-hans");
+  await expect(library).toContainText("120 m bredt");
+  const save = button("Last ned og vis");
+  state.fail = "centre";
+  await save.click();
+  await expect(library.getByRole("alert")).toContainText("Ingen dekning");
+  expect(calls).toHaveLength(1);
+  expect(calls[0].pathname).toMatch(/\/tile\/18\/43851\/132599$/);
+  state.fail = "edge";
+  await save.click();
+  await expect(library.getByRole("alert")).toContainText("Kilden svarte ikke");
+  await expect(library.locator("li")).toHaveCount(0);
+  state.fail = "";
+  const before = calls.length;
+  await save.click();
+  await expect(sheet).toBeHidden();
+  expect(calls.length-before).toBe(9);
+  expect(await read(page)).toEqual(initial);
+  await expect(page.locator(".ref-switch")).toContainText(/Flyfoto · aug.*2023/);
+  await expect(page.locator(".footer-map-credit")).toContainText("Dronegruppen i Lillestrøm kommune");
+  expect(await labels(page)).toBeNull();
+  await open();
+  await sheet.locator(".ref-details summary").click();
+  await expect(sheet.locator(".ref-details")).toContainText("16.08.2023 / 18.08.2023 / 22.08.2023 / 23.08.2023");
+  expect((await horizontalOverflow(page)).offenders).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+});
+
 test("an interrupted area never joins the library, and a damaged area is recoverable", async ({ page }) => {
   const { open, sheet, state, library, button, expand } = await fixture(page);
   const save = button("Last ned og vis");
@@ -198,11 +239,20 @@ test("going to a distant parcel pack leaves the previous historical photo and re
   await expect(page.locator(".ref-switch")).toContainText("12.08.2011");
   expect(await labels(page)).toBeNull();
   await open(); await expand();
+  await library.locator("form select").selectOption("parcels");
+  await button("Last ned og vis").click();
+  await expect(sheet).toBeHidden();
+  expect(await labels(page)).toBeNull();
+  await open();
+  await sheet.getByRole("checkbox",{name:"Veier og husnummer fra eiendomskartet"}).check();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => labels(page)).toContain("19B");
+  await open(); await expand();
   await library.locator(".ref-import summary").click();
   await library.locator("input[type=file]").setInputFiles({
     name:"Vest.gcparcel", mimeType:"application/octet-stream", buffer:parcelFile().pack(),
   });
-  await expect(library.locator("li")).toHaveCount(2);
+  await expect(library.locator("li")).toHaveCount(3);
   expect((await read(page)).center).toEqual([11.05,59.95]);
   await library.locator("li").filter({hasText:"Vest"}).getByRole("button",{name:"Gå til"}).click();
   await expect(sheet).toBeHidden();

@@ -38,7 +38,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const [parcels, setParcels] = useState<Parcels>(null);
   const [buildings, setBuildings] = useState(false);
   const [hybridLabels, setHybridLabels] = useState(true);
-  const [fileLabels, setFileLabels] = useState(false);
+  const [parcelLabels, setParcelLabels] = useState(false);
   const [streetNumbers, setStreetNumbers] = useState(false);
   const [requestedCapture, setCapture] = useState<Capture>();
   const [address, setAddress] = useState<ReturnType<typeof addressHere>>();
@@ -78,17 +78,18 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const topographic = !photo && !live && (mode === "topo" || mode === "topograatone");
   const localStreets = !!core?.hasOfflineStreets(...center);
   const covers = !!live || inImage && zoom >= (kind === "m711" ? 10 : 12) || inParcels && zoom >= 14;
-  // A dated orthophoto has no modern cartography of its own. Allow the
-  // user to opt in to a covering parcel pack, without any network lookup.
-  const filePhoto = photo?.area.kind === "orthophoto";
-  const labels = filePhoto ? fileLabels : hybridLabels;
-  const setLabels = filePhoto ? setFileLabels : setHybridLabels;
-  const canLabel = filePhoto ? inParcels : live ? recent(live) : photo ? recent(photo.area.kind) : !!local && mode === "local";
+  // An older photo can borrow current roads and numbers from an open
+  // parcel map. Keep them off on every photo change and off scanned maps.
+  const usesParcelLabels = !!photo && !recent(photo.area.kind) &&
+    photo.area.kind !== "n5" && photo.area.kind !== "m711";
+  const labels = usesParcelLabels ? parcelLabels : hybridLabels;
+  const setLabels = usesParcelLabels ? setParcelLabels : setHybridLabels;
+  const canLabel = usesParcelLabels ? inParcels : live ? recent(live) : photo ? recent(photo.area.kind) : !!local && mode === "local";
   const hybrid = canLabel && labels;
   const numbers = (hybrid || (topographic && streetNumbers)) && !(buildings && zoom >= 18);
-  const streetSource = live ? undefined : (filePhoto ? local : photo ?? local)?.streets;
+  const streetSource = live ? undefined : (usesParcelLabels ? local : photo ?? local)?.streets;
   const streets = hybrid ? streetSource : undefined;
-  const savedAddresses = live ? undefined : photo && !filePhoto ? streets?.data : local?.data;
+  const savedAddresses = live ? undefined : photo && !usesParcelLabels ? streets?.data : local?.data;
   const houseLayer = numbers && zoom >= 16;
   const usesRoads = hybrid && (onlineImage || !!streets?.roadBuild && (!!photo || !localStreets));
   const refresh = useCallback(() => listAreas().then(setLibrary).catch(() => setFailure("capacity")), []);
@@ -137,13 +138,13 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   }
   function show(next: Picture) {
     setFailure(undefined);
-    setFileLabels(false);
+    setParcelLabels(false);
     setCapture(undefined);
     if (next && !recent(typeof next === "string" ? next : next.area.kind)) setBuildings(false);
     setPicture(next);
   }
   function boundaries(next: Parcels) {
-    setFileLabels(false);
+    setParcelLabels(false);
     query.current?.abort();
     setAddress(undefined);
     setInfo(null);
@@ -329,7 +330,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   });
 
   return {
-    center, zoom, picture, saved, live, kind, hasImage, capture, parcels, local, labels, setLabels, canLabel, filePhoto,
+    center, zoom, picture, saved, live, kind, hasImage, capture, parcels, local, labels, setLabels, canLabel, usesParcelLabels,
     topographic, streetNumbers, setStreetNumbers, buildings, setBuildings, info, address, inspect, dismiss: () => { query.current?.abort(); setAddress(undefined); setInfo(null); },
     inImage, inParcels, covers, backgroundChosen, supersede,
     show: (next: Picture) => { supersede(); show(next); },
