@@ -5,6 +5,9 @@ import { brokenAriaRefs, horizontalOverflow } from "./a11y/structure";
 test("a personal offline search finds street, cadastral and building numbers without submitting an offline query on reconnect", async ({page,context}) => {
   test.setTimeout(120_000);
   const lookups:string[] = [];
+  // sw-route-safe: only external HTTPS providers are routed. The worker
+  // serves the same-origin shell and basemaps for the offline reload. The
+  // two lookups after clearing the input verify interception in this engine.
   await context.route("https://**/*",route=>{
     const url = new URL(route.request().url());
     if (url.pathname.includes("adresser/") || url.pathname.includes("stedsnavn/")) lookups.push(url.pathname);
