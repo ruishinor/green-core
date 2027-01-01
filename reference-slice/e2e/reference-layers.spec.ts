@@ -228,7 +228,15 @@ test("hybrid, history and boundaries preserve the camera, authored selection and
   const rect = (await page.locator(".maplibregl-canvas").boundingBox())!;
   const x = rect.x + rect.width * 0.32, y = rect.y + rect.height * 0.62;
   if (isMobile) await page.touchscreen.tap(x,y); else await page.mouse.click(x,y);
-  await expect.poll(async () => (await read(page)).rows.length).toBe(1);
+  // IndexedDB can commit before React publishes the point and clears the
+  // placement selection. Wait for the saved point to render before setting
+  // the core-only selection so the pending save cannot overwrite it.
+  await expect.poll(() => page.evaluate(async () => {
+    const { core, db } = (window as any).__gc;
+    const rows = await db.items.toArray();
+    return rows.length === 1 && core.map.queryRenderedFeatures({ layers: ["gc-point"] })
+      .some((feature: {id?: string | number}) => feature.id === rows[0].id);
+  })).toBe(true);
   // The normal toolbar is hidden while drawing or reading a selection.
   // Exercise these core states across actual React layer switches.
   await page.evaluate(async () => {
