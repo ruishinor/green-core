@@ -101,7 +101,12 @@
   width: fit-content; max-width: 100%; font-size: var(--text-meta); overflow-wrap: anywhere; }
 .ref-card { padding: 6px 10px; max-height: min(50cqh - 76px, 238px); overflow-y: auto; line-height: 1.4; }
 .ref-card button { float: right; position: sticky; top: 0; font-size: 22px; }
-@container ref-map (max-height: 500px) {
+/* In a narrow column the building and parcel labels may each wrap.
+   Give the card the search row until its full height fits above centre. */
+@container ref-map (max-width: 390px) {
+  .ref-card { padding-inline: 6px; line-height: 1.25; }
+}
+@container ref-map (max-height: 500px) or ((max-width: 390px) and (max-height: 628px)) {
   .map-switch:has(.ref-card) .map-searchbar { display: none; }
   .ref-card-surface { margin: 0; }
   .ref-card { max-height: calc(50cqh - 14px); }
