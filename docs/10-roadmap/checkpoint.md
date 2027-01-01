@@ -1,5 +1,9 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Compact field interface candidate – 1 January 2027
+
+Based on [#208](https://github.com/ruishinor/green-core/pull/208) at `8f51c32`. Through `a59fbf1`, the [phone screen rules](../07-design/ui-contract.md#phone-screens-and-repeated-actions) cover the five views, point and coordinate controls, layer choices, saved areas and shared Copy and Save actions. A point move and its label are restored and undone together. Editing a route stop invalidates the old position. The point in a readable brief uses latitude first. Technical geometry stays in its defined order. Initial map choices no longer presume exercise data. Local review only. See the candidate PR for tested revisions, outcomes and open checks.
+
 ## Map controls and local recovery candidate – 1 January 2027
 
 Based on [#206](https://github.com/ruishinor/green-core/pull/206) at `b6c4d37`. Through `614aedc`, map comparisons keep dates and warnings accessible during drawing. Selecting an exact saved building works with the keyboard. A private place opens on the local map. A failed library read offers a retry and deletion needs confirmation. See [personal map references](../05-sources/GC-SRC-012-map-references.md) and [design](../07-design/README.md). Focused emulated checks cover the individual changes. See the candidate PR for combined local results. Hosted checks and real phone acceptance remain open. No release.
