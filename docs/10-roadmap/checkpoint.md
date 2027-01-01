@@ -1,5 +1,9 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Partial image dates candidate – 1 January 2027
+
+Based on the handover changes at `bbb342f`. A [Wayback image](../05-sources/GC-SRC-012-map-references.md#what-the-map-displays) can now retain both known and missing capture dates across a local save, a restart and transfer to a current reader. See the candidate PR for local checks and limitations. Hosted checks remain open. No release.
+
 ## Readable handovers candidate – 1 January 2027
 
 Based on the compact interface at `e373912`. The export menu and the personal backup dialog flag unencrypted files at the point of download. The backup also calls out deleted items. Briefs only attribute an edit to the reader when the active account matches. A dense sketch falls back to the numbered list if its numbers cannot be placed clearly. See the candidate PR for local checks. No release.
