@@ -7,6 +7,7 @@ import type { AreaKind } from "./area.ts";
 import { inside, type ReferenceMap } from "./use-reference.ts";
 import { areaDates, dateText, failureMessage, imageLabel, layerName, wording } from "./presentation.ts";
 import { flights, isFlight } from "./flight-catalogue.ts";
+import { isLandscape, landscapes, landscapeWidth } from "./landscape.ts";
 import { PhotoCatalogue } from "./PhotoCatalogue.tsx";
 import { libraryBytes, type Manifest } from "./store.ts";
 import "./reference.css";
@@ -38,6 +39,12 @@ function SourceDetails({ r, language }: Props) {
       </>}
       {kind === "n5" && <p>{say("Kartets ajourføringsår i midten av det lagrede utsnittet. Naboblad kan ha andre år.", "Map revision year at the saved centre. Adjacent sheets can differ.")}</p>}
       {kind === "m711" && <p>{say("År for kartbladet. Kartkantene kan være tomme.", "Sheet year. Margins may be blank.")}</p>}
+      {isLandscape(kind) && photo && <p>
+        {kind === "jan-mayen-2019"
+          ? say("Dato fra Polarinstituttets lagnavn.", "Date from the Polar Institute’s layer name.")
+          : <>{say("Mosaikk", "Mosaic")} · {areaDates(kind,photo.dates,language)}. {say(
+            "Opptaksdagen kan variere i bildet.", "Acquisition days can vary within the image.")}</>}
+      </p>}
       {kind.startsWith("lyr") && <p>{say("Katalogår for området. Opptakene kan variere innenfor bildet.", "Area catalogue year. Capture dates may vary within the image.")}</p>}
       {kind === "bergen-2022" && <p>{say("Satt sammen av opptak fra juni til september 2022.", "Multiple flights from June to September 2022.")}</p>}
       {isFlight(kind) && photo && <p>
@@ -86,6 +93,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
   const say = wording(language);
   const options = choices(r.center);
   const [selected, setSelected] = useState<AreaKind>();
+  const [fine, setFine] = useState(false);
   const [name, setName] = useState("");
   const [deleting, setDeleting] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -99,23 +107,32 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
     : r.failure ? <p ref={feedback} role="alert">{failureMessage(r.failure, language)}</p>
     : added && !("damaged" in added) ? <p ref={feedback} role="status">{say("Lagt til", "Added")} · {added.name || coord(added.center)}</p> : null;
   const type = selected && options.includes(selected) ? selected : r.live && options.includes(r.live) ? r.live : options[0];
+  const archive = !!type && isArchive(type);
+  const level = archive && fine ? 18 : 17;
+  const grid = archive ? archiveWindow(r.center,level) : null;
   const extent = type === "parcels" ? say("Radius 250 m, 125 m i tette områder", "250 m radius, 125 m in dense areas") :
-    say("Kvadrat", "Square") + " · " + (isArchive(type ?? "") ? "≈ " + Math.round(archiveWindow(r.center).pixelMetres * 768)
-      : type && isFlight(type) ? flights[type].width : type === "m711" ? "4096" : "768") + say(" m bredt", " m wide");
+    say("Kvadrat", "Square") + " · " + (grid ? "≈ " + Math.round(grid.pixelMetres * grid.size)
+      : type && isFlight(type) ? flights[type].width : type && isLandscape(type) ? landscapeWidth
+      : type === "m711" ? "4096" : "768") + say(" m bredt", " m wide");
   const total = r.library.reduce((n,row) => n + ("damaged" in row ? 0 : row.size), 0);
   return <><details className="ref-library" onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>{online ? say("Flyfoto, kartarkiv og utsnitt uten nett", "Aerial photos, archives and offline areas") : say("Utsnitt uten nett", "Offline areas")} ({r.library.length})</summary>
     {online && type && <form onSubmit={async e => {
       e.preventDefault();
-      if (await r.save(type, name)) { setName(""); close(); }
+      if (await r.save(type, name, level)) { setName(""); close(); }
     }}>
       <label>{say("Rundt kartmidten", "Around the map centre")} · {coord(r.center)}
-        <select value={type} disabled={r.busy} onChange={e => { setSelected(e.target.value as AreaKind); r.clearFailure(); }}>
+        <select value={type} disabled={r.busy} onChange={e => { setSelected(e.target.value as AreaKind); setFine(false); r.clearFailure(); }}>
           {options.map(kind => <option value={kind} key={kind}>{layerName(kind, language)}</option>)}
         </select>
       </label>
-      <small>{extent}</small>
+      {grid && <label className="ref-detail">
+        <input type="checkbox" checked={fine} disabled={r.busy} onChange={e => { setFine(e.target.checked); r.clearFailure(); }}/>
+        {say("Nærbilde der det finnes", "Close-up where available")}
+      </label>}
+      <small>{extent}{grid && " · ≈ " + grid.pixelMetres.toLocaleString(language,{maximumFractionDigits:2}) + " m/px"}</small>
       {type && isFlight(type) && <small>{say("Lokal flygning. Det kan være hull i dekningen.", "Local survey. Coverage may have gaps.")}</small>}
+      {type && isLandscape(type) && <small>{say("Satellitt · 10 m/px · landskap", "Satellite · 10 m/px · landscape")}</small>}
       <input aria-label={say("Navn på utsnitt", "Area name")} placeholder={say("Navn (valgfritt)", "Name (optional)")}
         value={name} maxLength={60} onChange={e => setName(e.target.value)} />
       <button disabled={r.busy} className="primary">{say("Last ned og vis", "Download and show")}</button>
@@ -144,7 +161,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
       const shown = item.id === r.saved?.manifest.id || item.id === r.local?.manifest.id;
       return <li key={item.id}>
         <strong>{item.name || coord(item.center)}</strong>
-        <div>{layerName(item.kind, language)}{item.municipality && " · " + item.municipality}{item.dates.length > 0 && " · " + areaDates(item.kind, item.dates, language)}</div>
+        <div>{layerName(item.kind, language)}{item.archiveZoom === 18 && say(" · nærbilde", " · close-up")}{item.municipality && " · " + item.municipality}{item.dates.length > 0 && " · " + areaDates(item.kind, item.dates, language)}</div>
         <small>{item.municipality || item.kind === "orthophoto" ? say("Importert", "Imported") : say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>
         <div className="ref-row">
           {item.id === deleting ? <>
@@ -243,6 +260,7 @@ export function ReferenceStatus({ r, language }: Props) {
         <select aria-label={say("Sammenlign utsnitt", "Compare areas")} value={r.saved.manifest.id} disabled={r.busy} onChange={e => { void r.open(e.target.value, false); }}>
           {[r.saved.manifest, ...other].map(row => <option key={row.id} value={row.id}>
             {imageLabel(row.kind, row.dates, language, row.medium)}
+            {row.archiveZoom === 18 && say(" · nærbilde", " · close-up")}
             {isArchive(row.kind) && " · " + say("utg. ", "ed. ") + editions[row.kind].date.slice(0,4)}
             {row.name && " · " + row.name}
           </option>)}
@@ -253,6 +271,9 @@ export function ReferenceStatus({ r, language }: Props) {
       </button>}
       <button className="ref-dismiss" aria-label={say("Lukk bildet", "Close image")} onClick={() => r.show(null)}>×</button>
     </div>}
+    {r.landscape && r.zoom > 13 && <button className="ref-fit" onClick={r.fitSaved}>
+      {say("Vis hele utsnittet", "Fit whole area")} · 10 m/px
+    </button>}
     {r.kind && r.parcels && <p>{say("Grensene kan være fra en annen dato", "Boundaries may be from another date")}</p>}
     {photo && (!r.inImage || photo.gaps) && <p role="status">{!r.inImage ? say("Utenfor lagret bilde", "Outside saved image")
       : isArchive(photo.kind) ? say("Deler av bildet kan mangle", "This image may have gaps")
@@ -285,6 +306,10 @@ export function ReferenceCredit({ r, osm, topo }: { r: ReferenceMap; osm: boolea
     {kind?.startsWith("bergen") && <a href="https://kart.bergen.kommune.no/" target="_blank" rel="noreferrer">© Bergen kommune</a>}
     {kind?.startsWith("oslo") && <a href="https://od2.pbe.oslo.kommune.no/kart/" target="_blank" rel="noreferrer">© Plan- og bygningsetaten, Oslo kommune</a>}
     {kind && isFlight(kind) && <a href={"https://www.arcgis.com/home/item.html?id=" + flights[kind].item} target="_blank" rel="noreferrer">© {flights[kind].credit}</a>}
+    {kind && isLandscape(kind) && <a href={landscapes[kind].url} target="_blank" rel="noreferrer">
+      {kind === "jan-mayen-2019" ? "© Norsk Polarinstitutt · Copernicus Sentinel data" :
+        "Copernicus Sentinel-2 data (" + landscapes[kind].dates[0].slice(0,4) + ") / prosessert av Statens kartverk"}
+    </a>}
     {kind?.startsWith("lyr") && <a href="https://toposvalbard.npolar.no/" target="_blank" rel="noreferrer">© Norsk Polarinstitutt</a>}
     {kind === "orthophoto" && r.saved?.area.kind === "orthophoto" && r.saved.area.source}
     {kartverket && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noreferrer">© Kartverket</a></>}

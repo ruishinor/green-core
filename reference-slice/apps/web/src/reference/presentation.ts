@@ -29,6 +29,9 @@ export function layerName(kind: AreaKind, language: Language) {
     "bodo-may": say("Drone · Bodø mai 2025", "Drone · Bodø May 2025"),
     "sarpsborg-2017": say("Flyfoto Sarpsborg 2017", "Sarpsborg aerial 2017"),
     "olderdalen-2025": say("Flyfoto Olderdalen aug. 2025", "Olderdalen aerial Aug 2025"),
+    "sentinel-2018": say("Landskap · Sentinel-2 2018", "Landscape · Sentinel-2 2018"),
+    "sentinel-2025": say("Landskap · Sentinel-2 2025", "Landscape · Sentinel-2 2025"),
+    "jan-mayen-2019": say("Jan Mayen · satellitt 2019", "Jan Mayen · satellite 2019"),
     n5: say("Økonomisk kart · første utgave", "Economic map · first edition"),
     m711: say("Historisk kart · 1:50 000", "Historical map · 1:50,000"),
   } satisfies Record<AreaKind, string>)[kind];
@@ -37,6 +40,7 @@ export function failureMessage(reason: Failure, language: Language) {
   const say = wording(language);
   return {
     empty: say("Ingen dekning her. Velg en annen kilde eller flytt kartet.", "No coverage here. Choose another source or move the map."),
+    detail: say("Kunne ikke hente nærbildet. Slå av Nærbilde og prøv igjen.", "Close-up unavailable. Turn off Close-up and try again."),
     outside: say("Flytt kartet til et område med dekning.", "Move the map to a covered area."),
     invalid: say("Kunne ikke lese kartdata. Prøv igjen senere.", "Could not read the map data. Try again later."),
     dense: say("For mange treff her. Flytt midten litt og prøv igjen.", "Too many results. Move the centre slightly and try again."),
@@ -56,7 +60,8 @@ export function dateText(day: string, language: Language) {
   return day.length === 10 && language === "nb" ? day.split("-").reverse().join(".") : day;
 }
 export function areaDates(kind: AreaKind, dates: string[], language: Language) {
-  return dates.map(day => dateText(day, language)).join(kind === "bodo-may" || kind === "oygarden-2023" ? " – " : " / ");
+  const period = kind === "bodo-may" || kind === "oygarden-2023" || kind.startsWith("sentinel-");
+  return dates.map(day => dateText(day, language)).join(period ? " – " : " / ");
 }
 export function imageLabel(kind: AreaKind, dates: string[] | undefined, language: Language, medium?: string) {
   const say = wording(language);
@@ -64,6 +69,7 @@ export function imageLabel(kind: AreaKind, dates: string[] | undefined, language
     medium === "satellite" ? say("Satellitt", "Satellite") :
     !isArchive(kind) || medium === "aerial" ? say("Flyfoto", "Aerial") : say("Bilde", "Image");
   if (dates && !dates.length) return title + " · " + say("ukjent dato", "date unknown");
+  if (dates?.length && kind.startsWith("sentinel-")) return title + say(" · sommer ", " · summer ") + dates[0].slice(0,4);
   if (dates && dates.length > 1 && (kind === "lillestrom-hans" || kind === "bodo-may" || kind === "oygarden-2023"))
     return title + " · " + dateText(dates[0].slice(0,7), language);
   return title + " · " + (dates ? areaDates(kind, dates, language) : "…");

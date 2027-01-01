@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AreaError, type Point } from "../apps/web/src/reference/area.ts";
 import { acquireHistory, historyChoices } from "../apps/web/src/reference/history.ts";
 import { checkImage } from "../apps/web/src/reference/request.ts";
+import { acquireLandscape, landscapeChoices } from "../apps/web/src/reference/landscape.ts";
+import { areaDates, imageLabel } from "../apps/web/src/reference/presentation.ts";
 
 // Exercise the actual request boundary. Image decoding and pixel coverage are
 // checked separately with a real canvas in a browser.
@@ -26,6 +28,36 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("fixed-window historical references", () => {
+  it("keeps national satellite composites on one footprint with honest periods and no road requests", async () => {
+    get.mockImplementation(async () => image());
+    const early = await acquireLandscape("sentinel-2018",lillestrom,signal);
+    const late = await acquireLandscape("sentinel-2025",lillestrom,signal);
+    expect(early).toMatchObject({medium:"satellite",pixelMetres:10,width:1024,dates:["2018-06-30","2018-07-31"]});
+    expect(late).toMatchObject({bounds:early.bounds,dates:["2025-06-01","2025-08-31"]});
+    expect(imageLabel(early.kind,early.dates,"nb",early.medium)).toBe("Satellitt · sommer 2018");
+    expect(areaDates(late.kind,late.dates,"en")).toBe("2025-06-01 – 2025-08-31");
+    expect(request(0).searchParams.get("BBOX")).toBe(request(1).searchParams.get("BBOX"));
+    expect(request(1).searchParams.get("LAYERS")).toBe("2025");
+    expect(request(1).searchParams.get("CRS")).toBe("EPSG:3857");
+    expect(request(1).pathname).toBe("/skwms1/wms.sentinel2");
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the independent Jan Mayen raster out of the mainland and Svalbard catalogues", async () => {
+    const island:Point = [-8.72,70.92];
+    expect(landscapeChoices(island)).toEqual(["jan-mayen-2019"]);
+    expect(landscapeChoices(longyearbyen)).toEqual([]);
+    await expect(acquireLandscape("sentinel-2025",island,signal)).rejects.toThrow("outside");
+    await expect(acquireLandscape("jan-mayen-2019",trondheim,signal)).rejects.toThrow("outside");
+    expect(get).not.toHaveBeenCalled();
+    get.mockImplementation(async () => image());
+    const area = await acquireLandscape("jan-mayen-2019",island,signal);
+    expect(area).toMatchObject({medium:"satellite",pixelMetres:10,dates:["2019-08-02"]});
+    expect(area.sourceMetres).toBeUndefined();
+    expect(request(0).hostname).toBe("geodata.npolar.no");
+    expect(request(0).searchParams.get("imageSR")).toBe("3857");
+  });
+
   it("offers only local photo series, in date order, and rejects invalid locations before sending", async () => {
     expect(historyChoices(trondheim)).toEqual(["trd-2026", "trd-1999", "trd-1973", "n5", "m711"]);
     expect(historyChoices([10.4, 63.43])).toEqual(["trd-2026", "trd-1999", "n5", "m711"]);

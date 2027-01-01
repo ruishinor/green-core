@@ -7,6 +7,8 @@
 .ref-panel label, .ref-panel form { display: flex; gap: 6px; padding-block: 5px; }
 .ref-panel label { align-items: center; min-height: 44px; }
 .ref-panel form, .ref-panel form label, .ref-choice label { flex-direction: column; align-items: stretch; }
+.ref-panel form .ref-detail { flex-direction: row; align-items: center; }
+.ref-panel form .ref-detail input { min-height: 0; flex: none; }
 .ref-choice { border-bottom: 1px solid var(--line); margin-top: 6px; }
 .ref-choice select { width: 100%; }
 .ref-import label { align-items: stretch; flex-direction: column; }
@@ -30,6 +32,7 @@
 }
 .ref-switch { display: flex; align-items: center; padding: 2px 4px 2px 8px; gap: 4px; }
 .ref-switch span { min-width: 0; }
+.ref-status .ref-fit { margin-top: 6px; min-height: 44px; padding: 5px 8px; font-size: .875rem; max-width: 100%; }
 .ref-switch button, .ref-card button, .ref-status .ref-dismiss { padding: 3px 6px; font-size: inherit; min-height: 44px; }
 .ref-status .ref-dismiss, .ref-card button { flex: none; min-width: 44px; border-color: transparent; font-size: 1.4rem; }
 .ref-status p .ref-dismiss { float: right; }

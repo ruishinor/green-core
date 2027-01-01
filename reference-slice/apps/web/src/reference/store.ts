@@ -16,6 +16,7 @@ export type Manifest = {
   savedAt: string;
   dates: string[];
   medium?: "satellite" | "aerial";
+  archiveZoom?: 17 | 18;
   municipality?: string;
   size: number;
   sha256: string;
@@ -65,6 +66,7 @@ export async function saveArea(payload: Payload, name: string, signal: AbortSign
     version: 1, id: crypto.randomUUID(), name: name.trim().slice(0, 60), kind, center, bounds,
     savedAt: new Date().toISOString(), dates: payload.area.kind === "parcels" ? [] : payload.area.dates,
     medium: payload.area.kind !== "parcels" ? payload.area.medium : undefined,
+    archiveZoom: payload.area.kind !== "parcels" ? payload.area.archiveZoom : undefined,
     municipality: payload.area.kind === "parcels" ? payload.area.municipal?.number : undefined,
     size: 0, sha256: "",
   };
@@ -107,6 +109,7 @@ function valid(m: Manifest) {
       typeof m.savedAt !== "string" || !Number.isFinite(Date.parse(m.savedAt)) ||
       new Date(m.savedAt).toISOString() !== m.savedAt ||
       !(m.medium === undefined || m.medium === "aerial" || m.medium === "satellite") ||
+      !(m.archiveZoom === undefined || (m.kind.startsWith("wayback-") && (m.archiveZoom === 17 || m.archiveZoom === 18))) ||
       !(m.municipality === undefined || m.kind === "parcels" && typeof m.municipality === "string" && /^\d{4}$/.test(m.municipality)) ||
       !Array.isArray(m.dates) || m.dates.length > 30 ||
       !m.dates.every(day => typeof day === "string" && /^\d{4}(-(0[1-9]|1[0-2])(-\d\d)?|–\d{4})?$/.test(day)) ||

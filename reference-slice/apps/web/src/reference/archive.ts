@@ -55,11 +55,18 @@ export function readCapture(json: unknown, kind: ArchiveKind): Capture {
   };
 }
 
-export async function captureAt(kind: ArchiveKind, [x, y]: Point, mapZoom: number, signal: AbortSignal): Promise<Capture> {
+export async function captureAt(kind: ArchiveKind, center: Point, mapZoom: number, signal: AbortSignal): Promise<Capture> {
   // MapLibre's camera uses 512 px tiles, the archive 256 px. Each metadata
   // sublayer describes a particular source scale, including overzooming.
   const z = Math.min(archiveZoom, Math.round(mapZoom + 1));
   if (z < 10) return { dates: [] };
+  return tileCapture(kind,center,z,signal);
+}
+
+// The live background stops at z17. A saved close-up can request the
+// next native tile level, whose capture, resolution and source may differ.
+export async function tileCapture(kind: ArchiveKind, [x,y]: Point, z: number, signal: AbortSignal): Promise<Capture> {
+  if (!Number.isInteger(z) || z < 10 || z > 18) return { dates: [] };
   const params = new URLSearchParams({
     f: "json", where: "1=1", outFields: "SRC_DATE2,NICE_DESC,SRC_DESC,SAMP_RES,SRC_ACC",
     geometry: JSON.stringify({ spatialReference: { wkid: 4326 }, x, y }),
@@ -78,9 +85,9 @@ export function tilePoint([lon, lat]: Point, z: number): Point {
 
 // A centred 768-pixel crop at native tile scale. Use exact integer pixel
 // edges for both canvas and georeferencing. At most 4×4 small JPEGs.
-export function archiveWindow(center: Point) {
-  const size = 768, world = 256 * 2 ** archiveZoom;
-  const [x, y] = tilePoint(center, archiveZoom);
+export function archiveWindow(center: Point, level: 17 | 18 = archiveZoom) {
+  const size = 768, world = 256 * 2 ** level;
+  const [x, y] = tilePoint(center, level);
   const left = Math.round(x * 256 - size / 2), top = Math.round(y * 256 - size / 2);
   const lon = (u: number) => u / world * 360 - 180;
   const lat = (v: number) => Math.atan(Math.sinh(Math.PI * (1 - 2 * v / world))) * 180 / Math.PI;
@@ -108,21 +115,22 @@ export function archiveGaps(pixels: Uint32Array, left: number, top: number, size
   return gaps;
 }
 
-export async function acquireArchive(kind: ArchiveKind, center: Point, signal: AbortSignal): Promise<ImageArea> {
-  const { left, top, size, bounds, pixelMetres } = archiveWindow(center);
+export async function acquireArchive(kind: ArchiveKind, center: Point, signal: AbortSignal, level: 17 | 18 = archiveZoom): Promise<ImageArea> {
+  const { left, top, size, bounds, pixelMetres } = archiveWindow(center, level);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new AreaError("capacity");
-  const template = archiveTiles(kind).replace("{z}", String(archiveZoom));
+  const template = archiveTiles(kind).replace("{z}", String(level));
   // Metadata can be missing or transiently unavailable even for a usable
   // image. Start it alongside the crop, with one bounded retry if needed.
-  const lookup = (): Promise<Capture> => captureAt(kind, center, archiveZoom - 1, signal).catch(() => ({ dates: [] }));
-  const initial = lookup();
+  const lookup = (): Promise<Capture> => tileCapture(kind, center, level, signal).catch(() => ({ dates: [] }));
   const fetchTile = async (col: number, row: number) => {
     const url = template.replace("{x}", String(col)).replace("{y}", String(row));
     const tile = await requestBlob(url, signal, 512 * 1024, "archive");
-    if (!tile.type.startsWith("image/jpeg")) throw new AreaError("invalid");
+    const header = new Uint8Array(await tile.slice(0,3).arrayBuffer());
+    if (!/^image\/jpeg(?:\s*;|$)/i.test(tile.type) || header[0] !== 255 || header[1] !== 216 || header[2] !== 255)
+      throw new AreaError("invalid");
     const image = await createImageBitmap(tile).catch(() => { throw new AreaError("invalid"); });
     try {
       if (image.width !== 256 || image.height !== 256) throw new AreaError("invalid");
@@ -131,8 +139,15 @@ export async function acquireArchive(kind: ArchiveKind, center: Point, signal: A
   };
   try {
     const slots: [number,number][] = [];
+    // A missing z18 centre is common. Spend a single request on that
+    // failure and let the user decide whether to save a wider crop.
+    const [cx,cy] = tilePoint(center,level).map(Math.floor);
+    if (level === 18) await fetchTile(cx,cy);
+    const initial = lookup();
     for (let row = Math.floor(top / 256); row * 256 < top + size; row++) {
-      for (let col = Math.floor(left / 256); col * 256 < left + size; col++) slots.push([col, row]);
+      for (let col = Math.floor(left / 256); col * 256 < left + size; col++) {
+        if (level !== 18 || col !== cx || row !== cy) slots.push([col, row]);
+      }
     }
     for (let i = 0; i < slots.length; i += 2) {
       const result = await Promise.allSettled(slots.slice(i, i + 2).map(([x, y]) => fetchTile(x,y)));
@@ -143,8 +158,12 @@ export async function acquireArchive(kind: ArchiveKind, center: Point, signal: A
     const first = await initial;
     const capture = first.dates.length || signal.aborted ? first : await lookup();
     return {
-      kind, center, bounds, width: size, height: size, pixelMetres, gaps,
+      kind, center, bounds, width: size, height: size, pixelMetres, gaps, archiveZoom:level,
       ...capture, blob: await canvasBlob(canvas),
     };
+  } catch (error) {
+    if (level === 18 && error instanceof AreaError &&
+        (error.reason === "network" || error.reason === "invalid" || error.reason === "empty")) throw new AreaError("detail");
+    throw error;
   } finally { canvas.width = canvas.height = 0; }
 }

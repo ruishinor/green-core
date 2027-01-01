@@ -7,10 +7,12 @@ export type Bounds = [west: number, south: number, east: number, north: number];
 const historyKinds = ["trd-1973", "trd-1999", "trd-2026", "bergen-1951", "bergen-2022",
   "oslo-1937", "oslo-latest", "lyr-recent", "lyr-archive", ...flightKinds, "n5", "m711"] as const;
 const archiveKinds = ["wayback-2018", "wayback-2014", "wayback-2026"] as const;
-export const areaKinds = ["parcels", ...archiveKinds, ...historyKinds, "orthophoto"] as const;
+const landscapeKinds = ["sentinel-2018", "sentinel-2025", "jan-mayen-2019"] as const;
+export const areaKinds = ["parcels", ...archiveKinds, ...historyKinds, ...landscapeKinds, "orthophoto"] as const;
 export type HistoryKind = typeof historyKinds[number];
 export type ArchiveKind = typeof archiveKinds[number];
-export type ImageKind = HistoryKind | ArchiveKind | "orthophoto";
+export type LandscapeKind = typeof landscapeKinds[number];
+export type ImageKind = HistoryKind | ArchiveKind | LandscapeKind | "orthophoto";
 export type AreaKind = "parcels" | ImageKind;
 export type ParcelInfo = {
   number: string;
@@ -48,14 +50,15 @@ export type ImageArea = AreaBase & {
   sourceMetres?: number;
   pixelMetres: number;
   accuracyMetres?: number;
+  archiveZoom?: 17 | 18;
   gaps: boolean;
-} & ({ kind: HistoryKind | ArchiveKind; file?: never } | {
+} & ({ kind: HistoryKind | ArchiveKind | LandscapeKind; file?: never } | {
   kind: "orthophoto";
   file: { provenance: PhotoOrigin; generatedAt: string; metadataDate: string | null; sha256: string };
 });
 export type Area = ParcelArea | ImageArea;
 
-export type Failure = "outside" | "empty" | "invalid" | "dense" | "large" | "capacity" | "network" | "corrupt" | "cancelled" | "file" | "unsupported";
+export type Failure = "outside" | "empty" | "invalid" | "dense" | "large" | "capacity" | "network" | "corrupt" | "cancelled" | "file" | "unsupported" | "detail";
 export class AreaError extends Error {
   readonly reason: Failure;
   constructor(reason: Failure) { super(reason); this.reason = reason; }

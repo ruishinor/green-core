@@ -14,6 +14,8 @@ The [portable photo increment](../05-sources/GC-SRC-012-map-references.md#offlin
 
 The [local surveys](../05-sources/GC-SRC-012-map-references.md#local-aerial-surveys) add eight regional projects including the 2023 Hans flights, 1962–2026 in Øygarden and two 2025 Bodø surveys. Each reopened offline in development. A transparent Lillestrøm centre and a missing Øygarden tile prevented a save. Present-day roads and numbers can be enabled over a saved older photograph from an overlapping parcel area.
 
+[Close-ups and regional context](../05-sources/GC-SRC-012-map-references.md#close-ups-and-regional-context) add optional z18 archive crops and separate 10 m satellite views. Offline restarts reopened 2011 aerial and 2025 satellite close-ups in Lillestrøm, both summer mosaics there and the Jan Mayen scene. Missing centre tiles still prevent a save.
+
 ## Kartverket background continuity candidate – 1 January 2027
 
 Base main `910f0b6` (#186). The [WMTS check and cutover steps](../05-sources/GC-SRC-005-kartverket-online-basemap.md) supersede the earlier inability to test the live provider here. Existing map choices and addresses still work in the sample. The announced replacement remains to be verified when published. No service switch, offline data refresh, merge or deployment in this step.

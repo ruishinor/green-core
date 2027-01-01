@@ -6,6 +6,7 @@ import { withinRadius, AreaError, type ArchiveKind, type AreaKind, type Bounds, 
 import { captureAt, type Capture } from "./archive.ts";
 import { acquire, recent } from "./acquire.ts";
 import { isFlight } from "./flight-catalogue.ts";
+import { isLandscape } from "./landscape.ts";
 import { addressData, inspectParcel, parcelData } from "./parcels.ts";
 import { roadTemplate } from "./streets.ts";
 import { listAreas, openArea, removeArea, saveArea, type LibraryRow, type OpenArea } from "./store.ts";
@@ -77,10 +78,11 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const photo = saved && (inImage || visiblePhoto || !inParcels) ? saved : null;
   const topographic = !photo && !live && (mode === "topo" || mode === "topograatone");
   const localStreets = !!core?.hasOfflineStreets(...center);
-  const covers = !!live || inImage && zoom >= (kind === "m711" ? 10 : 12) || inParcels && zoom >= 14;
+  const landscape = !!kind && isLandscape(kind);
+  const covers = !!live || inImage && zoom >= (landscape ? 9 : kind === "m711" ? 10 : 12) || inParcels && zoom >= 14;
   // An older photo can borrow current roads and numbers from an open
   // parcel map. Keep them off on every photo change and off scanned maps.
-  const usesParcelLabels = !!photo && !recent(photo.area.kind) &&
+  const usesParcelLabels = !!photo && !landscape && !recent(photo.area.kind) &&
     photo.area.kind !== "n5" && photo.area.kind !== "m711";
   const labels = usesParcelLabels ? parcelLabels : hybridLabels;
   const setLabels = usesParcelLabels ? setParcelLabels : setHybridLabels;
@@ -283,6 +285,15 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     }
     finally { job.current = null; setBusy(false); }
   }
+  function locateArea(entry: OpenArea) {
+    if (!map) return;
+    const { center, bounds, kind } = entry.area;
+    // A landscape is about 10 km across. Show its extent on explicit
+    // navigation only, retaining the camera on download and comparison.
+    const zoom = isLandscape(kind) ? map.cameraForBounds(bounds, {padding:12,bearing:map.getBearing()})?.zoom ?? 10
+      : kind === "m711" ? 13 : isFlight(kind) || entry.manifest.archiveZoom === 18 ? 17 : 16;
+    map.jumpTo({center,zoom});
+  }
   async function activate(id: string, locate: boolean, signal: AbortSignal) {
     const entry = await openArea(id);
     let next: Parcels = null;
@@ -298,13 +309,10 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
       if (locate && local?.area.kind === "parcels" && !inParcelArea(entry.area.center, local.area)) boundaries(null);
       show(entry);
     }
-    if (locate) map?.jumpTo({
-      center: entry.area.center,
-      zoom: entry.area.kind === "m711" ? 13 : isFlight(entry.area.kind) ? 17 : 16,
-    });
+    if (locate) locateArea(entry);
   }
-  const save = (type: AreaKind, name: string) => run(async signal => {
-    const entry = await acquire(type, center, name, signal);
+  const save = (type: AreaKind, name: string, level: 17 | 18 = 17) => run(async signal => {
+    const entry = await acquire(type, center, name, signal, level);
     await refresh();
     await activate(entry.manifest.id, false, signal);
   }, true);
@@ -333,6 +341,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     center, zoom, picture, saved, live, kind, hasImage, capture, parcels, local, labels, setLabels, canLabel, usesParcelLabels,
     topographic, streetNumbers, setStreetNumbers, buildings, setBuildings, info, address, inspect, dismiss: () => { query.current?.abort(); setAddress(undefined); setInfo(null); },
     inImage, inParcels, covers, backgroundChosen, supersede,
+    landscape, fitSaved: () => { if (saved) locateArea(saved); },
     show: (next: Picture) => { supersede(); show(next); },
     boundaries: (next: Parcels) => { supersede(); boundaries(next); },
     library, save, open, importFile, remove, usesRoads, streetSource, busy, cancel: () => job.current?.controller.abort(), failure, issues,

@@ -155,6 +155,69 @@ test("hybrid, history and boundaries preserve the camera, authored selection and
   expect((await read(page)).rows).toEqual(initial.rows);
 });
 
+test("an unavailable archive close-up costs one request and keeps wider areas available", async ({page}) => {
+  const {open,sheet,button,library,expand,state,calls} = await fixture(page);
+  await page.setViewportSize({width:320,height:760});
+  await open(); await expand();
+  const source = library.locator("form select");
+  await source.selectOption("wayback-2018");
+  const fine = library.getByRole("checkbox",{name:/Nærbilde/});
+  await expect(fine).not.toBeChecked();
+  await fine.check();
+  state.fail = "image";
+  await button("Last ned og vis").click();
+  await expect(library.getByRole("alert")).toContainText("Slå av Nærbilde");
+  await expect(library.locator("li")).toHaveCount(0);
+  expect(calls).toHaveLength(1);
+  expect(calls[0].pathname).toContain("/32337/18/");
+  state.fail = "";
+  await button("Last ned og vis").click();
+  await expect(sheet).toBeHidden();
+  expect(calls.filter(url => url.hostname === "wayback.maptiles.arcgis.com").length).toBeLessThanOrEqual(17);
+  expect(calls.some(url => url.pathname.endsWith("/MapServer/5/query"))).toBe(true);
+  await open(); await expand();
+  await expect(library.locator("li")).toContainText("nærbilde");
+  await source.selectOption("wayback-2014");
+  await expect(fine).not.toBeChecked();
+  await button("Last ned og vis").click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".ref-switch option")).toHaveCount(2);
+  await expect(page.locator(".ref-switch option").last()).toContainText("nærbilde");
+  expect((await horizontalOverflow(page)).offenders).toEqual([]);
+});
+
+test("satellite mosaics show periods, preserve zoom on save and fit the landscape only on request", async ({page}) => {
+  const {open,sheet,button,library,expand} = await fixture(page);
+  await page.setViewportSize({width:320,height:760});
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1024;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "green"; ctx.fillRect(0,0,1024,1024);
+    ctx.fillStyle = "blue"; ctx.fillRect(0,0,300,1024);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.route("https://wms.geonorge.no/skwms1/wms.sentinel2?**",route=>route.fulfill({
+    headers:{"Access-Control-Allow-Origin":"*"},contentType:"image/png",body:Buffer.from(data,"base64"),
+  }));
+  const before = await read(page);
+  await open(); await expand();
+  await library.locator("form select").selectOption("sentinel-2025");
+  await button("Last ned og vis").click();
+  await expect(sheet).toBeHidden();
+  expect(await read(page)).toEqual(before);
+  await expect(page.locator(".ref-switch")).toContainText("Satellitt · sommer 2025");
+  await expect(page.locator(".footer-map-credit")).toContainText("Copernicus Sentinel-2 data (2025)");
+  expect(await labels(page)).toBeNull();
+  await page.getByRole("button",{name:/Vis hele utsnittet/}).click();
+  expect((await read(page)).zoom).toBeLessThan(13);
+  expect((await read(page)).center).toEqual(before.center);
+  await open();
+  await sheet.locator(".ref-details summary").click();
+  await expect(sheet.locator(".ref-details")).toContainText("01.06.2025 – 31.08.2025");
+  expect((await horizontalOverflow(page)).offenders).toEqual([]);
+});
+
 test("a municipal survey checks the centre before its neighbours and never stores a missing tile", async ({page}) => {
   const {open,sheet,state,library,button,expand,calls} = await fixture(page);
   await page.setViewportSize({width:320,height:760});

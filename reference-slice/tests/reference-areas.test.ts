@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { square, withinRadius, type ImageArea, type Point } from "../apps/web/src/reference/area.ts";
-import { archiveGaps, archiveTiles, archiveWindow, captureAt, readCapture } from "../apps/web/src/reference/archive.ts";
+import { archiveGaps, archiveTiles, archiveWindow, captureAt, tileCapture, readCapture } from "../apps/web/src/reference/archive.ts";
 import { clipRoad, roadTemplate } from "../apps/web/src/reference/streets.ts";
 import { archiveDestination, requestBlob } from "../apps/web/src/reference/request.ts";
 import { saveArea, listAreas, openArea, removeArea } from "../apps/web/src/reference/store.ts";
@@ -21,8 +21,8 @@ describe("map windows and dates", () => {
   });
   it("offers national choices far from the two sample points and regional photography only inside its envelope", () => {
     for (const p of [[29.75, 70.07], [11.0, 59.95], [8.32, 60.22]] as Point[])
-      expect(choices(p)).toEqual(["parcels", "wayback-2026", "wayback-2018", "wayback-2014", "n5", "m711"]);
-    expect(choices([11.05, 59.95])).toEqual(["parcels", "wayback-2026", "wayback-2018", "wayback-2014", "lillestrom-hans", "n5", "m711"]);
+      expect(choices(p)).toEqual(["parcels", "wayback-2026", "wayback-2018", "wayback-2014", "n5", "m711", "sentinel-2025", "sentinel-2018"]);
+    expect(choices([11.05, 59.95])).toEqual(["parcels", "wayback-2026", "wayback-2018", "wayback-2014", "lillestrom-hans", "n5", "m711", "sentinel-2025", "sentinel-2018"]);
     expect(choices(center)).toContain("trd-1973");
     expect(choices([5.32, 60.39])).toContain("bergen-1951");
     expect(choices([NaN, 65])).toEqual([]);
@@ -43,6 +43,20 @@ describe("map windows and dates", () => {
     expect(withinRadius(northBy(250.024),center,250)).toBe(true);
     expect(withinRadius(northBy(251),center,250)).toBe(false);
     expect(withinRadius([(w+center[0])/2,(s+center[1])/2], center, 250)).toBe(true);
+  });
+  it("keeps the same close-up pixel budget and uses the next tile-level metadata, independent of the live cap", async () => {
+    const station:Point = [11.0496,59.9556];
+    const standard = archiveWindow(station), fine = archiveWindow(station,18);
+    expect(fine.size).toBe(standard.size);
+    expect(fine.pixelMetres).toBe(standard.pixelMetres/2);
+    expect(fine.pixelMetres*fine.size).toBeCloseTo(229.62,1);
+    expect([fine.left,fine.top].map(v => Math.floor(v/256))).toEqual([139116,76189]);
+    const request = vi.fn(async (_: string) => new Response('{"features":[]}'));
+    vi.stubGlobal("fetch",request);
+    await tileCapture("wayback-2014",station,18,signal);
+    await tileCapture("wayback-2014",station,19,signal);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(new URL(request.mock.calls[0][0]).pathname).toMatch(/2014_r01\/MapServer\/5\/query$/);
   });
   it("checks solid edge tiles as well as missing interior coverage", () => {
     const pixels = Uint32Array.from({ length: 768 * 768 }, (_,i) => i);
