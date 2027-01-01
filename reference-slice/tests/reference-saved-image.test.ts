@@ -47,6 +47,14 @@ describe("a single portable image",()=>{
     view.setUint32(16,768);view.setUint32(20,768);bytes[24]=8;bytes[25]=6;
     chunk(33,"IDAT",1);chunk(46,"IEND",0);
     expect(()=>checkCanvasPNG(bytes,768)).not.toThrow();
+    // WebKit canvas PNGs carry a four-channel sBIT chunk before IDAT.
+    const bits = [0,0,0,4,115,66,73,84,8,8,8,8,0,0,0,0];
+    const insert = (chunk:number[],at=33) => new Uint8Array([...bytes.subarray(0,at),...chunk,...bytes.subarray(at)]);
+    expect(()=>checkCanvasPNG(insert(bits),768)).not.toThrow();
+    expect(()=>checkCanvasPNG(insert([...bits,...bits]),768)).toThrow();
+    expect(()=>checkCanvasPNG(insert(bits,46),768)).toThrow();
+    expect(()=>checkCanvasPNG(insert(bits.with(8,9)),768)).toThrow();
+    expect(()=>checkCanvasPNG(insert(bits.with(9,0)),768)).toThrow();
     expect(()=>checkCanvasPNG(bytes,640)).toThrow();
     expect(()=>checkCanvasPNG(bytes.subarray(0,55),768)).toThrow();
     expect(()=>checkCanvasPNG(new Uint8Array([...bytes,0]),768)).toThrow();

@@ -57,12 +57,19 @@ export function checkCanvasPNG(bytes:Uint8Array,side:number) {
   check(bytes.length >= 57 && view.getUint32(0)===0x89504e47 && view.getUint32(4)===0x0d0a1a0a);
   check(view.getUint32(8)===13 && view.getUint32(16)===side && view.getUint32(20)===side &&
     bytes[24]===8 && (bytes[25]===2 || bytes[25]===6) && !bytes[26] && !bytes[27] && !bytes[28]);
-  let image = false;
+  let image = false, hasPrecision = false;
   for (let i=8; i+12<=bytes.length;) {
     const size = view.getUint32(i), tag = String.fromCharCode(...bytes.subarray(i+4,i+8));
     const next = i+12+size;
     check(next <= bytes.length);
     if (i===8) check(tag==="IHDR");
+    else if (tag==="sBIT") {
+      // WebKit writes one significant-bit count per channel. These are
+      // 8-bit RGB/RGBA files. The chunk must precede the image data.
+      check(!image && !hasPrecision && size===(bytes[25]===6 ? 4 : 3));
+      check(bytes.subarray(i+8,i+8+size).every(bits=>bits>=1 && bits<=8));
+      hasPrecision = true;
+    }
     else if (tag==="IDAT") image ||= size>0;
     else if (tag==="IEND") { check(image && !size && next===bytes.length); return; }
     else check(["sRGB","gAMA","pHYs","cHRM"].includes(tag) && size<=32);
