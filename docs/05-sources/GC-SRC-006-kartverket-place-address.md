@@ -61,3 +61,7 @@ Observed [hosted source probe 47015857945](https://github.com/ruishinor/green-co
 - Without network the box stays usable, says that address search needs a connection, and sends nothing. Coordinates still work.
 - What is sent is unchanged: only the typed phrase, never stored coordinates, notes or geometry, and nothing on focus.
 - Verification: unit tests (`tests/location-search.test.ts`) and the browser journey with intercepted providers (`e2e/location-search.spec.ts`). No live provider sample was taken for this change.
+
+## Candidate for offline search in the open area, 1 January 2027
+
+On the personal map, the offline combobox can also search the currently open [map reference](GC-SRC-012-map-references.md#numbers-in-the-open-area). This uses only the verified area already in memory. It never prefetches a directory or caches responses from the online text search. The result limit is ten. A query started in this offline search stays local through reconnection. Clear the field to start a new online search. Coordinates, route fields and the separate personal-point disclosure keep their existing scope.

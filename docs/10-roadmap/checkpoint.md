@@ -1,5 +1,59 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Partial image dates candidate – 1 January 2027
+
+Based on the handover changes at `bbb342f`. A [Wayback image](../05-sources/GC-SRC-012-map-references.md#what-the-map-displays) can now retain both known and missing capture dates across a local save, a restart and transfer to a current reader. See the candidate PR for local checks and limitations. Hosted checks remain open. No release.
+
+## Readable handovers candidate – 1 January 2027
+
+Based on the compact interface at `e373912`. The export menu and the personal backup dialog flag unencrypted files at the point of download. The backup also calls out deleted items. Briefs only attribute an edit to the reader when the active account matches. A dense sketch falls back to the numbered list if its numbers cannot be placed clearly. See the candidate PR for local checks. No release.
+
+## Compact field interface candidate – 1 January 2027
+
+Based on [#208](https://github.com/ruishinor/green-core/pull/208) at `8f51c32`. Through `a59fbf1`, the [phone screen rules](../07-design/ui-contract.md#phone-screens-and-repeated-actions) cover the five views, point and coordinate controls, layer choices, saved areas and shared Copy and Save actions. A point move and its label are restored and undone together. Editing a route stop invalidates the old position. The point in a readable brief uses latitude first. Technical geometry stays in its defined order. Initial map choices no longer presume exercise data. Local review only. See the candidate PR for tested revisions, outcomes and open checks.
+
+## Map controls and local recovery candidate – 1 January 2027
+
+Based on [#206](https://github.com/ruishinor/green-core/pull/206) at `b6c4d37`. Through `614aedc`, map comparisons keep dates and warnings accessible during drawing. Selecting an exact saved building works with the keyboard. A private place opens on the local map. A failed library read offers a retry and deletion needs confirmation. See [personal map references](../05-sources/GC-SRC-012-map-references.md) and [design](../07-design/README.md). Focused emulated checks cover the individual changes. See the candidate PR for combined local results. Hosted checks and real phone acceptance remain open. No release.
+
+## Norway map references candidate – 1 January 2027
+
+Stacked on [#188](https://github.com/ruishinor/green-core/pull/188) at `afbc8de` with main at `910f0b6`. [Personal references](../05-sources/GC-SRC-012-map-references.md) add independent property, imagery and dated comparison layers. Real browser restarts with networking disabled opened saved photographs and selectable parcels in Trondheim and Lillestrøm. One Lillestrøm archive tile failed during a separate save and the existing library survived. The country is searchable and small areas can be saved on demand where data exists. No complete nationwide high-detail pack, county publication, merge or deployment. Read the candidate PR for exact validation. Hosted checks remain pending under the zero-spend constraint. Keep protections and the release hold in place.
+
+The [photo catalogue increment](../05-sources/GC-SRC-012-map-references.md#finding-dated-aerial-photography) adds point-based project discovery and dated external links across the mainland, plus two independently sourced Oslo image choices. All 23 mainland sample centres returned dated orthophoto projects. Six had a finer grid in the newest year. The candidate offers that switch without another search and qualifies local photo dates where municipal and national sources can differ. Direct Norge i bilder exports remain unavailable in this workflow.
+
+The [municipal file increment](../05-sources/GC-SRC-012-map-references.md#larger-parcel-areas-from-municipal-files) adds a local generator and offline import of larger parcel areas. A development browser reopened nine real files after a restart with networking disabled, including Trondheim, Lillestrøm, Karasjok and Longyearbyen. The browser rejected a truncated copy. Files remain private, outside Git and the published basemap catalogue. Coverage is bounded by the selected rectangle and municipality.
+
+The [portable photo increment](../05-sources/GC-SRC-012-map-references.md#offline-aerial-photographs-from-files) adds private GeoTIFF conversion, verified file import and a dated pair at Kvithamar. A local browser reopened the real 2024 and 2025 photos offline. Changing date preserved the camera and cleared optional modern road and number labels. Source files and test packages stay outside Git. Hosted checks remain pending. No deployment.
+
+[Numbers in the open area](../05-sources/GC-SRC-012-map-references.md#numbers-in-the-open-area) extends offline map search and inspection to both official address forms and optional building IDs. Regenerating the nine municipal samples retained the original 70,000 features and added 92 cadastral addresses. The files remain bounded, private and separate from the national overview. A Trondheim search exposed a number hidden by a neighbour at maximum zoom. The follow-up gives the chosen local record priority within the enabled layer.
+
+The [local surveys](../05-sources/GC-SRC-012-map-references.md#local-aerial-surveys) add eight regional projects including the 2023 Hans flights, 1962–2026 in Øygarden and two 2025 Bodø surveys. Each reopened offline in development. A transparent Lillestrøm centre and a missing Øygarden tile prevented a save. Present-day roads and numbers can be enabled over a saved older photograph from an overlapping parcel area.
+
+[Close-ups and regional context](../05-sources/GC-SRC-012-map-references.md#close-ups-and-regional-context) add optional z18 archive crops and separate 10 m satellite views. Offline restarts reopened 2011 aerial and 2025 satellite close-ups in Lillestrøm, both summer mosaics there and the Jan Mayen scene. Missing centre tiles still prevent a save.
+
+[Multiple file import and filtering](../05-sources/GC-SRC-012-map-references.md#adding-several-areas) support larger private libraries. The prepared set has example clips in each mainland county and Svalbard. It covers portions of municipalities. The public county catalogue stays unchanged.
+
+An older imagery edition at Dombås contained a later scene than the newest edition. The [comparison controls](../05-sources/GC-SRC-012-map-references.md#local-packages-and-recovery) now separate edition years and recorded dates. A low-detail hint on saved archive crops leaves the original pixels available. The 23 prepared parcel centres each had dated metadata and a nonblank centre image in the December 2026 edition. The reported dates range from 2010 to 2026. Centre checks alone do not establish complete downloads.
+
+[Carrying a downloaded image](../05-sources/GC-SRC-012-map-references.md#carrying-a-downloaded-image) allows one saved archive crop or local tiled survey to move as a private file. A local Chromium run saved and exported both Dombås dates and two Leirsund close-ups. An unavailable Holmestrand close-up showed the retry message. Choosing the standard width returned the 2011 aerial image. The parcel map supplies its own modern numbers on the receiving device. Keep external files for recovery.
+
+The [address position check](../05-sources/GC-SRC-012-map-references.md#numbers-in-the-open-area) now survives municipal street export and appears on inspection and in offline search. A separate review found this field missing from the first files. A direct match of 348 street points in Lillestrøm, Trondheim and Bodø verified the flag mapping. Earlier files still open with this check marked unavailable.
+
+[Municipality limits](../05-sources/GC-SRC-012-map-references.md#municipality-limits-in-an-area) keep guide lines and boundaries distinct. A local file for 3224 spans the Nitelva and Lillestrøm sample centres and can be selected alongside overlapping 3205 files. Differing road geometry and source dates rule out joining by ID alone. The first new 2.4 km clip contained 1,659 parcels, 1,524 street addresses, 2,037 building points and 34 coded limit segments. One file shows at a time.
+
+The [bundled detail layer](../05-sources/GC-SRC-001-protomaps-basemap.md#house-numbers-on-local-detail) can show OpenStreetMap house numbers from already retained vector tiles at zoom 18. The personal map hides these labels under other references. No new tile data or change to brief numbering.
+
+A [Barentsburg window](../05-sources/GC-SRC-012-map-references.md#larger-parcel-areas-from-municipal-files) adds dated polar imagery and permits parcel inspection even where a file has no boundary segments. Shoreline guides do not count as property boundaries. Local GeoTIFF conversion now retains a documented span of years. Source details name the four August 2023 survey dates for Hans by location.
+
+The [additional archive choice](../05-sources/GC-SRC-012-map-references.md#historical-maps-and-gaps-between-imagery-editions) supplies dated satellite comparisons at three further centres. The private file workflow also supports N5 and M711 windows and retains their map years and sheet identities when available. Modern labels stay off these maps.
+
+The [saved parcel lookup](../05-sources/GC-SRC-012-map-references.md#checking-a-point-in-a-saved-parcel-area) reads verified polygons even while the map draws. The previous centre inspection and a direct point-in-polygon check agreed at all 25 private sample centres after rendering. A separate edge check exposed changes from rounding the centre and tiling address points. Use the current camera position and the original saved number coordinates. Exact shared edges and overlaps ask for a more specific point. This candidate retains the live WMS and separates property information from authored records. The required hosted check and release remain outstanding.
+
+## Kartverket background continuity candidate – 1 January 2027
+
+Base main `910f0b6` (#186). The [WMTS check and cutover steps](../05-sources/GC-SRC-005-kartverket-online-basemap.md) supersede the earlier inability to test the live provider here. Existing map choices and addresses still work in the sample. The announced replacement remains to be verified when published. No service switch, offline data refresh, merge or deployment in this step.
+
 ## M1 personal workspace completion – 11 December 2026
 
 Owner assignment "Complete the dependable personal workspace (M1)". Base main `e2410d8` (#184). Self-review only; no independent reviewer.

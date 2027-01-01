@@ -1,3 +1,4 @@
+import { ActionButton } from "./ui/ActionButton.tsx";
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuSection, Header, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider, GridList, GridListItem, DropIndicator, useDragAndDrop } from "react-aria-components";
@@ -7,6 +8,9 @@ import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, LOCAL_REGION, type MapMode } from 
 const SATELLITE = arcgisKey() !== null;
 import { EXTRA_OFFLINE_REGIONS, NORWAY_REGION, type OfflineRegion } from "./region-catalog.ts";
 import { RoutePlanner, DirectionsIcon, type RouteView } from "./RoutePlanner.tsx";
+import { ParcelCard, ReferenceCredit, ReferencePanel, ReferenceStatus } from "./reference/ReferenceMap.tsx";
+import { useReference } from "./reference/use-reference.ts";
+import { areaSearch, type AreaNumber } from "./reference/area-search.ts";
 import { PlaceField } from "./PlaceField.tsx";
 import type { RoutePoint } from "./route-planning.ts";
 import type { SearchResult } from "./location-search.ts";
@@ -28,7 +32,7 @@ import { t, catalogLabel, getLanguage, setLanguage, type Language } from "./i18n
 import { PreparednessPanel } from "./PreparednessPanel.tsx";
 import { ExercisePlanningPanel } from "./ExercisePlanningPanel.tsx";
 import { applyExerciseTemplate } from "./exercise-planning.ts";
-import { usePreparednessOverlay } from "./use-preparedness-overlay.ts";
+import { useExerciseAvailable, usePreparednessOverlay } from "./use-preparedness-overlay.ts";
 import { RouteWaypoints } from "./RouteWaypoints.tsx";
 import { movePersonalWaypoint, namePersonalWaypoint, routeText, type Line } from "./route-waypoints.ts";
 import { ActivityTemplates } from "./ActivityTemplates.tsx";
@@ -38,7 +42,7 @@ import { applyActivityTemplate, type TemplateId } from "./activity-templates.ts"
 import { CoordinationOverview } from "./CoordinationOverview.tsx";
 import { HouseholdPlaces } from "./HouseholdPlaces.tsx";
 import { linkHouseholdPlace } from "./household-places.ts";
-import { CopyContent } from "./CopyContent.tsx";
+import { CopyButton, CopyContent } from "./CopyContent.tsx";
 import { WorkspaceName } from "./WorkspaceName.tsx";
 import { readWorkspaceName,saveWorkspaceName } from "./workspace-name.ts";
 import { SourceDirectory } from "./SourceDirectory.tsx";
@@ -176,6 +180,7 @@ export function App() {
   const [hiddenIds,setHiddenIds]=useState<string[]>([]);
   const [revealedItems,setRevealedItems]=useState<Pick<LocalItem,"id"|"kind">[]>([]);
   const [visibilityOpen, setVisibilityOpen] = useState(false);
+  const [showVisibility, setShowVisibility] = useState(false);
   const visibilityDialog = useRef<HTMLDialogElement>(null);
   const visibilityBackdrop = useBackdropClose(() => visibilityDialog.current?.close());
   const transferBackdrop = useBackdropClose(() => transferDialog.current?.close());
@@ -189,7 +194,7 @@ export function App() {
   const [routeMapSelect, setRouteMapSelect] = useState<{ index: number; at: number } | null>(null);
   const routePanel = useRef<HTMLDivElement>(null);
   const lastRouteOptions = useRef<unknown>(null);
-  const [searchPlace, setSearchPlace] = useState<RoutePoint | null>(null);
+  const [searchPlace, setSearchPlace] = useState<(RoutePoint & { areaId?: string; areaNumber?: AreaNumber }) | null>(null);
   const [pickingLocation, setPickingLocation] = useState<((point: [number, number] | null) => void) | null>(null);
   const [mapMode, setMapMode] = useState<MapMode>("local");
   const [regionChecking,setRegionChecking]=useState(false);
@@ -203,6 +208,8 @@ export function App() {
   const [homeFocus, setHomeFocus] = useState<HomeFocus|null>(() => readHomeFocus(localStorage));
   const [homeFocusFailed, setHomeFocusFailed] = useState(false);
   const lastOnline = useRef<boolean|null>(null);
+  // A reconnect must not bring the preferred provider back at a private place.
+  const keepPlaceLocal = useRef(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [settingsOpen,setSettingsOpen]=useState(false);
   // Messages open from the envelope, from a notification (?comm=1) or from a map record.
@@ -262,7 +269,8 @@ export function App() {
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [showPlaces,setShowPlaces]=useState(false);
   const [showExercise,setShowExercise]=useState(false);
-  const overlayFailed=usePreparednessOverlay(core.current,mapState==="ready",MODE,showPlaces,showExercise);
+  const exerciseAvailable=useExerciseAvailable(!EXERCISE && visibilityOpen,showExercise);
+  const {failed:overlayFailed,hasExercise}=usePreparednessOverlay(core.current,mapState==="ready",MODE,showPlaces,showExercise);
   const [view, setView] = useState<"map" | "list" | "plan" | "brief" | "library">("map");
   const [workspaceName,setWorkspaceName]=useState("");
   const [libraryQuery,setLibraryQuery]=useState("");
@@ -546,12 +554,29 @@ export function App() {
     c.on("drawn", (kind, geometry) => queueCompletedDrawing(kind, geometry, false));
   }, [queueCompletedDrawing]);
 
+  const personalMap = !EXERCISE && !GROUP;
+  const references = useReference({
+    focus: searchPlace?.areaId ? searchPlace : null,
+    core: personalMap && mapState === "ready" ? core.current : null, online, panel: visibilityOpen, mode: mapMode,
+    inspectable: !selectedId && !overlapIds.length && !pickingLocation && !routeOpen && !drawing && !pendingDrawing && !graphicalEdit && view === "map",
+  });
+  const areaPoints = personalMap ? references.searchPoints : undefined;
+  const areaId = references.searchId;
+  useEffect(() => {
+    if (searchPlace?.areaId && searchPlace.areaId !== areaId) setSearchPlace(null);
+  }, [areaId, searchPlace]);
+  const searchArea = useMemo(() => areaSearch(areaPoints, references.buildings), [areaPoints,references.buildings]);
   const chooseMap = (mode: MapMode, remember = true) => {
     if (mapState !== "ready" || !core.current || (mode !== "local" && (!online || EXERCISE))) return;
     setOnlineMapFailed(false);
+    if (remember) references.backgroundChosen(mode);
     if (remember && !EXERCISE) saveMapPreference(localStorage, mode);
-    try { core.current.setBasemap(mode, onlineMapFailed); setMapMode(mode); }
-    catch { setMapMode("local"); setOnlineMapFailed(true); }
+    try {
+      core.current.setBasemap(mode, onlineMapFailed);
+      setMapMode(mode);
+      if (mode !== "local") keepPlaceLocal.current = false;
+      return true;
+    } catch { setMapMode("local"); setOnlineMapFailed(true); return false; }
   };
   useEffect(() => {
     if (!online && mapMode !== "local") {
@@ -565,7 +590,7 @@ export function App() {
   useEffect(() => {
     if (mapState !== "ready" || EXERCISE) return;
     const was = lastOnline.current; lastOnline.current = online;
-    if (!online || was === true || mapMode !== "local") return;
+    if (!online || was === true || mapMode !== "local" || keepPlaceLocal.current) return;
     // Only an explicit "Uten nett" choice keeps the offline map; a download does not.
     const mode = preferredMapMode(readMapPreference(localStorage), online, EXERCISE, ONLINE_MAP_BY_DEFAULT, SATELLITE);
     if (mode !== "local") chooseMap(mode, false);
@@ -601,7 +626,7 @@ export function App() {
     try{
       const ready=await ensureRegionalPack(region,allowDownload,setRegionalState);
       if(ready!=="ready"||core.current!==map)return false;
-      if(show){map.setBasemap("local");setMapMode("local");setOnlineMapFailed(false);}
+      if(show){references.backgroundChosen("local");map.setBasemap("local");setMapMode("local");setOnlineMapFailed(false);}
       map.setOfflineRegion(region);setActiveRegion(region);if(region===NORWAY_REGION)setOverviewLoaded(true);
       if(show){
         if(allowDownload)saveMapPreference(localStorage,"local");
@@ -640,8 +665,15 @@ export function App() {
   };
   const showPreparednessOnMap=(place:{longitude:number;latitude:number})=>{
     if(!core.current||mapState!=="ready"||selected||drawing||pendingDrawing||graphicalEdit||regionChecking||deleting||taskBusy||preparednessBusy)return;
-    // The explicit action enables only the existing read-only projection for
-    // this workspace; never create a map item or switch the basemap provider.
+    // Remove online tiles now. The reference effects also detach live layers
+    // and cancel centre lookups before the focus effect moves the camera.
+    // Resources also exposes local private places over a group map.
+    if (!EXERCISE) {
+      if (!chooseMap("local", false)) return;
+      keepPlaceLocal.current = true;
+      references.preparePrivateFocus();
+      setSearchPlace(null);
+    }
     setShowPlaces(true);setOverlapIds([]);setSelectedId(null);setPreview(false);setView("map");
     setMapFocus({geometry:{type:"Point",coordinates:[place.longitude,place.latitude]}});
   };
@@ -905,7 +937,7 @@ export function App() {
       {(i.sourceType==="external_feed"||i.sourceType==="reported_by_other")&&<p>{t.sourceType}: {catalogLabel(t.sources,i.sourceType)}</p>}
       {i.verification==="confirmed"&&<p>{t.verification}: {catalogLabel(t.verifications,i.verification)}</p>}
     </details>}
-    {mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="context-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}
+    {mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<ActionButton icon="show" label={i.geometry ? t.showOnMap : t.showRelatedObject} className="context-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}/>}
   </li>;
   const setStyle = async (style: Partial<Style>) => {
     try { await update({ style }); }
@@ -968,7 +1000,7 @@ export function App() {
       const stamp=new Date().toISOString();
       const snapshot = format === "html" && includeMap ? await renderBriefMap(committed, db.name,activeRegion.id) : undefined;
       const name=GROUP ? GROUP.name : (await readWorkspaceName(db))||t.workspacePersonal;
-      const body=format==="html"?toBriefHtml(committed,stamp,snapshot,name):toBriefText(committed,stamp,name);
+      const body=format==="html"?toBriefHtml(committed,stamp,snapshot,name,SCOPE):toBriefText(committed,stamp,name,SCOPE);
       const url=URL.createObjectURL(new Blob([body],{type:format==="html"?"text/html;charset=utf-8":"text/plain;charset=utf-8"}));
       const link = document.createElement("a");
       link.href = url; link.download = format==="html"?t.briefHtmlFilename:t.briefFilename;
@@ -993,7 +1025,8 @@ export function App() {
       <header className="topbar">
         <BrandMark/>
         <DialogTrigger>
-          <Button className={`status-chip ${statusMessages.length ? "has-status" : "normal-status"} ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`} aria-label={t.statusDetails}>
+          <Button className={`status-chip ${statusMessages.length ? "has-status" : "normal-status"} ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`}
+            aria-label={[...statusMessages, t.statusDetails].join(" · ")}>
             <span role="status" aria-live="polite" data-basemap={basemap}>
               {statusMessages.length ? statusMessages.join(" · ") : <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>}
             </span>
@@ -1053,7 +1086,7 @@ export function App() {
             <p>{homeFocus?homeFocus.label:t.homeFocusNone}</p>
             <SearchPanel online={online} pick onSelect={result=>chooseHomeFocus({lon:result.lon,lat:result.lat,zoom:result.kind==="address"?16:13,label:[result.title,result.detail].filter(Boolean).join(", ")})}
               onCoordinate={point=>chooseHomeFocus({lon:point[0],lat:point[1],zoom:14,label:t.homeFocusPicked(point[1].toFixed(4),point[0].toFixed(4))})}/>
-            <div className="row-buttons"><Button isDisabled={mapState!=="ready"||regionChecking||!!drawing||!!pendingDrawing||!!graphicalEdit} onPress={pickHomeOnMap}>{t.pickOnMap}</Button>
+            <div className="row-buttons"><ActionButton icon="pick" label={t.pickOnMap} isDisabled={mapState!=="ready"||regionChecking||!!drawing||!!pendingDrawing||!!graphicalEdit} onPress={pickHomeOnMap}/>
             {homeFocus&&<Button onPress={()=>chooseHomeFocus(null)}>{t.homeFocusClear}</Button>}</div>
             {homeFocusFailed&&<p role="alert">{t.actionFailed}</p>}
           </section>}
@@ -1078,24 +1111,31 @@ export function App() {
         {view === "map" && mapState === "ready" && workspaceState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && !selected && !overlapIds.length && <div className="map-switch">
           {!EXERCISE && !routeOpen && <div className="map-searchbar" role="search">
             <svg className="map-searchbar-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
-            <PlaceField label={t.locationSearch} placeholder={t.searchMapPlaceholder} online={online} value={searchPlace?.label ?? ""}
+            <PlaceField label={t.locationSearch} placeholder={!online && searchArea ? t.searchArea : t.searchMapPlaceholder}
+              online={online} searchArea={searchArea} value={searchPlace?.label ?? ""}
+              personalMap={personalMap} clearSavedLabel={searchPlace?.areaId ? () => setSearchPlace(null) : undefined}
               onChoose={place=>{
                 if(!core.current||regionChecking||mapState!=="ready")return;
-                setSearchPlace({lon:place.lon,lat:place.lat,label:place.label});
+                setSearchPlace({lon:place.lon,lat:place.lat,label:place.label,areaId:place.kind==="saved" ? areaId : undefined,
+                  areaNumber:place.areaNumber});
+                if(place.kind==="saved"){core.current.map.jumpTo({center:[place.lon,place.lat],zoom:18});return;}
                 if(place.kind==="coordinates"){core.current.map.jumpTo({center:[place.lon,place.lat],zoom:mapMode==="local"?Math.min(16,activeRegion.maxZoom):16});return;}
                 showLocation({title:place.label,detail:"",lon:place.lon,lat:place.lat,kind:place.kind==="address"?"address":"place"});
               }}/>
             <Button className="map-searchbar-directions" aria-label={t.directions} data-tip={t.directions}
-              onPress={()=>openDirections(searchPlace)}><DirectionsIcon/></Button>
+              onPress={()=>openDirections(searchPlace?.areaId
+                ? {lon:searchPlace.lon,lat:searchPlace.lat,label:t.coordinatesRow}
+                : searchPlace)}><DirectionsIcon/></Button>
           </div>}
+          {personalMap && !routeOpen && <ParcelCard r={references} language={language}/>}
           {/* C-16 coverage pill (WP-E2): on the map, never in the header. It never switches to an online map by itself. */}
-          {!EXERCISE && mapMode === "local" && coverage !== "detail" && <div className="map-coverage-pill">
+          {!EXERCISE && mapMode === "local" && !references.covers && coverage !== "detail" && <div className="map-coverage-pill">
             <span role="status">{coverage === "none" ? t.localOutside : t.overviewLessDetail}</span>
             {online && <Button className="quiet" onPress={() => chooseMap("topo")}>{t.useOnlineMap}</Button>}
           </div>}
           {!EXERCISE && mapMode==="local"&&offlineRestoreFailed&&<p className="map-coverage-warning" role="status">{t.norwayOfflineMissing}</p>}
           {!EXERCISE && mapMode==="local"&&countyRestoreFailed&&<p className="map-coverage-warning" role="status">{t.countyOfflineMissing(countyRestoreFailed)}</p>}
-          {!EXERCISE && onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
+          {!EXERCISE && !references.live && onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
         </div>}
         {!EXERCISE && routeOpen && mapState === "ready" && <div ref={routePanel} className="route-panel-host" hidden={view !== "map" || !!drawing || !!pendingDrawing || !!graphicalEdit}>
           <RoutePlanner online={online} homeFocus={homeFocus} initial={routeDestination} selectFromMap={routeMapSelect}
@@ -1108,7 +1148,12 @@ export function App() {
           </Button>}
         {pickingLocation && <div className="map-pick-banner" role="status">{t.pickOnMapPrompt} <Button autoFocus onPress={() => pickingLocation(null)}>{t.cancel}</Button></div>}
         {view==="map"&&mapState==="ready"&&(showPlaces||showExercise)&&<div className="preview-legend" role="status">
-          {overlayFailed?t.preparednessOverlayFailed:<>{showPlaces&&(EXERCISE?t.exercisePreviewLegend:t.preparednessLegend)}{showPlaces&&showExercise?" · ":""}{showExercise&&t.exercisePreviewLegend}</>}
+          {overlayFailed ? t.preparednessOverlayFailed : <>
+            {showPlaces && (EXERCISE ? t.exercisePreviewLegend : t.preparednessLegend)}
+            {showPlaces && !EXERCISE && mapMode === "local" && !references.live && references.parcels !== "live" && ` · ${t.preparednessOfflineMap}`}
+            {showPlaces && showExercise && hasExercise !== null ? " · " : ""}
+            {showExercise && hasExercise !== null && (hasExercise ? t.exercisePreviewLegend : t.exercisePreviewEmpty)}
+          </>}
         </div>}
         {workspaceState !== "ready" && <section className="list" aria-label={t.statusDetails}>
           {workspaceState === "loading" ? <p role="status">{t.workspaceLoading}</p> : <>
@@ -1136,7 +1181,7 @@ export function App() {
               </div>
             </details></>}
             {canShare && items.length > 0 && <Button className="share-trigger" isDisabled={taskBusy || !!selected} onPress={() => openShare([])}><CommIcon name="share" size={18}/>{st().shareWithGroup}</Button>}
-            {GROUP && items.length > 0 && <Button className="share-trigger" isDisabled={taskBusy || !!selected} onPress={() => setCopyOpen([])}><CommIcon name="person" size={18}/>{st().copyToMyMap}</Button>}
+            {GROUP && items.length > 0 && <CopyButton name={st().copyToMyMap} disabled={taskBusy || !!selected} onPress={() => setCopyOpen([])}/>}
             {items.length === 0 ? <div className="empty-list">
               <p>{t.empty}</p>
               <div className="row-buttons">
@@ -1161,7 +1206,7 @@ export function App() {
               <ul>{visibleItems.map((i) => (
                 <li key={i.id} className="map-link-row"><Button className="row" data-item-row={i.id} onPress={() => { setPreview(false); setSelectedId(i.id); }}>
                   <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span>{i.locationLabel&&<span className="row-kind row-location">{i.locationLabel}</span>}{(i.verification==="disputed"||i.verification==="retracted")&&<span className="row-kind">{catalogLabel(t.verifications,i.verification)}</span>}{draftIds.has(i.id) && <span className="row-kind unsaved-tag">{t.unsavedChanges}</span>}</span>
-                  <small>{i.kind === "task" ? t.workStatuses[i.workStatus] : i.note.slice(0, 60)}</small></Button>{i.geometry&&mapState==="ready"&&<Button className="map-row-action" aria-label={t.showOnMap} onPress={()=>showItemOnMap(i)}>{t.map}</Button>}</li>))}</ul></>)}
+                  {(i.kind === "task" || i.note) && <small>{i.kind === "task" ? t.workStatuses[i.workStatus] : i.note.slice(0, 60)}</small>}</Button>{i.geometry&&mapState==="ready"&&<ActionButton icon="show" label={t.showOnMap} className="map-row-action" onPress={()=>showItemOnMap(i)}/>}</li>))}</ul></>)}
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section data-perspective="plan" className="list perspective-panel plan-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2>
@@ -1186,7 +1231,7 @@ export function App() {
               <TaskStatusToggle status={i.workStatus} title={i.title || t.untitled(i.kind)} busy={READ_ONLY || statusBusy.includes(i.id)} onToggle={() => void changeTaskStatus(i, toggledStatus(i.workStatus))}/>
               <Button className="row" data-item-row={i.id} onPress={() => { setPreview(false); setSelectedId(i.id); }}>
                 <span className="row-title"><span id={`task-title-${i.id}`}>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}{scheduleSummary(i)}{draftIds.has(i.id) && <span className="row-kind unsaved-tag">{t.unsavedChanges}</span>}</span>
-              </Button>{mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="task-map-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}
+              </Button>{mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<ActionButton icon="show" label={i.geometry ? t.showOnMap : t.showRelatedObject} className="task-map-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}/>}
               <span className="row-actions"><EditButton label={`${t.edit}: ${i.title || t.untitled(i.kind)}`} onPress={() => { setPreview(false); setSelectedId(i.id); }}/>
               <MenuTrigger>
                 <Button className="row-menu-trigger" aria-label={t.rowOptions(i.title || t.untitled(i.kind))}><span aria-hidden="true">⋯</span></Button>
@@ -1226,11 +1271,11 @@ export function App() {
         {workspaceState==="ready"&&view==="library"&&<section data-perspective="library" className="list perspective-panel library-panel" aria-label={t.library}>
           <h2>{t.library}</h2>
           {/* Search and Add share one row; each group is its own section (owner feedback, 4 Dec 2026). */}
-          <div className="search-add-row"><input type="search" aria-label={t.librarySearch} placeholder={t.librarySearch} value={libraryQuery} onChange={e=>setLibraryQuery(e.target.value)}/>
+          <div className="search-add-row"><input type="search" aria-label={t.librarySearch} placeholder={t.libraryQueryShort} value={libraryQuery} onChange={e=>setLibraryQuery(e.target.value)}/>
           <Button className="primary" data-create-kind="resource" isDisabled={taskBusy||!!selected} onPress={()=>void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button></div>
           <section className="gc-section" aria-labelledby="things-title"><div className="section-head"><HelpHint label={t.thingsAndPlaces} text={t.thingsHelp}><h3 id="things-title">{t.thingsAndPlaces}</h3></HelpHint></div>
           {!items.some(i=>i.kind==="resource")&&<p className="section-empty">{t.noResources}</p>}
-          <ul>{visibleLibraryResources.map(i=><li key={i.id} className="library-resource-row"><Button className="row" data-item-row={i.id} onPress={()=>{setPreview(false);setSelectedId(i.id);}}><KindIcon kind="resource"/><span className="row-title">{i.title||t.untitled(i.kind)}</span></Button><CopyContent value={[i.title,i.note].filter(Boolean).join("\n")} label={t.libraryResources}/>{i.geometry&&mapState==="ready"&&<Button onPress={()=>showItemOnMap(i)}>{t.showOnMap}</Button>}</li>)}</ul></section>
+          <ul>{visibleLibraryResources.map(i=><li key={i.id} className="library-resource-row"><Button className="row" data-item-row={i.id} onPress={()=>{setPreview(false);setSelectedId(i.id);}}><KindIcon kind="resource"/><span className="row-title">{i.title||t.untitled(i.kind)}</span></Button><CopyContent value={[i.title,i.note].filter(Boolean).join("\n")} label={t.libraryResources}/>{i.geometry&&mapState==="ready"&&<ActionButton icon="show" label={t.showOnMap} onPress={()=>showItemOnMap(i)}/>}</li>)}</ul></section>
           <PreparednessPanel key={`library-${exerciseDataEpoch}`} mode={MODE} online={online} onBusy={setPreparednessBusy} libraryQuery={libraryQuery} libraryMode canFocus={mapState==="ready"&&!selected&&!taskBusy&&!preparednessBusy&&!regionChecking&&!deleting&&!drawing&&!pendingDrawing&&!graphicalEdit} onFocus={showPreparednessOnMap}/>
         </section>}
         {workspaceState === "ready" && view === "brief" && <section data-perspective="brief" className="list perspective-panel overview-panel" aria-label={t.brief}>
@@ -1240,6 +1285,7 @@ export function App() {
             <div><dt>{t.overviewOpenCount}</dt><dd>{taskCounts.open}</dd></div>
             {taskCounts.started > 0 && <div><dt>{t.overviewProgressCount}</dt><dd>{taskCounts.started}</dd></div>}
           </dl>
+          <div className="overview-rows">
           {outstandingTasks.length > 0 && <section className="overview-section">
             <h3>{t.overviewOutstanding}</h3>
             <ul>{outstandingTasks.map(briefRow)}</ul>
@@ -1253,24 +1299,29 @@ export function App() {
             <h3>{t.overviewOther}</h3><ul>{nonTaskBriefItems.map(briefRow)}</ul>
           </section>}
           {items.length === 0 && <p>{t.empty}</p>}
-          {!EXERCISE && <section className="overview-section overview-sources">
-            <div className="section-head"><HelpHint label={t.usefulSources} text={t.usefulSourcesIntro}><h3>{t.usefulSources}</h3></HelpHint></div>
-            <Button ref={overviewSourcesTrigger} onPress={() => { sourceOrigin.current = "overview"; setSourcesOpen(true); }}>{t.usefulSourcesOpen}</Button>
-          </section>}
-          <section className="overview-export">
-            <div className="help-heading"><h3>{t.briefTransferHeading}</h3>{!EXERCISE && <HelpHint label={t.briefMapDownload} text={t.briefMapDisclosure}/>}</div>
+          </div>
+          <div className="overview-actions">
+            {!EXERCISE && <HelpHint label={t.usefulSources} text={t.usefulSourcesIntro}>
+              <Button ref={overviewSourcesTrigger} onPress={() => { sourceOrigin.current = "overview"; setSourcesOpen(true); }}>{t.usefulSources}</Button>
+            </HelpHint>}
+            <div className="overview-export">
             {EXERCISE ? <p>{t.exerciseNoTransfer}</p> : <><MenuTrigger>
               {/* One secondary Download menu instead of three primary buttons (GC-UX-316, C-17). */}
               <Button className="brief-download-menu" isDisabled={!!selected || taskBusy || briefBusy}><DownloadIcon/><span>{t.downloadMenu}</span><span aria-hidden="true">▾</span></Button>
-              <Popover placement="bottom start"><Menu aria-label={t.downloadMenu} onAction={key => {
+              <Popover placement="bottom start">
+              <p className="file-notice" id="brief-file-notice">{t.briefExportDisclosure}</p>
+              <Menu aria-label={t.downloadMenu} aria-describedby="brief-file-notice" onAction={key => {
                 if (key === "txt") void downloadBrief(); else if (key === "html") void downloadBrief("html"); else if (key === "map") void downloadBrief("html", true);
               }}>
                 <MenuItem id="txt">{t.briefExport}</MenuItem>
                 <MenuItem id="html">{t.briefHtmlExport}</MenuItem>
                 {PERSONAL && <MenuItem id="map">{t.briefMapDownload}</MenuItem>}
               </Menu></Popover>
-            </MenuTrigger>{briefBusy && <p role="status">{t.briefMapWorking}</p>}</>}
-          </section>
+            </MenuTrigger>
+            <HelpHint label={t.briefTransferHeading} text={t.briefMapDisclosure}/></>}
+            </div>
+          </div>
+          {briefBusy && <p role="status">{t.briefMapWorking}</p>}
         </section>}
         {drawing && (
           <div className="drawbar" role="region" aria-label={t.drawing}>
@@ -1303,7 +1354,7 @@ export function App() {
         }} />}
         {workspaceState === "ready" && mapState === "ready" && !READ_ONLY && !drawing && !pendingDrawing && !graphicalEdit && !regionChecking && view === "map" && (
           <MenuTrigger>
-            <Button className="fab"><span aria-hidden="true">＋</span> {t.add}</Button>
+            <Button className="fab" aria-label={t.add}><span aria-hidden="true">＋</span> <span className="fab-label">{t.add}</span></Button>
             <Popover placement="top end"><Menu onAction={(k) => start(k as DrawKind)} aria-label={t.add}>
               <MenuItem id="area"><KindIcon kind="area"/>{t.area}</MenuItem><MenuItem id="line"><KindIcon kind="line"/>{t.line}</MenuItem><MenuItem id="point"><KindIcon kind="point"/>{t.point}</MenuItem><MenuItem id="task"><KindIcon kind="task"/>{t.taskOnMap}</MenuItem>
               <MenuItem id="note"><KindIcon kind="note"/>{t.noteOnMap}</MenuItem><MenuItem id="resource"><KindIcon kind="resource"/>{t.resourceOnMap}</MenuItem>
@@ -1329,17 +1380,18 @@ export function App() {
           <section ref={selectionPanel} tabIndex={-1} className="sheet map-card" role="region" aria-label={t.itemInfo}>
             <div className="sheet-head">
               <KindIcon kind={selected.kind}/><strong className="row-title">{selected.title || t.untitled(selected.kind)}</strong>
+              <CopyContent value={[selected.title, selected.note].filter(Boolean).join("\n")} label={t.itemContent}/>
               <CloseButton onPress={closeMapSelection}/>
             </div>
             <div className="sheet-body">
               {selected.locationLabel && <p className="row-location">{selected.locationLabel}</p>}
-              {selected.copiedFrom && <p className="meta-line copied-from">{t.copiedFromLine(selected.copiedFrom)}<HelpHint label={t.copiedFrom} text={t.copiedFromHint}/></p>}
+              {selected.copiedFrom && <div className="meta-line copied-from"><HelpHint label={t.copiedFrom} text={t.copiedFromHint}><span>{t.copiedFromLine(selected.copiedFrom)}</span></HelpHint></div>}
               <div className="selection-actions">
                 {!READ_ONLY && <Button className="primary" isDisabled={deleting} onPress={() => setPreview(false)}>{t.edit}</Button>}
                 <Button isDisabled={deleting} onPress={() => {setHiddenIds(xs=>[...new Set([...xs,selected.id])]);setOverlapIds([]);closeMapSelection();}}>{t.hideMarking}</Button>
                 {!READ_ONLY && <Button className="danger" isDisabled={deleting} onPress={remove}>{t.delete}</Button>}
                 {canShare && <Button className="share-context" aria-label={st().shareWithGroup} data-tip={st().shareWithGroup} isDisabled={deleting} onPress={() => openShare([selected.id])}><CommIcon name="share" size={20}/></Button>}
-                {GROUP && <Button className="share-context" aria-label={st().copyToMyMap} data-tip={st().copyToMyMap} isDisabled={deleting} onPress={() => setCopyOpen([selected.id])}><CommIcon name="person" size={20}/></Button>}
+                {GROUP && <CopyButton name={st().copyToMyMap} disabled={deleting} onPress={() => setCopyOpen([selected.id])}/>}
                 {COMM_ENABLED&&!EXERCISE&&<MenuTrigger>
                   <Button className="comm-context" aria-label={ct().messages}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/></svg></Button>
                   <Popover placement="bottom end"><Menu aria-label={ct().messages} onAction={k=>{comm.open(k==="help"?"help":"plan",commContextFor(selected));setCommOpen(true);}}>
@@ -1350,7 +1402,6 @@ export function App() {
               {(selected.verification==="disputed"||selected.verification==="retracted")&&<div className="row-kind">{catalogLabel(t.verifications,selected.verification)}</div>}
               {selected.kind === "task" && selected.relatedItemId && <p>{t.relatedObject}: {linkLabel(selected)}</p>}
               {selected.note && <div className="copy-row"><p className="card-note">{selected.note.slice(0, 240)}{selected.note.length > 240 ? "…" : ""}</p><CopyContent value={selected.note} label={t.note}/></div>}
-              <CopyContent value={[selected.title,selected.note].filter(Boolean).join("\n")} label={t.itemContent}/>
               <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE}/>
               {selected.kind === "task" && <div className="gc-cluster card-status">
                 <TaskStatusToggle status={selected.workStatus} title={selected.title || t.untitled(selected.kind)} busy={READ_ONLY || statusBusy.includes(selected.id)} onToggle={() => void changeTaskStatus(selected, toggledStatus(selected.workStatus))}/>
@@ -1380,16 +1431,18 @@ export function App() {
               setPickingLocation(() => finish);
             } : undefined}
             locationReadback={useAsLabel => <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE} onUseAddress={useAsLabel}/>}
-            geometryControls={<>
-            {selected.geometry && graphicalGeometrySupported(selected.geometry) && mapState === "ready" && <Button ref={editMapButton} isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={() => {
+            mapActions={<>
+            {selected.geometry && graphicalGeometrySupported(selected.geometry) && mapState === "ready" && <ActionButton icon="editMap" label={t.editOnMap} ref={editMapButton} isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={() => {
               revealMapItem(selected);
               setOverlapIds([]); setGraphicalEdit({ item: selected, previousView: view }); setPreview(false); setView("map");
-            }}>{t.editOnMap}</Button>}
+            }}/>}
             {selected.geometry?.type === "Point" && selected.geometry.coordinates.length === 2 && <Button isDisabled={deleting} onPress={() => {
               if (selected.geometry?.type !== "Point") return;
               setCoordinateTarget({ kind: "edit", id: selected.id, point: [selected.geometry.coordinates[0], selected.geometry.coordinates[1]] });
-            }}>{t.editPointCoordinates}</Button>}
+            }} aria-label={t.editPointCoordinates}>{t.coordinatesShort}</Button>}
             {selected.geometry && selected.geometry.type!=="Point" && (coordinateText(selected.geometry)!==null ? <Button isDisabled={deleting} onPress={()=>setShapeCoordinates(selected)}>{t.shapeCoordinateEdit}</Button> : <p>{t.shapeCoordinateUnsupported}</p>)}
+            </>}
+            geometryControls={<>
             {(PERSONAL || !READ_ONLY) && selected.kind === "line" && selected.geometry?.type === "LineString" && <RouteWaypoints key={selected.id} item={selected}
               onMove={(expected:Line,from,to)=>updateSetting(selected.id,{geometry:expected},async()=>{
                 const next=await movePersonalWaypoint(db,selected.id,ACTOR,expected,from,to);
@@ -1404,13 +1457,13 @@ export function App() {
                 if(!current)throw Error("Route unavailable");
                 return routeText(current);
               }}/>}
-            {selected.geometry && <RadioGroup className="swatches" aria-label={t.colour} value={selected.style.fill} orientation="horizontal"
+            {selected.geometry && <RadioGroup className="swatches" value={selected.style.fill} orientation="horizontal"
               onChange={(fill) => void setStyle({ fill, stroke: fill })}>
               <Label className="group-label">{t.colour}</Label>
               {t.swatches.map(([hex, name]) => <Radio key={hex} value={hex} aria-label={name}><span className="swatch" style={{ background: hex }} /></Radio>)}
             </RadioGroup>}
             {selected.kind === "area" && (
-              <RadioGroup className="opacity" aria-label={t.opacity} value={String(selected.style.fillOpacity)} orientation="horizontal"
+              <RadioGroup className="opacity" value={String(selected.style.fillOpacity)} orientation="horizontal"
                 onChange={(v) => void setStyle({ fillOpacity: Number(v) })}>
                 <Label className="group-label">{t.opacity}</Label>
                 {t.opacities.map(([v, name]) => <Radio key={v} value={String(v)}>{name}</Radio>)}
@@ -1418,8 +1471,13 @@ export function App() {
             </>}/>)}
         </div>
       </main>
-      <footer className="map-attribution" aria-label={t.mapAttribution}><span className="footer-build"><BuildInfo/></span><span className="footer-map-credit">
-        {t.mapAttribution}: {mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>{overviewLoaded && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a></>}</> : mapMode === "satellite" ? <>Powered by <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> · {ESRI_IMAGERY_ATTRIBUTION}</> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
+      {personalMap && view === "map" && mapState === "ready" && workspaceState === "ready" && !selected && !overlapIds.length &&
+        <ReferenceStatus r={references} language={language} readOnly={routeOpen || !!drawing || !!pendingDrawing || !!graphicalEdit}/>}
+      <footer className="map-attribution" data-image={references.hasImage || undefined} aria-label={t.mapAttribution}><span className="footer-build"><BuildInfo/></span><span className="footer-map-credit">
+        {!references.hasImage && t.mapAttribution + ": "}{references.live ? null : mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>{overviewLoaded && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a></>}</> : mapMode === "satellite" ? <>Powered by <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> · {ESRI_IMAGERY_ATTRIBUTION}</> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}
+        {(references.picture || references.parcels) && <ReferenceCredit r={references}
+          osm={!references.live && mapMode === "local"}
+          topo={!references.live && (references.topographic || mapMode === "topo" || mapMode === "topograatone" || (overviewLoaded && mapMode === "local"))}/>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
       </span></footer>
       {!EXERCISE && transferChoice && <dialog ref={transferDialog} className="save-dialog transfer-choice" aria-labelledby="transfer-choice-title" {...transferBackdrop}
         onClose={() => { setTransferChoice(null); moreTrigger.current?.focus(); }}>
@@ -1442,14 +1500,27 @@ export function App() {
             }}>KML / GPX</Button>
         </div>
       </dialog>}
-      {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility layers-panel" aria-labelledby="map-visibility-title" {...visibilityBackdrop} onClose={() => { setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
-        <div className="dialog-head"><h2 id="map-visibility-title" tabIndex={-1}>{t.layers}</h2><CloseButton onPress={() => visibilityDialog.current?.close()}/></div>
+      {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility layers-panel" aria-labelledby="map-visibility-title" {...visibilityBackdrop} onClose={() => { references.supersede(); setShowVisibility(false); setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
+        <div className="dialog-head">
+          <h2 id="map-visibility-title" tabIndex={-1}>{t.layers}</h2>
+          {!EXERCISE && <div className="layer-switch">
+            <button type="button" aria-expanded={showVisibility} aria-controls="map-show-choices"
+              disabled={references.busy} onClick={() => setShowVisibility(!showVisibility)}>
+              {showVisibility ? t.layerReturn : t.showOnMapHeading}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={showVisibility ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"}/>
+              </svg>
+            </button>
+          </div>}
+          <CloseButton onPress={() => visibilityDialog.current?.close()}/>
+        </div>
         <div className="map-visibility-body">
+        <div className="map-backgrounds" hidden={showVisibility}>
         {!EXERCISE && <section className="gc-section map-type" aria-labelledby="map-type-title">
           <div className="section-head"><HelpHint label={t.mapTypeHeading} text={SATELLITE ? `${t.mapNetworkDisclosure} ${t.satelliteNetworkDisclosure}` : t.mapNetworkDisclosure}><h3 id="map-type-title">{t.mapTypeHeading}</h3></HelpHint></div>
           <div className="map-type-tiles">
             {([["topo",t.mapTypeTopo],...(SATELLITE?[["satellite",t.mapTypeSatellite]] as const:[]),["topograatone",t.mapTypeGray],["local",t.mapTypeOffline]] as const).map(([mode,label])=>
-              <Button key={mode} className="map-type-tile" aria-pressed={mapMode===mode} isDisabled={regionChecking||(mode!=="local"&&!online)}
+              <Button key={mode} className="map-type-tile" aria-pressed={!references.live && mapMode===mode} isDisabled={regionChecking||(mode!=="local"&&!online)}
                 onPress={()=>{chooseMap(mode);visibilityDialog.current?.close();}}><span className={`layers-thumb layers-thumb-${mode}`} aria-hidden="true"/>{label}</Button>)}
           </div>
           {EXTRA_OFFLINE_REGIONS.length===1
@@ -1460,7 +1531,9 @@ export function App() {
             </details>}
           {regionalState!==null&&regionalState!=="ready"&&<p role="status" className="section-lead" data-regional-state={regionalState}>{t.basemap[regionalState]}</p>}
         </section>}
-        <section className="gc-section map-show" aria-labelledby="map-show-title">
+        {personalMap && <ReferencePanel r={references} language={language} online={online} close={() => visibilityDialog.current?.close()}/>}
+        </div>
+        <section id="map-show-choices" className="gc-section map-show" hidden={!EXERCISE && !showVisibility} aria-labelledby="map-show-title">
         <div className="section-head"><h3 id="map-show-title" className="map-show-heading">{t.showOnMapHeading}</h3></div>
         <fieldset className="map-item-visibility authored-visibility" aria-label={t.visibleMapItems}>
           <legend>{t.authoredObjectsHeading}</legend>
@@ -1473,7 +1546,7 @@ export function App() {
         <fieldset className="map-item-visibility">
           <legend>{t.referenceLayers}</legend>
           <label><input type="checkbox" checked={showPlaces} onChange={e=>setShowPlaces(e.target.checked)}/><KindIcon kind="point"/>{t.preparednessPlacesLayer}</label>
-          {!EXERCISE && <label><input type="checkbox" checked={showExercise} onChange={e=>setShowExercise(e.target.checked)}/><KindIcon kind="area"/>{t.exerciseGeometryLayer}</label>}
+          {!EXERCISE && exerciseAvailable && <label><input type="checkbox" checked={showExercise} onChange={e=>setShowExercise(e.target.checked)}/><KindIcon kind="area"/>{t.exerciseGeometryLayer}</label>}
           <div className="layer-row"><label><input type="checkbox" disabled={!shelterSnapshot} checked={sheltersVisible && !!shelterSnapshot} onChange={e => setSheltersVisible(e.target.checked)}/>{t.publicShelters}</label>
             <HelpHint label={t.publicShelters} text={`${t.shelterMeaning} ${shelterSnapshot ? (shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : t.shelterSnapshot(shelterSnapshot.sourceDate, shelterSnapshot.rows.length)) : t.shelterUnavailable}`}/></div>
           {sheltersVisible&&shelterSnapshot?.source==="dsb-public-shelters-geonorge"&&<><ShelterSearch rows={shelterSnapshot.rows} language={language} onSelect={showShelter}/>

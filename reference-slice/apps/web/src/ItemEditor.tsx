@@ -3,6 +3,7 @@
 // one operation. Typing is journalled locally (drafts table) for crash recovery.
 // Direct manipulation passed in as `geometryControls` (colour, waypoints, map edit)
 // keeps committing immediately; it is not part of this form.
+import { ActionButton } from "./ui/ActionButton.tsx";
 import { CloseButton } from "./ui/CloseButton.tsx";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Label, Radio, RadioGroup } from "react-aria-components";
@@ -73,7 +74,7 @@ export function ItemEditor(props: {
   onClose: () => void; onDelete: () => void; onSaved: (record: LocalItem, wasNew: boolean) => void;
   onDirtyChange: (dirty: boolean) => void; onDraftsChanged: () => void;
   linkChoices: (record: LocalItem) => readonly Item[]; dependencyLabel: (record: LocalItem, id: string) => string;
-  showOnMap?: (item: LocalItem) => void; geometryControls?: ReactNode;
+  showOnMap?: (item: LocalItem) => void; mapActions?: ReactNode; geometryControls?: ReactNode;
   /** Position readback; may offer a nearby address as the location label (WP-D2). */
   locationReadback?: (useAsLabel: ((label: string) => void) | undefined) => ReactNode; allowLocationLabel?: boolean;
   /** Owner decision 3 Dec 2026: search and "Velg på kartet" in the editor move a point, saved with Save. */
@@ -99,6 +100,7 @@ export function ItemEditor(props: {
   const { fields: current, errors: parseErrors } = useMemo(() => toFields(values, record.kind), [values, record.kind]);
   const changed = useMemo(() => changedFields(stored, current), [current, stored]);
   const [movedTo, setMovedTo] = useState<[number, number] | null>(null);
+  const beforeMove = useRef("");
   const [picking, setPicking] = useState(false);
   const pickButton = useRef<HTMLButtonElement>(null);
   const wasPicking = useRef(false);
@@ -115,7 +117,7 @@ export function ItemEditor(props: {
   useEffect(() => {
     if (props.restoreDraft || isNew) return;
     let active = true;
-    void db.drafts.get(key).then(draft => { if (active && draft && Object.keys(changedFields(stored, draft.fields)).length) setRecoverable(draft); }).catch(() => {});
+    void db.drafts.get(key).then(draft => { if (active && draft && (draft.pointMove || Object.keys(changedFields(stored, draft.fields)).length)) setRecoverable(draft); }).catch(() => {});
     return () => { active = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -127,14 +129,19 @@ export function ItemEditor(props: {
     // Never journal during or after a Save: a late write would resurrect the draft Save removed.
     if (recoverable || saving.current || committed.current) return;
     if (!dirty && !wroteDraft.current) return; // never touch a draft this form did not write
+    const fields = movedTo ? changedFields(stored, { ...current, locationLabel: beforeMove.current.trim() || null }) : changed;
     const base: Record<string, unknown> = {};
-    for (const field of Object.keys(changed)) base[field] = (stored as Record<string, unknown>)[field] ?? null;
+    for (const field of Object.keys(fields)) base[field] = (stored as Record<string, unknown>)[field] ?? null;
     try {
-      await journalDraft(db, { key, workspaceId, recordId: record.id, isNew, kind: record.kind, baseUpdatedAt: isNew ? null : record.updatedAt, base, fields: dirty ? changed : {} });
+      await journalDraft(db, { key, workspaceId, recordId: record.id, isNew, kind: record.kind, baseUpdatedAt: isNew ? null : record.updatedAt, base, fields: dirty ? fields : {},
+        ...(movedTo && record.geometry?.type === "Point" ? { pointMove: {
+          position: movedTo, label: values.locationLabel,
+          from: { position: record.geometry.coordinates, label: stored.locationLabel ?? null },
+        } } : {}) });
       wroteDraft.current = dirty;
       props.onDraftsChanged();
     } catch { /* journalling is best effort; Save still works */ }
-  }, [changed, dirty, recoverable, key, isNew, record, stored]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [changed, current, dirty, recoverable, key, isNew, record, stored, movedTo, values.locationLabel]); // eslint-disable-line react-hooks/exhaustive-deps
   const journalNow = useRef(journal); journalNow.current = journal;
   useEffect(() => { const timer = window.setTimeout(() => void journalNow.current(), 500); return () => window.clearTimeout(timer); }, [values]);
   useEffect(() => {
@@ -157,6 +164,11 @@ export function ItemEditor(props: {
     setErrors(old => { const next = { ...old }; delete next[field]; return next; });
     if (status !== "saving") setStatus("idle");
   };
+  const proposePoint = (point: [number, number], label: string) => {
+    if (!movedTo) beforeMove.current = values.locationLabel;
+    setMovedTo(point);
+    set("locationLabel", label);
+  };
   const save = async () => {
     if (saving.current || props.deleting) return;
     if (Object.keys(parseErrors).length) {
@@ -171,7 +183,14 @@ export function ItemEditor(props: {
     const base: Record<string, unknown> = {};
     for (const field of Object.keys(changed)) base[field] = (stored as Record<string, unknown>)[field] ?? null;
     const patch: Partial<ItemFields> = { ...(changed as Partial<ItemFields>) };
-    if (movedTo) { patch.geometry = { type: "Point", coordinates: movedTo }; base.geometry = record.geometry; }
+    if (movedTo) {
+      patch.geometry = { type: "Point", coordinates: movedTo };
+      base.geometry = record.geometry;
+      // Even an unchanged label belongs to this move. A concurrent rename must
+      // conflict, and a second entrance to the same address must keep its name.
+      patch.locationLabel = current.locationLabel ?? null;
+      base.locationLabel = stored.locationLabel ?? null;
+    }
     try {
       const saved = await commitItemForm(db, { workspaceId, actor: props.actor, recordId: record.id, isNew, kind: record.kind, style: record.style,
         changed: patch, base: base as Partial<ItemFields>, draftKey: key });
@@ -188,7 +207,24 @@ export function ItemEditor(props: {
   };
   const restore = () => {
     if (!recoverable) return;
-    setValues(toValues({ ...stored, ...recoverable.fields } as never)); setRecoverable(null);
+    const restored = toValues({ ...stored, ...recoverable.fields } as never);
+    const move = recoverable.pointMove;
+    setMovedTo(null);
+    if (move) {
+      // A style-only update is independent of the position and its address.
+      const unchanged = move.from ? record.geometry?.type === "Point" &&
+        JSON.stringify(record.geometry.coordinates) === JSON.stringify(move.from.position) &&
+        (stored.locationLabel ?? null) === move.from.label : record.updatedAt === recoverable.baseUpdatedAt;
+      if (!canMove || !unchanged || typeof move.label !== "string" || move.label.length > 200 ||
+          !Array.isArray(move.position) || move.position.length !== 2 || !pointReadback({ type:"Point", coordinates:move.position })) {
+        setStatus("stale");
+        return;
+      }
+      beforeMove.current = restored.locationLabel;
+      setMovedTo(move.position);
+      restored.locationLabel = move.label;
+    }
+    setValues(restored); setRecoverable(null);
   };
   const discardRecoverable = async () => {
     if (!recoverable) return;
@@ -219,7 +255,7 @@ export function ItemEditor(props: {
     <div className="sheet-head">
       <span className="sheet-kind">{isNew ? t.newItem(t.kindName(record.kind)) : t.kindName(record.kind)}</span>
       {!isNew && !props.readOnly && <Button className="danger" isDisabled={props.deleting || status === "saving"} onPress={props.onDelete}>{t.delete}</Button>}
-      {!props.readOnly && <Button className="primary" isDisabled={props.deleting} aria-busy={status === "saving" || undefined} onPress={() => void save()}>{t.save}</Button>}
+      {!props.readOnly && <ActionButton icon="save" label={t.save} className="primary" isDisabled={props.deleting} aria-busy={status === "saving" || undefined} onPress={() => void save()}/>}
       <CloseButton onPress={props.onClose} isDisabled={status === "saving"}/>
     </div>
     <p className="form-status" data-form-status={status === "idle" ? (dirty ? "dirty" : "clean") : status} aria-hidden={!statusText}>
@@ -230,15 +266,14 @@ export function ItemEditor(props: {
         <p>{recoverable.tabId !== tabId() ? t.draftFromOtherTab(new Date(recoverable.savedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })) : t.draftFrom(new Date(recoverable.savedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }))}</p>
         <div className="gc-cluster"><Button onPress={restore}>{t.draftRestore}</Button><Button onPress={() => void discardRecoverable()}>{t.draftDiscard}</Button></div>
       </div>}
-      {props.showOnMap && record.geometry && <Button onPress={() => props.showOnMap!(record)}>{t.showOnMap}</Button>}
-      <div className="gc-field">
+      <div className="gc-field editor-line">
         <label htmlFor={fieldId("title")}>{t.title}</label>
         <input ref={titleRef} id={fieldId("title")} type="text" value={values.title} placeholder={t.untitled(record.kind)} onChange={e => set("title", e.target.value)}
           onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void save(); } }}/>
       </div>
-      <div className="gc-field">
+      <div className="gc-field editor-line">
         <label htmlFor={fieldId("note")}>{t.note}</label>
-        <textarea id={fieldId("note")} rows={3} value={values.note} onChange={e => set("note", e.target.value)}/>
+        <textarea id={fieldId("note")} rows={values.note || !canMove ? 2 : 1} value={values.note} onChange={e => set("note", e.target.value)}/>
       </div>
       {isTask && <RadioGroup className="gc-field segmented" orientation="horizontal" value={values.workStatus === "none" ? "open" : values.workStatus}
         onChange={value => set("workStatus", value as ItemFields["workStatus"])}>
@@ -249,24 +284,29 @@ export function ItemEditor(props: {
             <Radio key={s} value={s}>{t.workStatuses[s]}</Radio>)}
         </div>
       </RadioGroup>}
-      {canLabel && <div className="gc-field">
+      {canLabel && <div className="gc-field editor-line place-line">
         <label htmlFor={fieldId("locationLabel")}>{t.locationLabel}</label>
         <input id={fieldId("locationLabel")} type="text" maxLength={200} autoComplete="off" value={values.locationLabel} onChange={e => set("locationLabel", e.target.value)}/>
-      </div>}
-      {canMove && <div className="gc-cluster location-move">
+        {canMove && <>
         <LocationSearch online={props.online ?? true} disabled={status === "saving" || picking} pick
-          onSelect={result => { setMovedTo([result.lon, result.lat]); set("locationLabel", [result.title, result.detail].filter(Boolean).join(", ").slice(0, 200)); }}
-          onCoordinate={point => { setMovedTo([point[0], point[1]]); set("locationLabel", ""); }}/>
-        {props.onPickOnMap && <Button ref={pickButton} isDisabled={status === "saving" || picking} onPress={() => { setPicking(true); props.onPickOnMap!(point => {
+          onSelect={result => proposePoint([result.lon, result.lat], [result.title, result.detail].filter(Boolean).join(", ").slice(0, 200))}
+          onCoordinate={point => proposePoint([point[0], point[1]], "")}/>
+        {props.onPickOnMap && <ActionButton icon="pick" label={t.pickOnMap} ref={pickButton} isDisabled={status === "saving" || picking} onPress={() => { setPicking(true); props.onPickOnMap!(point => {
           setPicking(false);
-          if (point) { setMovedTo(point); set("locationLabel", ""); }
-        }); }}>{t.pickOnMap}</Button>}
-        {movedTo && <p role="status" className="location-moved">{t.newPositionPending(pointReadback({ type: "Point", coordinates: movedTo }) ?? "")}
-          {" "}<Button className="link-button" onPress={() => setMovedTo(null)}>{t.undoMove}</Button></p>}
+          if (point) proposePoint(point, "");
+        }); }}/>}
+        </>}
       </div>}
-      {props.locationReadback?.(canLabel ? label => set("locationLabel", label.slice(0, 200)) : undefined)}
+      {movedTo && <p role="status" className="location-moved">{t.newPositionPending(pointReadback({ type: "Point", coordinates: movedTo }) ?? "")}
+          {" "}<Button className="link-button" onPress={() => { setMovedTo(null); set("locationLabel", beforeMove.current); }}>{t.undoMove}</Button></p>}
+      {record.geometry && <div className="gc-cluster geometry-actions">
+        {props.showOnMap && <ActionButton icon="show" label={t.showOnMap} onPress={() => props.showOnMap!(record)}/>}
+        {!movedTo && props.locationReadback?.(canLabel ? label => set("locationLabel", label.slice(0, 200)) : undefined)}
+        {props.mapActions}
+      </div>}
       {props.geometryControls}
-      {personal && record.copiedFrom && <p className="meta-line copied-from">{t.copiedFromLine(record.copiedFrom)}<HelpHint label={t.copiedFrom} text={t.copiedFromHint}/></p>}
+      {personal && record.copiedFrom && <div className="meta-line copied-from"><HelpHint label={t.copiedFrom} text={t.copiedFromHint}><span>{t.copiedFromLine(record.copiedFrom)}</span></HelpHint></div>}
+      <div className="editor-end">
       {!isNew && <p className="meta-line">{t.lastChanged} <time dateTime={record.updatedAt}>{new Date(record.updatedAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</time>{(personal || record.updatedBy === props.actor) && <> {t.byMe}</>}</p>}
       <details className="more-details" open={moreOpen} onToggle={e => { const open = (e.currentTarget as HTMLDetailsElement).open; setMoreOpen(open); writeMoreOpen(record.kind, open); }}>
         <summary><span className="more-details-label">{t.moreDetails}</span>{summary && <span className="more-details-summary">{summary}</span>}</summary>
@@ -340,6 +380,7 @@ export function ItemEditor(props: {
           {!isNew && <p className="meta-line">{t.createdAt}: <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</time></p>}
         </div>
       </details>
+      </div>
     </Body>
   </section>;
 }

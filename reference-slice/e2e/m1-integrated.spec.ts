@@ -50,7 +50,7 @@ test("M1: a personal workspace outside the fixture works offline from capture to
   await page.getByRole("button", { name: "Kartlag", exact: true }).click();
   const layers = page.getByRole("dialog", { name: "Kartlag", exact: true });
   await layers.getByRole("button", { name: "Last ned kart", exact: true }).click();
-  await expect(layers.getByRole("button", { name: "Kartet er lastet ned", exact: true })).toBeDisabled();
+  await expect(layers.getByRole("button", { name: "Kartet er lastet ned", exact: true })).toBeDisabled({ timeout: 30_000 });
   await page.keyboard.press("Escape");
   await context.setOffline(true);
   try {

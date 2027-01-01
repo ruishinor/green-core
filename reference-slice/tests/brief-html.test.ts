@@ -35,6 +35,22 @@ describe("printable committed brief", () => {
 });
 
 describe("portable position sketch", () => {
+  function checkNumbers(svg: string, expected: number[]) {
+    // Enough space for each printed digit and the gap between neighbouring numbers.
+    const labels = [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>(\d+)<\/text>/g)]
+      .map(([, x, y, text]) => ({ x: Number(x), y: Number(y), index: Number(text), width: text!.length * 8 + 4 }));
+    expect(labels.map(label => label.index)).toEqual(expected);
+    for (const [i, label] of labels.entries()) {
+      expect(label.x - label.width / 2).toBeGreaterThan(0);
+      expect(label.x + label.width / 2).toBeLessThan(640);
+      expect(label.y).toBeGreaterThan(12);
+      expect(label.y).toBeLessThan(355);
+      for (const prior of labels.slice(0, i)) {
+        expect(Math.abs(label.x - prior.x) >= (label.width + prior.width) / 2 ||
+          Math.abs(label.y - prior.y) >= 16).toBe(true);
+      }
+    }
+  }
   it("plots committed points, lines and polygon holes with stable record numbers", () => {
     const items: Item[] = [
       record,
@@ -51,11 +67,42 @@ describe("portable position sketch", () => {
     expect(result.svg).toContain('>2</text>');
     expect(result.svg).toContain('>3</text>');
     expect(result.svg).toContain('>4</text>');
+    checkNumbers(result.svg, [2, 3, 4]);
+    // Shared anchor: an area may not paint over its point or line.
+    expect(result.svg.indexOf('fill-rule="evenodd"')).toBeLessThan(result.svg.indexOf("<circle"));
     expect(result.svg).not.toContain("NaN");
     expect(result.svg).not.toContain(record.note);
     const html = toBriefHtml(items, stamp);
     expect(html).toContain(result.svg);
     expect(html).toContain("WGS84");
+  });
+  it("keeps nearby three-digit numbers distinct at the edges without moving the points", () => {
+    const point = (lon: number, lat: number): Item => ({ ...record, geometry: { type: "Point", coordinates: [lon, lat] } });
+    const items = [...Array.from({length: 98}, () => record), point(11,60), point(11.00001,60), point(11.1,60), point(11.1,60)];
+    const sketch = buildBriefDiagram(items);
+    if (!("svg" in sketch)) throw new Error("Expected a readable sketch");
+    checkNumbers(sketch.svg, [99, 100, 101, 102]);
+    expect(sketch.svg).toContain('<circle cx="36" cy="180"');
+    expect(sketch.svg).toContain('<circle cx="604" cy="180"');
+    expect(buildBriefDiagram(items)).toEqual(sketch);
+  });
+
+  it("keeps all numbered text and valid map bounds if the sketch is too crowded", () => {
+    const packed = Array.from({length: 30}, (_, i): Item => ({
+      ...record, title: "Task " + (i + 1), geometry: { type:"Point", coordinates:[11,60] },
+    }));
+    expect(buildBriefDiagram(packed)).toEqual({ reason: "crowded", bounds: [11,60,11,60] });
+    const before = getLanguage();
+    try {
+      for (const lang of ["nb", "en"] as const) {
+        setLanguage(lang);
+        const html = toBriefHtml(packed, stamp);
+        expect(html).toContain(lang === "nb" ? "Tallene ville dekket hverandre" : "The numbers would overlap");
+        expect(html).not.toContain('<svg class="brief-diagram"');
+        expect(html).toContain("\n30. ");
+        expect(html).toContain("\n  Task 30\n");
+      }
+    } finally { setLanguage(before); }
   });
   it("omits empty, antimeridian and over-limit sketches rather than fabricating coverage", () => {
     expect(buildBriefDiagram([record])).toEqual({reason:"empty"});
@@ -118,6 +165,10 @@ describe("optional attributed cached map",()=>{
    const html=toBriefHtml([point],stamp,{image,regionId:"lillestrom",bounds:[11.03,59.94,11.07,59.97]});
    expect(html).toContain('class="brief-basemap"');
    expect(html).toContain(BRIEF_FIXTURE_CREDIT);
+   const crowded=toBriefHtml(Array.from({length:30},()=>point),stamp,{image,regionId:"lillestrom",bounds:[11.03,59.94,11.07,59.97]});
+   expect(crowded).toContain('class="brief-basemap"');
+   expect(crowded).toContain(BRIEF_FIXTURE_CREDIT);
+   expect(crowded).toContain("The numbers would overlap");
    // Staged region is not an eligible public/unit-test build identity.
    expect(toBriefHtml([point],stamp,{image,regionId:"bergen-detail",bounds:[11.03,59.94,11.07,59.97]})).not.toContain('class="brief-basemap"');
    expect(snapshotCoversRecords([5.29,60.38,5.35,60.41],[5.32,60.39,5.32,60.39],[5.25,60.34,5.42,60.45])).toBe(true);

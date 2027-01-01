@@ -7,11 +7,42 @@
 //   node scripts/consumer-sweep.mjs [base]        (default base: merge-base with origin/main)
 //   GC_SWEEP_SUMMARY=path  also appends a Markdown summary (used for the CI step summary)
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 << 20 });
 const top = git("rev-parse", "--show-toplevel").trim();
 const run = (...args) => execFileSync("git", ["-C", top, "-c", "core.quotePath=false", ...args], { encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] });
+
+// These risks can change without touching an export. Include work in progress
+// in the prompts only. The export comparison still uses two committed trees.
+function earlyChecks(base) {
+  const tracked = run("diff", "--name-only", "--no-renames", "-z", base, "--", "reference-slice");
+  const added = run("ls-files", "--others", "--exclude-standard", "-z", "--", "reference-slice");
+  const paths = new Set((tracked + added).split("\0"));
+  const changed = (...names) => names.some(name => paths.has("reference-slice/" + name));
+  const web = (...names) => changed(...names.map(name => `apps/web/src/${name}.ts`));
+  const fixture = changed("package.json", "scripts/assemble-basemap.mjs", "tests/regional-measurement.test.ts")
+    || [...paths].some(path => path.startsWith("reference-slice/test-assets/basemap/"));
+  const overview = web("offline-basemap", "offline-pack", "sw") || changed("e2e/offline-norway.spec.ts");
+  const parcel = changed("e2e/municipal-file.spec.ts") || web("reference/municipal");
+  const storage = parcel || web("reference/store", "reference/local-file", "reference/saved-image");
+  const lookup = parcel || web("map-core", "reference/parcels", "reference/use-reference", "reference/layers", "reference/area-search");
+
+  const notes = [];
+  if (fixture) notes.push("Before a build in a fresh worktree, use npm test -- tests/regional-measurement.test.ts with a disposable database.");
+  if (overview || storage) notes.push("Write, disconnect, reopen and check recovery in Chromium and mobile WebKit.");
+  if (lookup) notes.push("Check both sides and the exact shared point using original centre and label coordinates. Preserve ambiguity.");
+  const specs = [];
+  if (overview) specs.push("e2e/offline-norway.spec.ts");
+  if (storage || lookup) specs.push("e2e/municipal-file.spec.ts");
+  const available = specs.filter(spec => existsSync(join(top, "reference-slice", spec)));
+  if (available.length) notes.push(`npm run e2e -- --project=desktop-chromium --project=mobile-webkit ${available.join(" ")}`);
+  for (const spec of specs) if (!available.includes(spec))
+    notes.push(`${spec} is absent on this branch. Identify the applicable coverage or record the gap.`);
+  return notes;
+}
 
 function resolveBase(arg) {
   if (arg) return arg;
@@ -71,9 +102,11 @@ export function sweep(base, head = "HEAD") {
   return { base, head, changedFiles: changed.length, touchedExports: touched.size, findings };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const result = sweep(resolveBase(process.argv[2]));
-  const out = [`Consumer sweep against ${result.base.slice(0, 12)}: ${result.changedFiles} changed files, ${result.touchedExports} touched exports.`];
+  const out = [`Consumer sweep against ${result.base.slice(0, 12)}: ${result.changedFiles} changed files in HEAD, ${result.touchedExports} touched exports.`];
+  const checks = earlyChecks(result.base);
+  if (checks.length) out.push("Early checks for this checkout including local edits (advisory only). See agents/playbooks/candidate-preflight.md#early-checks.", ...checks, "");
   if (!result.findings.length) out.push("No unchanged file uses a touched export.");
   else {
     out.push("Unchanged files that use an export this change touches. Check each still holds:");

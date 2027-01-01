@@ -26,9 +26,11 @@ test("a point takes a nearby address as its location on Save, and lists show it"
   const sheet = page.getByRole("region", { name: "Valgt element" });
   const field = sheet.getByRole("textbox", { name: "Sted", exact: true });
   await expect(field).toHaveValue("");
-  await sheet.getByText("Posisjon", { exact: true }).click();
-  await sheet.getByRole("button", { name: "Finn adresser i nærheten" }).click();
-  await sheet.getByRole("button", { name: "Bruk som sted" }).click();
+  await sheet.getByRole("button", { name: "Posisjon", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Posisjon", exact: true });
+  await panel.getByRole("button", { name: "Finn adresser i nærheten" }).click();
+  await panel.getByRole("button", { name: "Bruk som sted" }).click();
+  await expect(panel).toHaveCount(0);
   await expect(field).toHaveValue("Nær Fiktiv gate 1");
   const stored = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0].locationLabel ?? null);
   expect(await stored()).toBeNull(); // only Save commits (D-01)
@@ -66,6 +68,36 @@ test("search and Pick on map in the editor move the point only on Save", async (
   const list = page.getByRole("region", { name: "Liste" });
   await list.getByRole("button", { name: /Møtepunkt/ }).click();
   const sheet = page.getByRole("region", { name: "Valgt element" });
+  // Undo restores a previously typed place as well as the stored position.
+  const place = sheet.getByRole("textbox", { name: "Sted", exact: true });
+  await place.fill("Opprinnelig møteplass");
+  await sheet.getByRole("button", { name: "Søk sted eller adresse" }).click();
+  await page.getByRole("combobox").last().fill("Fiktiv gate 2");
+  await page.getByRole("listbox", { name: "Treff" }).getByRole("option").first().click();
+  const draft = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.drafts.toArray())[0]);
+  await expect.poll(draft).toMatchObject({ fields: { locationLabel: "Opprinnelig møteplass" },
+    pointMove: { position:[11.06,59.96], label:expect.stringContaining("Fiktiv gate 2") } });
+  // A restart and an unrelated edit must not turn a draft address into
+  // a label for the stored position. Restore still requires a decision.
+  await page.evaluate(async () => {
+    const db = (window as any).__gcWorkspace.db;
+    const item = (await db.items.toArray())[0];
+    await db.items.update(item.id,{updatedAt:new Date(Date.parse(item.updatedAt)+1000).toISOString()});
+  });
+  page.once("dialog", dialog => void dialog.accept());
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__gc?.ready === true);
+  await page.getByRole("tab", {name:"Liste",exact:true}).click();
+  await list.getByRole("button", { name: /Møtepunkt/ }).click();
+  await sheet.getByRole("button", {name:"Gjenopprett",exact:true}).click();
+  await expect(place).toHaveValue(/Fiktiv gate 2/);
+  await expect(sheet.getByRole("status").filter({hasText:"Ny plassering"})).toContainText("59.96, 11.06");
+  expect(await geometry()).toEqual([11.05,59.95]);
+  expect(await label()).toBeNull();
+  await sheet.getByRole("button", {name:"Behold gammel plassering"}).click();
+  await expect(place).toHaveValue("Opprinnelig møteplass");
+  await expect.poll(async () => (await draft())?.pointMove).toBeUndefined();
+  expect(await geometry()).toEqual([11.05, 59.95]);
   // Address search sets both the position and the words.
   await sheet.getByRole("button", { name: "Søk sted eller adresse" }).click();
   const search = page.getByRole("combobox").last();

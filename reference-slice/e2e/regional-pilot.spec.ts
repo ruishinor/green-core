@@ -92,13 +92,13 @@ test("explicit verified second region survives offline restart and rejects missi
     await expect.poll(()=>page.evaluate(()=> (window as any).__gc.core.map.getCenter().lat)).toBeCloseTo(60.393,4);
     expect(await rows()).toEqual(before);
     const packDigest=()=>page.evaluate(async()=>{
-      const cache=await caches.open("gc-basemaps-v2-a962386b4e58e45852b848ad3367cf79a89be217ceb3a5bd43f47f6a1391d0fa");
+      const cache=await caches.open("gc-basemaps-v2-803d356e42167b5397b08a50fe2279b7fe936ef054724d363abe90728f2ba1c0");
       const res=await cache.match(location.origin+"/basemap/bergen-detail.pmtiles");
       if(!res)return null;
       const bytes=await res.arrayBuffer();
       return {size:bytes.byteLength,sha:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("")};
     });
-    expect(await packDigest()).toEqual({size:3722900,sha:"a962386b4e58e45852b848ad3367cf79a89be217ceb3a5bd43f47f6a1391d0fa"});
+    expect(await packDigest()).toEqual({size:3724218,sha:"803d356e42167b5397b08a50fe2279b7fe936ef054724d363abe90728f2ba1c0"});
     const requested=bergenRequests;
     denyRegional=true;await context.setOffline(true);
     await page.reload();
@@ -146,7 +146,7 @@ test("explicit verified second region survives offline restart and rejects missi
     expect(afterEdit.items[0]).toMatchObject({id:before.items[0].id,geometry:{type:"Point",coordinates:[5.3221,60.393]}});
     const inside=await exportMap();
     expect(inside).toContain('class="brief-basemap"');
-    expect(inside).toContain("20261209");
+    expect(inside).toContain("20261231");
     const rendered=await context.newPage();
     await rendered.setContent(inside);
     expect(await rendered.locator("img.brief-basemap").evaluate(async (img:HTMLImageElement)=>{await img.decode();return [img.naturalWidth,img.naturalHeight];})).toEqual([800,500]);
@@ -154,7 +154,7 @@ test("explicit verified second region survives offline restart and rejects missi
     expect(await rows()).toEqual(afterEdit);
     expect(bergenRequests).toBe(requested);
     await nav.getByRole("tab",{name:"Kart",exact:true}).click();
-    await page.evaluate(async()=>{await caches.delete("gc-basemaps-v2-a962386b4e58e45852b848ad3367cf79a89be217ceb3a5bd43f47f6a1391d0fa");});
+    await page.evaluate(async()=>{await caches.delete("gc-basemaps-v2-803d356e42167b5397b08a50fe2279b7fe936ef054724d363abe90728f2ba1c0");});
     await trigger.click();
     await dialog.getByText("Last ned kart",{exact:true}).click();
     await dialog.getByRole("button",BERGEN).click();

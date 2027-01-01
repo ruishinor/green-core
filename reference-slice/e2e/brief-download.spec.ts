@@ -28,6 +28,8 @@ test("brief downloads committed text locally", async ({ page }) => {
   const downloadMenu=brief.getByRole("button",{name:"Last ned",exact:true});
   await expect(downloadMenu).not.toHaveClass(/primary/);
   await downloadMenu.click();
+  await expect(page.locator("#brief-file-notice")).toBeInViewport({ratio: 1});
+  await expect(page.getByRole("menu", {name:"Last ned"})).toHaveAccessibleDescription(/ukrypterte.*notater og posisjoner/);
   await expect(page.getByRole("menuitem")).toHaveText(["Oversikt som tekst (.txt)","Oversikt som nettside (.html)","Oversikt med kart (.html)"]);
   await page.keyboard.press("Escape");
   expect(await title.evaluate((el) => {

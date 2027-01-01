@@ -5,11 +5,17 @@ import { readFile } from "node:fs/promises";
 const norway = JSON.parse(readFileSync(new URL("../apps/web/src/reference-data/norge-topo.json", import.meta.url), "utf8"));
 
 test("Kartverket and the real DSB snapshot work together after an offline restart", async ({ page, context }) => {
+  // Match the other regional journeys. This one verifies two full packs,
+  // two offline restarts and the map inside a newly rendered brief.
+  test.setTimeout(120_000);
   const file = `/basemap/${norway.filename}`;
   const cacheName = `gc-basemaps-v2-${norway.sha256}`;
   await page.goto("/");
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready");
+  // The worker can control the page before MapLibre and the verified
+  // basemap are ready. Use the same gates as the regional package tests.
+  await page.waitForFunction(() => (window as any).__gc?.ready === true);
+  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready", { timeout: 30_000 });
 
   const cacheHasMap = () => page.evaluate(async ({ file, cacheName }) => {
     const cache = await caches.open(cacheName);
@@ -21,7 +27,7 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
   const choices = page.getByRole("dialog",{name:"Kartlag",exact:true});
   await basemap.click();
   await choices.getByRole("button", { name: "Last ned kart", exact: true }).click();
-  await expect(choices.getByRole("button", { name: "Kartet er lastet ned", exact: true })).toBeDisabled();
+  await expect(choices.getByRole("button", { name: "Kartet er lastet ned", exact: true })).toBeDisabled({ timeout: 30_000 });
   expect(await cacheHasMap()).toBe(true);
   await page.keyboard.press("Escape");
 
@@ -34,8 +40,9 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
   try {
     // Keep both sources usable across a fresh page, without fetching a new pack.
     await page.reload();
+    await page.waitForFunction(() => (window as any).__gc?.ready === true);
     await expect(basemap).toHaveAttribute("data-map-mode", "local");
-    await expect.poll(() => packages.size).toBeGreaterThan(1);
+    await expect.poll(() => packages.size, { timeout: 30_000 }).toBeGreaterThan(1);
     await expect.poll(() => page.evaluate(() => {
       const map = (window as any).__gc.core.map;
       return map.getLayer("gc-norway-offline")?.type === "raster" && map.isSourceLoaded("gc-norway-offline");
@@ -52,6 +59,7 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
 
     await page.getByRole("button",{name:"Kartlag",exact:true}).click();
     const layers = page.getByRole("dialog",{name:"Kartlag",exact:true});
+    await layers.getByRole("button",{name:"Vis i kartet",exact:true}).click();
     const shelters = layers.getByRole("checkbox", { name: "Offentlige tilfluktsrom" });
     await expect(shelters).not.toBeChecked();
     await shelters.check();
@@ -96,6 +104,7 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
     // Lost storage is disclosed and the existing local map still opens.
     expect(await page.evaluate(key => caches.delete(key), cacheName)).toBe(true);
     await page.reload();
+    await page.waitForFunction(() => (window as any).__gc?.ready === true);
     // The overview check starts after map initialization. Establish the local
     // map and its usable control before asserting the missing-overview notice.
     await expect(basemap).toHaveAttribute("data-map-mode", "local");

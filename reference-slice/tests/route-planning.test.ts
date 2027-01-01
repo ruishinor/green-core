@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodePolyline, enturRequest, formatDistance, formatDuration, instruction, osrmUrl, parseEntur, parseOsrm, parseTypedCoordinates } from "../apps/web/src/route-planning.ts";
+import { decodePolyline, enturRequest, formatDistance, formatDuration, instruction, isCoordinateQuery, osrmUrl, parseEntur, parseOsrm, parseTypedCoordinates } from "../apps/web/src/route-planning.ts";
 
 const a = { lon: 11.049, lat: 59.955, label: "A" }, b = { lon: 10.75, lat: 59.911, label: "B" }, c = { lon: 10.9, lat: 59.93, label: "C" };
 
@@ -56,5 +56,22 @@ describe("route planning", () => {
     expect(parseTypedCoordinates("59,95 11,05")).toEqual([11.05, 59.95]);
     expect(parseTypedCoordinates("90 11")).toBeNull();
     expect(parseTypedCoordinates("Storgata 1")).toBeNull();
+  });
+
+  it("recognises labelled legacy points without guessing the order of plain pairs", () => {
+    for (const text of ["Punkt (lengdegrad, breddegrad; WGS84): 11.05, 59.95",
+      "Point (longitude, latitude; WGS84): 11.05, 59.95", "[11.05,59.95]", "59,95 11,05"]) {
+      expect(parseTypedCoordinates(text)).toEqual([11.05,59.95]);
+      expect(isCoordinateQuery(text)).toBe(true);
+    }
+    expect(parseTypedCoordinates("11.05, 59.95")).toEqual([59.95,11.05]);
+    expect(parseTypedCoordinates("1e-7, -179.99")).toEqual([-179.99,1e-7]);
+    for (const invalid of ["[11,60,8]", "[11,180]", "[181,1]", "91 10", "59.95, ", "1e309, 11.05"]) {
+      expect(parseTypedCoordinates(invalid)).toBeNull();
+      expect(isCoordinateQuery(invalid)).toBe(true);
+    }
+    for (const address of ["Storgata 1", "17. mai-gata", "2000", "888888"]) {
+      expect(isCoordinateQuery(address)).toBe(false);
+    }
   });
 });

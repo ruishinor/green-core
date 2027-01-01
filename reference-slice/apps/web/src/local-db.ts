@@ -26,6 +26,10 @@ export type FormDraft = {
   baseUpdatedAt: string | null; // the stored record's updatedAt when editing began
   base: DraftFields;            // stored values of the changed fields when editing began
   fields: DraftFields;          // only the fields the person changed
+  // Keep the proposed address with its point. Older readers can only
+  // restore the original point's words from fields.locationLabel.
+  pointMove?: { position: [number, number]; label: string;
+    from?: { position: number[]; label: string | null } };
   savedAt: string;
   tabId: string;
 };

@@ -12,6 +12,7 @@ test("J-5: save tasks as a template with Who to contact, apply it with duplicate
   // A contact can be used in templates only after it is switched on in Resources (O-4).
   await openView(page, "library");
   const library = page.getByRole("region", { name: "Ressurser" });
+  await library.getByRole("button",{name:"Legg til privat sted eller kontakt"}).click();
   await library.getByLabel("Type",{exact:true}).selectOption("contact");
   await library.getByLabel("Kort navn").fill("Nabo Kari");
   await library.getByLabel("Avtalt kontaktmåte (valgfritt)").fill("SMS 400 00 000");
@@ -82,6 +83,7 @@ test("Resources: Select all and Deselect all switch places and contacts on and o
   await openView(page, "library");
   const library = page.getByRole("region", { name: "Ressurser" });
   for (const [label, method] of [["Kari", "SMS"], ["Ola", "Ring"]]) {
+    await library.getByRole("button",{name:"Legg til privat sted eller kontakt"}).click();
     await library.getByLabel("Type",{exact:true}).selectOption("contact");
     await library.getByLabel("Kort navn").fill(label!);
     await library.getByLabel("Avtalt kontaktmåte (valgfritt)").fill(method!);

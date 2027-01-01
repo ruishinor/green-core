@@ -2,7 +2,7 @@
 // routes from the FOSSGIS OSRM servers (OpenStreetMap data, the router that
 // openstreetmap.org uses), and public transport from Entur's open Journey Planner
 // (NLOD). Both are called from the browser only when the person asks for a route.
-import type { Language } from "./i18n.ts";
+import { nb, en, type Language } from "./i18n.ts";
 
 export type TravelMode = "car" | "transit" | "foot" | "bike";
 export const TRAVEL_MODES: readonly TravelMode[] = ["car", "transit", "foot", "bike"];
@@ -186,11 +186,30 @@ export function clockTime(iso: string, lang: Language): string {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString(lang === "nb" ? "nb-NO" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Oslo" });
 }
 
-/** Parse "59.95, 11.05" or "59.95 11.05" typed into a search field (latitude first, as Google Maps does). */
+// Older briefs labelled points longitude first. An unlabelled pair always
+// follows the map's latitude-first convention, regardless of the current view.
+const legacyPoints = ["Punkt (lengdegrad, breddegrad; WGS84):", "Point (longitude, latitude; WGS84):"];
+const briefPoints = [nb.pointPosition.trim(), en.pointPosition.trim(), ...legacyPoints];
+
+/** Keep coordinate input, including an unfinished or invalid pair, out of address suggestions. */
+export function isCoordinateQuery(text: string): boolean {
+  const value = text.trim();
+  return briefPoints.some(label => value.startsWith(label)) || /^\[\s*[-+\d.]/.test(value)
+    || (/^[+-]?\d[\d.,;\s+eE-]*$/.test(value) && /[.,;\s]/.test(value));
+}
+
 export function parseTypedCoordinates(text: string): [number, number] | null {
-  const m = /^\s*(-?\d{1,2}(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:[.,]\d+)?)\s*$/.exec(text);
-  if (!m) return null;
-  const lat = Number(m[1]!.replace(",", ".")), lon = Number(m[2]!.replace(",", "."));
+  const input = text.trim();
+  const label = briefPoints.find(prefix => input.startsWith(prefix));
+  const pair = label ? input.slice(label.length).trim() : input;
+  // A bracketed GeoJSON pair is explicitly [longitude, latitude].
+  const bracketed = !label && pair.startsWith("[");
+  const match = bracketed
+    ? /^\[\s*(-?\d{1,3}(?:\.\d+)?(?:e[+-]?\d+)?)\s*,\s*(-?\d{1,2}(?:\.\d+)?(?:e[+-]?\d+)?)\s*\]$/i.exec(pair)
+    : /^(-?\d{1,3}(?:[.,]\d+)?(?:e[+-]?\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:[.,]\d+)?(?:e[+-]?\d+)?)$/i.exec(pair);
+  if (!match) return null;
+  const first = Number(match[1]!.replace(",", ".")), second = Number(match[2]!.replace(",", "."));
+  const [lon,lat] = bracketed || (label && legacyPoints.includes(label)) ? [first,second] : [second,first];
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 85.05 || Math.abs(lon) > 180) return null;
   return [lon, lat];
 }

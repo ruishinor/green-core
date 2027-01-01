@@ -8,12 +8,15 @@ import { useRef, type KeyboardEvent } from "react";
 export type Perspective = "map" | "list" | "plan" | "brief" | "library";
 export const PERSPECTIVE_ORDER: readonly Perspective[] = ["map", "list", "plan", "brief", "library"];
 
-const ICONS: Record<Perspective, string> = {
-  map: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14",
-  list: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
-  plan: "M4 5h4v4H4zM11 7h9M4 15h4v4H4zM11 17h9",
-  brief: "M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7",
-  library: "M4 4h4v16H4zM10 4h4v16h-4zM16 5l4 1-3 14-4-1z",
+// Every silhouette shares a 24 × 24 grid and the same optical centre.
+// The solid bullets are real circles, not zero-length segments.
+const ICONS: Record<Perspective, React.ReactNode> = {
+  map: <path d="M2 5.5 8.5 3l7 2.5L22 3v15.5L15.5 21l-7-2.5L2 21ZM8.5 3v15.5M15.5 5.5V21"/>,
+  list: <><path d="M9 5h12M9 12h12M9 19h12"/>
+    <g fill="currentColor" stroke="none"><circle cx="4" cy="5" r="1.6"/><circle cx="4" cy="12" r="1.6"/><circle cx="4" cy="19" r="1.6"/></g></>,
+  plan: <><rect x="8" y="2" width="8" height="5" rx="1.5"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8.5 14l2.5 2.5 5-5"/></>,
+  brief: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M10 9v12M14 13h3M14 17h3"/></>,
+  library: <><rect x="2" y="6.5" width="20" height="14" rx="2.5"/><path d="M8 6.5V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1.5M2 12.5h20M8 11v3M16 11v3"/></>,
 };
 
 // Where a label may break when it does not fit (narrow screen, enlarged text): at a syllable, with a
@@ -38,7 +41,7 @@ export function PerspectiveTabs({ label, view, labels, disabled, onSelect }: {
       {PERSPECTIVE_ORDER.map(v => <button key={v} ref={el => { refs.current[v] = el; }} type="button" role="tab" id={`perspective-tab-${v}`}
         aria-selected={v === view} tabIndex={v === view ? 0 : -1}
         disabled={disabled} data-perspective-tab={v} onClick={() => onSelect(v)} onKeyDown={e => move(e, v)}>
-        <svg className="perspective-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={ICONS[v]}/></svg>
+        <svg className="perspective-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICONS[v]}</svg>
         <span className="perspective-label">{BREAKS[labels[v]] ?? labels[v]}</span>
       </button>)}
     </div>

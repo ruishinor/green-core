@@ -1,5 +1,6 @@
 // Personal templates (handbook Part 5, J-5, WP-C4, owner decision O-4).
 // One dialog with three steps: the template list, the apply preview, and the editor.
+import { ActionButton } from "./ui/ActionButton.tsx";
 import { useEffect, useRef, useState } from "react";
 import { liveQuery } from "dexie";
 import type { GreenCoreDB, LocalItem } from "./local-db.ts";
@@ -250,7 +251,7 @@ function TemplateEditor({ step, busy, candidates, places, contacts, pick, setPic
       </fieldset>
     </details>}
     <div className="row-buttons">
-      <button type="submit" className="primary" disabled={busy}>{t.save}</button>
+      <ActionButton icon="save" label={t.save} type="submit" className="primary" isDisabled={busy}/>
       <button type="button" disabled={busy} onClick={onCancel}>{t.cancel}</button>
     </div>
   </form>;

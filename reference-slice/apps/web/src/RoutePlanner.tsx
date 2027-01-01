@@ -61,7 +61,10 @@ export function RoutePlanner({ online, homeFocus, initial, onClose, onRoutes, pi
   }, [routeKey, online]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => onRoutes(null), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const choose = (i: number, point: RoutePoint | null) => setStops(xs => xs.map((s, j) => j === i ? { ...s, point } : s));
+  // Draft text invalidates the old choice immediately. Matching the original
+  // stop also prevents a late position callback replacing an edit or a different row.
+  const choose = (i: number, point: RoutePoint | null) =>
+    setStops(xs => xs.map(s => s === stops[i] ? { ...s, point } : s));
   const select = (i: number) => { setSelected(i); onRoutes({ options, selected: i, stops: points as RoutePoint[] }); };
   useEffect(() => { if (selectFromMap && selectFromMap.index < options.length) select(selectFromMap.index); }, [selectFromMap]); // eslint-disable-line react-hooks/exhaustive-deps
   const move = (from: number, to: number) => {
@@ -111,7 +114,7 @@ export function RoutePlanner({ online, homeFocus, initial, onClose, onRoutes, pi
           <span className="route-letter" data-last={i === stops.length - 1 || undefined}>{letter(i)}</span>
         </button>
         <PlaceField label={i === 0 ? t.routeFrom : t.routeTo(letter(i))} placeholder={i === 0 ? t.chooseStart : t.chooseDestination}
-          online={online} value={stop.point?.label ?? ""} inputRef={i === 0 ? firstField : undefined} shortcuts={shortcuts(i)} onEscape={onClose}
+          online={online} value={stop.point?.label ?? ""} inputRef={i === 0 ? firstField : undefined} shortcuts={shortcuts(i)} onEscape={onClose} onEdit={() => choose(i, null)}
           onChoose={(p: PlaceChoice) => choose(i, { lon: p.lon, lat: p.lat, label: p.label })}/>
         {stops.length > 2 && <button type="button" className="route-remove" aria-label={t.removeStop(letter(i))} onClick={() => setStops(xs => xs.filter((_, j) => j !== i))}>×</button>}
       </li>)}

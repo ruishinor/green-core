@@ -1,6 +1,10 @@
 // The published provider URL is a fixed allowlist, never derived from an item.
 // No app-managed cache, prefetch, bulk download or automatic geolocation.
 export type MapMode = "local" | "topo" | "topograatone" | "satellite";
+// Keep stored user choices stable even when the provider renames its layers.
+// The same checked-in descriptor drives the bounded live probe.
+import wmts from "./reference-data/kartverket-wmts.json";
+export const KARTVERKET_WMTS = wmts;
 export type KartverketMode = "topo" | "topograatone";
 export const KARTVERKET_SOURCE = "gc-kartverket";
 export const KARTVERKET_LAYER = "gc-kartverket-basemap";
@@ -13,7 +17,7 @@ export function outsideLocalCoverage(lon:number,lat:number,region:OfflineRegion=
 }
 export function kartverketTiles(mode: KartverketMode) {
   if (mode !== "topo" && mode !== "topograatone") throw new Error("Unsupported map layer");
-  return `https://cache.kartverket.no/v1/wmts/1.0.0/${mode}/default/webmercator/{z}/{y}/{x}.png`;
+  return wmts[mode].tiles;
 }
 // Esri World Imagery (GC-SRC-011). The key is an ArcGIS Location Platform API key
 // restricted to this app's origins; it is public by design and set at build time.

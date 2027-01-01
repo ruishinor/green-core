@@ -2,7 +2,7 @@
 // Persisted items are rendered by MapLibre layers (fast, data-driven styling).
 // Terra Draw holds ONLY the geometry currently being drawn, then hands it over.
 // MapLibre GL JS 6 is ESM-only with NAMED exports (no default export; `import maplibregl from` fails to build).
-import { Map as MlMap, NavigationControl, addProtocol, setWorkerUrl, type GeoJSONSource, type VectorTileSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
+import { Map as MlMap, NavigationControl, addProtocol, setWorkerUrl, type LngLat, type GeoJSONSource, type VectorTileSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
 // MapLibre 6 loads its web worker from a separate file resolved next to its own module URL.
 // After bundling that file does not exist (HTTP 404, "Worker failed to load"), so we let Vite
 // emit the worker as an asset and tell MapLibre where it is. Must run before the first Map.
@@ -15,9 +15,11 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { Geometry, Item, Style } from "@gc/domain";
 import type { ShelterReferenceSnapshot } from "./shelter-reference.ts";
 import { GeometryPointerHandles } from "./geometry-pointer-handles.ts";
-import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, esriImageryTiles, esriLabelTiles, KARTVERKET_LAYER, KARTVERKET_SOURCE, kartverketTiles, type MapMode } from "./map-sources.ts";
+import { watchRaster } from "./raster-protocol.ts";
+import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, esriImageryTiles, esriLabelTiles, KARTVERKET_LAYER, KARTVERKET_SOURCE, KARTVERKET_WMTS, kartverketTiles, type MapMode } from "./map-sources.ts";
+const wmtsOrigins = [KARTVERKET_WMTS.topo, KARTVERKET_WMTS.topograatone].map(layer => new URL(layer.tiles).origin + "/");
 const LABEL_SOURCE = "gc-imagery-labels";
-import { FIXTURE_REGION, EXTRA_OFFLINE_REGIONS, NORWAY_REGION, coverageFor, type Coverage, type OfflineRegion } from "./region-catalog.ts";
+import { FIXTURE_REGION, EXTRA_OFFLINE_REGIONS, coverageFor, regionContains, type Coverage, type OfflineRegion } from "./region-catalog.ts";
 
 const NORWAY_RASTER = "gc-norway-offline";
 const ROUTE_SOURCE = "gc-route";
@@ -57,6 +59,8 @@ export interface MapCoreEvents {
 export class MapCore {
   /** Set while the item editor waits for one tap on the map. */
   pointPick: ((point: [number, number]) => void) | null = null;
+  /** Called only after the draw, pick, route and authored feature handlers decline a click. */
+  inspectReference: ((point: LngLat) => boolean) | null = null;
   readonly map: MlMap;
   private draw!: TerraDraw;
   private handlers: Partial<MapCoreEvents> = {};
@@ -67,11 +71,13 @@ export class MapCore {
   private drawStyle: Style | null = null;
   readonly ready: Promise<void>;
   private basemapTheme: "light" | "dark" = "light";
+  private backgroundTiles?: ReturnType<typeof watchRaster>;
   private basemapMode: MapMode = "local";
   private localRegion:OfflineRegion=FIXTURE_REGION;
   // Layer stack (handbook Part 7, WP-E1): the Norway overview, once loaded, stays underneath;
   // one detailed vector package draws on top. Where the detail ends, the overview shows through.
   private overview=false;
+  private backgroundCovered=false;
   private detail:OfflineRegion=FIXTURE_REGION;
   private localLayers: {id: string; visibility: "visible" | "none"}[] = [];
 
@@ -82,7 +88,10 @@ export class MapCore {
     this.map.on("moveend", () => this.emitCoverage());
     this.map.on("error", event => {
       const e = event as typeof event & {sourceId?: string; error: Error & {url?: string}};
-      if (this.basemapMode !== "local" && (e.sourceId === KARTVERKET_SOURCE || e.error?.url?.startsWith("https://cache.kartverket.no/") || e.error?.url?.startsWith("https://ibasemaps-api.arcgis.com/"))) this.handlers.onlineMapError?.();
+      if (this.basemapMode === "local") return;
+      const url = e.error?.url;
+      if (e.sourceId === KARTVERKET_SOURCE || wmtsOrigins.some(origin => url?.startsWith(origin)) ||
+          url?.startsWith("https://ibasemaps-api.arcgis.com/")) this.handlers.onlineMapError?.();
     });
     this.ready = new Promise((resolve, reject) => this.map.once("load", () => {
       try { this.localLayers = this.map.getStyle().layers.map(l => ({id:l.id,visibility:this.map.getLayoutProperty(l.id,"visibility")==="none"?"none":"visible"})); this.setupLayers(); this.setupDraw(); resolve(); }
@@ -130,11 +139,14 @@ export class MapCore {
     const clear = () => {
       for (const id of [LABEL_SOURCE, KARTVERKET_LAYER]) if (m.getLayer(id)) m.removeLayer(id);
       for (const id of [LABEL_SOURCE, KARTVERKET_SOURCE]) if (m.getSource(id)) m.removeSource(id);
+      this.backgroundTiles?.dispose();
+      this.backgroundTiles = undefined;
     };
     try {
       clear();
       if (mode !== "local") {
-        const before = m.getLayer("gc-shelter-reference") ? "gc-shelter-reference" : "gc-fill";
+        const before = m.getStyle().layers.find(layer => layer.id.startsWith("gc-ref-"))?.id
+          ?? (m.getLayer("gc-shelter-reference") ? "gc-shelter-reference" : "gc-fill");
         if (mode === "satellite") {
           const key = arcgisKey();
           if (!key) throw new Error("Satellite map needs an ArcGIS key");
@@ -144,7 +156,10 @@ export class MapCore {
           m.addSource(LABEL_SOURCE, { type: "raster", tiles: [esriLabelTiles(key)], tileSize: 512, maxzoom: 18 });
           m.addLayer({ id: LABEL_SOURCE, type: "raster", source: LABEL_SOURCE, paint: { "raster-fade-duration": 0 } }, before);
         } else {
-          m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: [kartverketTiles(mode)], tileSize: 256, maxzoom: 18, attribution: "© Kartverket" });
+          this.backgroundTiles = watchRaster(kartverketTiles(mode), () => {
+            if (this.basemapMode === mode) this.handlers.onlineMapError?.();
+          });
+          m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: this.backgroundTiles.tiles, tileSize: KARTVERKET_WMTS.tileSize, maxzoom: KARTVERKET_WMTS.maxZoom, attribution: "© Kartverket" });
           m.addLayer({ id: KARTVERKET_LAYER, type: "raster", source: KARTVERKET_SOURCE, paint: { "raster-fade-duration": 0 } }, before);
         }
       }
@@ -158,6 +173,15 @@ export class MapCore {
     }
   }
 
+  // Suspend the completely obscured background during full-screen imagery.
+  // Keep the active source, user choice and drawing editor intact.
+  setBackgroundCovered(covered: boolean) {
+    this.backgroundCovered = covered;
+    if (this.basemapMode === "local") this.setOfflineVisibility(!covered);
+    else for (const id of [KARTVERKET_LAYER, LABEL_SOURCE])
+      if (this.map.getLayer(id)) this.map.setLayoutProperty(id, "visibility", covered ? "none" : "visible");
+  }
+
   private setOfflineVisibility(visible: boolean) {
     for (const layer of this.localLayers) this.map.setLayoutProperty(layer.id, "visibility", visible ? layer.visibility : "none");
     if (this.map.getLayer(NORWAY_RASTER)) this.map.setLayoutProperty(NORWAY_RASTER, "visibility", visible && this.overview ? "visible" : "none");
@@ -165,6 +189,8 @@ export class MapCore {
 
   /** Coverage at the current view. Over-zooming the overview past z12 is allowed but reported. */
   coverageAt(lng: number, lat: number, zoom: number): Coverage { return coverageFor(this.detail, this.overview, lng, lat, zoom); }
+  // Loading the overview never removes the retained vector detail region.
+  hasOfflineStreets(lng: number, lat: number) { return regionContains(this.detail, lng, lat); }
   private emitCoverage() {
     const c = this.map.getCenter();
     this.handlers.coverage?.(this.coverageAt(c.lng, c.lat, this.map.getZoom()));
@@ -184,7 +210,7 @@ export class MapCore {
     if(region===this.localRegion)return;
     const map = this.map;
     const url = `pmtiles://${location.origin}${region.path}`;
-    if (region === NORWAY_REGION) {
+    if (region.kind === "overview-webp") {
       if (!map.getSource(NORWAY_RASTER)) {
         map.addSource(NORWAY_RASTER, {
           type: "raster", url, tileSize: 256, maxzoom: region.maxZoom, attribution: "© Kartverket",
@@ -215,7 +241,7 @@ export class MapCore {
       this.detail = region;
     }
     this.localRegion = region;
-    this.setOfflineVisibility(this.basemapMode === "local");
+    this.setOfflineVisibility(this.basemapMode === "local" && !this.backgroundCovered);
     this.emitCoverage();
   }
 
@@ -326,6 +352,7 @@ export class MapCore {
       if (!layers.length) { this.handlers.select?.(null); return; }
       const hits = m.queryRenderedFeatures([[x-12,y-12],[x+12,y+12]], {layers});
       const ids = [...new Set(hits.flatMap(feature => typeof feature.id === "string" ? [feature.id] : []))];
+      if (!ids.length && this.inspectReference?.(e.lngLat)) return;
       if (ids.length > 1) this.handlers.selectOverlaps?.(ids);
       else this.handlers.select?.(ids[0] ?? null);
     });
@@ -464,5 +491,5 @@ export class MapCore {
     this.selected = id;
     if (id) this.map.setFeatureState({ source: "gc-items", id }, { selected: true });
   }
-  destroy() { this.clearGeometryEdit(); this.destroyed = true; this.draw?.stop(); this.map.remove(); }
+  destroy() { this.clearGeometryEdit(); this.destroyed = true; this.draw?.stop(); this.map.remove(); this.backgroundTiles?.dispose(); }
 }

@@ -3,6 +3,7 @@
 ## Evidence
 
 Base and head revisions, checks run with outcomes, and remaining limits.
+For generated test inputs, browser storage or map selection, include the early check result or gap from `agents/playbooks/candidate-preflight.md`.
 
 ## User-interface changes (delete if none)
 

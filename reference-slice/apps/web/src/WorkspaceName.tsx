@@ -1,3 +1,4 @@
+import { ActionButton } from "./ui/ActionButton.tsx";
 import {useState,useRef} from "react";
 import {Button} from "react-aria-components";
 import {t} from "./i18n.ts";
@@ -13,5 +14,5 @@ export function WorkspaceName({name,disabled,onSave}:{name:string;disabled:boole
  {editing&&<form className="workspace-name-dialog" aria-label={t.renameWorkspace} onKeyDown={e=>{if(e.key==="Escape"&&!busy){e.stopPropagation();setEditing(false);}}} onSubmit={async e=>{e.preventDefault();if(lock.current)return;lock.current=true;setBusy(true);setFailed(false);try{await onSave(draft);setEditing(false);}catch{setFailed(true);}finally{lock.current=false;setBusy(false);}}}>
  <label>{t.workspaceName}<input autoFocus maxLength={80} value={draft} placeholder={t.workspacePersonal} disabled={busy} onChange={e=>setDraft(e.target.value)}/></label>
  {failed&&<p role="alert">{t.actionFailed}</p>}
- <div className="row-buttons"><button type="submit" className="primary" disabled={busy}>{t.save}</button><Button isDisabled={busy} onPress={()=>setEditing(false)}>{t.cancel}</Button></div></form>}</div>;
+ <div className="row-buttons"><ActionButton icon="save" label={t.save} type="submit" className="primary" isDisabled={busy}/><Button isDisabled={busy} onPress={()=>setEditing(false)}>{t.cancel}</Button></div></form>}</div>;
 }
