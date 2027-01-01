@@ -94,14 +94,19 @@
 
 /* Limit a transient inspection to the clear half of the canvas. */
 .stage:has(+ .ref-status:not(:empty)), .stage:has(.ref-card) { container: ref-map / size; }
-.ref-card { margin-top: 6px; padding: 6px 10px; color: var(--color-fg); background: var(--color-bg);
+/* Keep the background outside the scroll layer. Painting a scrolling card
+   over a WebGL map can leave a second opaque rectangle below it. */
+.ref-card-surface { margin-top: 6px; color: var(--color-fg); background: var(--color-bg);
   border: 1px solid var(--color-border); border-radius: var(--radius-surface); box-shadow: var(--shadow-raised);
-  width: fit-content; max-width: 100%; font-size: var(--text-meta); overflow-wrap: anywhere;
-  max-height: min(50cqh - 74px, 240px); overflow-y: auto; line-height: 1.4; }
+  width: fit-content; max-width: 100%; font-size: var(--text-meta); overflow-wrap: anywhere; }
+.ref-card { padding: 6px 10px; max-height: min(50cqh - 76px, 238px); overflow-y: auto; line-height: 1.4; }
 .ref-card button { float: right; position: sticky; top: 0; font-size: 22px; }
-@container ref-map (max-height: 450px) {
+@container ref-map (max-height: 500px) {
   .map-switch:has(.ref-card) .map-searchbar { display: none; }
-  .ref-card { margin: 0; max-height: calc(50cqh - 12px); }
+  .ref-card-surface { margin: 0; }
+  .ref-card { max-height: calc(50cqh - 14px); }
+}
+@container ref-map (max-height: 450px) {
   .fab { bottom: 8px; }
   .layers-button { inset-block-end: 8px; }
 }
@@ -119,7 +124,7 @@
 }
 @container ref-map (max-height: 175px) and (min-width: 500px) {
   .map-switch { left: 64px; width: calc(50% - 72px); }
-  .ref-card { max-height: calc(100cqh - 16px); }
+  .ref-card { max-height: calc(100cqh - 18px); }
   .drawbar { right: auto; width: calc(50% - 16px); max-height: calc(100cqh - 12px); }
   .map .maplibregl-ctrl-top-right .maplibregl-ctrl-group { display: flex; margin-right: 64px; }
   .map-reset { top: 10px; bottom: auto; right: 162px; }

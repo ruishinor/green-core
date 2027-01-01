@@ -207,6 +207,33 @@ test("Enter inspects only the chosen building at its own point in the active par
   await expect(card).toContainText("Oppdatert 15.06.2020");
   await expect(card).toContainText("Plassering ikke bekreftet");
   await expect(card).toContainText("Teig ved punktet · 5001 · 99/9");
+  // This phone height left the final line partly hidden while the search
+  // bar was still visible. A DOM hit test alone missed a solid block
+  // painted over the map by the scrolling element's own background.
+  await page.setViewportSize({width:320,height:740});
+  await expect.poll(() => card.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  const map = (await page.locator(".maplibregl-canvas").boundingBox())!;
+  const sample = await page.screenshot({scale:"css",clip:{
+    x:Math.floor(map.x + map.width/2) - 40, y:Math.floor(map.y + map.height/2) + 25, width:70, height:40
+  }});
+  // The centre of this fixture is grey with green boundaries. A second
+  // pane of solid white below the selected number hid both in Chromium.
+  expect(await page.evaluate(async base64 => {
+    const data = Uint8Array.from(atob(base64),v=>v.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([data],{type:"image/png"}));
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    ctx.drawImage(image,0,0); image.close();
+    return ctx.getImageData(0,0,70,40).data.some(channel => channel < 240);
+  },sample.toString("base64"))).toBe(true);
+  const checkClear = () => card.evaluate(el => {
+    const map = document.querySelector(".maplibregl-canvas")!.getBoundingClientRect();
+    return el.getBoundingClientRect().bottom < map.top + map.height / 2;
+  });
+  await expect.poll(checkClear).toBe(true);
+  await page.setViewportSize({width:320,height:568});
+  await expect.poll(checkClear).toBe(true);
+  await expect(close).toBeInViewport({ratio:1});
+  await page.setViewportSize({width:320,height:760});
   const tapped = await card.innerText();
   await close.press("Enter");
   await layers.press("Enter");

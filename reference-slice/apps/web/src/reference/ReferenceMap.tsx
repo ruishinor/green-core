@@ -366,7 +366,7 @@ export function ParcelCard({ r, language }: Props) {
   const say = wording(language);
   const p = r.info;
   if (!p && !r.address) return null;
-  return <div className="ref-card">
+  return <div className="ref-card-surface"><div className="ref-card">
     <button aria-label={p ? say("Lukk eiendomsinfo", "Close parcel details") : say("Lukk adressen", "Close address")} onClick={r.dismiss}>×</button>
     <div role="status">
       {r.address && <div>
@@ -396,7 +396,7 @@ export function ParcelCard({ r, language }: Props) {
           {p.multiple && <div>{say("Flere matrikkelenheter", "Multiple registered properties")}</div>}
         </>)}
     </div>
-  </div>;
+  </div></div>;
 }
 
 function ReferenceIcon({ name }: { name: "close" | "warning" | "details" | "swap" | "fit" | "down" }) {
