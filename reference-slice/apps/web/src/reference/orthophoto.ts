@@ -12,7 +12,7 @@ const header = z.strictObject({
   center:z.tuple([z.number().gt(-180).lt(180),z.number().gt(-85).lt(85)]),
   bounds:z.tuple([z.number(),z.number(),z.number(),z.number()]),
   groundMetres:z.int().min(100).max(2048), sourceMetres:z.number().positive().nullable(),
-  captured:z.union([z.iso.date(),z.string().regex(/^(?!0000)\d{4}$/)]),
+  captured:z.union([z.iso.date().refine(d => !d.startsWith("0000")),z.string().regex(/^(?!0000)\d{4}(?:–\d{4})?$/)]),
   credit:z.string().trim().min(1).max(160).regex(/^[^<>\p{C}]+$/u),
   metadataDate:z.iso.date().nullable(), generatedAt:z.iso.datetime(),
   provenance:z.discriminatedUnion("type", [
@@ -30,7 +30,9 @@ export function photoHeader(input: unknown) {
   const [w,s,e,n] = h.bounds;
   const expected = square(h.center, h.groundMetres).bounds;
   check(w > -180 && e < 180 && s > -85 && n < 85 && expected.every((v,i) => Math.abs(v-h.bounds[i]) < 1e-8));
-  check(h.captured <= h.generatedAt.slice(0,10) && (!h.metadataDate || h.metadataDate <= h.generatedAt.slice(0,10)));
+  const [first,last] = h.captured.split("–");
+  check(!last || first < last);
+  check((last ?? first) <= h.generatedAt.slice(0,10) && (!h.metadataDate || h.metadataDate <= h.generatedAt.slice(0,10)));
   const origin = h.provenance;
   if (origin.type === "oam") {
     const record = Object.values(kvithamar.sources).find(r => r.item === origin.item);

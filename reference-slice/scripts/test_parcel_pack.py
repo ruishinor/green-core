@@ -138,6 +138,11 @@ class ParcelTests(unittest.TestCase):
         plain = gzip.decompress(payload)
         self.assertEqual(manifest['uncompressedSize'], len(plain))
         self.assertEqual(json.loads(plain)['bbox'], list(bounds))
+        # A valid crop can fall entirely within a single parcel.
+        interior, _ = pack.encode('5001', bounds, features[:1], sources)
+        self.assertEqual(json.loads(interior)['counts']['boundary'], 0)
+        with self.assertRaises(ValueError):
+            pack.encode('5001', bounds, features[1:], sources)
         with self.assertRaises(ValueError):
             pack.encode('5001', bounds, features + features[:1], sources)
         for field in ('MAX_HEADER', 'MAX_GZIP', 'MAX_GEOJSON', 'MAX_FEATURES'):

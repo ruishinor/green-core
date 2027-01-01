@@ -11,6 +11,7 @@ from io import BytesIO
 import json
 import math
 import os
+import re
 from pathlib import Path
 import tempfile
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -45,9 +46,15 @@ def square(center, metres):
 
 
 def check_date(value, year_ok=False):
+    if year_ok and re.fullmatch(r"[0-9]{4}[–-][0-9]{4}", value):
+        first, last = value[:4], value[-4:]
+        if not "0000" < first < last <= str(datetime.now(timezone.utc).year):
+            raise ValueError("Expected an increasing capture year range ending no later than this year")
+        return first + "–" + last
     day = date.fromisoformat(value + "-01-01" if year_ok and len(value) == 4 else value)
     if value not in (day.isoformat(), day.isoformat()[:4]) or day > datetime.now(timezone.utc).date():
         raise ValueError("Expected a real capture year or ISO date, no later than today")
+    return value
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -152,7 +159,7 @@ def build(a):
                     metadataDate=record["uploaded"], credit=record["provider"] + " / OpenAerialMap · CC-BY 4.0")
     else:
         center, metres = a.center, a.metres
-        check_date(a.captured, year_ok=True)
+        captured = check_date(a.captured, year_ok=True)
         if a.metadata_date is not None:
             check_date(a.metadata_date)
         if a.source_metres is not None and not 0 < a.source_metres < math.inf:
@@ -161,7 +168,7 @@ def build(a):
         if not (1 <= len(credit) <= 160 and credit.isprintable()) or any(c in credit for c in "<>\\/"):
             raise ValueError("Use a short plain credit without paths or links")
         info = dict(provenance=dict(type="local"), sourceMetres=a.source_metres,
-                    captured=a.captured, metadataDate=a.metadata_date, credit=credit)
+                    captured=captured, metadataDate=a.metadata_date, credit=credit)
     bbox, bounds = square(center, metres)
     settings = dict(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_PAM_ENABLED="NO",
                     GDAL_NUM_THREADS="1", GDAL_HTTP_NETRC="NO", GDAL_HTTP_MAX_RETRY="0",
@@ -193,7 +200,7 @@ def cli():
     local.add_argument("input", type=Path)
     local.add_argument("--center", nargs=2, type=float, metavar=("LON", "LAT"), required=True)
     local.add_argument("--metres", type=int, required=True, help="Ground width 100–2048 m at centre")
-    local.add_argument("--captured", required=True, help="YYYY or YYYY-MM-DD")
+    local.add_argument("--captured", required=True, help="YYYY, YYYY-YYYY or YYYY-MM-DD")
     local.add_argument("--credit", required=True, help="Source credit, 1–160 printable characters, no paths")
     local.add_argument("--metadata-date", help="Source record date YYYY-MM-DD, if known")
     local.add_argument("--source-metres", type=float, help="Reported source metres per pixel, if known")

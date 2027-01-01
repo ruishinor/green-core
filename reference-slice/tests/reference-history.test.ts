@@ -63,6 +63,8 @@ describe("fixed-window historical references", () => {
     expect(historyChoices([10.4, 63.43])).toEqual(["trd-2026", "trd-1999", "n5", "m711"]);
     expect(historyChoices(bergen)).toEqual(["bergen-2022", "bergen-1951", "n5", "m711"]);
     expect(historyChoices(longyearbyen)).toEqual(["lyr-recent", "lyr-archive"]);
+    expect(historyChoices([14.2172,78.0654])).toEqual(["lyr-recent","lyr-archive"]);
+    expect(historyChoices([14.7,78.12])).toEqual([]);
     expect(historyChoices([15.2, 78.22])).toEqual([]);
     expect(historyChoices(lillestrom)).toEqual(["lillestrom-hans", "n5", "m711"]);
     expect(historyChoices([NaN, 60])).toEqual([]);

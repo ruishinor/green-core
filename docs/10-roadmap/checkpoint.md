@@ -28,6 +28,8 @@ The [address position check](../05-sources/GC-SRC-012-map-references.md#numbers-
 
 The [bundled detail layer](../05-sources/GC-SRC-001-protomaps-basemap.md#house-numbers-on-local-detail) can show OpenStreetMap house numbers from already retained vector tiles at zoom 18. The personal map hides these labels under other references. No new tile data or change to brief numbering.
 
+A [Barentsburg window](../05-sources/GC-SRC-012-map-references.md#larger-parcel-areas-from-municipal-files) adds dated polar imagery and permits parcel inspection even where a file has no boundary segments. Shoreline guides do not count as property boundaries. Local GeoTIFF conversion now retains a documented span of years. Source details name the four August 2023 survey dates for Hans by location.
+
 ## Kartverket background continuity candidate – 1 January 2027
 
 Base main `910f0b6` (#186). The [WMTS check and cutover steps](../05-sources/GC-SRC-005-kartverket-online-basemap.md) supersede the earlier inability to test the live provider here. Existing map choices and addresses still work in the sample. The announced replacement remains to be verified when published. No service switch, offline data refresh, merge or deployment in this step.

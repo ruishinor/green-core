@@ -5,11 +5,14 @@ import { flightChoices, isFlight, type FlightKind } from "./flight-catalogue.ts"
 import { acquireFlight } from "./flights.ts";
 
 type PhotoKind = Exclude<HistoryKind, "n5" | "m711" | OsloKind | FlightKind>;
-type Photo = { kind: PhotoKind; date: string; grid?: number; extent: Bounds } & (
+type Photo = { kind: PhotoKind; date: string; grid?: number; extent: Bounds; also?: Bounds } & (
   { layer: string } | { endpoint: string }
 );
 const BERGEN: Bounds = [5.11289, 60.17328, 5.71145, 60.54549];
 const LONGYEARBYEN: Bounds = [15.58, 78.20, 15.68, 78.231];
+// The 2024 survey also covers Barentsburg. Keep a separate, small
+// envelope around the tested window. Do not infer the intervening coast.
+const BARENTSBURG: Bounds = [14.204, 78.062, 14.23, 78.0685];
 const bergenImage = (year: number) =>
   `https://kart.bergen.kommune.no/image/rest/services/Ortofoto/Ortofoto${year}/ImageServer/exportImage`;
 const polarImage = (series: string) =>
@@ -24,10 +27,10 @@ const PHOTOS: Photo[] = [
   { kind: "trd-1973", layer: "Raster:ortofoto1973", date: "1973-07-07", grid: 0.2, extent: [10.19749, 63.31154, 10.52211, 63.41688] },
   { kind: "bergen-2022", endpoint: bergenImage(2022), date: "2022", grid: 0.08, extent: BERGEN },
   { kind: "bergen-1951", endpoint: bergenImage(1951), date: "1951", grid: 0.3, extent: BERGEN },
-  // TopoSvalbard's 2026 coverage chart dates the town to summer 2024.
+  // Keep the existing stored IDs for the two TopoSvalbard mosaics.
   // Both services still list the same old raster names under the mosaics.
-  { kind: "lyr-recent", endpoint: polarImage(""), date: "2024", extent: LONGYEARBYEN },
-  { kind: "lyr-archive", endpoint: polarImage("Historisk_2008_2012_"), date: "2008–2012", extent: LONGYEARBYEN },
+  { kind: "lyr-recent", endpoint: polarImage(""), date: "2024", extent: LONGYEARBYEN, also: BARENTSBURG },
+  { kind: "lyr-archive", endpoint: polarImage("Historisk_2008_2012_"), date: "2008–2012", extent: LONGYEARBYEN, also: BARENTSBURG },
 ];
 
 function inside([lon, lat]: Point, [w, s, e, n]: Bounds) {
@@ -36,7 +39,7 @@ function inside([lon, lat]: Point, [w, s, e, n]: Bounds) {
 
 /** Catalogue envelopes are only a filter. Check real pixels before saving. */
 export function historyChoices(center: Point): HistoryKind[] {
-  const choices: HistoryKind[] = PHOTOS.filter(p => inside(center, p.extent)).map(p => p.kind);
+  const choices: HistoryKind[] = PHOTOS.filter(p => inside(center, p.extent) || (p.also && inside(center, p.also))).map(p => p.kind);
   choices.push(...osloChoices(center), ...flightChoices(center));
   if (inside(center, [3, 57, 33, 72])) choices.push("n5", "m711");
   return choices;

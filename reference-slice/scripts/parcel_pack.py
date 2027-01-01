@@ -433,8 +433,10 @@ def encode(number, bounds, data, sources):
         raise ValueError('Duplicate source IDs')
     counts = Counter(dict.fromkeys(KINDS, 0))
     counts.update(kind for kind, _ in ids)
-    if not counts['parcel'] or not counts['boundary']:
-        raise ValueError('No parcel or boundary records. Check the municipality and bounds.')
+    # An area may fit inside a large teig without touching any source
+    # boundary. Still require the complete input tables and a real parcel.
+    if not counts['parcel']:
+        raise ValueError('No parcel records. Check the municipality and bounds.')
     raw = compact(dict(type='FeatureCollection', bbox=bounds, features=data))
     if len(raw) > MAX_GEOJSON:
         raise ValueError('Large GeoJSON. Choose a smaller area.')

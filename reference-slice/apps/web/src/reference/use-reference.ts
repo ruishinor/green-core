@@ -64,7 +64,14 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const onlineImage = !!live;
   const saved = typeof picture === "object" ? picture : null;
   const local = typeof parcels === "object" ? parcels : null;
-  const hasLimit = useMemo(() => !!local?.data.features.some(f => municipalLimits.includes(f.properties?.administrative)), [local]);
+  const {hasLimit, boundaryCount} = useMemo(() => {
+    let hasLimit = false, boundaryCount = 0;
+    for (const f of local?.data.features ?? []) {
+      if (f.properties?.kind === "boundary") boundaryCount++;
+      if (municipalLimits.includes(f.properties?.administrative)) hasLimit = true;
+    }
+    return {hasLimit,boundaryCount};
+  }, [local]);
   const kind = live ?? saved?.area.kind;
   const hasImage = !!kind, active = hasImage || !!parcels;
   const inImage = !!saved && inside(center, saved.area.bounds);
@@ -374,7 +381,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   return {
     center, zoom, picture, saved, live, kind, hasImage, capture, parcels, local, labels, setLabels, canLabel, usesParcelLabels,
     topographic, streetNumbers, setStreetNumbers, buildings, setBuildings, info, address, inspect, dismiss: () => { query.current?.abort(); setAddress(undefined); setInfo(null); },
-    inImage, inParcels, covers, hasLimit, backgroundChosen, supersede,
+    inImage, inParcels, covers, hasLimit, boundaryCount, backgroundChosen, supersede,
     showDetailChoice:plainMap && localStreets, detailNumbers, setDetailNumbers,
     landscape, fitSaved: () => { if (saved) locateArea(saved); },
     show: (next: Picture) => { supersede(); show(next); },

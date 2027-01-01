@@ -80,6 +80,12 @@ class ImagePack(unittest.TestCase):
                 pack.publish(partial, {}, data)
         self.assertEqual(set(self.root.iterdir()), {self.src, self.out})
 
+    def test_archive_interval(self):
+        self.fixture()
+        self.args.captured = "2008-2012"
+        self.assertEqual(pack.build(self.args)["captured"], "2008–2012")
+        self.assertEqual(pack.check_date("2008–2012", year_ok=True), "2008–2012")
+
     def test_alpha_and_day(self):
         self.fixture(4)
         self.args.captured = "2004-02-29"
@@ -138,6 +144,8 @@ class ImagePack(unittest.TestCase):
         for name, value in [("metres", 99), ("metres", 2049), ("center", [11.0, float("nan")]),
                             ("credit", "a\nb"), ("credit", "/foo"), ("captured", "9999"),
                             ("captured", "2003-02-29"), ("metadata_date", "20000101"),
+                            ("captured", "2000-2000"), ("captured", "1999–1998"), ("captured", "2001-9999"),
+                            ("captured", "0000-2020"), ("metadata_date", "2001-2002"),
                             ("source_metres", float("inf"))]:
             with self.subTest(name=name), patch.object(self.args, name, value):
                 with self.assertRaises(ValueError):

@@ -53,6 +53,9 @@ function SourceDetails({ r, language }: Props) {
       {isFlight(kind) && photo && <p>
         {say("Prosjekt", "Survey")} · {areaDates(kind, photo.dates, language)}.
         {" "}{say("Datoen for et enkelt sted kan være usikker.", "The date for a particular place may be uncertain.")}
+        {kind === "lillestrom-hans" && <><br/>{say(
+          "Kommunen oppgir Frogner 16., Leirsund 18., Øya 22. og Nitelva 23. august 2023.",
+          "The municipality lists 16 August 2023 for Frogner, 18 for Leirsund, 22 for Øya and 23 for Nitelva.")}</>}
         <br/>{say("Kartfliser", "Map tiles")} · {flights[kind].grid.step.toFixed(3)} m/px
       </p>}
       {capture?.source && <p>{capture.source}</p>}
@@ -84,7 +87,9 @@ function SourceDetails({ r, language }: Props) {
         "Green is most precise, purple less precise, orange coarse and red approximate or unknown. Long dashes mark unsettled boundaries. Grey and blue guides are not boundaries.")}</p>
       <p>{say("Bygningsnummer kan også gjelde byggetillatelser. Plasseringen kan være usikker og viser ikke inngangen.",
         "Building IDs can include permits. Locations can be approximate and do not mark entrances.")}</p>
-      {parcels && <p>{parcels.parcels} {say("teiger", "parcels")}{parcels.radius && " · " + parcels.radius + " m"} · {parcels.boundaries ?? "–"} {say("linjer", "lines")} · {parcels.buildings ?? "–"} {say("bygg", "buildings")} · {parcels.addresses ?? "–"} {say("adresser", "addresses")}</p>}
+      {parcels && <p>{parcels.parcels} {say("teiger", "parcels")}{parcels.radius && " · " + parcels.radius + " m"} · {parcels.boundaries === null ? "–" : r.boundaryCount} {say("grenser", "boundaries")}
+        {parcels.boundaries !== null && <> · {parcels.boundaries-r.boundaryCount} {say("hjelpelinjer", "guides")}</>}
+        {" · "}{parcels.buildings ?? "–"} {say("bygg", "buildings")} · {parcels.addresses ?? "–"} {say("adresser", "addresses")}</p>}
       {parcels?.municipal && <p>
         {say("Uttak for kommune", "Extracts for municipality")} {parcels.municipal.number}<br/>
         {say("Eiendom", "Parcels")} · {parcels.municipal.land.map(d => dateText(d, language)).join(" / ")}<br/>
@@ -330,7 +335,9 @@ export function ReferenceStatus({ r, language }: Props) {
   const streets = r.streetSource;
   const warning = r.issues.image ? say("Bilder mangler her. Bytt utgave eller lukk bildet.", "Missing imagery. Switch editions or close the image.")
     : r.issues.parcels ? say("Kunne ikke vise alle eiendomsdata. Prøv igjen.", "Some property data failed. Retry the layer.")
-    : r.canLabel && r.labels && streets?.nvdb && !streets.roadBuild ? say("Kartfilen mangler veier.", "No roads in this map file.")
+    : r.canLabel && r.labels && streets?.nvdb && !streets.roadBuild ? streets.addresses === 0
+      ? say("Ingen veier eller adresser i kartfilen.", "No roads or addresses in this map file.")
+      : say("Kartfilen mangler veier.", "No roads in this map file.")
     : r.issues.roads || r.issues.houses || (r.canLabel && r.labels && streets && (streets.addresses === null || !streets.roadBuild))
       ? say("Noen navn eller nummer mangler.", "Some labels are missing.") : null;
   return <div className="ref-status">
@@ -376,8 +383,9 @@ export function ReferenceStatus({ r, language }: Props) {
       <p>{r.hasLimit ? say("Kommunegrense i utsnittet · viser kun", "Municipal limit in area · only showing")
         : say("Kartfil · kun kommune", "Map file · only municipality")} {local.municipal.number}</p>)}
     {local?.boundaries === null && <p>{say("Bare teigomriss. Grensekvalitet mangler.", "Parcel outlines only. Line quality unavailable.")}</p>}
-    {local?.boundaries === 0 && r.inParcels && <p>{say("Ingen registrerte grenselinjer her.", "No registered boundary lines here.")}</p>}
-    {warning && <p role="alert">{warning}</p>}
+    {local && local.boundaries !== null && !r.boundaryCount && r.inParcels &&
+      <p>{say("Ingen eiendomsgrenser i utsnittet.", "No property boundary lines in this area.")}</p>}
+    {warning && <p role={streets?.nvdb && !streets.roadBuild && !r.issues.image && !r.issues.parcels ? "status" : "alert"}>{warning}</p>}
     {r.files && !r.panel && !r.failure && <p role="status">
       {r.busy ? <button className="ref-dismiss" aria-label={say("Avbryt import", "Cancel import")} onClick={r.cancel}>×</button>
         : <button className="ref-dismiss" aria-label={say("Lukk meldingen", "Dismiss message")} onClick={r.clearFailure}>×</button>}

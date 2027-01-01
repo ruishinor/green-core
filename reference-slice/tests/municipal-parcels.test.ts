@@ -39,6 +39,19 @@ describe("local parcel map files", () => {
       pack({uncompressedSize:19*1024*1024}),pack({bounds:[0,0,30,80]}),pack({center:[10.3201,63.35]})])
       await expect(read(bytes)).rejects.toMatchObject({reason:"file"});
   });
+  test("a complete interior clip can have guides or no lines, but must have a parcel",async()=>{
+    const sample = fixture();
+    sample.data.features.splice(1,1);
+    sample.header.counts.boundary=0;
+    const {data}=await read(sample.pack());
+    expect(data.features[1].properties).toMatchObject({kind:"helper"});
+    sample.data.features.splice(1,1);
+    sample.header.counts.helper=0;
+    expect((await read(sample.pack())).area).toMatchObject({boundaries:0,parcels:1});
+    sample.data.features.splice(0,1);
+    sample.header.counts.parcel=0;
+    await expect(read(sample.pack())).rejects.toMatchObject({reason:"file"});
+  });
   test.each([
     ["wrong source", ({header}) => { header.sources.parcels.url = "https://example.invalid/"; }],
     ["missing boundary", ({data}) => { data.features.splice(1,1); }],

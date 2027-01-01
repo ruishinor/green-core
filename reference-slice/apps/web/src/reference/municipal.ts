@@ -67,7 +67,9 @@ function checkHeader(h: Header) {
   check(3 <= w && w < x && x < e && e <= 36 && 57 <= s && s < y && y < n && n <= 81.5 &&
     Math.max(n-s, (e-w)*Math.cos(s*Math.PI/180))*111320 <= 3100 &&
     Math.abs(x-(w+e)/2) < 1e-8 && Math.abs(y-(s+n)/2) < 1e-8);
-  check(h.counts.parcel && h.counts.boundary && Object.values(h.counts).reduce((a,b) => a+b,0) <= 40000);
+  // Boundary and helper counts can both be zero inside a large parcel.
+  // Still require the declared counts to match the entire decoded file.
+  check(h.counts.parcel && Object.values(h.counts).reduce((a,b) => a+b,0) <= 40000);
   check(h.sources.roads ? !h.unavailable.length : h.municipality === "2100" && h.unavailable.length && h.counts.road === 0);
   for (const key of Object.keys(inputs) as (keyof typeof inputs)[]) {
     const row = h.sources[key];

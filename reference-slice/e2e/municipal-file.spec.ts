@@ -66,6 +66,36 @@ test("import a parcel file without network, reject truncation, reload and inspec
   expect(requests).toHaveLength(0);
 });
 
+test("a guide-only clip still allows parcel inspection without inventing property lines or numbers", async ({page,context}) => {
+  await page.setViewportSize({width:320,height:660});
+  await page.goto("/");
+  await page.waitForFunction(() => (window as any).__gc?.ready && !!navigator.serviceWorker.controller);
+  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30_000});
+  await context.setOffline(true);
+  const sheet=page.getByRole("dialog",{name:"Kartlag",exact:true});
+  const library=sheet.locator(".ref-library");
+  const layers=page.getByRole("button",{name:"Kartlag",exact:true});
+  await layers.click();
+  await library.locator(":scope > summary").click();
+  await library.locator(".ref-import summary").click();
+  const sample=fixture(false,"2100");
+  sample.data.features=[sample.data.features[0], sample.data.features[2]];
+  const buffer=sample.pack({
+    sources:{...sample.header.sources,roads:undefined},unavailable:["roads"],
+    counts:{...sample.header.counts,boundary:0,building:0,address:0,road:0},
+  });
+  await library.locator("input[type=file]").setInputFiles({name:"Guide.gcparcel",mimeType:"application/octet-stream",buffer});
+  await library.getByRole("button",{name:"Gå til"}).click();
+  await expect(page.locator(".ref-status")).toContainText("Ingen eiendomsgrenser i utsnittet.");
+  await expect(page.locator(".ref-status [role=alert]")).toHaveCount(0);
+  expect((await horizontalOverflow(page)).offenders).toEqual([]);
+  await layers.click();
+  await expect(sheet.getByRole("checkbox",{name:"Bygningsnummer ved nærvisning"})).toBeDisabled();
+  await sheet.getByRole("button",{name:"Eiendom i kartmidten"}).click();
+  await expect(page.locator(".ref-card")).toContainText("99/9");
+  expect((await horizontalOverflow(page)).offenders).toEqual([]);
+});
+
 test("switch overlapping municipality files in place without mixing IDs, street search or building labels", async ({page,context})=>{
   test.setTimeout(120_000);
   await page.setViewportSize({width:320,height:760});

@@ -8,6 +8,7 @@ describe("bounded orthophoto files", () => {
   it("distinguishes the flight, catalogue record and conversion dates and accepts a year alone", () => {
     expect(photoHeader(header)).toEqual(header);
     expect(photoHeader({...header, captured:"1910", metadataDate:null})).toMatchObject({captured:"1910"});
+    expect(photoHeader({...header, captured:"2008–2012", metadataDate:null})).toMatchObject({captured:"2008–2012"});
     const current = catalog.sources["2024"], item = current.item;
     const center = catalog.center as Point;
     const provenance = { type:"oam", item, catalog:"https://api.openaerialmap.org/meta/"+item,
@@ -24,6 +25,7 @@ describe("bounded orthophoto files", () => {
     for (const values of [
       {width:4096}, {crs:"EPSG:4326"}, {center:[10.321,63.35]}, {bounds:header.bounds.map(n=>n+0.01)},
       {captured:"2003-02-29"}, {captured:"0000"}, {captured:"2026-12-01"}, {metadataDate:"2030-05-05"},
+      {captured:"0000-01-01"}, {captured:"2025–2024"}, {captured:"1910–1910"}, {captured:"2008–2027"},
       {provenance:{type:"local", filename:"private.tif"}}, {credit:"\n<image>"}, {credit:"a\nb"},
       {sourceMetres:-0.1}, {size:16*1024*1024+1}, {groundMetres:0}, {version:2}, {kind:"parcels"},
     ]) expect(() => photoHeader({...header, ...values})).toThrow();
