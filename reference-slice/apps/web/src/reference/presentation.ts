@@ -16,6 +16,8 @@ export function layerName(kind: AreaKind, language: Language) {
     "trd-1973": say("Flyfoto Trondheim 1973", "Trondheim aerial 1973"),
     "bergen-2022": say("Flyfoto Bergen 2022", "Bergen aerial 2022"),
     "bergen-1951": say("Flyfoto Bergen 1951", "Bergen aerial 1951"),
+    "oslo-latest": say("Flyfoto Oslo · nyeste mosaikk", "Oslo aerial · latest mosaic"),
+    "oslo-1937": say("Flyfoto Oslo 1937", "Oslo aerial 1937"),
     "lyr-recent": say("Flyfoto Longyearbyen 2024", "Longyearbyen aerial 2024"),
     "lyr-archive": say("Flyfoto Longyearbyen 2008–12", "Longyearbyen aerial 2008–12"),
     n5: say("Økonomisk kart · første utgave", "Economic map · first edition"),
@@ -48,7 +50,8 @@ export function imageLabel(kind: AreaKind, dates: string[] | undefined, language
   return title + " · " + (dates ? dates.map(day => dateText(day, language)).join(" / ") : "…");
 }
 
-export function aerialViewer(center: Point) {
+export function aerialViewer(center: Point, projectId?: number) {
   const [x,y] = proj4("EPSG:4326", "+proj=utm +zone=33 +ellps=GRS80 +units=m +no_defs +type=crs", center).map(Math.round);
-  return `https://www.norgeibilder.no/?wkid=25833&xmin=${x-384}&ymin=${y-384}&xmax=${x+384}&ymax=${y+384}`;
+  const viewer = `https://www.norgeibilder.no/?wkid=25833&xmin=${x-384}&ymin=${y-384}&xmax=${x+384}&ymax=${y+384}`;
+  return projectId && Number.isSafeInteger(projectId) && projectId > 0 ? viewer + "&id=" + projectId : viewer;
 }

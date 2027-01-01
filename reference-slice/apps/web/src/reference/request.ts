@@ -10,13 +10,17 @@ export function archiveDestination(requested: string, delivered: string) {
 }
 
 
-export async function requestBlob(url: string, signal: AbortSignal, maxBytes: number, source?: "archive"): Promise<Blob> {
+export async function requestBlob(url: string, signal: AbortSignal, maxBytes: number, source?: "archive" | { query: object }): Promise<Blob> {
   try {
-    if (source && !archiveDestination(url, url)) throw new AreaError("invalid");
+    const archive = source === "archive";
+    if (archive && !archiveDestination(url, url)) throw new AreaError("invalid");
     const response = await fetch(url, {
-      credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", redirect: source ? "follow" : "error", signal,
+      credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", redirect: archive ? "follow" : "error", signal,
+      ...(typeof source === "object" && {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(source.query),
+      }),
     });
-    if (response.status !== 200 || !response.body || source && !archiveDestination(url, response.url)) {
+    if (response.status !== 200 || !response.body || archive && !archiveDestination(url, response.url)) {
       await response.body?.cancel();
       throw new AreaError("network");
     }

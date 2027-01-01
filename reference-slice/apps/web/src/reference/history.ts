@@ -1,7 +1,8 @@
 import { AreaError, square, type Bounds, type HistoryKind, type ImageArea, type Point } from "./area.ts";
 import { checkImage, requestBlob } from "./request.ts";
+import { acquireOslo, osloChoices, type OsloKind } from "./oslo.ts";
 
-type PhotoKind = Exclude<HistoryKind, "n5" | "m711">;
+type PhotoKind = Exclude<HistoryKind, "n5" | "m711" | OsloKind>;
 type Photo = { kind: PhotoKind; date: string; grid?: number; extent: Bounds } & (
   { layer: string } | { endpoint: string }
 );
@@ -34,6 +35,7 @@ function inside([lon, lat]: Point, [w, s, e, n]: Bounds) {
 /** Catalogue envelopes are only a filter. Check real pixels before saving. */
 export function historyChoices(center: Point): HistoryKind[] {
   const choices: HistoryKind[] = PHOTOS.filter(p => inside(center, p.extent)).map(p => p.kind);
+  choices.push(...osloChoices(center));
   if (inside(center, [3, 57, 33, 72])) choices.push("n5", "m711");
   return choices;
 }
@@ -157,5 +159,6 @@ export async function acquireHistory(kind: HistoryKind, center: Point, signal: A
   if (!historyChoices(center).includes(kind)) throw new AreaError("outside");
   if (kind === "n5") return firstEdition(center, signal);
   if (kind === "m711") return archiveArea(center, signal);
+  if (kind === "oslo-1937" || kind === "oslo-latest") return acquireOslo(kind, center, signal);
   return photoArea(PHOTOS.find(photo => photo.kind === kind)!, center, signal);
 }

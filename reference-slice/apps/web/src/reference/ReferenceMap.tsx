@@ -5,7 +5,8 @@ import { choices } from "./acquire.ts";
 import { archiveWindow, editions, isArchive } from "./archive.ts";
 import type { AreaKind } from "./area.ts";
 import { inside, type ReferenceMap } from "./use-reference.ts";
-import { aerialViewer, dateText, failureMessage, imageLabel, layerName, wording } from "./presentation.ts";
+import { dateText, failureMessage, imageLabel, layerName, wording } from "./presentation.ts";
+import { PhotoCatalogue } from "./PhotoCatalogue.tsx";
 import { libraryBytes, type Manifest } from "./store.ts";
 import "./reference.css";
 
@@ -140,9 +141,7 @@ export function ReferencePanel(props: Props & { online: boolean; close: () => vo
     <Library {...props}/>
     {r.busy && <p role="status">{say("Henter utsnitt …", "Loading area…")}</p>}
     {r.failure && <p role="alert">{failureMessage(r.failure, language)}</p>}
-    {online && choices(r.center).includes("n5") && <a className="ref-viewer" target="_blank" rel="noreferrer" href={aerialViewer(r.center)}>
-      {say("Åpne området i Norge i bilder", "Open this area in Norge i bilder")}
-    </a>}
+    {online && choices(r.center).includes("n5") && <PhotoCatalogue key={r.center.join(",")} center={r.center} language={language}/>}
   </section>;
 }
 
@@ -228,6 +227,7 @@ export function ReferenceCredit({ r, osm, topo }: { r: ReferenceMap; osm: boolea
       {" · "}{(r.live ? r.capture : r.saved?.area.kind !== "parcels" ? r.saved?.area : null)?.source || "World Imagery"}</>}
     {kind?.startsWith("trd") && <a href="https://kart.trondheim.kommune.no/trondheimskartet/" target="_blank" rel="noreferrer">© Trondheim kommune</a>}
     {kind?.startsWith("bergen") && <a href="https://kart.bergen.kommune.no/" target="_blank" rel="noreferrer">© Bergen kommune</a>}
+    {kind?.startsWith("oslo") && <a href="https://od2.pbe.oslo.kommune.no/kart/" target="_blank" rel="noreferrer">© Plan- og bygningsetaten, Oslo kommune</a>}
     {kind?.startsWith("lyr") && <a href="https://toposvalbard.npolar.no/" target="_blank" rel="noreferrer">© Norsk Polarinstitutt</a>}
     {kartverket && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noreferrer">© Kartverket</a></>}
     {roads && <> · <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>{!osm && <> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></>}</>}

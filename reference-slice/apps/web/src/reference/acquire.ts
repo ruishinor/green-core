@@ -5,7 +5,8 @@ import { acquireParcels } from "./parcels.ts";
 import { acquireStreets } from "./streets.ts";
 import { saveArea } from "./store.ts";
 
-export const recent = (kind: AreaKind) => kind === "wayback-2026" || kind === "trd-2026" || kind === "bergen-2022" || kind === "lyr-recent";
+export const recent = (kind: AreaKind) => kind === "wayback-2026" || kind === "trd-2026" ||
+  kind === "bergen-2022" || kind === "lyr-recent" || kind === "oslo-latest";
 
 // Catalogue envelopes are deliberately coarse. Never imply uniform coverage.
 export function choices(center: Point): AreaKind[] {

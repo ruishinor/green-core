@@ -2,7 +2,8 @@
  * Independent of terrain PMTiles, authored objects and sync. */
 export type Point = [longitude: number, latitude: number];
 export type Bounds = [west: number, south: number, east: number, north: number];
-const historyKinds = ["trd-1973", "trd-1999", "trd-2026", "bergen-1951", "bergen-2022", "lyr-recent", "lyr-archive", "n5", "m711"] as const;
+const historyKinds = ["trd-1973", "trd-1999", "trd-2026", "bergen-1951", "bergen-2022",
+  "oslo-1937", "oslo-latest", "lyr-recent", "lyr-archive", "n5", "m711"] as const;
 const archiveKinds = ["wayback-2018", "wayback-2014", "wayback-2026"] as const;
 export const areaKinds = ["parcels", ...archiveKinds, ...historyKinds] as const;
 export type HistoryKind = typeof historyKinds[number];

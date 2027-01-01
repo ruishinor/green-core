@@ -6,7 +6,9 @@
 .ref-panel button:disabled { cursor: default; opacity: .6; }
 .ref-panel label, .ref-panel form { display: flex; gap: 6px; padding-block: 5px; }
 .ref-panel label { align-items: center; min-height: 44px; }
-.ref-panel form, .ref-panel form label { flex-direction: column; align-items: stretch; }
+.ref-panel form, .ref-panel form label, .ref-choice label { flex-direction: column; align-items: stretch; }
+.ref-choice { border-bottom: 1px solid var(--line); margin-top: 6px; }
+.ref-choice select { width: 100%; }
 .ref-panel form input, .ref-panel select, .ref-switch select {
   background: var(--bg); color: var(--fg); font: inherit; min-width: 0; max-width: 100%; padding: 4px 6px;
   min-height: 44px; border: 1px solid var(--control-border, #6e7781); border-radius: 8px;
