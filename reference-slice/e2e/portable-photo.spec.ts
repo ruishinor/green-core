@@ -30,7 +30,29 @@ test("compare local photographs offline and add modern house numbers only when r
   await add("Avbrutt.gcimage",photoPack().subarray(0,-10));
   await expect(sheet.getByRole("alert")).toContainText("skadet kartfil");
   await expect(library.locator("li")).toHaveCount(0);
+  // Drop connectivity between the file read and validation. Only network
+  // downloads need that connection. Keep using the real bytes and decoder.
+  await context.setOffline(false);
+  await expect(library.locator("form")).toBeVisible();
+  await page.evaluate(() => {
+    const slice = File.prototype.slice;
+    File.prototype.slice = function(...args) {
+      const blob = slice.apply(this,args);
+      if (this.name === "Før.gcimage") {
+        File.prototype.slice = slice;
+        const read = blob.arrayBuffer.bind(blob);
+        blob.arrayBuffer = () => new Promise<ArrayBuffer>(resolve => {
+          (window as any).resumeLocalRead = () => resolve(read());
+        });
+      }
+      return blob;
+    };
+  });
   await add("Før.gcimage",photoPack());
+  await page.waitForFunction(() => !!(window as any).resumeLocalRead);
+  await context.setOffline(true);
+  await expect(library.locator("form")).toHaveCount(0);
+  await page.evaluate(() => (window as any).resumeLocalRead());
   await expect(library.locator("li")).toContainText("29.02.2004",{timeout:15_000});
   await add("Etter.gcimage",photoPack({captured:"2008"}));
   await expect(library.locator("li")).toHaveCount(2,{timeout:15_000});

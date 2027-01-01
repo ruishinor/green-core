@@ -93,6 +93,20 @@ class ImagePack(unittest.TestCase):
             self.assertEqual(im.getpixel((100, 100))[3], 0)
             self.assertEqual(im.getpixel((1024, 1024))[3], 255)
 
+    def test_independent_internal_mask_cannot_be_hidden_by_alpha(self):
+        for count in (3, 4):
+            with self.subTest(count=count), gdal.config_options({"GDAL_TIFF_INTERNAL_MASK": "YES"}):
+                self.fixture(count)
+                with gdal.Open(str(self.src), gdal.GA_Update) as src:
+                    src.CreateMaskBand(gdal.GMF_PER_DATASET)
+                    mask = src.GetRasterBand(1).GetMaskBand()
+                    mask.Fill(255)
+                    mask.WriteRaster(26, 26, 12, 12, bytes(12*12))
+                reason = "covered centre" if count == 3 else "dataset mask and alpha"
+                with self.assertRaisesRegex(ValueError, reason):
+                    pack.build(self.args)
+                self.assertFalse(self.out.exists())
+
     def test_invalid_rasters_leave_nothing(self):
         for settings in (dict(count=1), dict(referenced=False), dict(blank=True)):
             with self.subTest(settings=settings):

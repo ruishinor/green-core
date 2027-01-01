@@ -77,6 +77,12 @@ def warp(source, bbox):
         if ([b.GetColorInterpretation() for b in bands] not in (rgb, rgb + [gdal.GCI_AlphaBand])
                 or any(b.DataType != gdal.GDT_Byte for b in bands)):
             raise ValueError("Use an eight-bit RGB or RGBA GeoTIFF")
+        # GDAL Warp can choose the alpha channel and ignore an independent
+        # validity mask, including a missing centre. The ordinary RGBA mask
+        # is the alpha band itself and carries both flags.
+        flags = bands[0].GetMaskFlags()
+        if len(bands) == 4 and flags & gdal.GMF_PER_DATASET and not flags & gdal.GMF_ALPHA:
+            raise ValueError("Combine the dataset mask and alpha into a single coverage channel")
         with gdal.Warp("", src, format="MEM", dstSRS="EPSG:3857", outputBounds=bbox,
                        width=N, height=N, dstAlpha=True, errorThreshold=0, copyMetadata=False,
                        transformerOptions=["SRC_METHOD=GEOTRANSFORM"],

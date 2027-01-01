@@ -48,7 +48,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const [issues, setIssues] = useState<Partial<Record<Layer, boolean>>>({});
   const report = useCallback((layer: Layer, failed = true) =>
     setIssues(state => !!state[layer] === failed ? state : { ...state, [layer]: failed }), []);
-  const job = useRef<AbortController | null>(null);
+  const job = useRef<{ controller: AbortController; network: boolean } | null>(null);
   const query = useRef<AbortController | null>(null);
   const live = typeof picture === "string" && online ? picture : null;
   // A missing tile may be replaced by a parent with different photography.
@@ -108,24 +108,27 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     map.on("moveend", read);
     return () => { map.off("moveend", read); };
   }, [map, panel, active, numbers]);
-  useEffect(() => () => { job.current?.abort(); query.current?.abort(); }, [map]);
+  useEffect(() => () => { job.current?.controller.abort(); query.current?.abort(); }, [map]);
 
   function leaveNetwork() {
     setPicture(current => typeof current === "string" ? null : current);
     setParcels(current => current === "live" ? null : current);
     setStreetNumbers(false);
-    setBuildings(false);
+    if (!local) setBuildings(false);
     query.current?.abort();
     setAddress(undefined);
     setInfo(null);
   }
   useEffect(() => {
-    if (!online) { leaveNetwork(); job.current?.abort(); }
+    if (!online) {
+      leaveNetwork();
+      if (job.current?.network) job.current.controller.abort();
+    }
   }, [online]);
 
   // Cancel an obsolete request before it can replace a newer layer or
   // close a subsequently opened panel. The current verified area stays.
-  function supersede() { job.current?.abort("superseded"); }
+  function supersede() { job.current?.controller.abort("superseded"); }
   function backgroundChosen(next: MapMode) {
     supersede();
     setPicture(null);
@@ -176,7 +179,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     core.inspectReference = inspect;
     core.map.on("movestart", clear);
     return () => { core.map.off("movestart", clear); core.inspectReference = null; clear(); };
-  }, [core, inspect, inspectable, picture, numbers, mode]);
+  }, [core, inspect, inspectable, picture, numbers, buildings, mode]);
 
   // Give bounded failures to the reference layer, not to the underlying
   // background. A failed online tile never becomes an offline acquisition.
@@ -265,10 +268,10 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     return () => { clearTimeout(timer); controller.abort(); remove?.(); };
   }, [map, houseLayer, live, view, savedAddresses, topographic, online, report]);
 
-  async function run(operation: (signal: AbortSignal) => Promise<void>) {
+  async function run(operation: (signal: AbortSignal) => Promise<void>, network = false) {
     if (job.current) return false;
     const controller = new AbortController();
-    job.current = controller;
+    job.current = { controller, network };
     setBusy(true);
     setFailure(undefined);
     try { await operation(timeout(controller, 90000)); return true; }
@@ -299,7 +302,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     const entry = await acquire(type, center, name, signal);
     await refresh();
     await activate(entry.manifest.id, false, signal);
-  });
+  }, true);
   const open = (id: string, locate: boolean) => run(signal => activate(id, locate, signal));
   async function importFile(file: File) {
     let id: string | undefined;
@@ -327,7 +330,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     inImage, inParcels, covers, backgroundChosen, supersede,
     show: (next: Picture) => { supersede(); show(next); },
     boundaries: (next: Parcels) => { supersede(); boundaries(next); },
-    library, save, open, importFile, remove, usesRoads, streetSource, busy, cancel: () => job.current?.abort(), failure, issues,
+    library, save, open, importFile, remove, usesRoads, streetSource, busy, cancel: () => job.current?.controller.abort(), failure, issues,
     clearFailure: () => setFailure(undefined),
   };
 }

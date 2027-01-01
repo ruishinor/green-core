@@ -53,6 +53,14 @@ test("import a parcel file without network, reject truncation, reload and inspec
   await sheet.getByRole("checkbox",{name:"Bygningsnummer ved nærvisning"}).check();
   await page.keyboard.press("Escape");
   await expect.poll(() => drawn("gc-ref-40-parcels-buildings")).toContainEqual(expect.objectContaining({number:"888888"}));
+  await context.setOffline(false);
+  await open();
+  await expect(library.locator("form")).toBeVisible();
+  await context.setOffline(true);
+  await expect(library.locator("form")).toHaveCount(0);
+  await expect(sheet.getByRole("checkbox",{name:"Bygningsnummer ved nærvisning"})).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => drawn("gc-ref-40-parcels-buildings")).toContainEqual(expect.objectContaining({number:"888888"}));
   expect(await drawn("gc-ref-50-addresses-houses")).toHaveLength(0);
   expect(await page.evaluate(() => (window as any).__gc.db.items.count())).toBe(0);
   expect(requests).toHaveLength(0);
