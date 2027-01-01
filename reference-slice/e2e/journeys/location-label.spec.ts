@@ -68,6 +68,19 @@ test("search and Pick on map in the editor move the point only on Save", async (
   const list = page.getByRole("region", { name: "Liste" });
   await list.getByRole("button", { name: /Møtepunkt/ }).click();
   const sheet = page.getByRole("region", { name: "Valgt element" });
+  // Undo restores a previously typed place as well as the stored position.
+  const place = sheet.getByRole("textbox", { name: "Sted", exact: true });
+  await place.fill("Opprinnelig møteplass");
+  await sheet.getByRole("button", { name: "Søk sted eller adresse" }).click();
+  await page.getByRole("combobox").last().fill("Fiktiv gate 2");
+  await page.getByRole("listbox", { name: "Treff" }).getByRole("option").first().click();
+  const draft = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.drafts.toArray())[0]);
+  await expect.poll(draft).toMatchObject({ fields: { locationLabel: "Opprinnelig møteplass" },
+    pointMove: { position:[11.06,59.96], label:expect.stringContaining("Fiktiv gate 2") } });
+  await sheet.getByRole("button", {name:"Behold gammel plassering"}).click();
+  await expect(place).toHaveValue("Opprinnelig møteplass");
+  await expect.poll(async () => (await draft())?.pointMove).toBeUndefined();
+  expect(await geometry()).toEqual([11.05, 59.95]);
   // Address search sets both the position and the words.
   await sheet.getByRole("button", { name: "Søk sted eller adresse" }).click();
   const search = page.getByRole("combobox").last();

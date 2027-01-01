@@ -37,7 +37,7 @@ export function changedFields(stored: DraftFields, values: DraftFields): DraftFi
 
 /** Journal (never commit) the changed fields. An empty change removes the draft. */
 export async function journalDraft(db: GreenCoreDB, draft: Omit<FormDraft, "savedAt" | "tabId">): Promise<void> {
-  if (!Object.keys(draft.fields).length) { await db.drafts.delete(draft.key); return; }
+  if (!draft.pointMove && !Object.keys(draft.fields).length) { await db.drafts.delete(draft.key); return; }
   await db.drafts.put({ ...draft, savedAt: new Date().toISOString(), tabId: tabId() });
 }
 export async function discardDraft(db: GreenCoreDB, key: string): Promise<void> { await db.drafts.delete(key); }
