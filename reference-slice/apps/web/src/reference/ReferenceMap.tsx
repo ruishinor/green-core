@@ -315,8 +315,8 @@ export function ReferencePanel(props: Props & { online: boolean; close: () => vo
       : say("Dagens veier og husnummer", "Modern roads and house numbers")}</label>}
     {r.parcels && <>
       <label><input type="checkbox" disabled={!!parcels && !parcels.buildings} checked={r.buildings} onChange={e => r.setBuildings(e.target.checked)} />{say("Bygningsnummer ved nærvisning", "Building IDs at close zoom")}</label>
-      {parcels?.buildings === null && <p>{say("Bygningsnummer mangler i dette utsnittet.", "Building IDs unavailable in this area.")}</p>}
-      {parcels?.buildings === 0 && <p>{say("Ingen registrerte bygg i utsnittet.", "No registered buildings in this area.")}</p>}
+      {parcels?.buildings === null && <p>{say("Kunne ikke hente bygningsnumre til utsnittet.", "Could not load building IDs for this area.")}</p>}
+      {parcels?.buildings === 0 && <p>{say("Ingen bygningsnumre i utsnittet.", "No building IDs in this area.")}</p>}
       <button disabled={r.zoom < 14} onClick={() => { r.inspect(); close(); }}>{say("Eiendom i kartmidten", "Parcel at map centre")}</button>
     </>}
     <SourceDetails r={r} language={language} />

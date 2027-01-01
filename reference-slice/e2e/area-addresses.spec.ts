@@ -150,3 +150,90 @@ test("a personal offline search finds street, cadastral and building numbers wit
   await expect.poll(lookups).toEqual(["/adresser/v1/sok Nytt søk*","/stedsnavn/v1/navn Nytt søk"]);
   expect(await page.evaluate(() => (window as any).__gc.db.items.count())).toBe(0);
 });
+
+test("Enter inspects only the chosen building at its own point in the active parcel file", async ({page,context}) => {
+  test.setTimeout(120_000);
+  await context.route("https://**/*", route => route.abort());
+  await page.setViewportSize({width:320,height:760});
+  await page.goto("/");
+  await page.waitForFunction(() => (window as any).__gc?.ready && !!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  const layers = page.getByRole("button",{name:"Kartlag",exact:true});
+  const panel = page.getByRole("dialog",{name:"Kartlag",exact:true});
+  const library = panel.locator(".ref-library");
+  const toggle = panel.getByRole("checkbox",{name:"Bygningsnummer ved nærvisning"});
+  const inspect = panel.getByRole("button",{name:"Eiendom i kartmidten"});
+  const card = page.locator(".ref-card");
+  const close = card.getByRole("button",{name:"Lukk eiendomsinfo"});
+  const point = [10.32012345,63.35024678];
+  // Both files reuse source ID 5 at the same point, with different records.
+  const files = ["5001","5002"].map((id,index) => {
+    const sample = fixture(false,id);
+    const building = sample.data.features[4];
+    building.geometry.coordinates = point;
+    Object.assign(building.properties,{number:index ? "777777" : "888888",status:"FA",updated:"2020-06-15"});
+    return {name:id+".gcparcel",mimeType:"application/octet-stream",buffer:sample.pack()};
+  });
+  await layers.press("Enter");
+  await library.locator(":scope > summary").press("Enter");
+  await library.locator(".ref-import summary").press("Enter");
+  await library.locator("input[type=file]").setInputFiles(files);
+  await expect(library.locator("li")).toHaveCount(2);
+  await library.locator("li").filter({hasText:"5001"}).getByRole("button",{name:"Gå til"}).press("Enter");
+  await layers.press("Enter");
+  await toggle.press("Space");
+  await page.keyboard.press("Escape");
+  const field = page.getByRole("search").getByRole("combobox");
+  await field.fill("888888");
+  await expect(page.getByRole("search").getByRole("option")).toContainText("Bygningsnummer");
+  await field.press("Enter");
+  const chosen = () => page.waitForFunction(() => {
+    const m = (window as any).__gc.core.map, id = "gc-ref-60-chosen-number";
+    return m.getLayer(id) && m.queryRenderedFeatures(m.project(m.getCenter()),{layers:[id]})[0]?.properties.number === "888888";
+  });
+  await chosen();
+  await page.locator(".maplibregl-canvas").click();
+  await expect(card).toContainText("Bygningsnummer 888888");
+  await expect(card).toContainText("Byggstatus · FA");
+  await expect(card).toContainText("Oppdatert 15.06.2020");
+  await expect(card).toContainText("Plassering ikke bekreftet");
+  await expect(card).toContainText("Teig ved punktet · 5001 · 99/9");
+  const tapped = await card.innerText();
+  await close.press("Enter");
+  await layers.press("Enter");
+  await inspect.press("Enter");
+  await expect(card).toHaveText(tapped,{useInnerText:true});
+  await close.press("Enter");
+
+  const onlyParcel = async (id:string) => {
+    await inspect.press("Enter");
+    await expect(card).toContainText("Eiendom · "+id+" · 99/9");
+    await expect(card).not.toContainText("Bygningsnummer");
+    await close.press("Enter");
+  };
+  const move = async (zoom:number,offset=0) => page.evaluate(({point,zoom,offset}) => {
+    (window as any).__gc.core.map.jumpTo({center:[point[0]+offset,point[1]],zoom});
+  },{point,zoom,offset});
+  // The same glyph still covers the centre. Its source point has moved off it.
+  await move(18,0.0000001);
+  await chosen();
+  await layers.press("Enter");
+  await onlyParcel("5001");
+  await move(17);
+  await layers.press("Enter");
+  await onlyParcel("5001");
+  await move(18);
+  await layers.press("Enter");
+  await toggle.press("Space");
+  await onlyParcel("5001");
+  await layers.press("Enter");
+  await toggle.press("Space");
+  await page.keyboard.press("Escape");
+  await chosen();
+  const switcher = page.getByRole("combobox",{name:"Bytt kommunefil"});
+  const other = switcher.locator("option").filter({hasText:/^5002 /});
+  await switcher.selectOption(await other.evaluate((option:HTMLOptionElement) => option.value));
+  await expect(switcher.locator("option:checked")).toContainText("5002");
+  await layers.press("Enter");
+  await onlyParcel("5002");
+});

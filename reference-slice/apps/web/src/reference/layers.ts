@@ -1,4 +1,4 @@
-import type { FeatureCollection } from "geojson";
+import type { FeatureCollection, GeoJsonProperties } from "geojson";
 import type { AreaNumber } from "./area-search.ts";
 import type { LayerSpecification, Map as MapLibre, SourceSpecification } from "maplibre-gl";
 import { watchRaster } from "../raster-protocol.ts";
@@ -115,6 +115,24 @@ export type NumberLabel = {
   updated?:string;
 };
 
+function numberLabel(p: NonNullable<GeoJsonProperties>, point: Point): NumberLabel {
+  return {
+    kind:p.kind, text:p.kind === "address" ? p.street + " " + p.house : p.kind === "building" ? p.number : p.label,
+    positionVerified:p.positionVerified, status:p.status, updated:p.updated, point,
+  };
+}
+
+// Keyboard inspection follows the chosen record, never a nearby glyph.
+// Use the stored point at full precision, as a label may span two parcels.
+export function chosenBuildingAt(data: FeatureCollection, number: AreaNumber, centre: Point) {
+  if (number.kind !== "building") return;
+  const match = originalNumber(data, number);
+  if (!match?.properties || match.geometry.type !== "Point") return;
+  const [lon,lat] = match.geometry.coordinates;
+  if (centre[0] !== lon || centre[1] !== lat) return;
+  return numberLabel(match.properties, centre);
+}
+
 export function addressHere(map: MapLibre, coordinates: Point, addresses?: FeatureCollection, buildings?: FeatureCollection): NumberLabel | undefined {
   const layers = ["gc-ref-60-chosen-number","gc-ref-50-addresses-houses","gc-ref-50-addresses-cadastral","gc-ref-40-parcels-buildings"]
     .filter(id => map.getLayer(id));
@@ -128,11 +146,7 @@ export function addressHere(map: MapLibre, coordinates: Point, addresses?: Featu
   // from the same source as the label before choosing the parcel beneath it.
   const source = p.kind === "building" ? buildings : addresses;
   const original = originalNumber(source, {kind:p.kind, sourceId:p.sourceId});
-  return {
-    kind:p.kind, text:p.kind === "address" ? p.street + " " + p.house : p.kind === "building" ? p.number : p.label,
-    positionVerified:p.positionVerified, status:p.status, updated:p.updated,
-    point: (original?.geometry.type === "Point" ? original.geometry : hit.geometry).coordinates as Point,
-  };
+  return numberLabel(p, (original?.geometry.type === "Point" ? original.geometry : hit.geometry).coordinates as Point);
 }
 
 export function showHouses(map: MapLibre, data: FeatureCollection) {

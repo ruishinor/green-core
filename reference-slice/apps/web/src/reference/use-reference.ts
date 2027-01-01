@@ -14,7 +14,7 @@ import { listAreas, openArea, removeArea, saveArea, type LibraryRow, type OpenAr
 import { municipalFile } from "./municipal.ts";
 import { photoFile } from "./orthophoto.ts";
 import { interruptibleRead } from "./local-file.ts";
-import { addressHere, showArchive, showCadastre, showChosenNumber, showDetailNumbers, showHouses, showImage, showParcels, showRoads } from "./layers.ts";
+import { addressHere, chosenBuildingAt, showArchive, showCadastre, showChosenNumber, showDetailNumbers, showHouses, showImage, showParcels, showRoads } from "./layers.ts";
 import type { AreaNumber } from "./area-search.ts";
 
 export const inside = ([x,y]: Point, [w,s,e,n]: Bounds) => x >= w && x <= e && y >= s && y <= n;
@@ -222,7 +222,9 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
     // unnecessary wrap can move a shared vertex into just one neighbour.
     const raw = tap ?? map.getCenter();
     const at: Point = [Math.abs(raw.lng) > 180 ? raw.wrap().lng : raw.lng, raw.lat];
-    const label = tap && addressHere(map, at, savedAddresses, local?.data);
+    const label = tap ? addressHere(map, at, savedAddresses, local?.data)
+      : local && buildings && map.getZoom() >= 18 && focus?.areaId === local.manifest.id && focus.areaNumber
+        ? chosenBuildingAt(local.data, focus.areaNumber, at) : undefined;
     const point = label?.point ?? at;
     setAddress(label);
     if (!parcels) return !!label;
@@ -239,7 +241,7 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
       }).catch(() => { if (!controller.signal.aborted) setInfo("network"); });
     }
     return true;
-  }, [map, parcels, savedAddresses, local]);
+  }, [map, parcels, savedAddresses, local, buildings, focus]);
   useEffect(() => {
     if (!core || !inspectable) return;
     const clear = () => { query.current?.abort(); setAddress(undefined); setInfo(null); };
