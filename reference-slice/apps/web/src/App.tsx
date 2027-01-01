@@ -32,7 +32,7 @@ import { t, catalogLabel, getLanguage, setLanguage, type Language } from "./i18n
 import { PreparednessPanel } from "./PreparednessPanel.tsx";
 import { ExercisePlanningPanel } from "./ExercisePlanningPanel.tsx";
 import { applyExerciseTemplate } from "./exercise-planning.ts";
-import { usePreparednessOverlay } from "./use-preparedness-overlay.ts";
+import { useExerciseAvailable, usePreparednessOverlay } from "./use-preparedness-overlay.ts";
 import { RouteWaypoints } from "./RouteWaypoints.tsx";
 import { movePersonalWaypoint, namePersonalWaypoint, routeText, type Line } from "./route-waypoints.ts";
 import { ActivityTemplates } from "./ActivityTemplates.tsx";
@@ -268,7 +268,8 @@ export function App() {
   const [mapState, setMapState] = useState<"loading" | "ready" | "failed">("loading");
   const [showPlaces,setShowPlaces]=useState(false);
   const [showExercise,setShowExercise]=useState(false);
-  const overlayFailed=usePreparednessOverlay(core.current,mapState==="ready",MODE,showPlaces,showExercise);
+  const exerciseAvailable=useExerciseAvailable(!EXERCISE && visibilityOpen,showExercise);
+  const {failed:overlayFailed,hasExercise}=usePreparednessOverlay(core.current,mapState==="ready",MODE,showPlaces,showExercise);
   const [view, setView] = useState<"map" | "list" | "plan" | "brief" | "library">("map");
   const [workspaceName,setWorkspaceName]=useState("");
   const [libraryQuery,setLibraryQuery]=useState("");
@@ -1149,7 +1150,8 @@ export function App() {
           {overlayFailed ? t.preparednessOverlayFailed : <>
             {showPlaces && (EXERCISE ? t.exercisePreviewLegend : t.preparednessLegend)}
             {showPlaces && !EXERCISE && mapMode === "local" && !references.live && references.parcels !== "live" && ` · ${t.preparednessOfflineMap}`}
-            {showPlaces && showExercise ? " · " : ""}{showExercise && t.exercisePreviewLegend}
+            {showPlaces && showExercise && hasExercise !== null ? " · " : ""}
+            {showExercise && hasExercise !== null && (hasExercise ? t.exercisePreviewLegend : t.exercisePreviewEmpty)}
           </>}
         </div>}
         {workspaceState !== "ready" && <section className="list" aria-label={t.statusDetails}>
@@ -1523,7 +1525,7 @@ export function App() {
         <fieldset className="map-item-visibility">
           <legend>{t.referenceLayers}</legend>
           <label><input type="checkbox" checked={showPlaces} onChange={e=>setShowPlaces(e.target.checked)}/><KindIcon kind="point"/>{t.preparednessPlacesLayer}</label>
-          {!EXERCISE && <label><input type="checkbox" checked={showExercise} onChange={e=>setShowExercise(e.target.checked)}/><KindIcon kind="area"/>{t.exerciseGeometryLayer}</label>}
+          {!EXERCISE && exerciseAvailable && <label><input type="checkbox" checked={showExercise} onChange={e=>setShowExercise(e.target.checked)}/><KindIcon kind="area"/>{t.exerciseGeometryLayer}</label>}
           <div className="layer-row"><label><input type="checkbox" disabled={!shelterSnapshot} checked={sheltersVisible && !!shelterSnapshot} onChange={e => setSheltersVisible(e.target.checked)}/>{t.publicShelters}</label>
             <HelpHint label={t.publicShelters} text={`${t.shelterMeaning} ${shelterSnapshot ? (shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : t.shelterSnapshot(shelterSnapshot.sourceDate, shelterSnapshot.rows.length)) : t.shelterUnavailable}`}/></div>
           {sheltersVisible&&shelterSnapshot?.source==="dsb-public-shelters-geonorge"&&<><ShelterSearch rows={shelterSnapshot.rows} language={language} onSelect={showShelter}/>

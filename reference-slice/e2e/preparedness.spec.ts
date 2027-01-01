@@ -21,7 +21,14 @@ test("private places and contacts are editable, exercise records stay separate a
   },source),{timeout:15000}).toBe(true);
   expect(await page.evaluate(async()=>({items:await (window as any).__gcWorkspace.db.items.count(),outbox:await (window as any).__gcWorkspace.db.outbox.count()}))).toEqual({items:0,outbox:0});
  };
- await page.goto("/");await ready();await open();await addPlace("Privat møtested");
+ await page.goto("/");await ready();
+ await page.getByRole("button",{name:"Kartlag",exact:true}).click();
+ const firstLayers=page.getByRole("dialog",{name:"Kartlag",exact:true});
+ await expect(firstLayers.getByRole("checkbox",{name:"Mine steder – egenberedskap"})).toBeVisible();
+ expect(await page.evaluate(async()=>(await indexedDB.databases()).some(db=>db.name?.includes("exercise")))).toBe(false);
+ await expect(firstLayers.getByRole("checkbox",{name:"Øvingsdata"})).toHaveCount(0);
+ await page.keyboard.press("Escape");
+ await open();await addPlace("Privat møtested");
  await plan.getByLabel("Type",{exact:true}).selectOption("contact");
  await plan.getByLabel("Kort navn").fill("Fiktiv kontakt");
  await plan.getByLabel("Avtalt kontaktmåte (valgfritt)").fill("Avtalt møte");
@@ -49,9 +56,9 @@ test("private places and contacts are editable, exercise records stay separate a
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
  };
  await toggle("Mine steder – egenberedskap",true);await expect(page.getByText("Blå stiplet/ring: mine steder – egenberedskap")).toBeVisible();
- await toggle("Markeringer fra øvingen",true);await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toBeVisible();
+ await toggle("Øvingsdata",true);await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toBeVisible();
  expect(await rows()).toHaveLength(0);
- await toggle("Markeringer fra øvingen",false);await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toHaveCount(0);
+ await toggle("Øvingsdata",false);await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toHaveCount(0);
  await toggle("Mine steder – egenberedskap",false);await expect(page.getByText(/Blå stiplet\/ring/)).toHaveCount(0);
  await open();
  const li=plan.locator("li").filter({hasText:"Privat møtested"});
