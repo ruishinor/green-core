@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - tools/probe-kartverket.py
+      - tests/test_kartverket_wmts.py
+      - reference-slice/apps/web/src/reference-data/kartverket-wmts.json
       - .github/workflows/kartverket-probe.yml
 permissions:
   contents: read
@@ -18,4 +20,5 @@ jobs:
       - name: Record revision and bounded public sample metadata
         run: |
           git rev-parse HEAD
+          python3 tests/test_kartverket_wmts.py
           python3 tools/probe-kartverket.py

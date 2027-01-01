@@ -1,0 +1,14 @@
+{
+  "capabilities": "https://cache.kartverket.no/v1/wmts/1.0.0/WMTSCapabilities.xml",
+  "matrixSet": "webmercator",
+  "tileSize": 256,
+  "maxZoom": 18,
+  "topo": {
+    "id": "topo",
+    "tiles": "https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png"
+  },
+  "topograatone": {
+    "id": "topograatone",
+    "tiles": "https://cache.kartverket.no/v1/wmts/1.0.0/topograatone/default/webmercator/{z}/{y}/{x}.png"
+  }
+}

@@ -15,7 +15,8 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { Geometry, Item, Style } from "@gc/domain";
 import type { ShelterReferenceSnapshot } from "./shelter-reference.ts";
 import { GeometryPointerHandles } from "./geometry-pointer-handles.ts";
-import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, esriImageryTiles, esriLabelTiles, KARTVERKET_LAYER, KARTVERKET_SOURCE, kartverketTiles, type MapMode } from "./map-sources.ts";
+import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, esriImageryTiles, esriLabelTiles, KARTVERKET_LAYER, KARTVERKET_SOURCE, KARTVERKET_WMTS, kartverketTiles, type MapMode } from "./map-sources.ts";
+const wmtsOrigins = [KARTVERKET_WMTS.topo, KARTVERKET_WMTS.topograatone].map(layer => new URL(layer.tiles).origin + "/");
 const LABEL_SOURCE = "gc-imagery-labels";
 import { FIXTURE_REGION, EXTRA_OFFLINE_REGIONS, NORWAY_REGION, coverageFor, type Coverage, type OfflineRegion } from "./region-catalog.ts";
 
@@ -82,7 +83,10 @@ export class MapCore {
     this.map.on("moveend", () => this.emitCoverage());
     this.map.on("error", event => {
       const e = event as typeof event & {sourceId?: string; error: Error & {url?: string}};
-      if (this.basemapMode !== "local" && (e.sourceId === KARTVERKET_SOURCE || e.error?.url?.startsWith("https://cache.kartverket.no/") || e.error?.url?.startsWith("https://ibasemaps-api.arcgis.com/"))) this.handlers.onlineMapError?.();
+      if (this.basemapMode === "local") return;
+      const url = e.error?.url;
+      if (e.sourceId === KARTVERKET_SOURCE || wmtsOrigins.some(origin => url?.startsWith(origin)) ||
+          url?.startsWith("https://ibasemaps-api.arcgis.com/")) this.handlers.onlineMapError?.();
     });
     this.ready = new Promise((resolve, reject) => this.map.once("load", () => {
       try { this.localLayers = this.map.getStyle().layers.map(l => ({id:l.id,visibility:this.map.getLayoutProperty(l.id,"visibility")==="none"?"none":"visible"})); this.setupLayers(); this.setupDraw(); resolve(); }
@@ -144,7 +148,7 @@ export class MapCore {
           m.addSource(LABEL_SOURCE, { type: "raster", tiles: [esriLabelTiles(key)], tileSize: 512, maxzoom: 18 });
           m.addLayer({ id: LABEL_SOURCE, type: "raster", source: LABEL_SOURCE, paint: { "raster-fade-duration": 0 } }, before);
         } else {
-          m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: [kartverketTiles(mode)], tileSize: 256, maxzoom: 18, attribution: "© Kartverket" });
+          m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: [kartverketTiles(mode)], tileSize: KARTVERKET_WMTS.tileSize, maxzoom: KARTVERKET_WMTS.maxZoom, attribution: "© Kartverket" });
           m.addLayer({ id: KARTVERKET_LAYER, type: "raster", source: KARTVERKET_SOURCE, paint: { "raster-fade-duration": 0 } }, before);
         }
       }

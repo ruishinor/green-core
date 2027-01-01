@@ -1,5 +1,9 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Kartverket background continuity candidate – 1 January 2027
+
+Base main `910f0b6` (#186). The [WMTS check and cutover steps](../05-sources/GC-SRC-005-kartverket-online-basemap.md) supersede the earlier inability to test the live provider here. Existing map choices and addresses still work in the sample. The announced replacement remains to be verified when published. No service switch, offline data refresh, merge or deployment in this step.
+
 ## M1 personal workspace completion – 11 December 2026
 
 Owner assignment "Complete the dependable personal workspace (M1)". Base main `e2410d8` (#184). Self-review only; no independent reviewer.

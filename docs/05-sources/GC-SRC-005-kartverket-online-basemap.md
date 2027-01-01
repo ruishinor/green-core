@@ -25,7 +25,7 @@ service. No user-authored data in tile URLs; provider sees network IP
 and requested tile extent. Explicit session choice; local mode remains
 available. Do not assume grey is a separate street dataset.
 
-Capabilities URL and sample tile were inaccessible from the web retrieval
+At the initial review the capabilities URL and sample tile were inaccessible from the web retrieval
 environment and container DNS resolution failed. Source documentation
 verified, live service bytes, CORS, actual zoom limits, rates, provider
 availability and geographic completeness not independently verified.
@@ -41,3 +41,11 @@ source qualification required for those and downloadable offline maps.
 ### Hosted sample evidence
 
 [Run 46871393137](https://github.com/ruishinor/green-core/actions/runs/46871393137), sample job 143426199935: actual log reports both layer links, webmercator matrix IDs 00–18, 256×256 PNG and CORS for z14 colour Oslo (93,496 B), Bergen (121,854 B), Tromsø (81,486 B) and grey Ålesund (57,779 B). Bodies not retained or visually inspected. This supersedes only the earlier inaccessible sample observation. No proof of nationwide geographic completeness, rural/other scale cartography, rates, browser rendering or operational acceptance. No bulk use or caching rights expansion.
+
+### WMTS continuity check, 1 January 2027
+
+[Provider notice](https://cache.kartverket.no/) and [service record](https://kartkatalog.geonorge.no/no/metadata/8f381180-1a47-4453-bee7-9a3d64843efa) announce the replacement for 7 January and the end of the existing service on 13 April 2027. These are scheduled dates. The [live capabilities](https://cache.kartverket.no/v1/wmts/1.0.0/WMTSCapabilities.xml) still advertised `topo`, `topograatone`, `toporaster` and `sjokartraster`. No replacement was identified there. Retain the existing pair and user choices.
+
+The [profile](../../reference-slice/apps/web/src/reference-data/kartverket-wmts.json) is shared by the browser and [probe](../../tools/probe-kartverket.py). The live probe checked the Web Mercator grid through z18 and nine anonymous 256 px PNG/CORS samples from z5 through z18. Chromium displayed colour streets and buildings in Trondheim and Vadsø and grey in Lillestrøm at map zoom 16 (source z17). This checks specific points, not completeness, uptime or a future endpoint.
+
+At cutover obtain the published HTTPS REST capabilities URL, colour and grey layer identifiers and matrix set. Run `python3 tools/probe-kartverket.py --candidate URL COLOUR GREY MATRIX`. It prints the proposed JSON and checks the samples without writing the profile. Inspect the layer semantics, attribution and coverage. Only adopt the new profile in a reviewed change after all samples pass and both modes render at the same places, including low zoom and grey. Adapt the adapter if the provider uses another grid, format or service type. Re-run the ordinary probe, browser switches, failure recovery and drawing tests. Keep the previous profile available for rollback while it still works. The offline overview is an independent WMS export.
