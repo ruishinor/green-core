@@ -9,7 +9,7 @@ import { EXTRA_OFFLINE_REGIONS, NORWAY_REGION, type OfflineRegion } from "./regi
 import { RoutePlanner, DirectionsIcon, type RouteView } from "./RoutePlanner.tsx";
 import { ReferenceCredit, ReferencePanel, ReferenceStatus } from "./reference/ReferenceMap.tsx";
 import { useReference } from "./reference/use-reference.ts";
-import { areaSearch } from "./reference/area-search.ts";
+import { areaSearch, type AreaNumber } from "./reference/area-search.ts";
 import { PlaceField } from "./PlaceField.tsx";
 import type { RoutePoint } from "./route-planning.ts";
 import type { SearchResult } from "./location-search.ts";
@@ -192,7 +192,7 @@ export function App() {
   const [routeMapSelect, setRouteMapSelect] = useState<{ index: number; at: number } | null>(null);
   const routePanel = useRef<HTMLDivElement>(null);
   const lastRouteOptions = useRef<unknown>(null);
-  const [searchPlace, setSearchPlace] = useState<(RoutePoint & { areaId?: string }) | null>(null);
+  const [searchPlace, setSearchPlace] = useState<(RoutePoint & { areaId?: string; areaNumber?: AreaNumber }) | null>(null);
   const [pickingLocation, setPickingLocation] = useState<((point: [number, number] | null) => void) | null>(null);
   const [mapMode, setMapMode] = useState<MapMode>("local");
   const [regionChecking,setRegionChecking]=useState(false);
@@ -551,6 +551,7 @@ export function App() {
 
   const personalMap = !EXERCISE && !GROUP;
   const references = useReference({
+    focus: searchPlace?.areaId ? searchPlace : null,
     core: personalMap && mapState === "ready" ? core.current : null, online, panel: visibilityOpen, mode: mapMode,
     inspectable: !selectedId && !overlapIds.length && !pickingLocation && !routeOpen && !drawing && !pendingDrawing && !graphicalEdit && view === "map",
   });
@@ -1099,7 +1100,8 @@ export function App() {
               personalMap={personalMap} clearSavedLabel={searchPlace?.areaId ? () => setSearchPlace(null) : undefined}
               onChoose={place=>{
                 if(!core.current||regionChecking||mapState!=="ready")return;
-                setSearchPlace({lon:place.lon,lat:place.lat,label:place.label,areaId:place.kind==="saved" ? areaId : undefined});
+                setSearchPlace({lon:place.lon,lat:place.lat,label:place.label,areaId:place.kind==="saved" ? areaId : undefined,
+                  areaNumber:place.areaNumber});
                 if(place.kind==="saved"){core.current.map.jumpTo({center:[place.lon,place.lat],zoom:18});return;}
                 if(place.kind==="coordinates"){core.current.map.jumpTo({center:[place.lon,place.lat],zoom:mapMode==="local"?Math.min(16,activeRegion.maxZoom):16});return;}
                 showLocation({title:place.label,detail:"",lon:place.lon,lat:place.lat,kind:place.kind==="address"?"address":"place"});

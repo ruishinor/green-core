@@ -1,4 +1,5 @@
 import type { FeatureCollection } from "geojson";
+import type { AreaNumber } from "./area-search.ts";
 import type { LayerSpecification, Map as MapLibre, SourceSpecification } from "maplibre-gl";
 import { watchRaster } from "../raster-protocol.ts";
 import { municipalLimits, type ArchiveKind, type ImageArea, type ParcelArea, type ParcelInfo, type Point } from "./area.ts";
@@ -85,6 +86,22 @@ const cadastral: Style = {
   layout:{ "text-field":["concat","M ",["get","label"]], "text-size":13, "text-font":font, "text-padding":5 },
   paint:{ ...white, "text-color":"#a6f6ff" },
 };
+const building: Style = {
+  type: "symbol", id: "buildings", minzoom: 18, filter: ["==", ["get", "kind"], "building"],
+  layout: { "text-field": ["get", "number"], "text-size": 13, "text-font": font, "text-padding": 4 },
+  paint: { ...white, "text-color": "#fff185" },
+};
+
+// Put this one symbol above the other reference numbers. MapLibre places
+// it first and still suppresses collisions. Keep the large source untouched.
+export function showChosenNumber(map: MapLibre, data: FeatureCollection, number: AreaNumber) {
+  const match = data.features.find(f => f.geometry.type === "Point" &&
+    f.properties?.kind === number.kind && f.properties.sourceId === number.sourceId);
+  if (!match) return;
+  const style = number.kind === "building" ? building : number.kind === "address" ? address : cadastral;
+  return mount(map, "60-chosen", { type: "geojson", data: match, maxzoom: 18 }, [{ ...style, id:"number" }]);
+}
+
 export type NumberLabel = {
   kind:"address" | "cadastralAddress" | "building";
   text:string;
@@ -95,7 +112,7 @@ export type NumberLabel = {
 };
 
 export function addressHere(map: MapLibre, coordinates: Point): NumberLabel | undefined {
-  const layers = ["gc-ref-50-addresses-houses","gc-ref-50-addresses-cadastral","gc-ref-40-parcels-buildings"]
+  const layers = ["gc-ref-60-chosen-number","gc-ref-50-addresses-houses","gc-ref-50-addresses-cadastral","gc-ref-40-parcels-buildings"]
     .filter(id => map.getLayer(id));
   if (!layers.length) return;
   const hit = map.queryRenderedFeatures(map.project(coordinates), { layers })[0];
@@ -202,11 +219,7 @@ export function showParcels(map: MapLibre, area: ParcelArea, data: FeatureCollec
       paint: { "line-color": ["case", ["==", ["get", "helperType"], "Vannkant"], "#006ee6", "#797979"],
         "line-width": 2, "line-dasharray": [2, 2] } });
   }
-  if (buildings) layers.push({
-    type: "symbol", id: "buildings", minzoom: 18, filter: ["==", ["get", "kind"], "building"],
-    layout: { "text-field": ["get", "number"], "text-size": 13, "text-font": font, "text-padding": 4 },
-    paint: { ...white, "text-color": "#fff185" },
-  });
+  if (buildings) layers.push(building);
   const features = data.features.filter(feature => !["address","cadastralAddress"].includes(feature.properties?.kind)
     && (buildings || feature.properties?.kind !== "building"));
   return mount(map, "40-parcels", { type: "geojson", data: { type:"FeatureCollection", features }, maxzoom: 18, tolerance: 0 }, layers);

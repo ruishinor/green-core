@@ -1,8 +1,9 @@
 import type { FeatureCollection } from "geojson";
 import { foldName } from "../municipality-search.ts";
 
-export type AreaResult = {
-  title:string; kind:"address" | "cadastralAddress" | "building";
+export type AreaNumber = { kind:"address" | "cadastralAddress" | "building"; sourceId:string };
+export type AreaResult = AreaNumber & {
+  title:string;
   lon:number; lat:number; positionVerified?:boolean;
 };
 type Entry = AreaResult & { key:string };
@@ -21,7 +22,7 @@ export function areaSearch(data: FeatureCollection | undefined, buildingIds: boo
       : buildingIds && kind === "building" ? p.number : undefined;
     if (!title) continue;
     const [lon,lat] = geometry.coordinates;
-    entries.push({title,kind,lon,lat,key:fold(title),positionVerified:p.positionVerified});
+    entries.push({title,kind,sourceId:p.sourceId,lon,lat,key:fold(title),positionVerified:p.positionVerified});
   }
   if (!entries.length) return;
 

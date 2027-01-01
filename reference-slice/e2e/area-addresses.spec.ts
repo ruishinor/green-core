@@ -37,6 +37,13 @@ test("a personal offline search finds street, cadastral and building numbers wit
   await library.locator(".ref-import summary").click();
   const sample=fixture(true);
   Object.assign(sample.data.features[3].properties,{positionVerified:false});
+  // At maximum zoom the street number still collides with the longer
+  // cadastral number. The chosen number should be visible and inspectable.
+  const neighbour = structuredClone(sample.data.features[3]);
+  Object.assign(neighbour.properties,{sourceId:"8",house:"20",street:"Torget"});
+  neighbour.geometry.coordinates = [10.3205,63.35025];
+  sample.data.features.push(neighbour);
+  sample.header.counts.address++;
   await library.locator("input[type=file]").setInputFiles({
     name:"Test.gcparcel",mimeType:"application/octet-stream",buffer:sample.pack(),
   });
@@ -84,7 +91,17 @@ test("a personal offline search finds street, cadastral and building numbers wit
     },layer);
     await page.locator(".maplibregl-canvas").click();
   };
-  await centre("gc-ref-50-addresses-cadastral");
+  const chosen = "gc-ref-60-chosen-number";
+  const drawn = () => page.evaluate(id => {
+    const m = (window as any).__gc.core.map;
+    const layers = [id,"gc-ref-50-addresses-houses","gc-ref-50-addresses-cadastral","gc-ref-40-parcels-buildings"]
+      .filter(layer=>m.getLayer(layer));
+    if (!layers.length) return [];
+    return m.queryRenderedFeatures(m.project(m.getCenter()),{layers})
+      .map((f:any)=>f.layer.id+":"+f.properties.sourceId);
+  },chosen);
+  await expect.poll(drawn).toEqual([chosen+":7"]);
+  await centre(chosen);
   const card = page.locator(".ref-card");
   await expect(card).toContainText("Matrikkeladresse 99/9-2");
   await expect(card).toContainText("Teig ved punktet");
@@ -92,6 +109,17 @@ test("a personal offline search finds street, cadastral and building numbers wit
   await card.getByRole("button").click();
   await field.fill("888888");
   await expect(row).toHaveCount(0);
+  await expect.poll(drawn).toEqual(["gc-ref-50-addresses-houses:8"]);
+  await field.fill("Torget 20");
+  await row.click();
+  await expect.poll(drawn).toEqual([chosen+":8"]);
+  await layers.click();
+  const labels=sheet.getByRole("checkbox",{name:"Dagens veier og husnummer"});
+  await labels.uncheck();
+  await expect.poll(drawn).toEqual([]);
+  await labels.check();
+  await expect.poll(drawn).toEqual([chosen+":8"]);
+  await page.keyboard.press("Escape");
   await field.fill("");
   await layers.click();
   await sheet.getByRole("checkbox",{name:"Bygningsnummer ved nærvisning"}).check();
@@ -100,11 +128,13 @@ test("a personal offline search finds street, cadastral and building numbers wit
   await expect(row).toContainText("Bygningsnummer");
   await field.press("Enter");
   await expect.poll(camera).toEqual({center:[10.32,63.35],zoom:18});
-  await centre("gc-ref-40-parcels-buildings");
+  await expect.poll(drawn).toEqual([chosen+":5"]);
+  await centre(chosen);
   await expect(card).toContainText("Bygningsnummer 888888");
   await expect(card).toContainText("rammetillatelse");
   await card.getByRole("button").click();
   await field.fill("Prøveveien");
+  await expect.poll(drawn).toEqual(["gc-ref-40-parcels-buildings:5"]);
   await context.setOffline(false);
   await field.fill("Prøveveien 19");
   await expect(row).toContainText("Lagret utsnitt");

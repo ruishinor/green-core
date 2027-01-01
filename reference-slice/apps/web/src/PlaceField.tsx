@@ -2,10 +2,10 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 import { useLocationSuggestions } from "./LocationSearch.tsx";
 import { parseTypedCoordinates } from "./route-planning.ts";
 import type { SearchResult } from "./location-search.ts";
-import type { AreaResult } from "./reference/area-search.ts";
+import type { AreaNumber, AreaResult } from "./reference/area-search.ts";
 import { t } from "./i18n.ts";
 
-export type PlaceChoice = { lon: number; lat: number; label: string; kind?: SearchResult["kind"] | "coordinates" | "saved" };
+export type PlaceChoice = { lon: number; lat: number; label: string; kind?: SearchResult["kind"] | "coordinates" | "saved"; areaNumber?: AreaNumber };
 export type PlaceShortcut = { key: string; label: string; detail?: string; icon?: ReactNode; run: () => void };
 
 // One place field with suggestions, as in Google Maps: type a name, an address or
@@ -35,7 +35,7 @@ export function PlaceField({ label, placeholder, online, value, onChoose, shortc
     ...(saved ?? []).map((r,i) => ({key:`a${i}`,title:r.title,
       detail:[r.kind === "building" ? t.areaBuilding : r.kind === "cadastralAddress" ? t.areaCadastral : t.address,
         t.savedArea,t.areaPosition(r.positionVerified)].filter(Boolean).join(" · "),
-      run:() => choose({lon:r.lon,lat:r.lat,label:r.title,kind:"saved"})})),
+      run:() => choose({lon:r.lon,lat:r.lat,label:r.title,kind:"saved",areaNumber:{kind:r.kind,sourceId:r.sourceId}})})),
     ...(remote && editing && s.query.trim() ? s.results.map((r, i) => ({ key: `r${i}`, title: r.title, detail: [r.kind === "address" ? t.address : t.placeName, r.detail].filter(Boolean).join(" · "),
       run: () => choose({ lon: r.lon, lat: r.lat, label: r.detail ? `${r.title}, ${r.detail}` : r.title, kind: r.kind }) })) : []),
   ];

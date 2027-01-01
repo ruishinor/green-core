@@ -10,12 +10,12 @@ test("separate address forms, verified counts and opt-in building IDs survive lo
   const {data,area} = await read(sample.pack());
   expect(area).toMatchObject({addresses:2,cadastralAddresses:1});
   const search = areaSearch(data,false)!;
-  expect(search("99/9-2")).toMatchObject([{kind:"cadastralAddress",lon:10.3205,lat:63.35025,positionVerified:false}]);
+  expect(search("99/9-2")).toMatchObject([{kind:"cadastralAddress",sourceId:"7",lon:10.3205,lat:63.35025,positionVerified:false}]);
   expect(search("M 99/9-2")).toEqual(search("99/9-2"));
   expect(search("99/9")).toHaveLength(0);
-  expect(search("pro 19 b")).toMatchObject([{kind:"address",title:"Prøveveien 19B"}]);
+  expect(search("pro 19 b")).toMatchObject([{kind:"address",sourceId:"4",title:"Prøveveien 19B"}]);
   expect(search("888888")).toHaveLength(0);
-  expect(areaSearch(data,true)!("888888")).toMatchObject([{kind:"building",positionVerified:false}]);
+  expect(areaSearch(data,true)!("888888")).toMatchObject([{kind:"building",sourceId:"5",positionVerified:false}]);
   await expect(read(sample.pack({counts:fixture().header.counts}))).rejects.toMatchObject({reason:"file"});
   const invalid = fixture(true);
   Object.assign(invalid.data.features.at(-1)!.properties,{label:"Testveg 12"});

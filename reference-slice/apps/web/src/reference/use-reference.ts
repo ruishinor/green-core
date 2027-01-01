@@ -13,7 +13,8 @@ import { listAreas, openArea, removeArea, saveArea, type LibraryRow, type OpenAr
 import { municipalFile } from "./municipal.ts";
 import { photoFile } from "./orthophoto.ts";
 import { interruptibleRead } from "./local-file.ts";
-import { addressHere, parcelHere, showArchive, showCadastre, showDetailNumbers, showHouses, showImage, showParcels, showRoads } from "./layers.ts";
+import { addressHere, parcelHere, showArchive, showCadastre, showChosenNumber, showDetailNumbers, showHouses, showImage, showParcels, showRoads } from "./layers.ts";
+import type { AreaNumber } from "./area-search.ts";
 
 export const inside = ([x,y]: Point, [w,s,e,n]: Bounds) => x >= w && x <= e && y >= s && y <= n;
 const inParcelArea = (point: Point, area: ParcelArea) => area.radius === null
@@ -30,11 +31,12 @@ type JobScope = "local" | "network" | "files";
 
 type Input = {
   core: MapCore | null; online: boolean; panel: boolean; inspectable: boolean; mode: MapMode;
+  focus: { areaId?: string; areaNumber?: AreaNumber } | null;
 };
 
 /** Session-only references. Nothing is selected or fetched on startup,
  * including after a restart. Saved areas open from the local library. */
-export function useReference({ core, online, panel, inspectable, mode }: Input) {
+export function useReference({ core, online, panel, inspectable, mode, focus }: Input) {
   const map = core?.map;
   const [view, setView] = useState<{ center: Point; zoom: number }>({ center: [0,0], zoom: 0 });
   const { center, zoom } = view;
@@ -290,6 +292,15 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     if (!map || !houseLayer || !savedAddresses) return;
     try { return showHouses(map, savedAddresses); } catch { report("houses"); }
   }, [map, houseLayer, savedAddresses, report, plainMap, detailNumbers]);
+  // Match the file and label type as well as the provider ID. A search
+  // must never enable a disabled layer or leak across a change of area.
+  useEffect(() => {
+    if (!map || !focus?.areaNumber || focus.areaId !== (local ?? saved)?.manifest.id) return;
+    const data = local?.data ?? saved?.streets?.data;
+    const visible = focus.areaNumber.kind === "building" ? buildings && !!local : houseLayer && data === savedAddresses;
+    if (!visible || !data) return;
+    try { return showChosenNumber(map, data, focus.areaNumber); } catch { report("houses"); }
+  }, [map, focus, local, saved, buildings, houseLayer, savedAddresses, report]);
   useEffect(() => {
     if (!map || !houseLayer || savedAddresses || !online || !(live || topographic)) return;
     report("houses", false);
