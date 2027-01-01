@@ -4,6 +4,7 @@ import { snapshotCoversRecords, validBriefPng, type BriefMapSnapshot } from "./b
 import { t, catalogLabel, getLanguage } from "./i18n.ts";
 import { pointReadback } from "./location-readback.ts";
 import { buildBriefDiagram } from "./brief-diagram.ts";
+import { PERSONAL_SCOPE, type WriteScope } from "./repo.ts";
 import {orderedWaypointLines} from "./route-waypoints.ts";
 import { linkTarget } from "./task-links.ts";
 import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
@@ -25,7 +26,7 @@ function positionSummary(g: Geometry | null): string {
   }
   return t.boundsPosition + [west, south, east, north].join(", ");
 }
-export function toBriefText(items: Item[], exportedAt: string, workspaceName=t.workspacePersonal): string {
+export function toBriefText(items: Item[], exportedAt: string, workspaceName=t.workspacePersonal, scope: WriteScope = PERSONAL_SCOPE): string {
   const live = items.filter(item => !item.deleted);
   const header = [
     t.briefHeading,
@@ -45,7 +46,10 @@ export function toBriefText(items: Item[], exportedAt: string, workspaceName=t.w
     indented(item.title || t.untitled(item.kind)),
     t.sourceType+": " + catalogLabel(t.sources,item.sourceType),
     t.verification+": " + catalogLabel(t.verifications,item.verification),
-    t.editedBy+": "+t.localEditor,
+    // The offline brief has no member directory. Keep the timestamp for every
+    // edit, but never use an account ID or a free-text reference as a name.
+    ...(scope.actor && item.workspaceId === scope.workspaceId && item.updatedBy === scope.actor
+      ? [t.editedBy+": "+t.localEditor] : []),
     ...(item.referenceName?[t.referenceName+": "+item.referenceName]:[]),
     ...(item.kind === "task" ? [t.workStatus+": " + t.workStatuses[item.workStatus],
       t.priority+": "+(item.priority?t.priorities[item.priority]:t.notRecorded),t.deadline+" (UTC): "+(item.dueAt??t.notRecorded),
@@ -100,14 +104,15 @@ function handoverSummary(items: Item[], exportedAt: string): string {
     "<h2>"+e(t.handoverNext)+"</h2><p>"+e(t.handoverNextNotice)+"</p>"+list(activeLines)+"</section>";
 }
 
-export function toBriefHtml(items: Item[], exportedAt: string, snapshot?: BriefMapSnapshot, workspaceName=t.workspacePersonal): string {
-  const content = escapeHtml(toBriefText(items, exportedAt,workspaceName));
+export function toBriefHtml(items: Item[], exportedAt: string, snapshot?: BriefMapSnapshot, workspaceName=t.workspacePersonal, scope: WriteScope = PERSONAL_SCOPE): string {
+  const content = escapeHtml(toBriefText(items, exportedAt, workspaceName, scope));
   const heading = escapeHtml(t.briefHeading);
   const hint = escapeHtml(t.briefPrintHint);
   const diagram = buildBriefDiagram(items);
   const map = "svg" in diagram
     ? `<figure><figcaption>${escapeHtml(t.briefDiagramTitle)} — ${escapeHtml(t.briefDiagramNotice)}</figcaption>${diagram.svg}<p>${escapeHtml(t.boundsPosition)}${diagram.bounds.join(", ")}</p></figure>`
-    : `<p>${escapeHtml(diagram.reason === "empty" ? t.briefDiagramEmpty : t.briefDiagramUnsupported)}</p>`;
+    : `<p>${escapeHtml(diagram.reason === "empty" ? t.briefDiagramEmpty :
+      diagram.reason === "crowded" ? t.briefDiagramCrowded : t.briefDiagramUnsupported)}</p>`;
   const region=snapshot && "image" in snapshot ? trustedOfflineRegion(snapshot.regionId) : undefined;
   const printableMap = snapshot === undefined ? "" : "image" in snapshot && validBriefPng(snapshot.image) && "bounds" in diagram &&
     items.every(i=>i.deleted || i.workspaceId===PERSONAL_WORKSPACE_ID) && region && snapshotCoversRecords(snapshot.bounds, diagram.bounds,region.bounds)

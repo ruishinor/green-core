@@ -1000,7 +1000,7 @@ export function App() {
       const stamp=new Date().toISOString();
       const snapshot = format === "html" && includeMap ? await renderBriefMap(committed, db.name,activeRegion.id) : undefined;
       const name=GROUP ? GROUP.name : (await readWorkspaceName(db))||t.workspacePersonal;
-      const body=format==="html"?toBriefHtml(committed,stamp,snapshot,name):toBriefText(committed,stamp,name);
+      const body=format==="html"?toBriefHtml(committed,stamp,snapshot,name,SCOPE):toBriefText(committed,stamp,name,SCOPE);
       const url=URL.createObjectURL(new Blob([body],{type:format==="html"?"text/html;charset=utf-8":"text/plain;charset=utf-8"}));
       const link = document.createElement("a");
       link.href = url; link.download = format==="html"?t.briefHtmlFilename:t.briefFilename;

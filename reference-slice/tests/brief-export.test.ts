@@ -13,6 +13,34 @@ const record = (fields: Partial<Item> = {}): Item => ({
   ...fields,
 });
 describe("portable brief", () => {
+  it("attributes only the last edit by the current actor in this workspace, in text and HTML", () => {
+    const before = getLanguage();
+    const scope = { workspaceId: "00000000-0000-4000-8000-000000000003", actor: "account-current" };
+    const other = record({ workspaceId: scope.workspaceId, createdBy: scope.actor, updatedBy: "account-other",
+      title: "Gate A", referenceName: "Crew B" });
+    const mine = record({ workspaceId: scope.workspaceId, createdBy: other.updatedBy, updatedBy: scope.actor,
+      title: "Gate B", id: "00000000-0000-4000-8000-000000000004" });
+    try {
+      for (const lang of ["nb", "en"] as const) {
+        setLanguage(lang);
+        const credit = lang === "nb" ? "Endret av: Meg" : "Edited by: Me";
+        const updated = (lang === "nb" ? "Sist endret: " : "Last updated: ") + stamp;
+        for (const out of [toBriefText([other, mine], stamp, "Team", scope),
+          toBriefHtml([other, mine], stamp, undefined, "Team", scope)]) {
+          const [first, second] = out.split("\n  Gate B\n");
+          expect(first).toContain("Crew B");
+          expect(first).toContain(updated);
+          expect(first).not.toContain(credit);
+          expect(second).toContain(credit);
+          expect(out).not.toContain(scope.actor);
+          expect(out).not.toContain(other.updatedBy);
+        }
+        expect(toBriefText([mine], stamp)).not.toContain(credit);
+        expect(toBriefText([mine], stamp, "Elsewhere", { ...scope, workspaceId: "other-group" })).not.toContain(credit);
+        expect(toBriefText([record()], stamp)).toContain(credit);
+      }
+    } finally { setLanguage(before); }
+  });
   it("uses committed record semantics, coordinates, status and dates, excluding tombstones", () => {
     const out = toBriefText([
       record({ title: "Møteplass", note: "Æ ø å\nOppgavestatus: forfalsket overskrift",
