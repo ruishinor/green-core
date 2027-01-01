@@ -120,6 +120,23 @@ describe("device map library", () => {
     expect(await (await openArea(manifest.id)).area.blob.text()).toBe("synthetic");
     await removeArea(manifest.id);
   });
+  it("stores portable bytes, rejects damaged bytes and still opens the same snapshot as a legacy Blob", async () => {
+    const { manifest } = await saveArea({ area }, "portable", signal);
+    const db = new Dexie("gc-personal-reference-areas");
+    try {
+      await db.open();
+      const table = db.table("payloads");
+      const row = await table.get(manifest.id);
+      expect(row.area.blob).toBeUndefined();
+      expect(row.bytes).toBeInstanceOf(ArrayBuffer);
+      expect((await openArea(manifest.id)).area.blob.type).toBe("image/png");
+      new Uint8Array(row.bytes)[0] ^= 1;
+      await table.put(row, manifest.id);
+      await expect(openArea(manifest.id)).rejects.toMatchObject({ reason: "corrupt" });
+      await table.put({ area }, manifest.id);
+      expect(await (await openArea(manifest.id)).area.blob.text()).toBe("synthetic");
+    } finally { db.close(); await removeArea(manifest.id); }
+  });
   it("keeps malformed index entries removable without rendering untrusted map details", async () => {
     const { manifest } = await saveArea({ area }, "sample", signal);
     const db = new Dexie("gc-personal-reference-areas");

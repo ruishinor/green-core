@@ -1,6 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import { verifiedPackBytes } from "../offline-pack.ts";
-import { areaKinds, AreaError, type Area, type AreaKind, type Bounds, type Point } from "./area.ts";
+import { areaKinds, AreaError, type Area, type AreaKind, type Bounds, type ImageArea, type ParcelArea, type Point } from "./area.ts";
 import type { Streets } from "./streets.ts";
 
 // Private device data. An area is neither a published PMTiles region nor an
@@ -22,13 +22,21 @@ export type Manifest = {
 export type LibraryRow = Manifest | { id: string; damaged: true };
 export type OpenArea = { manifest: Manifest; area: Area; streets?: Streets };
 type Payload = { area: Area; streets?: Streets };
+// Some WebKit stores reject Blobs even with ample free space. Use structured
+// clone's byte representation, retaining read compatibility with Blob rows.
+type BytePayload = {
+  area: Omit<ImageArea, "blob"> | Omit<ParcelArea, "blob">;
+  streets?: Streets;
+  bytes: ArrayBuffer;
+  mime: string;
+};
 const mib = 1024 * 1024;
 export const libraryBytes = 96 * mib;
 const packageBytes = 24 * mib;
 
 class AreaLibrary extends Dexie {
   manifests!: Table<Manifest, string>;
-  payloads!: Table<Payload, string>;
+  payloads!: Table<BytePayload | Payload, string>;
   constructor() {
     super("gc-personal-reference-areas");
     this.version(1).stores({ manifests: "id, savedAt", payloads: "" });
@@ -58,11 +66,14 @@ export async function saveArea(payload: Payload, name: string, signal: AbortSign
   const data = content(payload, manifest);
   if (!payload.area.blob.size || data.size > packageBytes) throw new AreaError("large");
   manifest.size = data.size;
-  const digest = await crypto.subtle.digest("SHA-256", await data.arrayBuffer());
+  const buffer = await data.arrayBuffer();
+  const digest = await crypto.subtle.digest("SHA-256", buffer);
   manifest.sha256 = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
   const estimate = await navigator.storage?.estimate?.().catch(() => undefined);
   if (estimate?.quota !== undefined && estimate.usage !== undefined && estimate.quota - estimate.usage < data.size)
     throw new AreaError("capacity");
+  const { blob, ...area } = payload.area;
+  const stored: BytePayload = { area, streets: payload.streets, mime: blob.type, bytes: buffer.slice(-blob.size) };
   try {
     await db.transaction("rw", db.manifests, db.payloads, async tx => {
       checkAbort(signal);
@@ -71,7 +82,7 @@ export async function saveArea(payload: Payload, name: string, signal: AbortSign
       try {
         const saved = await db.manifests.toArray();
         if (saved.reduce((n, row) => n + (valid(row) ? row.size : packageBytes), data.size) > libraryBytes) throw new AreaError("capacity");
-        await db.payloads.add(payload, manifest.id);
+        await db.payloads.add(stored, manifest.id);
         await db.manifests.add(manifest);
         checkAbort(signal);
       } finally { signal.removeEventListener("abort", abort); }
@@ -108,10 +119,17 @@ export async function listAreas(): Promise<LibraryRow[]> {
 
 export async function openArea(id: string): Promise<OpenArea> {
   try {
-    const [manifest, payload] = await db.transaction("r", db.manifests, db.payloads, () =>
+    const [manifest, stored] = await db.transaction("r", db.manifests, db.payloads, () =>
       Promise.all([db.manifests.get(id), db.payloads.get(id)]));
-    if (!manifest || !valid(manifest) || !payload || payload.area.kind !== manifest.kind ||
-        manifest.size > packageBytes || !await verifiedPackBytes(new Response(content(payload, manifest)), manifest))
+    if (!manifest || !valid(manifest) || !stored || stored.area.kind !== manifest.kind)
+      throw new AreaError("corrupt");
+    let payload: Payload;
+    if ("bytes" in stored) {
+      if (!(stored.bytes instanceof ArrayBuffer) || !stored.bytes.byteLength || stored.bytes.byteLength > manifest.size ||
+          typeof stored.mime !== "string") throw new AreaError("corrupt");
+      payload = { area: { ...stored.area, blob: new Blob([stored.bytes], { type: stored.mime }) }, streets: stored.streets };
+    } else payload = stored;
+    if (!(payload.area.blob instanceof Blob) || !await verifiedPackBytes(new Response(content(payload, manifest)), manifest))
       throw new AreaError("corrupt");
     return { manifest, ...payload };
   } catch { throw new AreaError("corrupt"); }
