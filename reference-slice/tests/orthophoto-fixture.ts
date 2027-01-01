@@ -17,5 +17,6 @@ export const header = {
   size:pixels.length, sha256:createHash("sha256").update(pixels).digest("hex"),
 };
 export function photoPack(overrides: Record<string,unknown> = {}) {
-  return Buffer.concat([Buffer.from(JSON.stringify({...header,...overrides})+"\n"), pixels]);
+  const line = JSON.stringify({...header,...overrides});
+  return Buffer.concat([Buffer.from(line+"\n"), createHash("sha256").update(line).digest(), pixels]);
 }

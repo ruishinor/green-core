@@ -1,0 +1,29 @@
+{
+  "center": [
+    10.87879,
+    63.48884
+  ],
+  "metres": 320,
+  "sources": {
+    "2024": {
+      "item": "66f4f9585b27b10001e4b73b",
+      "captured": "2024-09-26",
+      "uploaded": "2024-09-26",
+      "path": "66f4f6a35b27b10001e4b737/0/66f4f6a35b27b10001e4b738.tif",
+      "provider": "Biodrone",
+      "gsd": 0.07030110120977587,
+      "size": 118482191,
+      "etag": "e1bc23d4560144f3cd2df0b62de339b4-15"
+    },
+    "2025": {
+      "item": "68b00ac74cb5e3fa7950a666",
+      "captured": "2025-08-28",
+      "uploaded": "2025-08-28",
+      "path": "68b005eb4cb5e3fa7950a442/0/68b005eb4cb5e3fa7950a443.tif",
+      "provider": "Biodrone AS",
+      "gsd": 0.03443710939194688,
+      "size": 407708310,
+      "etag": "5da7e8940ea0b03224a66e17860e4fbb-49"
+    }
+  }
+}

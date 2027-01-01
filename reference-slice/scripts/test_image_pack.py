@@ -48,7 +48,9 @@ class ImagePack(unittest.TestCase):
         pack.build(self.args)
         content = self.out.read_bytes()
         self.assertNotIn(self.src.name.encode(), content)
-        line, data = content.split(b"\n", 1)
+        line, rest = content.split(b"\n", 1)
+        self.assertEqual(rest[:32], sha256(line).digest())
+        data = rest[32:]
         self.assertLessEqual(len(line), 16384)
         header = json.loads(line.decode("utf-8"))
         self.assertEqual(header["provenance"], {"type": "local"})
@@ -87,7 +89,7 @@ class ImagePack(unittest.TestCase):
         self.assertTrue(h["gaps"])
         self.assertEqual((h["captured"], h["metadataDate"], h["sourceMetres"]),
                          ("2004-02-29", "2008-10-13", 6.0))
-        with Image.open(BytesIO(self.out.read_bytes().split(b"\n", 1)[1])) as im:
+        with Image.open(BytesIO(self.out.read_bytes().split(b"\n", 1)[1][32:])) as im:
             self.assertEqual(im.getpixel((100, 100))[3], 0)
             self.assertEqual(im.getpixel((1024, 1024))[3], 255)
 
@@ -106,6 +108,16 @@ class ImagePack(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "covered centre"):
                 pack.build(self.args)
         self.assertEqual(list(self.root.iterdir()), [self.src])
+
+    def test_refuse_external_coverage(self):
+        self.fixture()
+        for suffix in (".msk", ".aux.xml"):
+            sidecar = Path(str(self.src) + suffix)
+            sidecar.touch()
+            with self.assertRaisesRegex(ValueError, "standalone"):
+                pack.build(self.args)
+            self.assertFalse(self.out.exists())
+            sidecar.unlink()
 
     def test_invalid_input(self):
         self.fixture()

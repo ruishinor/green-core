@@ -24,16 +24,9 @@ MAX_BYTES = 16 * 1024 * 1024
 R = 6378137
 # OAM acquisition days in Europe/Oslo, upload days in UTC. The measurements
 # are catalogue GSDs, not measured registration quality or output resolution.
-OAM = {
-    "2024": dict(item="66f4f9585b27b10001e4b73b", captured="2024-09-26", uploaded="2024-09-26",
-                 path="66f4f6a35b27b10001e4b737/0/66f4f6a35b27b10001e4b738.tif",
-                 provider="Biodrone", gsd=0.07030110120977587, size=118482191,
-                 etag="e1bc23d4560144f3cd2df0b62de339b4-15"),
-    "2025": dict(item="68b00ac74cb5e3fa7950a666", captured="2025-08-28", uploaded="2025-08-28",
-                 path="68b005eb4cb5e3fa7950a442/0/68b005eb4cb5e3fa7950a443.tif",
-                 provider="Biodrone AS", gsd=0.03443710939194688, size=407708310,
-                 etag="5da7e8940ea0b03224a66e17860e4fbb-49"),
-}
+CATALOG = json.loads((Path(__file__).resolve().parents[1]
+                      / "apps/web/src/reference-data/kvithamar.json").read_text(encoding="utf-8"))
+OAM = CATALOG["sources"]
 
 
 def square(center, metres):
@@ -129,6 +122,7 @@ def publish(output, metadata, data):
     # No final filename until both parts are written. link fails on existing names.
     with tempfile.NamedTemporaryFile(dir=output.parent) as tmp:
         tmp.write(line + b"\n")
+        tmp.write(sha256(line).digest())
         tmp.write(data)
         tmp.flush()
         os.fsync(tmp.fileno())
@@ -144,7 +138,7 @@ def build(a):
         raise ValueError("Choose a new .gcimage name in an existing directory")
     if a.mode == "oam":
         record = OAM[a.year]
-        center, metres = [10.87879, 63.48884], 320
+        center, metres = CATALOG["center"], CATALOG["metres"]
         prov = dict(type="oam", item=record["item"],
                     uri="https://oin-hotosm-temp.s3.us-east-1.amazonaws.com/" + record["path"],
                     catalog="https://api.openaerialmap.org/meta/" + record["item"])
@@ -170,7 +164,14 @@ def build(a):
     if a.mode == "local":
         if not a.input.is_file():
             raise ValueError("Choose a regular local GeoTIFF")
-        source = str(a.input.resolve(strict=True))
+        selected = a.input.resolve(strict=True)
+        # GDAL is deliberately restricted to the given file. Do not silently
+        # discard an adjacent external coverage mask or auxiliary metadata.
+        for path in {a.input, selected}:
+            for suffix in (".msk", ".MSK", ".aux.xml", ".AUX.XML"):
+                if os.path.lexists(str(path) + suffix):
+                    raise ValueError("Embed the coverage mask and source metadata in a standalone GeoTIFF")
+        source = str(selected)
     else:
         source = remote_source(prov, record)
         settings["GDAL_HTTP_HEADERS"] = f'If-Match: "{record["etag"]}"'

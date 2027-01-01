@@ -1,4 +1,5 @@
 import { z } from "zod";
+import kvithamar from "../reference-data/kvithamar.json";
 import { AreaError, square, type ImageArea } from "./area.ts";
 import { readFileParts } from "./local-file.ts";
 import { checkImage } from "./request.ts";
@@ -29,7 +30,15 @@ export function photoHeader(input: unknown) {
   const expected = square(h.center, h.groundMetres).bounds;
   check(w > -180 && e < 180 && s > -85 && n < 85 && expected.every((v,i) => Math.abs(v-h.bounds[i]) < 1e-8));
   check(h.captured <= h.generatedAt.slice(0,10) && (!h.metadataDate || h.metadataDate <= h.generatedAt.slice(0,10)));
-  if (h.provenance.type === "oam") check(h.provenance.catalog === "https://api.openaerialmap.org/meta/" + h.provenance.item);
+  const origin = h.provenance;
+  if (origin.type === "oam") {
+    const record = Object.values(kvithamar.sources).find(r => r.item === origin.item);
+    check(record && origin.catalog === "https://api.openaerialmap.org/meta/" + record.item &&
+      origin.uri === "https://oin-hotosm-temp.s3.us-east-1.amazonaws.com/" + record.path &&
+      h.captured === record.captured && h.metadataDate === record.uploaded && h.sourceMetres === record.gsd &&
+      h.credit === record.provider + " / OpenAerialMap · CC-BY 4.0" &&
+      h.groundMetres === kvithamar.metres && h.center.every((n,i) => n === kvithamar.center[i]));
+  } else check(!/[\\/]/.test(h.credit));
   return h;
 }
 
