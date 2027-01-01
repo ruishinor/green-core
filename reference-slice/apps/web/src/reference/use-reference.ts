@@ -96,13 +96,15 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
   const plainMap = mode === "local" && !active;
   const landscape = !!kind && isLandscape(kind);
   const covers = !!live || inImage && zoom >= (landscape ? 9 : kind === "m711" ? 10 : 12) || inParcels && zoom >= 14;
-  // In a municipal clip the visible addresses and roads must follow the
-  // same file as search. Outside, a recent image can use its own data.
+  // A searched address can lie outside the photograph even when both
+  // downloads share a centre. Use the open parcel data inside its range.
+  // A municipal clip stays authoritative even when it has no addresses.
   // A saved older photo only borrows modern labels by explicit request.
   const municipal = inParcels && !!local?.manifest.municipality;
+  const nearbyNumbers = inParcels && local?.area.kind === "parcels" && !!local.area.addresses;
   const usesParcelLabels = live ? municipal && recent(live)
     : !!photo && !landscape && photo.area.kind !== "n5" && photo.area.kind !== "m711" &&
-      (municipal || !recent(photo.area.kind) || !!photo.area.headerHash);
+      (municipal || nearbyNumbers || !recent(photo.area.kind) || !!photo.area.headerHash);
   const optional = usesParcelLabels && !!photo && !recent(photo.area.kind);
   const labels = optional ? parcelLabels : hybridLabels;
   const setLabels = optional ? setParcelLabels : setHybridLabels;
@@ -110,9 +112,23 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
   const hybrid = canLabel && labels;
   const numbers = (hybrid || (topographic && streetNumbers)) && !(buildings && zoom >= 18);
   const networkLabels = onlineImage && !usesParcelLabels;
-  const streetSource = networkLabels ? undefined : (usesParcelLabels ? local : photo ?? local)?.streets;
+  const primary = networkLabels ? undefined : (usesParcelLabels ? local : photo ?? local)?.streets;
+  // Roads and addresses can fail independently. Keep a recent photo's
+  // verified roads if the small download lacks them. Never mix municipal
+  // sources or use the photograph's points for the parcel address count.
+  const photoRoads = usesParcelLabels && !municipal && !primary?.roadBuild && photo?.streets?.roadBuild
+    ? photo.streets : undefined;
+  const streetSource = useMemo(() => photoRoads
+    ? { ...photoRoads, addresses:primary?.addresses ?? null } : primary, [primary, photoRoads]);
   const streets = hybrid ? streetSource : undefined;
   const savedAddresses = networkLabels ? undefined : photo && !usesParcelLabels ? streets?.data : local?.data;
+  // Index one verified source. A nearby download with no addresses can
+  // still be used for boundaries over a photo that has its own numbers.
+  // Keep the source stable on pan and never substitute another municipality.
+  const searchPhoto = !local || (local.area.kind === "parcels" && local.area.radius !== null &&
+    !local.area.addresses && !buildings && !!saved?.streets?.addresses);
+  const searchPoints = searchPhoto ? saved?.streets?.data : local.data;
+  const searchId = (searchPhoto ? saved : local)?.manifest.id;
   const houseLayer = numbers && zoom >= 16;
   const overImage = onlineImage || !!photo;
   const usesRoads = hybrid && (networkLabels || !!streets?.roadBuild && (overImage || !localStreets));
@@ -295,12 +311,11 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
   // Match the file and label type as well as the provider ID. A search
   // must never enable a disabled layer or leak across a change of area.
   useEffect(() => {
-    if (!map || !focus?.areaNumber || focus.areaId !== (local ?? saved)?.manifest.id) return;
-    const data = local?.data ?? saved?.streets?.data;
-    const visible = focus.areaNumber.kind === "building" ? buildings && !!local : houseLayer && data === savedAddresses;
-    if (!visible || !data) return;
-    try { return showChosenNumber(map, data, focus.areaNumber); } catch { report("houses"); }
-  }, [map, focus, local, saved, buildings, houseLayer, savedAddresses, report]);
+    if (!map || !focus?.areaNumber || focus.areaId !== searchId || !searchPoints) return;
+    const visible = focus.areaNumber.kind === "building" ? buildings && !!local : houseLayer && searchPoints === savedAddresses;
+    if (!visible) return;
+    try { return showChosenNumber(map, searchPoints, focus.areaNumber); } catch { report("houses"); }
+  }, [map, focus, local, searchPoints, searchId, buildings, houseLayer, savedAddresses, report]);
   useEffect(() => {
     if (!map || !houseLayer || savedAddresses || !online || !(live || topographic)) return;
     report("houses", false);
@@ -390,7 +405,8 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
   });
 
   return {
-    center, zoom, picture, saved, live, kind, hasImage, capture, parcels, local, labels, setLabels, canLabel, usesParcelLabels,
+    center, zoom, picture, saved, live, kind, hasImage, capture, parcels, local, labels, setLabels, canLabel,
+    usesParcelLabels:usesParcelLabels && !photoRoads, searchPoints, searchId,
     topographic, streetNumbers, setStreetNumbers, buildings, setBuildings, info, address, inspect, dismiss: () => { query.current?.abort(); setAddress(undefined); setInfo(null); },
     inImage, inParcels, covers, hasLimit, boundaryCount, backgroundChosen, supersede,
     showDetailChoice:plainMap && localStreets, detailNumbers, setDetailNumbers,

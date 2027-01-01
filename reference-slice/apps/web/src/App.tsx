@@ -555,8 +555,8 @@ export function App() {
     core: personalMap && mapState === "ready" ? core.current : null, online, panel: visibilityOpen, mode: mapMode,
     inspectable: !selectedId && !overlapIds.length && !pickingLocation && !routeOpen && !drawing && !pendingDrawing && !graphicalEdit && view === "map",
   });
-  const areaPoints = personalMap ? references.local?.data ?? references.saved?.streets?.data : undefined;
-  const areaId = references.local?.manifest.id ?? references.saved?.manifest.id;
+  const areaPoints = personalMap ? references.searchPoints : undefined;
+  const areaId = references.searchId;
   useEffect(() => {
     if (searchPlace?.areaId && searchPlace.areaId !== areaId) setSearchPlace(null);
   }, [areaId, searchPlace]);

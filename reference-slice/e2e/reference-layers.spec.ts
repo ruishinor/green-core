@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { PbfWriter } from "pbf";
 import { chooseFromAddMenu } from "./open-add-menu";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { axeViolations, brokenAriaRefs, horizontalOverflow, labelCollisions } from "./a11y/structure";
@@ -11,7 +12,7 @@ test.use({ serviceWorkers: "block" });
 
 async function fixture(page: Page) {
   const calls: URL[] = [];
-  const state = { fail: "", stop: false, addressAtCentre:false };
+  const state = { fail: "", stop: false, addressAtCentre:false, addressLatitude:59.95, road:Buffer.alloc(0) };
   const headers = { "Access-Control-Allow-Origin": "*" };
   let image: Buffer, boundary: Buffer;
   await page.context().route("https://**/*", async route => {
@@ -36,10 +37,11 @@ async function fixture(page: Page) {
       return route.fulfill({headers,contentType:"application/octet-stream",body:image});
     }
     if (hostname === "tiles.openfreemap.org") {
+      if (state.fail === "roads") return route.fulfill({headers,status:503});
       if (pathname === "/planet") return json({ maxzoom: 14, tiles: [
         "https://tiles.openfreemap.org/planet/20261227_080001_pt/{z}/{x}/{y}.pbf",
       ] });
-      return route.fulfill({ headers, contentType: "application/x-protobuf", body: Buffer.alloc(0) });
+      return route.fulfill({ headers, contentType: "application/x-protobuf", body: state.road });
     }
     if (hostname === "wms.geonorge.no") {
       if (state.fail === "wms") return route.fulfill({ headers, status: 204 });
@@ -55,7 +57,7 @@ async function fixture(page: Page) {
         adresseid: "192", adressenavn: "Prøvevei", nummer: 19, bokstav: "B", objtype: "Vegadresse",
         representasjonspunkt: { epsg: "EPSG:4326",
           lon:state.addressAtCentre ? Number(searchParams.get("lon")) : 11.05,
-          lat:state.addressAtCentre ? Number(searchParams.get("lat")) : 59.95 },
+          lat:state.addressAtCentre ? Number(searchParams.get("lat")) : state.addressLatitude },
       }] });
     }
     if (hostname === "api.kartverket.no" && pathname.endsWith("/omrader")) {
@@ -508,6 +510,82 @@ test("going to a distant parcel pack leaves the previous historical photo and re
   await expect(page.locator(".footer-map-credit")).toContainText("NVDB");
 });
 
+test("nearby parcel numbers follow search beyond a recent crop and survive independent street failures",async({page,context})=>{
+  test.setTimeout(150_000);
+  const {open,expand,library,sheet,button,state}=await fixture(page);
+  // One north-south road beside the search point in z14 tile 8694/4762.
+  const tile=new PbfWriter();
+  tile.writeMessage(3,(_,layer)=>{
+    layer.writeVarintField(15,2);
+    layer.writeStringField(1,"transportation");
+    layer.writeStringField(3,"class");
+    layer.writeMessage(4,(_,value)=>value.writeStringField(1,"minor"),null);
+    layer.writeMessage(2,(_,line)=>{
+      line.writePackedVarint(2,[0,0]);
+      line.writeVarintField(3,2);
+      line.writePackedVarint(4,[9,3693*2,0,10,0,4095*2]);
+    },null);
+  },null);
+  state.road=Buffer.from(tile.finish());
+  const save=async(kind:"wayback-2026"|"parcels")=>{
+    await open(); await expand();
+    await library.locator("form select").selectOption(kind);
+    await button("Last ned og vis").click();
+    await expect(sheet).toBeHidden();
+  };
+  const centre=()=>page.evaluate(()=>{
+    (window as any).__gc.core.map.jumpTo({center:[11.05,59.95],zoom:16});
+  });
+  const bar=page.getByRole("search"), field=bar.getByRole("combobox");
+  const chosen=()=>page.evaluate(()=>{
+    const m=(window as any).__gc.core.map,id="gc-ref-60-chosen-number";
+    if(!m.getLayer(id))return [];
+    return m.queryRenderedFeatures(m.project(m.getCenter()),{layers:[id]}).map((f:any)=>f.properties.house);
+  });
+  const find=async()=>{
+    await context.setOffline(true);
+    await expect(field).toHaveAttribute("placeholder","Søk i utsnittet");
+    await field.fill("Prøvevei 19B");
+    await bar.getByRole("option").click();
+    await expect.poll(chosen).toEqual(["19B"]);
+    expect((await read(page)).center).toEqual([11.05,59.95214]);
+    await expect(page.locator(".ref-switch")).toContainText("15.05.2025");
+    await expect(page.locator(".footer-map-credit")).toContainText("OpenFreeMap");
+    await expect.poll(()=>page.evaluate(()=>{
+      const m=(window as any).__gc.core.map;
+      return m.queryRenderedFeatures({layers:["gc-ref-20-roads-roads"]}).length;
+    })).toBeGreaterThan(0);
+    await expect(page.locator(".ref-status")).not.toContainText("Noen navn eller nummer mangler");
+    await field.fill("");
+    await expect.poll(chosen).toEqual([]);
+    await context.setOffline(false);
+    await centre();
+  };
+  await save("wayback-2026");
+  await expect.poll(()=>labels(page)).toContain("19B");
+  // 238 m north, within the parcel radius but outside this 459 m image.
+  state.addressLatitude=59.95214;
+  state.fail="roads";
+  await save("parcels");
+  await find();
+  state.fail="addresses";
+  await save("wayback-2026");
+  await find();
+  // A parcel download without points must not blank a photograph with them.
+  state.addressLatitude=59.95;
+  state.fail="";
+  await save("wayback-2026");
+  state.fail="addresses";
+  await save("parcels");
+  await expect.poll(()=>labels(page)).toContain("19B");
+  await context.setOffline(true);
+  await expect(field).toHaveAttribute("placeholder","Søk i utsnittet");
+  await field.fill("Prøvevei 19B");
+  await bar.getByRole("option").click();
+  await expect.poll(chosen).toEqual(["19B"]);
+  expect((await read(page)).center).toEqual([11.05,59.95]);
+});
+
 test("a municipal choice controls house numbers and roads over recent images, including missing image addresses",async({page})=>{
   test.setTimeout(150_000);
   const {open,expand,sheet,library,button,state}=await fixture(page);
@@ -554,7 +632,9 @@ test("a municipal choice controls house numbers and roads over recent images, in
   await local("9C");
   await jump(10.34);
   await expect(select).toHaveCount(0);
-  await expect.poll(()=>labels(page)).toContain("19B");
+  // Leaving the local area starts a new address request and symbol layout.
+  // The municipality selector disappears before either has completed.
+  await expect.poll(()=>labels(page),{timeout:15_000}).toContain("19B");
   await jump(10.32);
   await local("9C");
 });
