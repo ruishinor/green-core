@@ -28,6 +28,8 @@ test("closing Layers supersedes a delayed area and preserves a reopened dialog",
   await sheet.locator(".ref-library > summary").click();
   await sheet.getByRole("button", {name:"Last ned og vis"}).click();
   await started.promise;
+  // The expanded library hides the background choices while the request runs.
+  await sheet.locator(".ref-library > summary").click();
   await sheet.getByRole("button", {name:"Uten nett",exact:true}).click();
   await expect(sheet).toBeHidden();
   await button.click();
@@ -50,13 +52,13 @@ test("a second tap outside overlapping markings closes the chooser without inspe
   await page.goto("/");
   await page.waitForFunction(() => !!(window as any).__gc?.ready);
   const canvas = page.locator(".maplibregl-canvas");
-  const box = (await canvas.boundingBox())!;
   const tap = async (fraction: number) => {
-    const x = box.x + box.width*fraction, y = box.y + box.height*0.4;
-    if (isMobile) {
-      // Preserve distinct map taps across MapLibre's double-tap interval.
-      await page.waitForTimeout(510); await page.touchscreen.tap(x,y);
-    } else await page.mouse.click(x,y);
+    // Separate gestures before measuring. A layer alert can resize the map.
+    if (isMobile) await page.waitForTimeout(510);
+    const box = (await canvas.boundingBox())!;
+    const x = box.x + box.width*fraction, y = box.y + box.height/2;
+    if (isMobile) await page.touchscreen.tap(x,y);
+    else await page.mouse.click(x,y);
   };
   for (const count of [1,2]) {
     await chooseFromAddMenu(page, "Punkt");
@@ -66,6 +68,19 @@ test("a second tap outside overlapping markings closes the chooser without inspe
   await page.getByRole("button", {name:"Kartlag",exact:true}).click();
   await page.getByRole("button", {name:"Eiendomsgrenser",exact:true}).click();
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", {name:"Kartlag",exact:true})).toBeHidden();
+  // The aborted cadastral tiles add an alert row and change the map height.
+  await expect(page.locator(".ref-context[data-failure]")).toBeVisible();
+  // A committed row can precede MapLibre's next frame. Check both points
+  // at the actual tap location after the dialog and its backdrop are gone.
+  await expect.poll(() => canvas.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const x = box.width * 0.45, y = box.height / 2;
+    if (document.elementFromPoint(box.left+x,box.top+y) !== el) return 0;
+    const map = (window as any).__gc.core.map;
+    const hits = map.queryRenderedFeatures([x,y], {layers:["gc-point"]});
+    return new Set(hits.map((f:any) => f.id)).size;
+  })).toBe(2);
   const chooser = page.getByRole("region", {name:"Velg kartelement"});
   await tap(0.45);
   await expect(chooser).toBeVisible();
