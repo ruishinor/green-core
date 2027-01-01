@@ -10,6 +10,7 @@ export function layerName(kind: AreaKind, language: Language) {
     parcels: say("Eiendommer og adresser", "Parcels and addresses"),
     orthophoto: say("Flyfoto fra fil", "Aerial from file"),
     "wayback-2026": say("Bildekart · utgave 2026", "Imagery · 2026 edition"),
+    "wayback-2020": say("Bildekart · utgave 2020", "Imagery · 2020 edition"),
     "wayback-2018": say("Bildekart · utgave 2018", "Imagery · 2018 edition"),
     "wayback-2014": say("Bildekart · utgave 2014", "Imagery · 2014 edition"),
     "trd-2026": say("Flyfoto Trondheim 2026", "Trondheim aerial 2026"),

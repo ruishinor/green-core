@@ -1,4 +1,4 @@
-import { AreaError, eligibleCenter, type AreaKind, type Point } from "./area.ts";
+import { archiveKinds, AreaError, eligibleCenter, type AreaKind, type Point } from "./area.ts";
 import { acquireArchive, isArchive } from "./archive.ts";
 import { acquireHistory, historyChoices } from "./history.ts";
 import { acquireParcels } from "./parcels.ts";
@@ -16,7 +16,7 @@ export function choices(center: Point): AreaKind[] {
   if (!eligibleCenter(center)) return [];
   return [
     ...(center[0] >= 0 ? ["parcels" as const] : []),
-    "wayback-2026", "wayback-2018", "wayback-2014", ...historyChoices(center), ...landscapeChoices(center),
+    ...archiveKinds, ...historyChoices(center), ...landscapeChoices(center),
   ];
 }
 

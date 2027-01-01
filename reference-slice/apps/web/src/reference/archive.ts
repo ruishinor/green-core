@@ -8,6 +8,10 @@ export const editions = {
     id: 12718, date: "2026-12-17", metadata: "2026_r12", item: "b98f2696e07a47f19695e3c57eded357",
     credit: "Esri, Vantor, Earthstar Geographics, and the GIS User Community",
   },
+  "wayback-2020": {
+    id: 23001, date: "2020-01-08", metadata: "2020_r01", item: "ee512c9977394b73b03f31dedea394ff",
+    credit: "Esri, Vantor, Earthstar Geographics, CNES/Airbus DS, USDA FSA, USGS, Aerogrid, IGN, IGP, and the GIS User Community",
+  },
   "wayback-2018": {
     id: 32337, date: "2018-05-16", metadata: "2018_r07", item: "2036ae13b70b4b9ea8f892e765297395",
     credit: "Esri, Vantor, Earthstar Geographics, CNES/Airbus DS, USDA FSA, USGS, Aerogrid, IGN, IGP, and the GIS User Community",

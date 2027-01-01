@@ -22,8 +22,8 @@ describe("map windows and dates", () => {
   });
   it("offers national choices far from the two sample points and regional photography only inside its envelope", () => {
     for (const p of [[29.75, 70.07], [11.0, 59.95], [8.32, 60.22]] as Point[])
-      expect(choices(p)).toEqual(["parcels", "wayback-2026", "wayback-2018", "wayback-2014", "n5", "m711", "sentinel-2025", "sentinel-2018"]);
-    expect(choices([11.05, 59.95])).toEqual(["parcels", "wayback-2026", "wayback-2018", "wayback-2014", "lillestrom-hans", "n5", "m711", "sentinel-2025", "sentinel-2018"]);
+      expect(choices(p)).toEqual(["parcels", "wayback-2026", "wayback-2020", "wayback-2018", "wayback-2014", "n5", "m711", "sentinel-2025", "sentinel-2018"]);
+    expect(choices([11.05, 59.95])).toEqual(["parcels", "wayback-2026", "wayback-2020", "wayback-2018", "wayback-2014", "lillestrom-hans", "n5", "m711", "sentinel-2025", "sentinel-2018"]);
     expect(choices(center)).toContain("trd-1973");
     expect(choices([5.32, 60.39])).toContain("bergen-1951");
     expect(choices([NaN, 65])).toEqual([]);
@@ -58,6 +58,14 @@ describe("map windows and dates", () => {
     await tileCapture("wayback-2014",station,19,signal);
     expect(request).toHaveBeenCalledTimes(1);
     expect(new URL(request.mock.calls[0][0]).pathname).toMatch(/2014_r01\/MapServer\/5\/query$/);
+  });
+  it("uses the January 2020 edition and matching metadata for a standard crop", async () => {
+    expect(archiveTiles("wayback-2020")).toContain("/23001/{z}/{y}/{x}");
+    const request = vi.fn(async (_: string) => new Response('{"features":[]}'));
+    vi.stubGlobal("fetch",request);
+    await tileCapture("wayback-2020",[8.94551,60.70142],17,signal);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(new URL(request.mock.calls[0][0]).pathname).toMatch(/2020_r01\/MapServer\/6\/query$/);
   });
   it("checks solid edge tiles as well as missing interior coverage", () => {
     const pixels = Uint32Array.from({ length: 768 * 768 }, (_,i) => i);

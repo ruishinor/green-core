@@ -14,7 +14,7 @@ export function eligibleCenter([lon,lat]:Point) {
 }
 const historyKinds = ["trd-1973", "trd-1999", "trd-2026", "bergen-1951", "bergen-2022",
   "oslo-1937", "oslo-latest", "lyr-recent", "lyr-archive", ...flightKinds, "n5", "m711"] as const;
-export const archiveKinds = ["wayback-2018", "wayback-2014", "wayback-2026"] as const;
+export const archiveKinds = ["wayback-2026", "wayback-2020", "wayback-2018", "wayback-2014"] as const;
 const landscapeKinds = ["sentinel-2018", "sentinel-2025", "jan-mayen-2019"] as const;
 export const areaKinds = ["parcels", ...archiveKinds, ...historyKinds, ...landscapeKinds, "orthophoto"] as const;
 export type HistoryKind = typeof historyKinds[number];
