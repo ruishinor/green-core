@@ -1008,7 +1008,8 @@ export function App() {
       <header className="topbar">
         <BrandMark/>
         <DialogTrigger>
-          <Button className={`status-chip ${statusMessages.length ? "has-status" : "normal-status"} ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`} aria-label={t.statusDetails}>
+          <Button className={`status-chip ${statusMessages.length ? "has-status" : "normal-status"} ${online ? "" : "offline"} ${basemap === "failed" ? "warn" : ""}`}
+            aria-label={[...statusMessages, t.statusDetails].join(" · ")}>
             <span role="status" aria-live="polite" data-basemap={basemap}>
               {statusMessages.length ? statusMessages.join(" · ") : <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>}
             </span>

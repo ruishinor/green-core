@@ -124,6 +124,7 @@ test("switch overlapping municipality files in place without mixing IDs, street 
   await select.selectOption({index:1});
   await confirm("888888");
   expect(await position()).toEqual(before);
+  await expect(page.getByRole("button",{name:"Frakoblet · Lagringsstatus",exact:true})).toBeVisible();
   expect((await horizontalOverflow(page)).offenders).toEqual([]);
   expect(await axeViolations(page)).toEqual([]);
 });
