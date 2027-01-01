@@ -7,7 +7,7 @@ import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, LOCAL_REGION, type MapMode } from 
 const SATELLITE = arcgisKey() !== null;
 import { EXTRA_OFFLINE_REGIONS, NORWAY_REGION, type OfflineRegion } from "./region-catalog.ts";
 import { RoutePlanner, DirectionsIcon, type RouteView } from "./RoutePlanner.tsx";
-import { ReferenceCredit, ReferencePanel, ReferenceStatus } from "./reference/ReferenceMap.tsx";
+import { ParcelCard, ReferenceCredit, ReferencePanel, ReferenceStatus } from "./reference/ReferenceMap.tsx";
 import { useReference } from "./reference/use-reference.ts";
 import { areaSearch, type AreaNumber } from "./reference/area-search.ts";
 import { PlaceField } from "./PlaceField.tsx";
@@ -1111,7 +1111,7 @@ export function App() {
                 ? {lon:searchPlace.lon,lat:searchPlace.lat,label:t.coordinatesRow}
                 : searchPlace)}><DirectionsIcon/></Button>
           </div>}
-          {personalMap && !routeOpen && <ReferenceStatus r={references} language={language}/>}
+          {personalMap && !routeOpen && <ParcelCard r={references} language={language}/>}
           {/* C-16 coverage pill (WP-E2): on the map, never in the header. It never switches to an online map by itself. */}
           {!EXERCISE && mapMode === "local" && !references.covers && coverage !== "detail" && <div className="map-coverage-pill">
             <span role="status">{coverage === "none" ? t.localOutside : t.overviewLessDetail}</span>
@@ -1327,7 +1327,7 @@ export function App() {
         }} />}
         {workspaceState === "ready" && mapState === "ready" && !READ_ONLY && !drawing && !pendingDrawing && !graphicalEdit && !regionChecking && view === "map" && (
           <MenuTrigger>
-            <Button className="fab"><span aria-hidden="true">＋</span> {t.add}</Button>
+            <Button className="fab" aria-label={t.add}><span aria-hidden="true">＋</span> <span className="fab-label">{t.add}</span></Button>
             <Popover placement="top end"><Menu onAction={(k) => start(k as DrawKind)} aria-label={t.add}>
               <MenuItem id="area"><KindIcon kind="area"/>{t.area}</MenuItem><MenuItem id="line"><KindIcon kind="line"/>{t.line}</MenuItem><MenuItem id="point"><KindIcon kind="point"/>{t.point}</MenuItem><MenuItem id="task"><KindIcon kind="task"/>{t.taskOnMap}</MenuItem>
               <MenuItem id="note"><KindIcon kind="note"/>{t.noteOnMap}</MenuItem><MenuItem id="resource"><KindIcon kind="resource"/>{t.resourceOnMap}</MenuItem>
@@ -1442,6 +1442,8 @@ export function App() {
             </>}/>)}
         </div>
       </main>
+      {personalMap && view === "map" && mapState === "ready" && workspaceState === "ready" && !selected && !overlapIds.length &&
+        <ReferenceStatus r={references} language={language} readOnly={routeOpen || !!drawing || !!pendingDrawing || !!graphicalEdit}/>}
       <footer className="map-attribution" data-image={references.hasImage || undefined} aria-label={t.mapAttribution}><span className="footer-build"><BuildInfo/></span><span className="footer-map-credit">
         {!references.hasImage && t.mapAttribution + ": "}{references.live ? null : mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>{overviewLoaded && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a></>}</> : mapMode === "satellite" ? <>Powered by <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> · {ESRI_IMAGERY_ATTRIBUTION}</> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}
         {(references.picture || references.parcels) && <ReferenceCredit r={references}

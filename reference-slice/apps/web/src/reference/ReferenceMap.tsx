@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { DialogHead, useBackdropClose } from "../ui/CloseButton.tsx";
 import { HelpHint } from "../HelpHint.tsx";
 import { t, type Language } from "../i18n.ts";
 import { foldName } from "../municipality-search.ts";
@@ -292,7 +293,7 @@ export function ReferencePanel(props: Props & { online: boolean; close: () => vo
   </section>;
 }
 
-function ParcelCard({ r, language }: Props) {
+export function ParcelCard({ r, language }: Props) {
   const say = wording(language);
   const p = r.info;
   if (!p && !r.address) return null;
@@ -329,7 +330,24 @@ function ParcelCard({ r, language }: Props) {
   </div>;
 }
 
-export function ReferenceStatus({ r, language }: Props) {
+function ReferenceIcon({ name }: { name: "close" | "warning" | "details" | "swap" | "fit" | "down" }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" width={name === "down" ? 16 : 20} height={name === "down" ? 16 : 20}
+    stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    {name === "details" ? <><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></> :
+      <path d={{close:"M6 6l12 12M18 6L6 18",warning:"M12 3 2 21h20L12 3ZM12 10v4m0 3v.1",
+        swap:"M3 8h17l-4-4m5 12H4l4 4",fit:"M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",down:"M6 9l6 6 6-6"}[name]}/>}
+  </svg>;
+}
+
+export function ReferenceStatus({ r, language, readOnly }: Props & { readOnly: boolean }) {
+  const details = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const openDetails = () => {
+    details.current?.showModal();
+    details.current?.querySelector("h2")?.focus();
+  };
+  const closeDetails = () => details.current?.close();
+  const backdrop = useBackdropClose(closeDetails);
   const say = wording(language);
   const older = r.live === "wayback-2018";
   const other = r.library.filter((row): row is Manifest => !("damaged" in row) && row.kind !== "parcels" && row.id !== r.saved?.manifest.id && inside(r.center, row.bounds));
@@ -349,52 +367,92 @@ export function ReferenceStatus({ r, language }: Props) {
       : say("Kartfilen mangler veier.", "No roads in this map file.")
     : r.issues.roads || r.issues.houses || (r.canLabel && r.labels && streets && (streets.addresses === null || !streets.roadBuild))
       ? say("Noen navn eller nummer mangler.", "Some labels are missing.") : null;
+  const mismatch = r.kind && r.parcels && (r.canLabel && r.labels
+    ? say("Grenser, veier og nummer kan ha andre datoer", "Boundaries, roads and numbers may have different dates")
+    : say("Grensene kan være fra en annen dato", "Boundaries may be from another date"));
+  const messages = [
+    photo && !r.inImage && say("Utenfor lagret bilde", "Outside saved image"),
+    local && !r.inParcels && say("Utenfor lagret eiendomsområde", "Outside saved parcel area"),
+    photo?.weakDetail && r.inImage && say("Lite detaljer i midten av bildet.", "Low detail at the centre of the image."),
+    photo?.gaps && r.inImage && (isArchive(photo.kind) ? say("Deler av bildet kan mangle", "This image may have gaps")
+      : say("Grå felt kan mangle bilde", "Grey areas may lack imagery")),
+    mismatch,
+    local?.boundaries === null && say("Bare teigomriss. Grensekvalitet mangler.", "Parcel outlines only. Line quality unavailable."),
+    local && local.boundaries !== null && !r.boundaryCount && r.inParcels &&
+      say("Ingen eiendomsgrenser i utsnittet.", "No property boundary lines in this area."),
+    r.topographic && r.streetNumbers && !r.buildings && r.zoom < 16 && say("Zoom inn for husnummer.", "Zoom in for house numbers."),
+    r.parcels && (r.zoom < 14 || r.buildings && r.zoom < 18) && (r.buildings
+      ? say("Zoom helt inn for bygningsnummer.", "Zoom all the way in for building IDs.") : say("Zoom inn for grenser.", "Zoom in for boundaries.")),
+  ].filter((message): message is string => !!message);
+  const municipality = local?.municipal && r.inParcels && current;
+  const date = r.kind && imageLabel(r.kind, focusDate(r), language, medium(r));
+  const [imageType, captureDate] = date?.split(" · ") ?? [];
+  const title = t.moreDetails;
+  const nextEdition = say("Vis utgave ", "Show edition ") + editions[older ? "wayback-2026" : "wayback-2018"].date.slice(0,4);
+  const fit = say("Vis hele utsnittet", "Fit whole area") + " · 10 m/px";
+  const imageOption = (row: Manifest) => imageLabel(row.kind, row.dates, language, row.medium)
+    + (row.archiveZoom === 18 ? say(" · nærbilde", " · close-up") : "")
+    + (isArchive(row.kind) ? " · " + say("utg. ", "ed. ") + editions[row.kind].date.slice(0,4) : "")
+    + (row.name ? " · " + row.name : "");
+  const areaOption = (row: Manifest) => [row.municipality, row.name === row.municipality ? "" : row.name || coord(row.center),
+    areaDates(row.kind,row.dates,language)].filter(Boolean).join(" · ");
+  // Disabling a focused native select drops keyboard focus on the first change.
+  // Keep its identity and value while the local file is being opened.
+  const switchArea = (id: string) => { if (!r.busy) void r.open(id, false); };
+  const hasDetails = date || municipality || messages.length || warning;
+  const note = warning?.split(". ")[0] || messages[0];
+  const failed = warning && !(streets?.nvdb && !streets.roadBuild && !r.issues.image && !r.issues.parcels);
   return <div className="ref-status">
-    {r.kind && <div className="ref-switch">
-      {r.saved && other.length > 0 ?
-        <select aria-label={say("Sammenlign utsnitt", "Compare areas")} value={r.saved.manifest.id} disabled={r.busy} onChange={e => { void r.open(e.target.value, false); }}>
-          {[r.saved.manifest, ...other].sort(byImageDate).map(row => <option key={row.id} value={row.id}>
-            {imageLabel(row.kind, row.dates, language, row.medium)}
-            {row.archiveZoom === 18 && say(" · nærbilde", " · close-up")}
-            {isArchive(row.kind) && " · " + say("utg. ", "ed. ") + editions[row.kind].date.slice(0,4)}
-            {row.name && " · " + row.name}
-          </option>)}
-        </select> :
-        <span role="status">{imageLabel(r.kind, focusDate(r), language, medium(r))}</span>}
-      {r.live && <button onClick={() => r.show(older ? "wayback-2026" : "wayback-2018")}>
-        {say("Vis utgave ", "Show edition ")}{editions[older ? "wayback-2026" : "wayback-2018"].date.slice(0,4)}
+    {hasDetails && <div className="ref-tools" data-reading={readOnly || undefined}>
+      {date && <div className="ref-switch">
+        <span className="ref-date" role="status"><span className="ref-kind">{imageType}<span> · </span></span>{captureDate}</span>
+        {!readOnly && r.saved && other.length > 0 && <>
+          <ReferenceIcon name="down"/>
+          <select aria-label={say("Sammenlign utsnitt", "Compare areas")} value={r.saved.manifest.id}
+            aria-disabled={r.busy} onChange={e => switchArea(e.target.value)}>
+            {[r.saved.manifest, ...other].sort(byImageDate).map(row => <option key={row.id} value={row.id}>{imageOption(row)}</option>)}
+          </select>
+        </>}
+      </div>}
+      {!readOnly && r.live && <button aria-label={nextEdition} title={nextEdition} onClick={() => r.show(older ? "wayback-2026" : "wayback-2018")}>
+        <ReferenceIcon name="swap"/><span>{nextEdition}</span>
       </button>}
-      <button className="ref-dismiss" aria-label={say("Lukk bildet", "Close image")} onClick={() => r.show(null)}>×</button>
+      {!readOnly && r.landscape && r.zoom > 13 && <button className="ref-fit" aria-label={fit} title={fit} onClick={r.fitSaved}>
+        <ReferenceIcon name="fit"/><span>{fit}</span>
+      </button>}
+      {municipality && <div className="ref-switch ref-municipality">
+        <span><span className="ref-only">{say("Viser kun", "Only showing")} </span>{municipality.municipality}
+          <span className="ref-extract">{areaDates(municipality.kind, municipality.dates, language)}</span>
+        </span>
+        {!readOnly && neighbours.length > 0 && <>
+          <ReferenceIcon name="down"/>
+          <select aria-label={say("Bytt kommunefil", "Switch municipality file")} aria-disabled={r.busy}
+            value={municipality.id} onChange={e => switchArea(e.target.value)}>
+            {[municipality, ...neighbours].sort((a,b) => (a.municipality ?? "").localeCompare(b.municipality ?? ""))
+              .map(row => <option key={row.id} value={row.id}>{areaOption(row)}</option>)}
+          </select>
+        </>}
+      </div>}
+      <button ref={trigger} className="ref-context" data-warning={!!note || undefined} data-failure={failed || undefined} title={note || title}
+        aria-label={note || title} aria-haspopup="dialog" onClick={openDetails}>
+        <ReferenceIcon name={note ? "warning" : "details"}/>
+        {note && <span role={failed ? "alert" : "status"}>{note}</span>}
+      </button>
+      {!readOnly && date && <button className="ref-dismiss" aria-label={say("Lukk bildet", "Close image")} onClick={() => r.show(null)}>
+        <ReferenceIcon name="close"/>
+      </button>}
+      <dialog className="save-dialog ref-context-dialog" ref={details} aria-labelledby="ref-context-title" {...backdrop}
+        onClose={() => trigger.current?.focus({preventScroll:true})}>
+        <DialogHead id="ref-context-title" title={title} onClose={closeDetails}/>
+        {warning && <p>{warning}</p>}
+        {date && <p>{r.saved ? imageOption(r.saved.manifest) : date}
+          {r.live && " · " + say("utg. ", "ed. ") + editions[r.live].date.slice(0,4)}
+        </p>}
+        {municipality && <p>{r.hasLimit ? say("Kommunegrense i utsnittet · viser kun", "Municipal limit in area · only showing")
+          : say("Kartfil · kun kommune", "Map file · only municipality")} {areaOption(municipality)}</p>}
+        {messages.map(message => <p key={message}>{message}</p>)}
+      </dialog>
     </div>}
-    {r.landscape && r.zoom > 13 && <button className="ref-fit" onClick={r.fitSaved}>
-      {say("Vis hele utsnittet", "Fit whole area")} · 10 m/px
-    </button>}
-    {r.kind && r.parcels && <p>{r.canLabel && r.labels
-      ? say("Grenser, veier og nummer kan ha andre datoer", "Boundaries, roads and numbers may have different dates")
-      : say("Grensene kan være fra en annen dato", "Boundaries may be from another date")}</p>}
-    {photo?.weakDetail && r.inImage && <p role="status">{say("Lite detaljer i midten av bildet.", "Low detail at the centre of the image.")}</p>}
-    {photo && (!r.inImage || photo.gaps) && <p role="status">{!r.inImage ? say("Utenfor lagret bilde", "Outside saved image")
-      : isArchive(photo.kind) ? say("Deler av bildet kan mangle", "This image may have gaps")
-      : say("Grå felt kan mangle bilde", "Grey areas may lack imagery")}</p>}
-    {r.topographic && r.streetNumbers && !r.buildings && r.zoom < 16 && <p>{say("Zoom inn for husnummer.", "Zoom in for house numbers.")}</p>}
-    {r.parcels && (r.zoom < 14 || r.buildings && r.zoom < 18) && <p>{r.buildings ? say("Zoom helt inn for bygningsnummer.", "Zoom all the way in for building IDs.") : say("Zoom inn for grenser.", "Zoom in for boundaries.")}</p>}
-    {local && !r.inParcels && <p>{say("Utenfor lagret eiendomsområde", "Outside saved parcel area")}</p>}
-    {local?.municipal && r.inParcels && current && (neighbours.length > 0 ?
-      <label className="ref-switch">
-        <span>{say("Viser kun", "Only showing")}</span>
-        <select aria-label={say("Bytt kommunefil", "Switch municipality file")} disabled={r.busy}
-          value={current.id} onChange={e => { void r.open(e.target.value, false); }}>
-          {[current, ...neighbours].map(row => <option key={row.id} value={row.id}>
-            {row.municipality} · {row.name || coord(row.center)} · {areaDates(row.kind,row.dates,language)}
-          </option>)}
-        </select>
-      </label> :
-      <p>{r.hasLimit ? say("Kommunegrense i utsnittet · viser kun", "Municipal limit in area · only showing")
-        : say("Kartfil · kun kommune", "Map file · only municipality")} {local.municipal.number}</p>)}
-    {local?.boundaries === null && <p>{say("Bare teigomriss. Grensekvalitet mangler.", "Parcel outlines only. Line quality unavailable.")}</p>}
-    {local && local.boundaries !== null && !r.boundaryCount && r.inParcels &&
-      <p>{say("Ingen eiendomsgrenser i utsnittet.", "No property boundary lines in this area.")}</p>}
-    {warning && <p role={streets?.nvdb && !streets.roadBuild && !r.issues.image && !r.issues.parcels ? "status" : "alert"}>{warning}</p>}
     {r.files && !r.panel && !r.failure && <p role="status">
       {r.busy ? <button className="ref-dismiss" aria-label={say("Avbryt import", "Cancel import")} onClick={r.cancel}>×</button>
         : <button className="ref-dismiss" aria-label={say("Lukk meldingen", "Dismiss message")} onClick={r.clearFailure}>×</button>}
@@ -405,7 +463,6 @@ export function ReferenceStatus({ r, language }: Props) {
       {r.files && <>{say("Fullført", "Completed")} {r.files.done} / {r.files.total} · </>}
       {failureMessage(r.failure, language)}
     </p>}
-    <ParcelCard r={r} language={language}/>
   </div>;
 }
 

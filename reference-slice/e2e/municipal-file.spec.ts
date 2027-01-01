@@ -197,7 +197,12 @@ test("switch overlapping municipality files in place without mixing IDs, street 
   });
   await confirm("888888");
   const before=await position();
-  await select.selectOption({index:1});
+  // The selected municipality keeps its position for native keyboard navigation.
+  const switchTo = async (number: string) => {
+    const option = select.locator("option").filter({hasText:new RegExp("^"+number+" ")});
+    await select.selectOption(await option.evaluate((o: HTMLOptionElement) => o.value));
+  };
+  await switchTo("5002");
   await confirm("777777");
   await expect(select.locator("option:checked")).toContainText("5002");
   expect(await position()).toEqual(before);
@@ -209,7 +214,7 @@ test("switch overlapping municipality files in place without mixing IDs, street 
   await expect(bar.getByRole("option")).toContainText("Nabogata 19B");
   await expect(bar.getByRole("option")).toContainText("Ingen opplysninger om kontroll");
   await field.press("Escape");
-  await select.selectOption({index:1});
+  await switchTo("5001");
   await confirm("888888");
   expect(await position()).toEqual(before);
   await expect(page.getByRole("button",{name:"Frakoblet · Lagringsstatus",exact:true})).toBeVisible();
