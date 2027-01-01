@@ -35,8 +35,10 @@ test("a personal offline search finds street, cadastral and building numbers wit
   };
   await open();
   await library.locator(".ref-import summary").click();
+  const sample=fixture(true);
+  Object.assign(sample.data.features[3].properties,{positionVerified:false});
   await library.locator("input[type=file]").setInputFiles({
-    name:"Test.gcparcel",mimeType:"application/octet-stream",buffer:fixture(true).pack(),
+    name:"Test.gcparcel",mimeType:"application/octet-stream",buffer:sample.pack(),
   });
   await expect(library.locator("li")).toHaveCount(1);
   await page.reload();
@@ -60,6 +62,7 @@ test("a personal offline search finds street, cadastral and building numbers wit
   await expect(bar.getByRole("status")).toContainText("Ingen treff i utsnittet");
   await field.fill("pro 19 b");
   await expect(bar.getByRole("option")).toContainText("Prøveveien 19B");
+  await expect(bar.getByRole("option")).toContainText("Plassering ikke bekreftet i kilden");
   await field.press("ArrowDown");
   expect(await brokenAriaRefs(page)).toEqual([]);
   await field.press("Enter");
@@ -84,6 +87,7 @@ test("a personal offline search finds street, cadastral and building numbers wit
   await centre("gc-ref-50-addresses-cadastral");
   const card = page.locator(".ref-card");
   await expect(card).toContainText("Matrikkeladresse 99/9-2");
+  await expect(card).toContainText("Teig ved punktet");
   await expect(card).toContainText("Plassering ikke bekreftet");
   await card.getByRole("button").click();
   await field.fill("888888");

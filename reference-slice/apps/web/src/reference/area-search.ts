@@ -3,7 +3,7 @@ import { foldName } from "../municipality-search.ts";
 
 export type AreaResult = {
   title:string; kind:"address" | "cadastralAddress" | "building";
-  lon:number; lat:number; uncertain:boolean;
+  lon:number; lat:number; positionVerified?:boolean;
 };
 type Entry = AreaResult & { key:string };
 const fold = (name:string) => foldName(name).replace(/\s+/gu," ").replace(/(\d) (\p{L})$/u,"$1$2");
@@ -21,7 +21,7 @@ export function areaSearch(data: FeatureCollection | undefined, buildingIds: boo
       : buildingIds && kind === "building" ? p.number : undefined;
     if (!title) continue;
     const [lon,lat] = geometry.coordinates;
-    entries.push({title,kind,lon,lat,key:fold(title),uncertain:p.positionVerified !== true && kind !== "address"});
+    entries.push({title,kind,lon,lat,key:fold(title),positionVerified:p.positionVerified});
   }
   if (!entries.length) return;
 

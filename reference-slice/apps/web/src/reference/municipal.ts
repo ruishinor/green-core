@@ -51,9 +51,10 @@ const properties = z.discriminatedUnion("kind", [
   z.object({ ...edge, kind:z.literal("boundary") }),
   z.object({ ...edge, kind:z.literal("helper"), helperType:text }),
   z.object({ ...base, kind:z.literal("building"), number:digits, buildingType:digits, status:text, positionVerified:z.boolean() }),
-  z.object({ ...base, kind:z.literal("address"), street:text, house:text.regex(/^\d+\p{L}?$/u) }),
+  z.object({ ...base, kind:z.literal("address"), street:text, house:text.regex(/^\d+\p{L}?$/u),
+    positionVerified:z.boolean().optional() }),
   z.object({ ...base, kind:z.literal("cadastralAddress"), label:text.regex(/^\d+\/\d+(?:\/\d+)?(?:-\d+)?$/),
-    positionVerified:z.boolean() }),
+    positionVerified:z.boolean().optional() }),
   z.object({ ...base, kind:z.literal("road"), sourceId:z.string().regex(/^\d{1,20}_\d{1,20}$/),
     updated:date.optional(), roadType:text, street:text.optional() }),
 ]);

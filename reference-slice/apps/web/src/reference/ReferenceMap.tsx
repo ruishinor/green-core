@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { HelpHint } from "../HelpHint.tsx";
-import type { Language } from "../i18n.ts";
+import { t, type Language } from "../i18n.ts";
 import { foldName } from "../municipality-search.ts";
 import { choices } from "./acquire.ts";
 import { archiveWindow, editions, isArchive } from "./archive.ts";
@@ -281,15 +281,14 @@ function ParcelCard({ r, language }: Props) {
         {r.address.status && <div>{say("Byggstatus", "Building status")} · {r.address.status}
           {r.address.status === "RA" && say(" · rammetillatelse", " · framework permit")}</div>}
         {r.address.updated && <div>{say("Oppdatert", "Updated")} {dateText(r.address.updated,language)}</div>}
-        {(r.address.positionVerified === false || (r.address.positionVerified === undefined && r.address.kind !== "address")) &&
-          <div>{say("Plassering ikke bekreftet", "Position unconfirmed")}</div>}
+        {r.address.positionVerified !== true && <div>{t.areaPosition(r.address.positionVerified)}</div>}
       </div>}
       {p && (typeof p === "string"
         ? p === "outside" ? say("Utenfor lagret eiendomsområde", "Outside saved parcel area") :
           p === "empty" ? say("Ingen teig funnet her.", "No parcel found here.") :
           p === "loading" ? say("Henter eiendommen …", "Looking up parcel…") : failureMessage("network", language)
         : <>
-          <strong>{say("Eiendom", "Parcel")} · {p.municipality} · {p.number}</strong>
+          <strong>{r.address ? say("Teig ved punktet", "Parcel at this point") : say("Eiendom", "Parcel")} · {p.municipality} · {p.number}</strong>
           <div>{say("Teig", "Parcel ID")} {p.sourceId}{p.updated && <div>{say("Oppdatert", "Updated")} {dateText(p.updated, language)}</div>}</div>
           <div>{say("Grensekvalitet", "Boundary quality")} · {p.quality === "Grønt" ? say("god", "good")
             : p.quality === "Gult" ? say("varierende", "variable")

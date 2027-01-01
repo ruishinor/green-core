@@ -27,7 +27,8 @@ class ParcelTests(unittest.TestCase):
 
     def test_preserves_ids_status_and_source_uncertainty(self):
         address = pack.properties('vegadresse', dict(adresseid='1', uuidadresse='uuid',
-                                  nummer=19, bokstav='B', adressenavn='Ráđđeviessogeaidnu'))
+                                  nummer=19, bokstav='B', adressenavn='Ráđđeviessogeaidnu', stedfestingverifisert=-1))
+        self.assertIs(address['positionVerified'], True)
         self.assertEqual(address['house'], '19B')
         self.assertEqual(address['street'], 'Ráđđeviessogeaidnu')
         building = pack.properties('bygning', dict(bygningid='6800000001', uuidbygning='uuid',
@@ -43,6 +44,17 @@ class ParcelTests(unittest.TestCase):
         self.assertIsNone(line['accuracyCm'])
         self.assertEqual(line['method'], '10')
         self.assertTrue(line['disputed'])
+
+    def test_street_position_preserves_unconfirmed_and_unknown(self):
+        row = dict(adresseid='21', uuidadresse='00000000-0000-0000-0000-000000000021',
+                   adressenavn='Testveg', nummer=1, bokstav=None)
+        for value, expected in [(0, False), (-1, True), (1, True), (None, None)]:
+            point = pack.properties('vegadresse', dict(row, stedfestingverifisert=value))
+            actual = pack.fields(dict(point, updated='2025-01-01', extracted='2026-12-01'))
+            self.assertIs(actual.get('positionVerified'), expected)
+            self.assertEqual('positionVerified' in actual, expected is not None)
+        with self.assertRaises(ValueError):
+            pack.properties('vegadresse', dict(row, stedfestingverifisert=9))
 
     def test_cadastral_addresses_preserve_official_notation_separately(self):
         row = dict(adresseid='6500000001', uuidadresse='00000000-0000-0000-0000-000000000001',

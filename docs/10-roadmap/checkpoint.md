@@ -22,6 +22,8 @@ An older imagery edition at Dombås contained a later scene than the newest edit
 
 [Carrying a downloaded image](../05-sources/GC-SRC-012-map-references.md#carrying-a-downloaded-image) allows one saved archive crop or local tiled survey to move as a private file. A local Chromium run saved and exported both Dombås dates and two Leirsund close-ups. An unavailable Holmestrand close-up showed the retry message. Choosing the standard width returned the 2011 aerial image. The parcel map supplies its own modern numbers on the receiving device. Keep external files for recovery.
 
+The [address position check](../05-sources/GC-SRC-012-map-references.md#numbers-in-the-open-area) now survives municipal street export and appears on inspection and in offline search. A separate review found this field missing from the first files. A direct match of 348 street points in Lillestrøm, Trondheim and Bodø verified the flag mapping. Earlier files still open with this check marked unavailable.
+
 ## Kartverket background continuity candidate – 1 January 2027
 
 Base main `910f0b6` (#186). The [WMTS check and cutover steps](../05-sources/GC-SRC-005-kartverket-online-basemap.md) supersede the earlier inability to test the live provider here. Existing map choices and addresses still work in the sample. The announced replacement remains to be verified when published. No service switch, offline data refresh, merge or deployment in this step.

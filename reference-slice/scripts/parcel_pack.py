@@ -210,7 +210,7 @@ FIELDS = {
              'arealmerknadtekst tvist teigmedflerematrikkelenheter'),
     'eiendomsgrense': EDGE,
     'hjelpelinje': EDGE + ' hjelpelinjetype',
-    'vegadresse': 'adresseid uuidadresse kommunenummer adressenavn nummer bokstav',
+    'vegadresse': 'adresseid uuidadresse kommunenummer adressenavn nummer bokstav stedfestingverifisert',
     'matrikkeladresse': 'adresseid uuidadresse kommunenummer adressetekstutenadressetilleggsnavn stedfestingverifisert',
     'bygning': 'bygningid uuidbygning kommunenummer bygningsnummer bygningsstatus bygningstype stedfestingverifisert',
 }
@@ -220,6 +220,14 @@ def flag(v):
     if v not in (0, 1):
         raise ValueError('Unexpected cadastral flag')
     return bool(v)
+
+
+def address_position(v):
+    # Both FGDB address layers use -1 for true in the sampled downloads.
+    # Building records and parcel flags use a different convention.
+    if v is None:
+        return None
+    return flag(1 if v == -1 else v)
 
 
 def properties(layer, f):
@@ -233,16 +241,15 @@ def properties(layer, f):
         if (letter and not (len(letter) == 1 and letter.isalpha())) or not str(f['nummer']).isdigit():
             raise ValueError('Malformed street number')
         return dict(kind='address', sourceId=f['adresseid'], uuid=f['uuidadresse'],
-                    street=f['adressenavn'], house=str(f['nummer']) + letter)
+                    street=f['adressenavn'], house=str(f['nummer']) + letter,
+                    positionVerified=address_position(f['stedfestingverifisert']))
     if layer == 'matrikkeladresse':
         # Keep Kartverket's own notation, including any lease and subnumber.
         label = f['adressetekstutenadressetilleggsnavn']
         if not isinstance(label, str) or not re.fullmatch(r'[0-9]+/[0-9]+(?:/[0-9]+)?(?:-[0-9]+)?', label):
             raise ValueError('Malformed cadastral address')
-        # This FGDB address flag encodes true as -1 (checked against REST).
-        verified = f['stedfestingverifisert']
         return dict(kind='cadastralAddress', sourceId=f['adresseid'], uuid=f['uuidadresse'],
-                    label=label, positionVerified=flag(1 if verified == -1 else verified))
+                    label=label, positionVerified=address_position(f['stedfestingverifisert']))
     if layer == 'bygning':
         return dict(kind='building', sourceId=f['bygningid'], uuid=f['uuidbygning'],
                     number=str(f['bygningsnummer']), status=f['bygningsstatus'],

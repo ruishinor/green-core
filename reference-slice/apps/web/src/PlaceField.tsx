@@ -34,7 +34,7 @@ export function PlaceField({ label, placeholder, online, value, onChoose, shortc
     ...(!editing || !s.query.trim() ? shortcuts.map(x => ({ key: x.key, title: x.label, detail: x.detail ?? "", icon: x.icon, run: () => { s.setOpen(false); setEditing(false); x.run(); } })) : []),
     ...(saved ?? []).map((r,i) => ({key:`a${i}`,title:r.title,
       detail:[r.kind === "building" ? t.areaBuilding : r.kind === "cadastralAddress" ? t.areaCadastral : t.address,
-        t.savedArea,r.uncertain && t.areaUnconfirmed].filter(Boolean).join(" · "),
+        t.savedArea,t.areaPosition(r.positionVerified)].filter(Boolean).join(" · "),
       run:() => choose({lon:r.lon,lat:r.lat,label:r.title,kind:"saved"})})),
     ...(remote && editing && s.query.trim() ? s.results.map((r, i) => ({ key: `r${i}`, title: r.title, detail: [r.kind === "address" ? t.address : t.placeName, r.detail].filter(Boolean).join(" · "),
       run: () => choose({ lon: r.lon, lat: r.lat, label: r.detail ? `${r.title}, ${r.detail}` : r.title, kind: r.kind }) })) : []),
