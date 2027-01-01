@@ -24,7 +24,8 @@ test("private places and contacts are editable, exercise records stay separate a
  await page.goto("/");await ready();
  await page.getByRole("button",{name:"Kartlag",exact:true}).click();
  const firstLayers=page.getByRole("dialog",{name:"Kartlag",exact:true});
- await expect(firstLayers.getByRole("checkbox",{name:"Mine steder – egenberedskap"})).toBeVisible();
+ await firstLayers.getByRole("button",{name:"Vis i kartet",exact:true}).click();
+ await expect(firstLayers.getByRole("checkbox",{name:"Private steder"})).toBeVisible();
  expect(await page.evaluate(async()=>(await indexedDB.databases()).some(db=>db.name?.includes("exercise")))).toBe(false);
  await expect(firstLayers.getByRole("checkbox",{name:"Øvingsdata"})).toHaveCount(0);
  await page.keyboard.press("Escape");
@@ -37,12 +38,12 @@ test("private places and contacts are editable, exercise records stay separate a
  await expect(plan.getByText("Fiktiv kontakt",{exact:true})).toBeVisible();
  await expect(plan.locator("li").filter({hasText:"Fiktiv kontakt"}).getByRole("button",{name:"Vis på kart",exact:true})).toHaveCount(0);
  await focusPlace("Privat møtested","gc-private-places");
- await expect(page.getByText("Blå stiplet/ring: mine steder – egenberedskap")).toBeVisible();
+ await expect(page.getByText(/Private steder i blå ringer/)).toBeVisible();
  await page.goto("/?gc-workspace=exercise");await ready();await open();
  await expect(plan.getByText("Privat møtested",{exact:true})).toHaveCount(0);
  await addPlace("Øvingsmøtested");
  await focusPlace("Øvingsmøtested","gc-exercise-preview");
- await expect(page.getByText(/Blå stiplet\/ring/)).toHaveCount(0);
+ await expect(page.getByText(/Private steder i blå ringer/)).toHaveCount(0);
  await page.goto("/");await ready();await open();
  await expect(plan.getByText("Privat møtested",{exact:true})).toBeVisible();
  await expect(plan.getByText("Øvingsmøtested",{exact:true})).toHaveCount(0);
@@ -53,14 +54,15 @@ test("private places and contacts are editable, exercise records stay separate a
  const toggle=async(name:string,visible:boolean)=>{
   await page.getByRole("button",{name:"Kartlag",exact:true}).click();
   const dialog=page.getByRole("dialog",{name:"Kartlag",exact:true});
+  await dialog.getByRole("button",{name:"Vis i kartet",exact:true}).click();
   await dialog.getByRole("checkbox",{name,exact:true}).setChecked(visible);
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
  };
- await toggle("Mine steder – egenberedskap",true);await expect(page.getByText("Blå stiplet/ring: mine steder – egenberedskap")).toBeVisible();
- await toggle("Øvingsdata",true);await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toBeVisible();
+ await toggle("Private steder",true);await expect(page.getByText(/Private steder i blå ringer/)).toBeVisible();
+ await toggle("Øvingsdata",true);await expect(page.getByText(/ØVELSE i lilla/)).toBeVisible();
  expect(await rows()).toHaveLength(0);
- await toggle("Øvingsdata",false);await expect(page.getByText(/Lilla stiplet\/ring: ØVELSE/)).toHaveCount(0);
- await toggle("Mine steder – egenberedskap",false);await expect(page.getByText(/Blå stiplet\/ring/)).toHaveCount(0);
+ await toggle("Øvingsdata",false);await expect(page.getByText(/ØVELSE i lilla/)).toHaveCount(0);
+ await toggle("Private steder",false);await expect(page.getByText(/Private steder i blå ringer/)).toHaveCount(0);
  await open();
  const li=plan.locator("li").filter({hasText:"Privat møtested"});
  await li.getByRole("button",{name:"Rediger",exact:true}).click();

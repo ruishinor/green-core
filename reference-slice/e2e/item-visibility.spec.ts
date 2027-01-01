@@ -29,6 +29,7 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
   const dialog=page.getByRole("dialog",{name:"Kartlag",exact:true});
   await expect(dialog.getByRole("button",{name:"Lukk",exact:true})).toBeInViewport();
   await expect(dialog.getByRole("button",{name:"Vis alle markeringer",exact:true})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Vis i kartet",exact:true}).click();
   await dialog.getByRole("checkbox",{name:"Oppgave",exact:true}).uncheck();
   await expect(dialog.getByRole("button",{name:"Vis alle markeringer",exact:true})).toBeInViewport();
   await dialog.getByRole("button",{name:"Lukk",exact:true}).click();
@@ -56,7 +57,7 @@ test("filters and visibility preserve local records", async ({page, isMobile}) =
 test("reference visibility is opt-in, independent and does not write workspace records", async ({page}) => {
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready === true);
-  const open=async()=>{await page.getByRole("button",{name:"Kartlag",exact:true}).click();};
+  const open=async()=>{await page.getByRole("button",{name:"Kartlag",exact:true}).click();await dialog.getByRole("button",{name:"Vis i kartet",exact:true}).click();};
   const dialog=page.getByRole("dialog",{name:"Kartlag",exact:true});
   const shelter=dialog.getByRole("checkbox",{name:"Offentlige tilfluktsrom"});
   const rows=()=>page.evaluate(async()=>{const db=(window as any).__gcWorkspace.db;return {items:await db.items.toArray(),outbox:await db.outbox.toArray()};});
@@ -117,6 +118,7 @@ test("hide a selected marking without deleting it or hiding its type", async ({p
   await page.getByRole("button",{name:"Kartlag",exact:true}).click();
   const dialog=page.getByRole("dialog",{name:"Kartlag",exact:true});
   await expect(dialog.getByRole("tooltip")).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Vis i kartet",exact:true}).click();
   await dialog.getByRole("button",{name:"Om Offentlige tilfluktsrom",exact:true}).click();
   await expect(dialog.getByRole("tooltip")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -152,6 +154,8 @@ test("contextual help stays in the viewport and can be dismissed without closing
   await expect(dialog.getByRole("heading",{name:"Kartlag",exact:true})).toBeFocused();
   await expect(tooltip).toHaveCount(0);
   await expect(dialog.getByRole("button",{name:"Om Kartlag",exact:true})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Vis i kartet",exact:true}).press("Enter");
+  await expect(help).toBeInViewport({ratio:1});
   await help.focus();
   await expect(help).toBeFocused();
   await expect(tooltip).toBeVisible();
@@ -175,8 +179,12 @@ test("contextual help stays in the viewport and can be dismissed without closing
     await help.click();
   }
   await page.screenshot({path:`e2e-artifacts/layers-help-320-${info.project.name}.png`});
-  // The button starts below the fold, so focus scrolls it into view (WebKit may do that a frame later);
-  // scrolling it out of view again closes the hint.
+  // At normal size all choices fit. Keep the out-of-view test under a reduced
+  // visual height (as with a keyboard) where reflow is necessary.
+  await page.setViewportSize({width:320,height:240});
+  await help.scrollIntoViewIfNeeded();
+  await expect(help).toBeInViewport({ratio:1});
+  await expect(tooltip).toBeVisible();
   const hidden = await help.evaluate(element => {
     for (let node = element.parentElement; node; node = node.parentElement) {
       if (node.scrollHeight <= node.clientHeight || getComputedStyle(node).overflowY === "visible") continue;

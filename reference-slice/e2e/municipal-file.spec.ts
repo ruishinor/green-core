@@ -314,7 +314,7 @@ test("stop a multi-file import at a bad file, retry offline and filter the verif
   await filter.fill("karasjohka");
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("Kárášjohka");
-  await expect(rows).toContainText("Teiguttak 15.01.2026");
+  await expect(rows).toContainText("Uttrekk 15.01.2026");
   expect((await horizontalOverflow(page)).offenders).toEqual([]);
   expect(await axeViolations(page)).toEqual([]);
   await rows.getByRole("button",{name:"Gå til"}).click();

@@ -180,6 +180,7 @@ export function App() {
   const [hiddenIds,setHiddenIds]=useState<string[]>([]);
   const [revealedItems,setRevealedItems]=useState<Pick<LocalItem,"id"|"kind">[]>([]);
   const [visibilityOpen, setVisibilityOpen] = useState(false);
+  const [showVisibility, setShowVisibility] = useState(false);
   const visibilityDialog = useRef<HTMLDialogElement>(null);
   const visibilityBackdrop = useBackdropClose(() => visibilityDialog.current?.close());
   const transferBackdrop = useBackdropClose(() => transferDialog.current?.close());
@@ -1497,9 +1498,22 @@ export function App() {
             }}>KML / GPX</Button>
         </div>
       </dialog>}
-      {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility layers-panel" aria-labelledby="map-visibility-title" {...visibilityBackdrop} onClose={() => { references.supersede(); setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
-        <div className="dialog-head"><h2 id="map-visibility-title" tabIndex={-1}>{t.layers}</h2><CloseButton onPress={() => visibilityDialog.current?.close()}/></div>
+      {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility layers-panel" aria-labelledby="map-visibility-title" {...visibilityBackdrop} onClose={() => { references.supersede(); setShowVisibility(false); setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
+        <div className="dialog-head">
+          <h2 id="map-visibility-title" tabIndex={-1}>{t.layers}</h2>
+          {!EXERCISE && <div className="layer-switch">
+            <button type="button" aria-expanded={showVisibility} aria-controls="map-show-choices"
+              disabled={references.busy} onClick={() => setShowVisibility(!showVisibility)}>
+              {showVisibility ? t.layerReturn : t.showOnMapHeading}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={showVisibility ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"}/>
+              </svg>
+            </button>
+          </div>}
+          <CloseButton onPress={() => visibilityDialog.current?.close()}/>
+        </div>
         <div className="map-visibility-body">
+        <div className="map-backgrounds" hidden={showVisibility}>
         {!EXERCISE && <section className="gc-section map-type" aria-labelledby="map-type-title">
           <div className="section-head"><HelpHint label={t.mapTypeHeading} text={SATELLITE ? `${t.mapNetworkDisclosure} ${t.satelliteNetworkDisclosure}` : t.mapNetworkDisclosure}><h3 id="map-type-title">{t.mapTypeHeading}</h3></HelpHint></div>
           <div className="map-type-tiles">
@@ -1516,7 +1530,8 @@ export function App() {
           {regionalState!==null&&regionalState!=="ready"&&<p role="status" className="section-lead" data-regional-state={regionalState}>{t.basemap[regionalState]}</p>}
         </section>}
         {personalMap && <ReferencePanel r={references} language={language} online={online} close={() => visibilityDialog.current?.close()}/>}
-        <section className="gc-section map-show" aria-labelledby="map-show-title">
+        </div>
+        <section id="map-show-choices" className="gc-section map-show" hidden={!EXERCISE && !showVisibility} aria-labelledby="map-show-title">
         <div className="section-head"><h3 id="map-show-title" className="map-show-heading">{t.showOnMapHeading}</h3></div>
         <fieldset className="map-item-visibility authored-visibility" aria-label={t.visibleMapItems}>
           <legend>{t.authoredObjectsHeading}</legend>

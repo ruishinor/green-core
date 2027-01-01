@@ -57,7 +57,7 @@ export function PhotoCatalogue({ center, language }: Props) {
   const first = projects[0];
   const last = projects.findLast(p => p.type === "ortho" && p.date && p.date !== first.date);
   return <details className="ref-projects">
-    <summary>{say("Finn flyfoto i Norge i bilder", "Find aerial photos in Norge i bilder")}</summary>
+    <summary>{say("Finn flyfoto", "Find photos")}</summary>
     {!projects.length && <>
       <p>{say("Søket sender kartmidten til Norge i bilder.", "Searching sends the map centre to Norge i bilder.")}</p>
       <button type="button" disabled={result === "loading"} onClick={search}>{say("Finn bilder her", "Find images here")}</button>

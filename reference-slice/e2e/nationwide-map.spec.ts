@@ -32,7 +32,7 @@ test("explicit nationwide map switch preserves local objects and returns offline
   const sheet = page.getByRole("dialog",{name:"Kartlag",exact:true});
   await expect(sheet.getByRole("heading",{name:"Kartlag",exact:true})).toBeFocused();
   await expect(sheet.getByRole("heading",{name:"Karttype"})).toBeVisible();
-  await expect(sheet.getByRole("heading",{name:"Vis i kartet"})).toBeVisible();
+  await expect(sheet.getByRole("button",{name:"Vis i kartet"})).toBeVisible();
   await expect(sheet.getByText("Nettkart sender IP-adressen din og kartutsnittet til Kartverket.",{exact:true})).toHaveCount(0);
   expect(requests).toHaveLength(0);
   await page.screenshot({ path: "e2e-artifacts/map-sheet-online-focus.png" });

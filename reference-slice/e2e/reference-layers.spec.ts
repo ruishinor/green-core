@@ -136,6 +136,7 @@ test("showing a private place stops live providers before moving and through rec
 
   await page.getByRole("tab", { name: "Ressurser" }).click();
   const panel = page.locator(".preparedness-panel");
+  await panel.getByRole("button", {name:"Legg til privat sted eller kontakt"}).click();
   await panel.getByLabel("Kort navn").fill("Privat sted");
   await panel.getByText("Søk med koordinater", { exact: true }).click();
   await panel.getByLabel("Lengdegrad (WGS84)").fill("11.074321");
@@ -209,7 +210,7 @@ test("bundled house numbers appear only on bare offline detail at close zoom", a
   await button("Eiendomsgrenser").click();
   await expect.poll(placed).toBeNull();
   await button("Eiendomsgrenser").click();
-  const toggle=sheet.getByRole("checkbox",{name:"Husnummer fra OpenStreetMap"});
+  const toggle=sheet.getByRole("checkbox",{name:"Husnummer ved nærvisning"});
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
   await expect.poll(placed).toBeNull();

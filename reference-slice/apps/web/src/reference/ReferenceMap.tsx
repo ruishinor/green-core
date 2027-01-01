@@ -30,7 +30,7 @@ function SourceDetails({ r, language }: Props) {
   const streets = r.streetSource;
   if (!kind && !r.parcels && !(r.topographic && r.streetNumbers)) return null;
   return <details className="ref-details">
-    <summary>{say("Kilder, datoer og tegn", "Sources, dates and symbols")}</summary>
+    <summary>{say("Kilder og tegn", "Sources and key")}</summary>
     {kind && <>
       <strong>{layerName(kind, language)}</strong>
       <p>{imageLabel(kind, focusDate(r), language, medium(r))}{photo?.sheet && " · " + photo.sheet}</p>
@@ -160,7 +160,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
   const { files, libraryState, operation } = r;
   const ready = libraryState === "ready";
   const removing = operation === "delete";
-  const cancel = r.busy && !removing && <button onClick={r.cancel}>{say("Avbryt", "Cancel")}</button>;
+  const cancel = r.busy && !removing && <button className="ref-cancel" onClick={r.cancel}>{say("Avbryt", "Cancel")}</button>;
   const readNotice = libraryState === "failed" ? <div className="ref-row">
     <p role="alert">{say("Kunne ikke lese listen over lagrede kart.", "Could not read the list of saved maps.")}</p>
     <button disabled={r.busy} onClick={() => void r.refresh()}>{say("Prøv igjen", "Try again")}</button>
@@ -198,7 +198,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
     setExpanded(event.currentTarget.open);
     if (!event.currentTarget.open) setDeleting("");
   }}>
-    <summary>{online ? say("Flyfoto, kartarkiv og utsnitt uten nett", "Aerial photos, archives and offline areas") : say("Utsnitt uten nett", "Offline areas")}{ready && ` (${r.library.length})`}</summary>
+    <summary>{online ? say("Flyfoto og kart uten nett", "Offline photos and maps") : say("Utsnitt uten nett", "Offline areas")}{ready && ` (${r.library.length})`}</summary>
     {expanded && readNotice}
     {online && type && <details className="ref-download" open={ready && !r.library.length}>
       <summary>{say("Last ned nytt utsnitt", "Download a new area")}</summary>
@@ -258,7 +258,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
           {damaged ? <p>{failureMessage("corrupt", language)}</p> : <>
             <strong>{title}</strong>
             <div>{layerName(item.kind, language)}{item.archiveZoom === 18 && say(" · nærbilde", " · close-up")}{item.municipality && " · " + item.municipality}
-              {item.dates.length > 0 && <>{item.kind === "parcels" ? say(" · Teiguttak ", " · Parcel extract ") : " · "}{areaDates(item.kind, item.dates, language)}</>}</div>
+              {item.dates.length > 0 && <>{item.kind === "parcels" ? say(" · Uttrekk ", " · Extract ") : " · "}{areaDates(item.kind, item.dates, language)}</>}</div>
             <small>{item.imported || item.municipality || item.kind === "orthophoto" ? say("Importert", "Imported") : say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>
           </>}
           {item.id === deleting && removing ? message : item.id === deleting && !r.busy ? <div className="gc-confirm" role="group" aria-label={question}>
@@ -299,17 +299,17 @@ export function ReferencePanel(props: Props & { online: boolean; close: () => vo
       "Når du velger nettlag eller laster ned, får kartleverandørene kartutsnittet ditt og IP-adressen. Bildekart bruker Esri, OpenFreeMap og Kartverket. Lagrede utsnitt kan også komme fra kommunen eller Norsk Polarinstitutt.",
       "Choosing online layers or downloading shares the map area and IP address with providers. Imagery uses Esri, OpenFreeMap and Kartverket. Saved areas may also use municipal or Norwegian Polar Institute imagery."
     )}><h3 id="ref-title">{title}</h3></HelpHint></div>
-    <div className="ref-row">
+    <div className="ref-row ref-main">
       <button type="button" aria-pressed={r.hasImage} disabled={!online && !r.hasImage} onClick={() => { r.show(r.hasImage ? null : "wayback-2026"); close(); }}>{say("Bildekart", "Imagery")}</button>
       <button type="button" aria-pressed={!!r.parcels} disabled={!online && !r.parcels} onClick={() => r.boundaries(r.parcels ? null : "live")}>{say("Eiendomsgrenser", "Boundaries")}</button>
     </div>
     {r.topographic && <label><input type="checkbox" checked={r.streetNumbers} disabled={r.buildings && r.zoom >= 18} onChange={e => r.setStreetNumbers(e.target.checked)} />{say("Husnummer ved nærvisning", "House numbers at close zoom")}</label>}
-    {r.showDetailChoice && <>
+    {r.showDetailChoice && <HelpHint label={say("Husnummer", "House numbers")} text={say(
+      "Fra OpenStreetMap. Zoom inn for å se husnumre der de finnes. Åpne et eiendomskart for registrerte adresser.",
+      "From OpenStreetMap. Zoom in to see available house numbers. Open a parcel map for registered addresses.")}>
       <label><input type="checkbox" checked={r.detailNumbers} onChange={e => r.setDetailNumbers(e.target.checked)} />
-        {say("Husnummer fra OpenStreetMap", "OpenStreetMap house numbers")}</label>
-      {r.detailNumbers && <small>{say("Vises der de finnes når du zoomer helt inn. Åpne et eiendomskart for registrerte adresser.",
-        "Zoom all the way in to see available numbers. Open a parcel map for registered addresses.")}</small>}
-    </>}
+        {say("Husnummer ved nærvisning", "House numbers at close zoom")}</label>
+    </HelpHint>}
     {r.canLabel && <label><input type="checkbox" checked={r.labels} onChange={e => r.setLabels(e.target.checked)} />{r.usesParcelLabels
       ? say("Veier og husnummer fra eiendomskartet", "Roads and house numbers from the parcel map")
       : say("Dagens veier og husnummer", "Modern roads and house numbers")}</label>}
@@ -319,8 +319,8 @@ export function ReferencePanel(props: Props & { online: boolean; close: () => vo
       {parcels?.buildings === 0 && <p>{say("Ingen bygningsnumre i utsnittet.", "No building IDs in this area.")}</p>}
       <button disabled={r.zoom < 14} onClick={() => { r.inspect(); close(); }}>{say("Eiendom i kartmidten", "Parcel at map centre")}</button>
     </>}
-    <SourceDetails r={r} language={language} />
     <Library {...props}/>
+    <SourceDetails r={r} language={language} />
     {online && choices(r.center).includes("n5") && <PhotoCatalogue key={r.center.join(",")} center={r.center} language={language}/>}
   </section>;
 }

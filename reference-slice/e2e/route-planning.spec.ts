@@ -113,6 +113,7 @@ test("layers sit at the bottom left with map type, download and what to show", a
   await expect(dialog.getByRole("button", { name: "Kart", exact: true })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Gråtone", exact: true })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Uten nett", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("button",{name:"Vis i kartet",exact:true}).click();
   await expect(dialog.getByRole("checkbox", { name: "Oppgave", exact: true })).toBeVisible();
   await expect(dialog.getByText("Nettkart sender IP-adressen din og kartutsnittet til Kartverket.")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Vis alle markeringer" })).toHaveCount(0);

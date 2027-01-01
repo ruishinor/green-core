@@ -731,7 +731,7 @@ input[type="file"]::file-selector-button { font:inherit; color:var(--color-fg); 
 .layers-panel .map-type-tile { display:grid; justify-items:center; gap:4px; min-width:0; margin:0; padding:4px 2px; border:0; background:transparent; color:var(--fg); font-size:13px; cursor:pointer; }
 .layers-panel .map-type-tile .layers-thumb { position:relative; inline-size:min(100%,64px); aspect-ratio:1; border-radius:10px; border:2px solid var(--line); }
 .layers-panel .map-type-tile[aria-pressed="true"] { color:var(--link); font-weight:650; }
-@media (max-width: 390px) {
+@media (max-width: 19.95em) {
   .layers-panel .map-type-tiles:has(> :nth-child(4)) { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:row; }
 }
 :root[data-theme="dark"] .layers-panel .map-type-tile[aria-pressed="true"] { color:#8ab4f8; }
@@ -1244,3 +1244,67 @@ button[data-icon-action][data-tip]::after { white-space:normal; inline-size:max-
 .overview-actions .brief-download-menu { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-1); }
 .overview-actions .brief-download-menu svg { flex:none; }
 .map-link-row > .map-row-action { align-self:center; }
+
+/* Map backgrounds and user markings each have a short view. The same
+   heading returns to the options without resetting a layer selection. */
+.layers-panel {
+  inline-size:min(26rem,calc(100vw - 16px)); max-inline-size:calc(100vw - 16px);
+  max-block-size:calc(100dvh - 16px); padding:var(--space-2); margin-block:auto;
+}
+.layers-panel .dialog-head { margin:-8px -8px 6px; padding:4px 10px; top:-8px; }
+.layers-panel .close-x { min-inline-size:var(--target); min-block-size:var(--target); }
+.layers-panel .gc-section { margin-block:0 6px; padding:0 8px 4px; }
+.layers-panel .section-head { margin:0 -8px 4px; padding:0 8px; }
+.layers-panel .section-head h3 { margin:0; font-size:1.0625rem; }
+.layers-panel .section-head .help-line { justify-content:space-between; }
+.layers-panel .map-type-tiles { gap:4px; margin-block-end:4px; }
+.layers-panel .map-type-tile { min-width:0; overflow-wrap:anywhere; font-size:.8125rem; }
+.layers-panel .map-type-tile .layers-thumb { inline-size:min(100%,3rem); block-size:3rem; }
+.layers-panel .map-show { margin:0; }
+.layers-panel .map-show .section-head { margin-bottom:0; }
+.layers-panel .map-show-heading { padding-block:var(--space-2); }
+.layers-panel .layer-switch { margin:0; font:inherit; min-inline-size:0; }
+.layers-panel .layer-switch button {
+  display:flex; align-items:center; justify-content:center; gap:3px; margin:0;
+  font-size:.9375rem; padding-inline:var(--space-2); white-space:normal;
+}
+.layers-panel .layer-switch button[aria-expanded=true] { flex-direction:row-reverse; }
+.layers-panel .layer-switch svg, .layers-panel .map-item-visibility label svg { flex:none; }
+.layers-panel .map-item-visibility { padding:4px 0 0; border:0; gap:0 6px; margin:6px 0 0; }
+.layers-panel .map-item-visibility + .map-item-visibility { border-top:1px solid var(--line); }
+.layers-panel .map-item-visibility legend { padding-inline:0 6px; font-size:.9375rem; color:var(--muted); }
+.layers-panel .map-item-visibility label { gap:5px; }
+.layers-panel input[type=checkbox] { margin:0; inline-size:20px; block-size:20px; flex:none; }
+.layers-panel .authored-visibility { grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); }
+.layers-panel .ref-panel > .help-line { justify-content:flex-start; }
+.layers-panel .ref-panel > .help-line label { flex:1; min-inline-size:0; }
+.layers-panel .ref-panel > details > summary { padding-block:10px; }
+.layers-panel .map-backgrounds:has(.ref-panel > details[open]) .gc-section.map-type,
+.layers-panel .ref-panel:has(> details[open]) > :is(.section-head,.ref-main,label,.help-line,button:not(.ref-cancel),details:not([open])) { display:none; }
+.layers-panel .ref-panel:has(> details[open]) { margin:0; }
+.layers-panel .ref-panel > details[open] > summary { background:var(--color-section-head); margin-inline:-8px; padding-inline:8px; }
+.layers-panel .ref-panel label { line-height:1.3; }
+.private-editor .preparedness-coordinates label + label { margin-top:var(--space-2); }
+@media (max-height:740px) {
+  .layers-panel .map-type-tile .layers-thumb { inline-size:min(100%,2.5rem); block-size:auto; }
+  .layers-panel .map-type-tile { padding:0; }
+  .layers-panel .map-type .section-head { margin-bottom:2px; }
+}
+
+.layers-panel .ref-panel:has(> .ref-details):has(> .ref-projects):not(:has(> details[open])) {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+}
+.layers-panel .ref-panel > * { grid-column:1/-1; }
+.layers-panel .ref-panel > :is(.ref-details,.ref-projects) { grid-column:auto; }
+.layers-panel .ref-library li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; padding-block:4px; }
+.layers-panel .ref-library li > * { grid-column:1/-1; }
+.layers-panel .ref-library li > strong { grid-column:1; margin-inline-end:6px; }
+.layers-panel .ref-library li > strong ~ .ref-row { grid-area:1/2; margin:0; }
+.layers-panel .ref-library li > strong ~ .ref-row:has(> :nth-child(3)) { grid-area:auto/1/auto/-1; }
+@media (max-height:740px) and (min-width:20em) {
+  .layers-panel .map-type:has(.download-map) { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  .layers-panel .map-type:has(.download-map) .section-head { grid-area:1/1; margin-inline-end:0; padding-inline-end:0; }
+  .layers-panel .map-type:has(.download-map) .download-map { grid-area:1/2; padding-inline:6px; font-size:.875rem; }
+  .layers-panel .map-type-tiles { grid-column:1/-1; margin-block:4px 0; }
+  .layers-panel .map-type:has(.download-map) .section-lead { grid-column:1/-1; }
+}

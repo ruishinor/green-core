@@ -59,6 +59,7 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
 
     await page.getByRole("button",{name:"Kartlag",exact:true}).click();
     const layers = page.getByRole("dialog",{name:"Kartlag",exact:true});
+    await layers.getByRole("button",{name:"Vis i kartet",exact:true}).click();
     const shelters = layers.getByRole("checkbox", { name: "Offentlige tilfluktsrom" });
     await expect(shelters).not.toBeChecked();
     await shelters.check();
