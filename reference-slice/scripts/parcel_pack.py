@@ -204,7 +204,8 @@ def as_day(raw):
     return date.fromisoformat(raw[:10].replace('/', '-')).isoformat() if raw else None
 
 
-EDGE = 'teiggrenseid uuidteiggrense noyaktighetsklasse omtvistet noyaktighet malemetode'
+EDGE = 'teiggrenseid uuidteiggrense noyaktighetsklasse omtvistet noyaktighet malemetode administrativgrense'
+ADMINISTRATIVE = {'Kommunegrense', 'Fylkesgrense', 'Riksgrense', 'LandsdelGrense', 'Territorialgrense'}
 FIELDS = {
     'teig': ('teigid uuidteig kommunenummer matrikkelnummertekst noyaktighetsklasseteig '
              'arealmerknadtekst tvist teigmedflerematrikkelenheter'),
@@ -256,10 +257,15 @@ def properties(layer, f):
                     buildingType=str(f['bygningstype']), positionVerified=flag(f['stedfestingverifisert']))
     helper = layer == 'hjelpelinje'
     accuracy = f['noyaktighet']
+    limit = f['administrativgrense']
+    if limit in (None, 'IkkeAdmGrense'):
+        limit = None
+    elif limit not in ADMINISTRATIVE:
+        raise ValueError('Unknown administrative line code')
     return dict(kind='helper' if helper else 'boundary', sourceId=f['teiggrenseid'],
                 uuid=f['uuidteiggrense'], quality=f['noyaktighetsklasse'],
                 disputed=flag(f['omtvistet']), helperType=f['hjelpelinjetype'] if helper else None,
-                accuracyCm=accuracy if accuracy != 9999 else None,
+                accuracyCm=accuracy if accuracy != 9999 else None, administrative=limit,
                 method=str(f['malemetode']) if f['malemetode'] is not None else None)
 
 

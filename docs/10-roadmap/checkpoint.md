@@ -24,6 +24,8 @@ An older imagery edition at Dombås contained a later scene than the newest edit
 
 The [address position check](../05-sources/GC-SRC-012-map-references.md#numbers-in-the-open-area) now survives municipal street export and appears on inspection and in offline search. A separate review found this field missing from the first files. A direct match of 348 street points in Lillestrøm, Trondheim and Bodø verified the flag mapping. Earlier files still open with this check marked unavailable.
 
+[Municipality limits](../05-sources/GC-SRC-012-map-references.md#municipality-limits-in-an-area) keep guide lines and boundaries distinct. A local file for 3224 spans the Nitelva and Lillestrøm sample centres and can be selected alongside overlapping 3205 files. Differing road geometry and source dates rule out joining by ID alone. The first new 2.4 km clip contained 1,659 parcels, 1,524 street addresses, 2,037 building points and 34 coded limit segments. One file shows at a time.
+
 ## Kartverket background continuity candidate – 1 January 2027
 
 Base main `910f0b6` (#186). The [WMTS check and cutover steps](../05-sources/GC-SRC-005-kartverket-online-basemap.md) supersede the earlier inability to test the live provider here. Existing map choices and addresses still work in the sample. The announced replacement remains to be verified when published. No service switch, offline data refresh, merge or deployment in this step.

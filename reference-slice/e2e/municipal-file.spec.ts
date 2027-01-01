@@ -66,6 +66,68 @@ test("import a parcel file without network, reject truncation, reload and inspec
   expect(requests).toHaveLength(0);
 });
 
+test("switch overlapping municipality files in place without mixing IDs, street search or building labels", async ({page,context})=>{
+  test.setTimeout(120_000);
+  await page.setViewportSize({width:320,height:760});
+  await page.goto("/");
+  await page.waitForFunction(() => (window as any).__gc?.ready && !!navigator.serviceWorker.controller);
+  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30_000});
+  await context.setOffline(true);
+  const sheet=page.getByRole("dialog",{name:"Kartlag",exact:true});
+  const lib=sheet.locator(".ref-library");
+  const layers=page.getByRole("button",{name:"Kartlag",exact:true});
+  await layers.click();
+  await lib.locator(":scope > summary").click();
+  await lib.locator(".ref-import summary").click();
+  const files=["5001","5002"].map((id,index)=>{
+    const example=fixture(false,id);
+    Object.assign(example.data.features[1].properties,{administrative:"Kommunegrense"});
+    if (index) {
+      Object.assign(example.data.features[3].properties,{street:"Nabogata"});
+      Object.assign(example.data.features[4].properties,{number:"777777"});
+    }
+    return {name:id+".gcparcel",mimeType:"application/octet-stream",buffer:example.pack()};
+  });
+  await lib.locator("input[type=file]").setInputFiles(files);
+  await expect(lib.locator("li")).toHaveCount(2);
+  await lib.locator("li").filter({hasText:"5001"}).getByRole("button",{name:"Gå til"}).click();
+  await expect(sheet).toBeHidden();
+  await page.evaluate(()=>{(window as any).__gc.core.map.jumpTo({zoom:18,bearing:23})});
+  await layers.click();
+  await sheet.getByRole("checkbox",{name:"Bygningsnummer ved nærvisning"}).check();
+  await page.keyboard.press("Escape");
+  const select=page.getByRole("combobox",{name:"Bytt kommunefil"});
+  const confirm = async (number:string) => page.waitForFunction(number=>{
+    const m=(window as any).__gc.core.map;
+    const buildings="gc-ref-40-parcels-buildings", limit="gc-ref-40-parcels-municipal-limit";
+    return !!m.getLayer(limit) && !!m.getLayer(buildings) &&
+      m.queryRenderedFeatures({layers:[buildings]}).some((f:any)=>f.properties.number===number);
+  },number);
+  const position=()=>page.evaluate(()=>{
+    const map=(window as any).__gc.core.map;
+    return [map.getCenter().toArray(),map.getZoom(),map.getBearing()];
+  });
+  await confirm("888888");
+  const before=await position();
+  await select.selectOption({index:1});
+  await confirm("777777");
+  await expect(select.locator("option:checked")).toContainText("5002");
+  expect(await position()).toEqual(before);
+  const bar=page.getByRole("search");
+  const field=bar.getByRole("combobox");
+  await field.fill("Prøveveien");
+  await expect(bar.getByRole("status")).toContainText("Ingen treff i utsnittet");
+  await field.fill("Nabogata");
+  await expect(bar.getByRole("option")).toContainText("Nabogata 19B");
+  await expect(bar.getByRole("option")).toContainText("Ingen opplysninger om kontroll");
+  await field.press("Escape");
+  await select.selectOption({index:1});
+  await confirm("888888");
+  expect(await position()).toEqual(before);
+  expect((await horizontalOverflow(page)).offenders).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+});
+
 test("stop a multi-file import at a bad file, retry offline and filter the verified library", async ({page,context})=>{
   test.setTimeout(120_000);
   const calls:string[] = [];

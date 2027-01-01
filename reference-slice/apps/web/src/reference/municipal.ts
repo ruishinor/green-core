@@ -1,7 +1,7 @@
 import type { FeatureCollection, Geometry } from "geojson";
 import { z } from "zod";
 import { readFileParts } from "./local-file.ts";
-import { AreaError, type Bounds, type ParcelArea, type Point } from "./area.ts";
+import { administrativeCodes, AreaError, type Bounds, type ParcelArea, type Point } from "./area.ts";
 import type { Streets } from "./streets.ts";
 
 // Counterpart to scripts/parcel_pack.py. Never follow a link from a file or
@@ -43,6 +43,7 @@ const base = {
 };
 const edge = {
   ...base, quality:text.optional(), disputed:z.boolean(), method:text.optional(),
+  administrative:z.enum(administrativeCodes).optional(),
   accuracyCm:z.int().min(0).max(2147483647).refine(v => v !== 9999).optional(),
 };
 const properties = z.discriminatedUnion("kind", [

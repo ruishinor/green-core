@@ -81,6 +81,14 @@ The address service [schema](https://api.kartverket.no/adresser/v1/openapi.json)
 
 On 1 January 2027, 348 street points matched by address ID between municipal files and the API within 200 m of three centres. All 310 zeros were false and all 38 values of −1 were true. Both address layers in these FileGDB extracts use this convention. Building and boundary flags retain their own encoding. A missing flag, including in earlier street files, remains unknown. Rebuild from a source snapshot to include the new street field. Existing saved areas remain readable.
 
+### Municipality limits in an area
+
+Each file covers one municipality within a rectangular window. Empty space can belong to a neighbour. When a different municipal file also includes the map centre, **Bytt kommunefil** switches the active file in place, including its source dates, search, numbers and road records. A rectangle alone cannot show which municipality owns a particular record. The map keeps the photograph, camera and numbering choice where available. Switching files keeps contributors separate. In two test windows the same road IDs described different geometries in the two distributions. The same boundary could also have different extraction dates.
+
+Dark blue dashes on both sides of a line indicate a municipal limit in saved vectors. The centre stroke still carries the original quality or guide marking. The [20211101 product specification](https://register.geonorge.no/data/documents/produktspesifikasjoner_matrikkelen-eiendomskart-teig_v4_produktspesifikasjon-matrikkelen-eiend-teig-20211101_.pdf) defines `administrativGrense` on both boundaries and guides. Keep codes for administrative lines in both kinds of records. Draw the municipal marking only for `Kommunegrense`, `Fylkesgrense` and `Riksgrense`. Older files without these codes still open. Absence of this marking does not guarantee complete coverage.
+
+To add another municipality, use the [same file procedure](#larger-parcel-areas-from-municipal-files) with its own code and snapshot. Choose a centre inside the neighbouring municipality and a square wide enough to overlap the first. For example, for a Lillestrøm window at Nitelva, municipality 3224 with `--center 11.0496 59.9456 --width 2400` includes that point and the original Lillestrøm test centre in its rectangle. The first map uses 3205. This is local file switching. Each selected source retains its own limits.
+
 ## Local aerial surveys
 
 Use **Flyfoto, kartarkiv og utsnitt uten nett** at close zoom. These are small projects with gaps. The list uses the project envelope. The app checks the actual centre before requesting neighbouring tiles. Go to an older saved photo with a matching parcel area open to enable **Veier og husnummer fra eiendomskartet**. These present-day labels are optional and reset on photo changes. Scanned historical maps retain their own cartography.

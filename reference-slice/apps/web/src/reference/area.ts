@@ -4,6 +4,10 @@ import { flightKinds } from "./flight-catalogue.ts";
  * Independent of terrain PMTiles, authored objects and sync. */
 export type Point = [longitude: number, latitude: number];
 export type Bounds = [west: number, south: number, east: number, north: number];
+// A municipal limit can follow an actual boundary or a guide. Preserve
+// other administrative codes without drawing them as municipal limits.
+export const municipalLimits = ["Kommunegrense","Fylkesgrense","Riksgrense"] as const;
+export const administrativeCodes = [...municipalLimits,"LandsdelGrense","Territorialgrense"] as const;
 export function eligibleCenter([lon,lat]:Point) {
   return (lon>=3 && lon<=33 && lat>=57 && lat<=72) || (lon>=9 && lon<=36 && lat>=74 && lat<=81.5)
     || (lon>=-9.3 && lon<=-7.7 && lat>=70.7 && lat<=71.3);

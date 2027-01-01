@@ -74,6 +74,12 @@ function SourceDetails({ r, language }: Props) {
     </>}
     {r.parcels && <>
       <strong>{say("Eiendomsgrenser", "Property boundaries")}</strong>
+      {r.hasLimit && <p>{say(
+        "Mørkeblå streker på hver side viser en kommunegrense. Den kan følge en hjelpelinje.",
+        "Dark blue dashes on both sides mark a municipal limit. It can follow a guide line.")}</p>}
+      {parcels?.municipal && <p>{say(
+        "Kartfilen dekker bare én kommune. I overlappende utsnitt kan du velge kommune på kartet. Utsnittet kan ha tomme områder.",
+        "The file covers only one municipality. Switch between overlapping municipal files on the map. Parts of the rectangle can be empty.")}</p>}
       <p>{say("Grønn er mest presis, lilla mindre presis, oransje grov og rød skissert eller ukjent. Lange streker betyr uavklart grense. Grå og blå hjelpelinjer er ikke grenser.",
         "Green is most precise, purple less precise, orange coarse and red approximate or unknown. Long dashes mark unsettled boundaries. Grey and blue guides are not boundaries.")}</p>
       <p>{say("Bygningsnummer kan også gjelde byggetillatelser. Plasseringen kan være usikker og viser ikke inngangen.",
@@ -285,7 +291,9 @@ function ParcelCard({ r, language }: Props) {
       </div>}
       {p && (typeof p === "string"
         ? p === "outside" ? say("Utenfor lagret eiendomsområde", "Outside saved parcel area") :
-          p === "empty" ? say("Ingen teig funnet her.", "No parcel found here.") :
+          p === "empty" ? r.local?.manifest.municipality
+            ? say("Ingen teig her i denne kommunefilen.", "No parcel here in this municipality file.")
+            : say("Ingen teig funnet her.", "No parcel found here.") :
           p === "loading" ? say("Henter eiendommen …", "Looking up parcel…") : failureMessage("network", language)
         : <>
           <strong>{r.address ? say("Teig ved punktet", "Parcel at this point") : say("Eiendom", "Parcel")} · {p.municipality} · {p.number}</strong>
@@ -306,6 +314,12 @@ export function ReferenceStatus({ r, language }: Props) {
   const older = r.live === "wayback-2018";
   const other = r.library.filter((row): row is Manifest => !("damaged" in row) && row.kind !== "parcels" && row.id !== r.saved?.manifest.id && inside(r.center, row.bounds));
   const local = r.local?.area.kind === "parcels" ? r.local.area : null;
+  const current = r.local?.manifest;
+  // Rectangles overlap even when individual municipalities do not. Offer
+  // other source files, without claiming the point belongs to any of them.
+  const neighbours = current?.municipality && r.inParcels ? r.library.filter((row): row is Manifest =>
+    !("damaged" in row) && row.kind === "parcels" && !!row.municipality &&
+    row.municipality !== current.municipality && inside(r.center, row.bounds)) : [];
   const photo = r.saved?.area.kind !== "parcels" ? r.saved?.area : null;
   const streets = r.streetSource;
   const warning = r.issues.image ? say("Bilder mangler her. Bytt utgave eller lukk bildet.", "Missing imagery. Switch editions or close the image.")
@@ -343,7 +357,18 @@ export function ReferenceStatus({ r, language }: Props) {
     {r.topographic && r.streetNumbers && !r.buildings && r.zoom < 16 && <p>{say("Zoom inn for husnummer.", "Zoom in for house numbers.")}</p>}
     {r.parcels && (r.zoom < 14 || r.buildings && r.zoom < 18) && <p>{r.buildings ? say("Zoom helt inn for bygningsnummer.", "Zoom all the way in for building IDs.") : say("Zoom inn for grenser.", "Zoom in for boundaries.")}</p>}
     {local && !r.inParcels && <p>{say("Utenfor lagret eiendomsområde", "Outside saved parcel area")}</p>}
-    {local?.municipal && r.inParcels && <p>{say("Kartfil · kun kommune", "Map file · only municipality")} {local.municipal.number}</p>}
+    {local?.municipal && r.inParcels && current && (neighbours.length > 0 ?
+      <label className="ref-switch">
+        <span>{say("Viser kun", "Only showing")}</span>
+        <select aria-label={say("Bytt kommunefil", "Switch municipality file")} disabled={r.busy}
+          value={current.id} onChange={e => { void r.open(e.target.value, false); }}>
+          {[current, ...neighbours].map(row => <option key={row.id} value={row.id}>
+            {row.municipality} · {row.name || coord(row.center)} · {areaDates(row.kind,row.dates,language)}
+          </option>)}
+        </select>
+      </label> :
+      <p>{r.hasLimit ? say("Kommunegrense i utsnittet · viser kun", "Municipal limit in area · only showing")
+        : say("Kartfil · kun kommune", "Map file · only municipality")} {local.municipal.number}</p>)}
     {local?.boundaries === null && <p>{say("Bare teigomriss. Grensekvalitet mangler.", "Parcel outlines only. Line quality unavailable.")}</p>}
     {local?.boundaries === 0 && r.inParcels && <p>{say("Ingen registrerte grenselinjer her.", "No registered boundary lines here.")}</p>}
     {warning && <p role="alert">{warning}</p>}

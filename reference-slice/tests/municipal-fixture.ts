@@ -3,7 +3,7 @@ import { gzipSync } from "node:zlib";
 
 // A deliberately tiny, synthetic package. No captured addresses, parcels,
 // municipal archives, service requests or native GDAL dependency in CI.
-export function fixture(includeCadastral = false) {
+export function fixture(includeCadastral = false, municipality = "5001") {
   const stamp = "2026-01-15T00:00:00Z", extracted = stamp.slice(0,10);
   const core = { updated:"2025-05-05", extracted, uuid:"11111111-0000-0000-0000-123456789abc" };
   const center = [10.32,63.35], bounds = [10.31,63.345,10.33,63.355];
@@ -12,7 +12,7 @@ export function fixture(includeCadastral = false) {
     type:"Feature", geometry:{type, coordinates}, properties:{...core,...properties},
   });
   const data = { type:"FeatureCollection", bbox:bounds, features:[
-    feature("MultiPolygon", [[ring]], {kind:"parcel",sourceId:"9999",municipality:"5001",number:"99/9",multiple:true,disputed:false,quality:"Gult"}),
+    feature("MultiPolygon", [[ring]], {kind:"parcel",sourceId:"9999",municipality,number:"99/9",multiple:true,disputed:false,quality:"Gult"}),
     feature("MultiLineString", [ring.slice(0,3)], {kind:"boundary",sourceId:"2",disputed:true,accuracyCm:40,method:"10"}),
     feature("LineString", ring.slice(3), {kind:"helper",sourceId:"3",disputed:false,helperType:"Vannkant"}),
     feature("Point", center, {kind:"address",sourceId:"4",house:"19B",street:"Prøveveien"}),
@@ -24,12 +24,12 @@ export function fixture(includeCadastral = false) {
   ] };
   function source(dataset: string, catalogId: string, road = false) {
     const epsg = road ? 5973 : 25832, group = road ? "Samferdsel" : "Basisdata", format = road ? "GML" : "FGDB";
-    const filename = [group,"5001","Test",epsg,dataset,format].join("_") + ".zip";
+    const filename = [group,municipality,"Test",epsg,dataset,format].join("_") + ".zip";
     return {name:"Test", filename, size:1234, sha256:"1".repeat(64), epsg, catalogId, published:stamp, downloaded:stamp,
       url:"https://nedlasting.geonorge.no/geonorge/" + [group,dataset,format,filename].join("/"),
       ...(road ? {collectionDates:[extracted]} : {extractionDates:[extracted]})};
   }
-  const header = { version:1, kind:"parcel", format:"geojson-gzip", filename:"parcels.geojson.gz", municipality:"5001",
+  const header = { version:1, kind:"parcel", format:"geojson-gzip", filename:"parcels.geojson.gz", municipality,
     center,bounds,counts:{ parcel:1,building:1,address:1,road:1,boundary:1,helper:1,
       ...(includeCadastral && {cadastralAddress:1}) },
     credit:"Test",licence:"Test",gdal:"test",unavailable:[],sources:{

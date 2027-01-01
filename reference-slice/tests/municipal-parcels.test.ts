@@ -6,6 +6,17 @@ const read = (file: Uint8Array, signal = new AbortController().signal) =>
   municipalFile(new Blob([Uint8Array.from(file)]), signal);
 
 describe("local parcel map files", () => {
+  test("administrative codes on boundaries and guides retain their different source roles", async () => {
+    const sample = fixture();
+    Object.assign(sample.data.features[1].properties, {administrative:"Kommunegrense"});
+    Object.assign(sample.data.features[2].properties, {administrative:"Fylkesgrense"});
+    const {data} = await read(sample.pack());
+    expect(data.features[1].properties).toMatchObject({kind:"boundary",administrative:"Kommunegrense",disputed:true});
+    expect(data.features[2].properties).toMatchObject({kind:"helper",helperType:"Vannkant",administrative:"Fylkesgrense"});
+    Object.assign(sample.data.features[1].properties, {administrative:"unsupported"});
+    await expect(read(sample.pack())).rejects.toMatchObject({reason:"file"});
+  });
+
   test("keeps the original bytes and the line quality, dates, addresses and building status", async () => {
     const file = fixture().pack();
     const {area, data, streets} = await read(file);

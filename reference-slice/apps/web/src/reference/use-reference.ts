@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import type { MapCore } from "../map-core.ts";
 import type { MapMode } from "../map-sources.ts";
-import { withinRadius, AreaError, type ArchiveKind, type AreaKind, type Bounds, type Failure, type ParcelArea, type ParcelInfo, type Point } from "./area.ts";
+import { municipalLimits, withinRadius, AreaError, type ArchiveKind, type AreaKind, type Bounds, type Failure, type ParcelArea, type ParcelInfo, type Point } from "./area.ts";
 import { captureAt, type Capture } from "./archive.ts";
 import { acquire, recent } from "./acquire.ts";
 import { isFlight } from "./flight-catalogue.ts";
@@ -63,6 +63,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const onlineImage = !!live;
   const saved = typeof picture === "object" ? picture : null;
   const local = typeof parcels === "object" ? parcels : null;
+  const hasLimit = useMemo(() => !!local?.data.features.some(f => municipalLimits.includes(f.properties?.administrative)), [local]);
   const kind = live ?? saved?.area.kind;
   const hasImage = !!kind, active = hasImage || !!parcels;
   const inImage = !!saved && inside(center, saved.area.bounds);
@@ -156,13 +157,13 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     if (next && !recent(typeof next === "string" ? next : next.area.kind)) setBuildings(false);
     setPicture(next);
   }
-  function boundaries(next: Parcels) {
-    setParcelLabels(false);
+  function boundaries(next: Parcels, keepLabels = false) {
+    if (!keepLabels) setParcelLabels(false);
     query.current?.abort();
     setAddress(undefined);
     setInfo(null);
     if (!files || files.done === files.total) setFailure(undefined);
-    setBuildings(false);
+    if (!keepLabels || !next || next === "live" || next.area.kind !== "parcels" || !next.area.buildings) setBuildings(false);
     setParcels(next);
   }
 
@@ -228,14 +229,14 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     if (!map || !parcels) return;
     let remove: (() => void) | undefined;
     try {
-      if (local && local.area.kind === "parcels") return showParcels(map, local.area, local.data, buildings);
+      if (local && local.area.kind === "parcels") return showParcels(map, local.area, local.data, buildings, hasLimit);
       if (!online) return;
       const missing = () => report("parcels");
       remove = showCadastre(map, false, linesOnly, missing);
       const removeNumbers = buildings ? showCadastre(map, true, false, missing) : null;
       return () => { removeNumbers?.(); remove?.(); };
     } catch { remove?.(); report("parcels"); }
-  }, [map, parcels, local, buildings, linesOnly, online, report]);
+  }, [map, parcels, local, buildings, linesOnly, online, report, hasLimit]);
 
   useEffect(() => {
     setCapture(undefined);
@@ -319,7 +320,9 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     if (signal.aborted) throw new AreaError("cancelled");
     if (next) {
       if (locate && saved && !inside(entry.area.center, saved.area.bounds)) show(null);
-      boundaries(next);
+      // Switching municipal files at the same camera keeps the comparison
+      // image, the requested numbering mode and any explicit modern labels.
+      boundaries(next, !locate && !!local?.manifest.municipality && !!entry.manifest.municipality);
     } else {
       if (locate && local?.area.kind === "parcels" && !inParcelArea(entry.area.center, local.area)) boundaries(null);
       show(entry);
@@ -359,7 +362,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   return {
     center, zoom, picture, saved, live, kind, hasImage, capture, parcels, local, labels, setLabels, canLabel, usesParcelLabels,
     topographic, streetNumbers, setStreetNumbers, buildings, setBuildings, info, address, inspect, dismiss: () => { query.current?.abort(); setAddress(undefined); setInfo(null); },
-    inImage, inParcels, covers, backgroundChosen, supersede,
+    inImage, inParcels, covers, hasLimit, backgroundChosen, supersede,
     landscape, fitSaved: () => { if (saved) locateArea(saved); },
     show: (next: Picture) => { supersede(); show(next); },
     boundaries: (next: Parcels) => { supersede(); boundaries(next); },

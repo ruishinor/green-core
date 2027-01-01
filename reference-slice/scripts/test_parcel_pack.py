@@ -40,10 +40,25 @@ class ParcelTests(unittest.TestCase):
         self.assertIs(building['positionVerified'], False)
         line = pack.properties('hjelpelinje', dict(teiggrenseid='1', uuidteiggrense='uuid',
                                noyaktighetsklasse='IngenNøyaktighet', omtvistet=1,
-                               hjelpelinjetype='Fiktiv', noyaktighet=9999, malemetode=10))
+                               hjelpelinjetype='Fiktiv', noyaktighet=9999, malemetode=10,
+                               administrativgrense='Kommunegrense'))
+        self.assertEqual(line['administrative'], 'Kommunegrense')
+        self.assertEqual(line['kind'], 'helper')
         self.assertIsNone(line['accuracyCm'])
         self.assertEqual(line['method'], '10')
         self.assertTrue(line['disputed'])
+
+    def test_preserves_real_boundary_codes_separately_from_quality(self):
+        attrs = dict(teiggrenseid='1', uuidteiggrense='uuid', noyaktighetsklasse='LiteNøyaktigeGrenserOgGrenserFraN50',
+                     omtvistet=0, noyaktighet=2300, malemetode=10)
+        for code in (None, 'IkkeAdmGrense', 'Kommunegrense', 'Fylkesgrense', 'Riksgrense',
+                     'Territorialgrense', 'LandsdelGrense'):
+            row = pack.properties('eiendomsgrense', dict(attrs, administrativgrense=code))
+            self.assertEqual(row['kind'], 'boundary')
+            self.assertEqual(row['quality'], attrs['noyaktighetsklasse'])
+            self.assertEqual(row['administrative'], None if code == 'IkkeAdmGrense' else code)
+        with self.assertRaises(ValueError):
+            pack.properties('eiendomsgrense', dict(attrs, administrativgrense='99'))
 
     def test_street_position_preserves_unconfirmed_and_unknown(self):
         row = dict(adresseid='21', uuidadresse='00000000-0000-0000-0000-000000000021',

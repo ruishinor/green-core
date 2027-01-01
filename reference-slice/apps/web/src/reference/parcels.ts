@@ -24,7 +24,7 @@ type Identity = { sourceId: string; uuid?: string; updated?: string };
 type Building = Identity & { kind: "building"; number: string; status?: string; buildingType?: string; positionVerified?: boolean };
 type Boundary = Identity & {
   kind: "boundary" | "helper"; quality?: string; disputed?: boolean; helperType?: string;
-  accuracyCm?: number; method?: string;
+  accuracyCm?: number; method?: string; administrative?: string;
 };
 type Properties = ({ kind: "parcel" } & ParcelInfo) | Building | Address | Boundary;
 type Shape = Polygon | MultiPolygon | LineString | GeoPoint;
@@ -295,6 +295,7 @@ async function supplemental(center: Point, radius: number, buildings: boolean, s
       const geometry = shape({ type: "LineString", coordinates: points }, bounds);
       features.push({ type: "Feature", geometry, properties: {
         kind: helper ? "helper" : "boundary", ...id, quality: optional(field("noyaktighetsklasse")),
+        administrative: field("administrativGrense") === "IkkeAdmGrense" ? undefined : optional(field("administrativGrense")),
         accuracyCm: accuracyCm(field("nøyaktighet")), method: optional(field("målemetode")),
         helperType: helper ? text(field("hjelpelinjetype")) : undefined, disputed: disputed === "true",
       } });
@@ -362,7 +363,7 @@ function storedFeature(raw: unknown, bounds: Bounds): Reference {
       positionVerified:flag(p.positionVerified), updated:day(p.updated) };
   } else if ((p.kind === "boundary" || p.kind === "helper") && geometry.type === "LineString") {
     properties = { kind: p.kind, ...identity(p), quality: optional(p.quality), disputed: flag(p.disputed),
-      accuracyCm: accuracyCm(p.accuracyCm), method: optional(p.method),
+      accuracyCm: accuracyCm(p.accuracyCm), method: optional(p.method), administrative:optional(p.administrative),
       helperType: p.kind === "helper" ? text(p.helperType) : undefined };
   } else invalid();
   return { type: "Feature", geometry, properties };

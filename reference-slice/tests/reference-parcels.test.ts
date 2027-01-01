@@ -35,6 +35,7 @@ function line(kind: string, id: string) {
     <app:identTeiggrense><app:IdentTeiggrense><app:teiggrenseId>${id}</app:teiggrenseId></app:IdentTeiggrense></app:identTeiggrense>
     <app:grense><gml:LineString srsName="urn:ogc:def:crs:EPSG::25833"><gml:posList>500000 6651411.19 500010 6651411.19</gml:posList></gml:LineString></app:grense>
     <app:omtvistet>true</app:omtvistet><app:noyaktighetsklasse>IngenNøyaktighet</app:noyaktighetsklasse>
+    <app:administrativGrense>Fylkesgrense</app:administrativGrense>
     <app:kvalitet><app:Posisjonskvalitet><app:målemetode>10</app:målemetode>
       <app:nøyaktighet>9999</app:nøyaktighet></app:Posisjonskvalitet></app:kvalitet>
     ${kind === "Hjelpelinje" ? "<app:hjelpelinjetype>Fiktiv</app:hjelpelinjetype>" : ""}
@@ -75,7 +76,7 @@ describe("bounded Kartverket overlays", () => {
       expect.objectContaining({ kind: "address", house: "12B", street: "Testveg" }),
       expect.objectContaining({kind:"cadastralAddress",label:"7/1/3-2",sourceId:"124",positionVerified:false}),
       expect.objectContaining({ kind: "building", number: "45003", sourceId: "22", status: "FA", buildingType: "111" }),
-      expect.objectContaining({ kind: "boundary", quality: "IngenNøyaktighet", disputed: true }),
+      expect.objectContaining({ kind: "boundary", quality: "IngenNøyaktighet", disputed: true, administrative:"Fylkesgrense" }),
       expect.objectContaining({ kind: "helper", helperType: "Fiktiv" }),
     ]));
     expect(await area.blob.text()).not.toMatch(/bruksenhet|H0999|ignored/);

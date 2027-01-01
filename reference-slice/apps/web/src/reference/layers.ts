@@ -1,7 +1,7 @@
 import type { FeatureCollection } from "geojson";
 import type { LayerSpecification, Map as MapLibre, SourceSpecification } from "maplibre-gl";
 import { watchRaster } from "../raster-protocol.ts";
-import type { ArchiveKind, ImageArea, ParcelArea, ParcelInfo, Point } from "./area.ts";
+import { municipalLimits, type ArchiveKind, type ImageArea, type ParcelArea, type ParcelInfo, type Point } from "./area.ts";
 import { archiveTiles, archiveZoom } from "./archive.ts";
 import { liveBuildingTiles, liveLineTiles, liveParcelTiles } from "./parcels.ts";
 
@@ -151,7 +151,7 @@ export function showCadastre(map: MapLibre, buildings: boolean, linesOnly: boole
   } catch (error) { stream.dispose(); throw error; }
 }
 
-export function showParcels(map: MapLibre, area: ParcelArea, data: FeatureCollection, buildings: boolean) {
+export function showParcels(map: MapLibre, area: ParcelArea, data: FeatureCollection, buildings: boolean, hasLimit: boolean) {
   const layers: Style[] = [
     { type: "fill", id: "select", minzoom: 14, filter: ["==", ["get", "kind"], "parcel"],
       paint: { "fill-opacity": 0 } },
@@ -162,6 +162,13 @@ export function showParcels(map: MapLibre, area: ParcelArea, data: FeatureCollec
       filter: ["==", ["get", "kind"], "parcel"],
       paint: { "line-color": "#665d96", "line-width": 2, "line-dasharray": [2, 2] } });
   } else {
+    // Draw outside the cadastral stroke. Keep the quality colour and any
+    // dashed guide or dispute visible through the gap in the centre.
+    if (hasLimit) layers.push({
+      type: "line", id: "municipal-limit", minzoom: 14,
+      filter: ["in", ["get", "administrative"], ["literal", [...municipalLimits]]],
+      paint: { "line-color":"#092a49", "line-gap-width":3, "line-width":2, "line-dasharray":[3,2] },
+    });
     for (const disputed of [false, true]) {
       layers.push({ type: "line", id: disputed ? "uncertain" : "edges", minzoom: 14,
         filter: ["all", ["==", ["get", "kind"], "boundary"],
