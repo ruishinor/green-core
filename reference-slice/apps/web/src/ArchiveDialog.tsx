@@ -46,7 +46,8 @@ export function ArchiveDialog({ db, onClose, onRestored }: { db: GreenCoreDB; on
     onCancel={e => { e.preventDefault(); if (!lock.current) onClose(); }}>
     <DialogHead id="archive-title" title={t.archiveHeading} onClose={onClose} isDisabled={busy}>
       <HelpHint label={t.archiveTitle} text={`${t.archiveDisclosure} ${t.archiveEmptyOnly}`}/></DialogHead>
-    <button className="primary archive-download" disabled={busy} onClick={() => void run("export")}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>{t.archiveExport}</button>
+    <p className="file-notice" id="archive-file-notice">{t.archiveFileNotice}</p>
+    <button className="primary archive-download" aria-describedby="archive-file-notice" disabled={busy} onClick={() => void run("export")}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>{t.archiveExport}</button>
     <FileChoice ref={fileInput} label={t.archiveFile} accept=".json,application/json" disabled={busy}
       onFile={f => { setFile(f); setMessage(""); setError(false); }}/>
     <button disabled={busy || !file} onClick={() => void run("restore")}>{t.archiveRestore}</button>

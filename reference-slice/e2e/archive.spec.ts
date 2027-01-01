@@ -20,6 +20,8 @@ test("personal archive interface restores into fresh browser and refuses overwri
     await p.getByRole("menuitem", { name: "Sikkerhetskopi av arbeidsområdet" }).click();
   }
   await open(page);
+  await expect(page.locator("#archive-file-notice")).toBeInViewport({ratio: 1});
+  await expect(page.getByRole("button", { name: "Last ned sikkerhetskopi" })).toHaveAccessibleDescription(/ukryptert.*slettede elementer/);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Last ned sikkerhetskopi" }).click();
   const data = readFileSync((await (await download).path())!);

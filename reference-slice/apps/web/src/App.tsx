@@ -1308,7 +1308,9 @@ export function App() {
             {EXERCISE ? <p>{t.exerciseNoTransfer}</p> : <><MenuTrigger>
               {/* One secondary Download menu instead of three primary buttons (GC-UX-316, C-17). */}
               <Button className="brief-download-menu" isDisabled={!!selected || taskBusy || briefBusy}><DownloadIcon/><span>{t.downloadMenu}</span><span aria-hidden="true">▾</span></Button>
-              <Popover placement="bottom start"><Menu aria-label={t.downloadMenu} onAction={key => {
+              <Popover placement="bottom start">
+              <p className="file-notice" id="brief-file-notice">{t.briefExportDisclosure}</p>
+              <Menu aria-label={t.downloadMenu} aria-describedby="brief-file-notice" onAction={key => {
                 if (key === "txt") void downloadBrief(); else if (key === "html") void downloadBrief("html"); else if (key === "map") void downloadBrief("html", true);
               }}>
                 <MenuItem id="txt">{t.briefExport}</MenuItem>

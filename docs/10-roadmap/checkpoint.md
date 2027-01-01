@@ -1,5 +1,9 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Readable handovers candidate – 1 January 2027
+
+Based on the compact interface at `e373912`. The export menu and the personal backup dialog flag unencrypted files at the point of download. The backup also calls out deleted items. Briefs only attribute an edit to the reader when the active account matches. A dense sketch falls back to the numbered list if its numbers cannot be placed clearly. See the candidate PR for local checks. No release.
+
 ## Compact field interface candidate – 1 January 2027
 
 Based on [#208](https://github.com/ruishinor/green-core/pull/208) at `8f51c32`. Through `a59fbf1`, the [phone screen rules](../07-design/ui-contract.md#phone-screens-and-repeated-actions) cover the five views, point and coordinate controls, layer choices, saved areas and shared Copy and Save actions. A point move and its label are restored and undone together. Editing a route stop invalidates the old position. The point in a readable brief uses latitude first. Technical geometry stays in its defined order. Initial map choices no longer presume exercise data. Local review only. See the candidate PR for tested revisions, outcomes and open checks.
