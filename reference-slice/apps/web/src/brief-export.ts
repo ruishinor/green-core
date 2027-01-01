@@ -2,6 +2,7 @@ import { PERSONAL_WORKSPACE_ID, type Item, type Geometry } from "@gc/domain";
 import { trustedOfflineRegion } from "./region-catalog.ts";
 import { snapshotCoversRecords, validBriefPng, type BriefMapSnapshot } from "./brief-map-contract.ts";
 import { t, catalogLabel, getLanguage } from "./i18n.ts";
+import { pointReadback } from "./location-readback.ts";
 import { buildBriefDiagram } from "./brief-diagram.ts";
 import {orderedWaypointLines} from "./route-waypoints.ts";
 import { linkTarget } from "./task-links.ts";
@@ -12,7 +13,10 @@ import {prerequisiteTarget,pendingPrerequisites} from "./task-planning.ts";
 const indented = (s: string) => s.replace(/\r\n?/g, "\n").split("\n").map(line => "  " + line).join("\n");
 function positionSummary(g: Geometry | null): string {
   if (!g) return t.noPosition;
-  if (g.type === "Point") return t.pointPosition + g.coordinates.slice(0, 2).join(", ");
+  if (g.type === "Point") {
+    const position = pointReadback(g);
+    return position === null ? t.noPosition : t.pointPosition + position;
+  }
   const coordinates = g.type === "LineString" ? g.coordinates : g.type === "Polygon" ? g.coordinates.flat() : g.coordinates.flat(2);
   let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
   for (const [lon, lat] of coordinates) {

@@ -8,8 +8,9 @@ import { parsePointCoordinates, type CoordinatePair } from "./point-coordinates.
 // C-07 search (handbook Part 6, D-06): one combobox searches addresses and place names together.
 // Suggestions start at 3 characters after a 300 ms pause; only the latest request may render.
 /** Shared suggestion state for every place field: 3 characters, 300 ms pause, latest request wins. */
-export function useLocationSuggestions(online:boolean){
+export function useLocationSuggestions(online:boolean, localQuery?: (value:string) => boolean){
   const [query,setQuery]=useState("");
+  const remote = online && !localQuery?.(query);
   const [results,setResults]=useState<SearchResult[]>([]);
   const [state,setState]=useState<"idle"|"busy"|"done"|"failed"|"limited">("idle");
   const [partial,setPartial]=useState(false);
@@ -25,7 +26,7 @@ export function useLocationSuggestions(online:boolean){
   const reset=useCallback(()=>{cancel();setResults([]);setDiscarded(0);setPartial(false);setState("idle");setActive(-1);},[cancel]);
   const submit=useCallback(async(suggestion=false)=>{
     window.clearTimeout(scheduled.current);scheduled.current=undefined;
-    if(!online || query.trim().length<(suggestion?3:2) || query.length>100) return;
+    if(!remote || query.trim().length<(suggestion?3:2) || query.length>100) return;
     if(!takeSearchSlot()){setState("limited");return;}
     current.current?.abort();
     const controller=new AbortController();current.current=controller;
@@ -37,12 +38,12 @@ export function useLocationSuggestions(online:boolean){
       setResults(response.results);setDiscarded(response.discarded);setPartial(response.failed.length>0);setState("done");setOpen(true);
     } catch { if(current.current===controller) setState("failed"); }
     finally { clearTimeout(timer); if(current.current===controller) current.current=null; }
-  },[query,online]);
+  },[query,remote]);
   useEffect(()=>{
-    if(!online){cancel();setResults([]);setDiscarded(0);setState("idle");}
+    if(!remote){cancel();setResults([]);setDiscarded(0);setState("idle");}
     else if(query.trim().length>=3) scheduled.current=window.setTimeout(()=>{void submit(true);},300);
     return cancel;
-  },[online,query,submit,cancel]);
+  },[remote,query,submit,cancel]);
   return {query,setQuery,results,state,partial,discarded,open,setOpen,active,setActive,reset,submit};
 }
 

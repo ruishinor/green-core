@@ -118,3 +118,71 @@ test("layers sit at the bottom left with map type, download and what to show", a
   await expect(dialog.getByRole("button", { name: "Vis alle markeringer" })).toHaveCount(0);
   await page.screenshot({ path: "e2e-artifacts/layers-panel.png" });
 });
+
+test("editing a chosen route stop clears it before reconnect and until the replacement is chosen", async ({page,context}) => {
+  const calls = await setup(page);
+  await context.setOffline(true);
+  await page.getByRole("button",{name:"Veibeskrivelse"}).click();
+  const start = page.getByRole("combobox",{name:"Startpunkt"});
+  const end = page.getByRole("combobox",{name:"Mål B"});
+  await start.fill("59.93, 10.9");
+  await start.press("Enter");
+  await end.fill("59.95, 11.05");
+  await end.press("Enter");
+  await expect(end).toHaveValue("59.95000, 11.05000");
+  await end.fill("?");
+  await context.setOffline(false);
+  await expect(page.locator("header")).not.toContainText("Frakoblet");
+  // Wait through both the routing and suggestion debounce windows.
+  await page.waitForTimeout(600);
+  await expect(end).toHaveValue("?");
+  expect(calls).toHaveLength(0);
+  await end.fill("60.1, 11.2");
+  await end.press("Enter");
+  await expect.poll(() => calls.map(c=>c.url.pathname)).toEqual([
+    "/routed-car/route/v1/driving/10.900000,59.930000;11.200000,60.100000"
+  ]);
+  await expect.poll(() => routeFeatures(page)).toBe(2);
+  await end.fill("");
+  await expect.poll(() => routeFeatures(page)).toBe(0);
+  await expect(page.locator(".route-option")).toHaveCount(0);
+
+  // A device position may return after the user has started a different destination.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "geolocation", {value: {
+      getCurrentPosition: (done: PositionCallback) => {
+        (window as any).finishPosition = () => done({coords:{latitude:60.1,longitude:11.2}} as GeolocationPosition);
+      },
+    }});
+  });
+  await page.getByRole("option",{name:/Din posisjon/}).click();
+  await end.fill("?");
+  await page.evaluate(() => (window as any).finishPosition());
+  await page.waitForTimeout(450);
+  await expect(end).toHaveValue("?");
+  expect(calls).toHaveLength(1);
+});
+
+test("pasted point coordinates stay local and preserve the map position in both brief orders", async ({page}) => {
+  const queries: string[] = [];
+  page.on("request", request => {
+    const query = new URL(request.url()).searchParams.get("sok");
+    if (query) queries.push(query);
+  });
+  await setup(page);
+  const search = page.getByRole("search").getByRole("combobox");
+  for (const text of ["59.95, 11.05", "Punkt (lengdegrad, breddegrad; WGS84): 11.05, 59.95",
+    "Point (latitude, longitude; WGS84): 59.95, 11.05", "[11.05, 59.95]"]) {
+    await search.fill(text);
+    await expect(page.getByRole("option",{name:/59\.95000, 11\.05000/})).toContainText("Breddegrad, lengdegrad");
+    await page.waitForTimeout(450);
+    await search.press("Enter");
+    await expect.poll(()=>page.evaluate(()=>(window as any).__gc.core.map.getCenter().toArray())).toEqual([11.05,59.95]);
+    expect(queries).toEqual([]);
+  }
+  await search.fill("[181, 60]");
+  await search.press("Enter");
+  await expect(search).toHaveAttribute("aria-invalid","true");
+  await expect(page.getByRole("search").getByRole("status")).toContainText("Kontroller breddegrad");
+  expect(queries).toEqual([]);
+});

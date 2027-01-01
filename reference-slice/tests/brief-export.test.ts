@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { newItemFields, type Item } from "@gc/domain";
+import { setLanguage, getLanguage } from "../apps/web/src/i18n.ts";
+import { parseTypedCoordinates } from "../apps/web/src/route-planning.ts";
+import { pointReadback } from "../apps/web/src/location-readback.ts";
 import { toBriefText,toBriefHtml } from "../apps/web/src/brief-export.ts";
 
 const stamp = "2026-12-02T10:00:00.000Z";
@@ -24,11 +27,28 @@ describe("portable brief", () => {
     expect(out).toContain("Oppgavestatus: Påbegynt");
     expect(out).toContain("Observert: Ikke registrert");
     expect(out).toContain("Observert: " + stamp);
-    expect(out).toContain("Punkt (lengdegrad, breddegrad; WGS84): 11.05, 59.95");
+    expect(out).toContain("Punkt (breddegrad, lengdegrad; WGS84): 59.95, 11.05");
     expect(out).toContain("Omtrentlig avgrensning (vest, sør, øst, nord; WGS84): 11, 59, 12, 60");
     expect(out).toContain("  Æ ø å\n  Oppgavestatus: forfalsket overskrift");
     expect(out).not.toContain("SKAL IKKE EKSPORTERES");
   });
+  it("keeps a copied point in readback order in both text and printable briefs", () => {
+    const before = getLanguage();
+    const point = record({geometry:{type:"Point",coordinates:[11.05123456,59.954321,45]}});
+    try {
+      for (const language of ["nb", "en"] as const) {
+        setLanguage(language);
+        const label = language === "nb" ? "Punkt (breddegrad, lengdegrad; WGS84): " : "Point (latitude, longitude; WGS84): ";
+        const line = toBriefText([point],stamp).split("\n").find(s => s.startsWith(label))!;
+        expect(line).toBe(label + pointReadback(point.geometry));
+        expect(toBriefHtml([point],stamp)).toContain(line);
+        expect(parseTypedCoordinates(line)).toEqual([11.05123456,59.954321]);
+        expect(parseTypedCoordinates(line.slice(label.length))).toEqual([11.05123456,59.954321]);
+        expect(point.geometry?.coordinates).toEqual([11.05123456,59.954321,45]);
+      }
+    } finally { setLanguage(before); }
+  });
+
   it("reports an empty workspace without inventing observations", () => {
     const out = toBriefText([], stamp);
     expect(out).toContain("0 elementer · Oppgaver: 0 ikke gjort");
