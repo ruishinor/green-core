@@ -76,10 +76,11 @@ export function addressHere(map: MapLibre, coordinates: Point) {
 }
 
 export function showHouses(map: MapLibre, data: FeatureCollection) {
-  return mount(map, "50-addresses", { type: "geojson", data }, [address]);
+  const features = data.features.filter(feature => feature.properties?.kind === "address");
+  return mount(map, "50-addresses", { type: "geojson", data: { type:"FeatureCollection", features } }, [address]);
 }
 
-export function showRoads(map: MapLibre, data: FeatureCollection | string) {
+export function showRoads(map: MapLibre, data: FeatureCollection | string, overImage = true) {
   const live = typeof data === "string";
   const roads = live ? { "source-layer": "transportation" } : {};
   const named = live ? { "source-layer": "transportation_name" } : {};
@@ -90,19 +91,27 @@ export function showRoads(map: MapLibre, data: FeatureCollection | string) {
     {
       ...roads, type: "line", id: "roads", minzoom: 10,
       filter: ["all", ["==", ["geometry-type"], "LineString"],
-        live ? true : ["==", ["get", "kind"], "transportation"],
+        live ? true : ["in", ["get", "kind"], ["literal", ["transportation","road"]]],
         ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"]]]],
       paint: { "line-color": "#ffda75", "line-opacity": 0.62,
         "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 16, 2, 18, 3] },
     },
     {
       ...named, type: "symbol", id: "names", minzoom: 11,
-      filter: live ? ["has", "name"] : ["==", ["get", "kind"], "transportation_name"],
+      filter: live ? ["has", "name"] : ["all", ["has", "name"],
+        ["in", ["get", "kind"], ["literal", ["transportation_name","road"]]]],
       layout: { "symbol-placement": "line", "symbol-spacing": 230, "text-field": ["get", "name"],
         "text-font": font, "text-size": 13, "text-padding": 5 },
       paint: white,
     },
   ];
+  // A pale road by itself disappears against the offline overview or
+  // empty background. Keep the thin hybrid style on photographs.
+  const road = layers[0];
+  if (!overImage && road.type === "line") layers.unshift({
+    ...road, id:"road-casing", paint:{ "line-color":"#253e56", "line-opacity":0.9,
+      "line-width":["interpolate",["linear"],["zoom"],10,2.5,16,4.5,18,6] },
+  });
   if (live) layers.push({
     "source-layer": "place", type: "symbol", id: "places", minzoom: 5, maxzoom: 16,
     filter: ["in", ["get", "class"], ["literal", ["city", "town", "village", "suburb", "hamlet", "neighbourhood"]]],
@@ -155,7 +164,9 @@ export function showParcels(map: MapLibre, area: ParcelArea, data: FeatureCollec
     layout: { "text-field": ["get", "number"], "text-size": 13, "text-font": font, "text-padding": 4 },
     paint: { ...white, "text-color": "#fff185" },
   });
-  return mount(map, "40-parcels", { type: "geojson", data, maxzoom: 18, tolerance: 0 }, layers);
+  const features = data.features.filter(feature => feature.properties?.kind !== "address"
+    && (buildings || feature.properties?.kind !== "building"));
+  return mount(map, "40-parcels", { type: "geojson", data: { type:"FeatureCollection", features }, maxzoom: 18, tolerance: 0 }, layers);
 }
 
 export function parcelHere(map: MapLibre, coordinates: Point): ParcelInfo | null {

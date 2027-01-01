@@ -2,15 +2,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import type { MapCore } from "../map-core.ts";
 import type { MapMode } from "../map-sources.ts";
-import { withinRadius, AreaError, type ArchiveKind, type AreaKind, type Bounds, type Failure, type ParcelInfo, type Point } from "./area.ts";
+import { withinRadius, AreaError, type ArchiveKind, type AreaKind, type Bounds, type Failure, type ParcelArea, type ParcelInfo, type Point } from "./area.ts";
 import { captureAt, type Capture } from "./archive.ts";
 import { acquire, recent } from "./acquire.ts";
 import { addressData, inspectParcel, parcelData } from "./parcels.ts";
 import { roadTemplate } from "./streets.ts";
-import { listAreas, openArea, removeArea, type LibraryRow, type OpenArea } from "./store.ts";
+import { listAreas, openArea, removeArea, saveArea, type LibraryRow, type OpenArea } from "./store.ts";
+import { municipalFile } from "./municipal.ts";
 import { addressHere, parcelHere, showArchive, showCadastre, showHouses, showImage, showParcels, showRoads } from "./layers.ts";
 
 export const inside = ([x,y]: Point, [w,s,e,n]: Bounds) => x >= w && x <= e && y >= s && y <= n;
+const inParcelArea = (point: Point, area: ParcelArea) => area.radius === null
+  ? inside(point, area.bounds) : withinRadius(point, area.center, area.radius);
 const timeout = (controller: AbortController, ms = 15000) =>
   AbortSignal.any([controller.signal, AbortSignal.timeout(ms)]);
 const reason = (error: unknown) => error instanceof AreaError ? error.reason : "network";
@@ -54,16 +57,22 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const local = typeof parcels === "object" ? parcels : null;
   const kind = live ?? saved?.area.kind;
   const hasImage = !!kind, active = hasImage || !!parcels;
-  const topographic = !hasImage && (mode === "topo" || mode === "topograatone");
   const inImage = !!saved && inside(center, saved.area.bounds);
-  const inParcels = !!local && local.area.kind === "parcels" && withinRadius(center, local.area.center, local.area.radius);
+  const inParcels = !!local && local.area.kind === "parcels" && inParcelArea(center, local.area);
+  // Outside a smaller photograph, use the local parcel pack at the
+  // centre. Inside a historical photograph, keep modern labels off.
+  const photo = saved && (inImage || !inParcels) ? saved : null;
+  const topographic = !photo && !live && (mode === "topo" || mode === "topograatone");
   const localStreets = !!core?.hasOfflineStreets(...center);
   const covers = !!live || inImage && zoom >= (kind === "m711" ? 10 : 12) || inParcels && zoom >= 14;
-  const canLabel = kind ? recent(kind) : !!local && mode === "local";
+  const canLabel = live ? recent(live) : photo ? recent(photo.area.kind) : !!local && mode === "local";
   const hybrid = canLabel && labels;
   const numbers = (hybrid || (topographic && streetNumbers)) && !(buildings && zoom >= 18);
-  const streets = !live && hybrid ? (saved ?? local)?.streets : undefined;
-  const savedAddresses = live ? undefined : saved ? streets?.data : local?.data;
+  const streetSource = live ? undefined : (photo ?? local)?.streets;
+  const streets = hybrid ? streetSource : undefined;
+  const savedAddresses = live ? undefined : photo ? streets?.data : local?.data;
+  const houseLayer = numbers && zoom >= 16;
+  const usesRoads = hybrid && (onlineImage || !!streets?.roadBuild && (!!photo || !localStreets));
   const refresh = useCallback(() => listAreas().then(setLibrary).catch(() => setFailure("capacity")), []);
 
   useEffect(() => {
@@ -131,7 +140,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     query.current?.abort();
     if (parcels !== "live") {
       const a = parcels.area;
-      setInfo(a.kind === "parcels" && withinRadius(point, a.center, a.radius) ? parcelHere(map, point) ?? "empty" : "outside");
+      setInfo(a.kind === "parcels" && inParcelArea(point, a) ? parcelHere(map, point) ?? "empty" : "outside");
     } else {
       const controller = new AbortController();
       query.current = controller;
@@ -205,26 +214,28 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
 
   useEffect(() => {
     report("roads", false);
-    if (!map || !hybrid) return;
+    if (!map || !usesRoads) return;
     const controller = new AbortController();
     let remove: (() => void) | undefined;
     if (live) {
       roadTemplate(timeout(controller)).then(({ template }) => {
         if (!controller.signal.aborted) remove = showRoads(map, template);
       }).catch(() => { if (!controller.signal.aborted) report("roads"); });
-    } else if (streets?.roadBuild && (saved || !localStreets)) {
-      try { remove = showRoads(map, streets.data); } catch { report("roads"); }
+    } else if (streets?.roadBuild) {
+      try { remove = showRoads(map, streets.data, !!photo); } catch { report("roads"); }
     }
     return () => { controller.abort(); remove?.(); };
-  }, [map, hybrid, live, streets, saved, localStreets, report]);
+  }, [map, usesRoads, live, streets, photo, report]);
 
+  // Do not rebuild a large local address source on every pan.
   useEffect(() => {
     report("houses", false);
-    if (!map || !numbers || zoom < 16) return;
-    if (!live && !(topographic && online)) {
-      try { if (savedAddresses) return showHouses(map, savedAddresses); } catch { report("houses"); }
-      return;
-    }
+    if (!map || !houseLayer || !savedAddresses) return;
+    try { return showHouses(map, savedAddresses); } catch { report("houses"); }
+  }, [map, houseLayer, savedAddresses, report]);
+  useEffect(() => {
+    if (!map || !houseLayer || savedAddresses || !online || !(live || topographic)) return;
+    report("houses", false);
     const controller = new AbortController();
     let remove: (() => void) | undefined;
     const timer = setTimeout(() => {
@@ -233,7 +244,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
       }).catch(() => { if (!controller.signal.aborted) report("houses"); });
     }, 400);
     return () => { clearTimeout(timer); controller.abort(); remove?.(); };
-  }, [map, numbers, live, view, savedAddresses, topographic, online, report]);
+  }, [map, houseLayer, live, view, savedAddresses, topographic, online, report]);
 
   async function run(operation: (signal: AbortSignal) => Promise<void>) {
     if (job.current) return false;
@@ -250,10 +261,19 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   }
   async function activate(id: string, locate: boolean, signal: AbortSignal) {
     const entry = await openArea(id);
-    const data = entry.area.kind === "parcels" ? await parcelData(entry.area) : null;
+    let next: Parcels = null;
+    if (entry.area.kind === "parcels") {
+      next = entry.area.municipal ? { ...entry, ...await municipalFile(entry.area.blob, signal) }
+        : { ...entry, data: await parcelData(entry.area) };
+    }
     if (signal.aborted) throw new AreaError("cancelled");
-    if (data) boundaries({ ...entry, data });
-    else show(entry);
+    if (next) {
+      if (locate && saved && !inside(entry.area.center, saved.area.bounds)) show(null);
+      boundaries(next);
+    } else {
+      if (locate && local?.area.kind === "parcels" && !inParcelArea(entry.area.center, local.area)) boundaries(null);
+      show(entry);
+    }
     if (locate) map?.jumpTo({ center: entry.area.center, zoom: entry.area.kind === "m711" ? 13 : 16 });
   }
   const save = (type: AreaKind, name: string) => run(async signal => {
@@ -262,6 +282,18 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     await activate(entry.manifest.id, false, signal);
   });
   const open = (id: string, locate: boolean) => run(signal => activate(id, locate, signal));
+  async function importFile(file: File) {
+    let id: string | undefined;
+    await run(async signal => {
+      const { area } = await municipalFile(file, signal);
+      // Only the verified original file is kept. Derive renderable features
+      // on open. Import itself never changes the camera or requests a tile.
+      const entry = await saveArea({ area }, file.name.replace(/\.gcparcel$/i, ""), signal);
+      id = entry.manifest.id;
+      await refresh();
+    });
+    return id;
+  }
   const remove = (id: string) => run(async () => {
     await removeArea(id);
     if (saved?.manifest.id === id) show(null);
@@ -275,7 +307,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     inImage, inParcels, covers, backgroundChosen, supersede,
     show: (next: Picture) => { supersede(); show(next); },
     boundaries: (next: Parcels) => { supersede(); boundaries(next); },
-    library, save, open, remove, busy, cancel: () => job.current?.abort(), failure, issues,
+    library, save, open, importFile, remove, usesRoads, streetSource, busy, cancel: () => job.current?.abort(), failure, issues,
     clearFailure: () => setFailure(undefined),
   };
 }

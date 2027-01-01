@@ -9,6 +9,7 @@ import { requestBlob } from "./request.ts";
 export const planet = "https://tiles.openfreemap.org/planet";
 export type Streets = {
   data: FeatureCollection;
+  nvdb?: boolean;
   roadBuild: string | null;
   addresses: number | null;
 };

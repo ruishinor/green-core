@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { chooseFromAddMenu } from "./open-add-menu";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { axeViolations, brokenAriaRefs, horizontalOverflow, labelCollisions } from "./a11y/structure";
+import { fixture as parcelFile } from "../tests/municipal-fixture";
 
 // Deliberately synthetic. The live provider and service-worker restart
 // qualification is separate. No test fixture may trigger a public request.
@@ -82,7 +83,7 @@ async function fixture(page: Page) {
   const button = (name: string) => sheet.getByRole("button", { name, exact: true });
   const library = sheet.locator(".ref-library");
   const expand = async () => {
-    if (!await library.evaluate((d: HTMLDetailsElement) => d.open)) await library.locator("summary").click();
+    if (!await library.evaluate((d: HTMLDetailsElement) => d.open)) await library.locator(":scope > summary").click();
   };
   return { open, sheet, button, calls, state, library, expand };
 }
@@ -153,7 +154,7 @@ test("an interrupted area never joins the library, and a damaged area is recover
   const { open, sheet, state, library, button, expand } = await fixture(page);
   const save = button("Last ned og vis");
   await open(); await expand();
-  await library.locator("input").fill("Testområdet");
+  await library.getByRole("textbox", { name:"Navn på utsnitt" }).fill("Testområdet");
   await save.click();
   await expect(sheet).toBeHidden();
   await expect(page.locator(".ref-status")).toContainText("Bare teigomriss");
@@ -186,6 +187,29 @@ test("an interrupted area never joins the library, and a damaged area is recover
   await library.getByRole("button", { name: "Slett", exact: true }).click();
   await button("Slett utsnitt").click();
   await expect(library.locator("li")).toHaveCount(0);
+});
+
+test("going to a distant parcel pack leaves the previous historical photo and restores the correct labels", async ({ page }) => {
+  const {open, expand, library, button, sheet} = await fixture(page);
+  await open(); await expand();
+  await library.locator("form select").selectOption("wayback-2018");
+  await button("Last ned og vis").click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".ref-switch")).toContainText("12.08.2011");
+  expect(await labels(page)).toBeNull();
+  await open(); await expand();
+  await library.locator(".ref-import summary").click();
+  await library.locator("input[type=file]").setInputFiles({
+    name:"Vest.gcparcel", mimeType:"application/octet-stream", buffer:parcelFile().pack(),
+  });
+  await expect(library.locator("li")).toHaveCount(2);
+  expect((await read(page)).center).toEqual([11.05,59.95]);
+  await library.locator("li").filter({hasText:"Vest"}).getByRole("button",{name:"Gå til"}).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".ref-switch")).toHaveCount(0);
+  await expect.poll(() => labels(page)).toContain("19B");
+  expect((await read(page)).center).toEqual([10.32,63.35]);
+  await expect(page.locator(".footer-map-credit")).toContainText("NVDB");
 });
 
 test("missing imagery and cadastral tiles have independent warnings on a narrow screen", async ({ page }) => {

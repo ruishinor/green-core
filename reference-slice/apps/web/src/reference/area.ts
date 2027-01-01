@@ -24,12 +24,14 @@ export type ParcelInfo = {
 type AreaBase = { center: Point; bounds: Bounds; blob: Blob };
 export type ParcelArea = AreaBase & {
   kind: "parcels";
-  radius: number;
   parcels: number;
   addresses: number | null;
   buildings: number | null;
   boundaries: number | null;
-};
+} & ({ radius: number; municipal?: never } | {
+  radius: null;
+  municipal: { number: string; land: string[]; addresses: string[]; buildings: string[]; roads?: string[] };
+});
 export type ImageArea = AreaBase & {
   kind: ImageKind;
   width: number;
@@ -46,7 +48,7 @@ export type ImageArea = AreaBase & {
 };
 export type Area = ParcelArea | ImageArea;
 
-export type Failure = "outside" | "empty" | "invalid" | "dense" | "large" | "capacity" | "network" | "corrupt" | "cancelled";
+export type Failure = "outside" | "empty" | "invalid" | "dense" | "large" | "capacity" | "network" | "corrupt" | "cancelled" | "file" | "unsupported";
 export class AreaError extends Error {
   readonly reason: Failure;
   constructor(reason: Failure) { super(reason); this.reason = reason; }

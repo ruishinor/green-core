@@ -36,6 +36,8 @@ export function failureMessage(reason: Failure, language: Language) {
     network: say("Kilden svarte ikke eller mangler data her. Prøv igjen eller velg en annen kilde.", "The source is unavailable or has no data here. Retry or choose another source."),
     corrupt: say("Utsnittet mangler eller er skadet. Last det ned på nytt.", "The area is missing or damaged. Download it again."),
     cancelled: say("Avbrutt.", "Cancelled."),
+    file: say("Ugyldig eller skadet kartfil. Velg en hel .gcparcel-fil.", "Invalid or damaged map file. Choose a complete .gcparcel file."),
+    unsupported: say("Nettleseren kan ikke pakke ut filen. Prøv en nyere nettleser.", "This browser cannot unpack the file. Try a newer browser."),
   }[reason];
 }
 export function dateText(day: string, language: Language) {

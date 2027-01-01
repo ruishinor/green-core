@@ -25,7 +25,7 @@ test("closing Layers supersedes a delayed area and preserves a reopened dialog",
   const button = page.getByRole("button", {name:"Kartlag",exact:true});
   const sheet = page.getByRole("dialog", {name:"Kartlag",exact:true});
   await button.click();
-  await sheet.locator(".ref-library summary").click();
+  await sheet.locator(".ref-library > summary").click();
   await sheet.getByRole("button", {name:"Last ned og vis"}).click();
   await started.promise;
   await sheet.getByRole("button", {name:"Uten nett",exact:true}).click();

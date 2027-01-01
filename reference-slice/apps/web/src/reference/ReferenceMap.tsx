@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HelpHint } from "../HelpHint.tsx";
 import type { Language } from "../i18n.ts";
 import { choices } from "./acquire.ts";
@@ -22,7 +22,7 @@ function SourceDetails({ r, language }: Props) {
   const photo = r.saved?.area.kind !== "parcels" ? r.saved?.area : undefined;
   const capture = r.live ? r.capture : photo;
   const parcels = r.local?.area.kind === "parcels" ? r.local.area : undefined;
-  const streets = r.live ? null : (r.saved ?? r.local)?.streets;
+  const streets = r.streetSource;
   if (!kind && !r.parcels && !(r.topographic && r.streetNumbers)) return null;
   return <details className="ref-details">
     <summary>{say("Kilder, datoer og tegn", "Sources, dates and symbols")}</summary>
@@ -51,9 +51,16 @@ function SourceDetails({ r, language }: Props) {
         "Green is most precise, purple less precise, orange coarse and red approximate or unknown. Long dashes mark unsettled boundaries. Grey and blue guides are not boundaries.")}</p>
       <p>{say("Bygningsnummer kan også gjelde byggetillatelser. Plasseringen kan være usikker og viser ikke inngangen.",
         "Building IDs can include permits. Locations can be approximate and do not mark entrances.")}</p>
-      {parcels && <p>{parcels.parcels} {say("teiger berører området på", "parcels intersect the area of")} {parcels.radius} m · {parcels.boundaries ?? "–"} {say("linjer", "lines")} · {parcels.buildings ?? "–"} {say("bygg", "buildings")} · {parcels.addresses ?? "–"} {say("adresser", "addresses")}</p>}
+      {parcels && <p>{parcels.parcels} {say("teiger", "parcels")}{parcels.radius && " · " + parcels.radius + " m"} · {parcels.boundaries ?? "–"} {say("linjer", "lines")} · {parcels.buildings ?? "–"} {say("bygg", "buildings")} · {parcels.addresses ?? "–"} {say("adresser", "addresses")}</p>}
+      {parcels?.municipal && <p>
+        {say("Uttak for kommune", "Extracts for municipality")} {parcels.municipal.number}<br/>
+        {say("Eiendom", "Parcels")} · {parcels.municipal.land.map(d => dateText(d, language)).join(" / ")}<br/>
+        {say("Adresser", "Addresses")} · {parcels.municipal.addresses.map(d => dateText(d, language)).join(" / ") || "–"}<br/>
+        {say("Bygg", "Buildings")} · {parcels.municipal.buildings.map(d => dateText(d, language)).join(" / ") || "–"}<br/>
+        NVDB · {parcels.municipal.roads?.map(d => dateText(d, language)).join(" / ") || "–"}
+      </p>}
     </>}
-    {streets && <p>OpenFreeMap · {streets.roadBuild ?? "–"} · Kartverket · {streets.addresses ?? "–"} {say("adresser", "addresses")}</p>}
+    {streets && !streets.nvdb && <p>OpenFreeMap · {streets.roadBuild ?? "–"} · Kartverket · {streets.addresses ?? "–"} {say("adresser", "addresses")}</p>}
     {(r.canLabel && r.labels || r.topographic && r.streetNumbers) && <p>{say("Trykk på et husnummer for å se gatenavnet.", "Tap a house number for the street name.")}</p>}
     <p>{say("Lagene er bare synlige på dette kartet. De følger ikke med i rapport eller sikkerhetskopi.", "These layers appear only on this map. Reports and backups omit them.")}</p>
   </details>;
@@ -65,12 +72,22 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
   const [selected, setSelected] = useState<AreaKind>();
   const [name, setName] = useState("");
   const [deleting, setDeleting] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const [addedId, setAddedId] = useState<string>();
+  const added = r.library.find(item => item.id === addedId);
+  const feedback = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!r.busy && (r.failure || addedId)) feedback.current?.scrollIntoView({block:"nearest"});
+  }, [r.busy, r.failure, addedId]);
+  const message = r.busy ? <p role="status">{say("Henter utsnitt …", "Loading area…")}</p>
+    : r.failure ? <p ref={feedback} role="alert">{failureMessage(r.failure, language)}</p>
+    : added && !("damaged" in added) ? <p ref={feedback} role="status">{say("Lagt til", "Added")} · {added.name || coord(added.center)}</p> : null;
   const type = selected && options.includes(selected) ? selected : r.live && options.includes(r.live) ? r.live : options[0];
   const extent = type === "parcels" ? say("Radius 250 m, 125 m i tette områder", "250 m radius, 125 m in dense areas") :
     say("Kvadrat", "Square") + " · " + (isArchive(type ?? "") ? "≈ " + Math.round(archiveWindow(r.center).pixelMetres * 768)
       : type === "m711" ? "4096" : "768") + say(" m bredt", " m wide");
   const total = r.library.reduce((n,row) => n + ("damaged" in row ? 0 : row.size), 0);
-  return <details className="ref-library">
+  return <><details className="ref-library" onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>{online ? say("Flyfoto, kartarkiv og utsnitt uten nett", "Aerial photos, archives and offline areas") : say("Utsnitt uten nett", "Offline areas")} ({r.library.length})</summary>
     {online && type && <form onSubmit={async e => {
       e.preventDefault();
@@ -87,8 +104,20 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
       <button disabled={r.busy} className="primary">{say("Last ned og vis", "Download and show")}</button>
     </form>}
     {online && !type && <p>{failureMessage("outside", language)}</p>}
+    <details className="ref-import">
+      <summary>{say("Legg til eiendomskart fra fil", "Add a parcel map from a file")}</summary>
+      <p>{say("Velg en .gcparcel-fil fra en kjent kilde. Filen dekker et utsnitt i én kommune.", "Choose a .gcparcel file from a trusted source. Each file covers an area of one municipality.")}</p>
+      <label>{say("Kartfil", "Map file")}
+        <input type="file" accept=".gcparcel" disabled={r.busy} onChange={async event => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) { setAddedId(undefined); setAddedId(await r.importFile(file)); }
+        }}/>
+      </label>
+    </details>
     {!online && !r.library.length && <p>{say("Ingen lagrede utsnitt.", "No saved areas.")}</p>}
     {r.busy && <button onClick={r.cancel}>{say("Avbryt", "Cancel")}</button>}
+    {expanded && message}
     <p>{size(total)} / {size(libraryBytes)} · {say("Bare på denne enheten. Nettleseren kan slette lagrede kart.", "On this device only. The browser may evict saved maps.")}</p>
     <ul>{r.library.map(item => {
       if ("damaged" in item) return <li key={item.id}>
@@ -98,8 +127,8 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
       const shown = item.id === r.saved?.manifest.id || item.id === r.local?.manifest.id;
       return <li key={item.id}>
         <strong>{item.name || coord(item.center)}</strong>
-        <div>{layerName(item.kind, language)}{item.dates.length > 0 && " · " + item.dates.map(d => dateText(d, language)).join(" / ")}</div>
-        <small>{say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>
+        <div>{layerName(item.kind, language)}{item.municipality && " · " + item.municipality}{item.dates.length > 0 && " · " + item.dates.map(d => dateText(d, language)).join(" / ")}</div>
+        <small>{item.municipality ? say("Importert", "Imported") : say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>
         <div className="ref-row">
           {item.id === deleting ? <>
             <button onClick={() => { void r.remove(item.id); setDeleting(""); }} disabled={r.busy}>{say("Slett utsnitt", "Delete area")}</button>
@@ -112,7 +141,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
         </div>
       </li>;
     })}</ul>
-  </details>;
+  </details>{!expanded && message}</>;
 }
 
 export function ReferencePanel(props: Props & { online: boolean; close: () => void }) {
@@ -139,8 +168,6 @@ export function ReferencePanel(props: Props & { online: boolean; close: () => vo
     </>}
     <SourceDetails r={r} language={language} />
     <Library {...props}/>
-    {r.busy && <p role="status">{say("Henter utsnitt …", "Loading area…")}</p>}
-    {r.failure && <p role="alert">{failureMessage(r.failure, language)}</p>}
     {online && choices(r.center).includes("n5") && <PhotoCatalogue key={r.center.join(",")} center={r.center} language={language}/>}
   </section>;
 }
@@ -177,9 +204,10 @@ export function ReferenceStatus({ r, language }: Props) {
   const other = r.library.filter((row): row is Manifest => !("damaged" in row) && row.kind !== "parcels" && row.id !== r.saved?.manifest.id && inside(r.center, row.bounds));
   const local = r.local?.area.kind === "parcels" ? r.local.area : null;
   const photo = r.saved?.area.kind !== "parcels" ? r.saved?.area : null;
-  const streets = r.live ? null : (r.saved ?? r.local)?.streets;
+  const streets = r.streetSource;
   const warning = r.issues.image ? say("Bilder mangler her. Bytt utgave eller lukk bildet.", "Missing imagery. Switch editions or close the image.")
     : r.issues.parcels ? say("Kunne ikke vise alle eiendomsdata. Prøv igjen.", "Some property data failed. Retry the layer.")
+    : r.canLabel && r.labels && streets?.nvdb && !streets.roadBuild ? say("Kartfilen mangler veier.", "No roads in this map file.")
     : r.issues.roads || r.issues.houses || (r.canLabel && r.labels && streets && (streets.addresses === null || !streets.roadBuild))
       ? say("Noen navn eller nummer mangler.", "Some labels are missing.") : null;
   return <div className="ref-status">
@@ -205,6 +233,7 @@ export function ReferenceStatus({ r, language }: Props) {
     {r.topographic && r.streetNumbers && !r.buildings && r.zoom < 16 && <p>{say("Zoom inn for husnummer.", "Zoom in for house numbers.")}</p>}
     {r.parcels && (r.zoom < 14 || r.buildings && r.zoom < 18) && <p>{r.buildings ? say("Zoom helt inn for bygningsnummer.", "Zoom all the way in for building IDs.") : say("Zoom inn for grenser.", "Zoom in for boundaries.")}</p>}
     {local && !r.inParcels && <p>{say("Utenfor lagret eiendomsområde", "Outside saved parcel area")}</p>}
+    {local?.municipal && r.inParcels && <p>{say("Kartfil · kun kommune", "Map file · only municipality")} {local.municipal.number}</p>}
     {local?.boundaries === null && <p>{say("Bare teigomriss. Grensekvalitet mangler.", "Parcel outlines only. Line quality unavailable.")}</p>}
     {local?.boundaries === 0 && r.inParcels && <p>{say("Ingen registrerte grenselinjer her.", "No registered boundary lines here.")}</p>}
     {warning && <p role="alert">{warning}</p>}
@@ -219,7 +248,7 @@ export function ReferenceStatus({ r, language }: Props) {
 export function ReferenceCredit({ r, osm, topo }: { r: ReferenceMap; osm: boolean; topo: boolean }) {
   const kind = r.kind;
   const hybrid = r.labels && r.canLabel;
-  const roads = hybrid && (r.live || (r.saved ?? r.local)?.streets?.roadBuild);
+  const nvdb = r.usesRoads && r.streetSource?.nvdb;
   const kartverket = !topo && (r.parcels || hybrid || kind === "n5" || kind === "m711");
   return <>
     {!r.live && kind && kind !== "m711" && kind !== "n5" && " · "}
@@ -230,6 +259,7 @@ export function ReferenceCredit({ r, osm, topo }: { r: ReferenceMap; osm: boolea
     {kind?.startsWith("oslo") && <a href="https://od2.pbe.oslo.kommune.no/kart/" target="_blank" rel="noreferrer">© Plan- og bygningsetaten, Oslo kommune</a>}
     {kind?.startsWith("lyr") && <a href="https://toposvalbard.npolar.no/" target="_blank" rel="noreferrer">© Norsk Polarinstitutt</a>}
     {kartverket && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noreferrer">© Kartverket</a></>}
-    {roads && <> · <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>{!osm && <> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></>}</>}
+    {nvdb && <> · <a href="https://www.vegvesen.no/fag/teknologi/nasjonal-vegdatabank/" target="_blank" rel="noreferrer">NVDB © Statens vegvesen / Kartverket</a></>}
+    {r.usesRoads && !nvdb && <> · <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>{!osm && <> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></>}</>}
   </>;
 }

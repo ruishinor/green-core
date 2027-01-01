@@ -26,3 +26,25 @@ Development candidate checked 1 January 2027. On the personal map, open **Kartla
 Each project link opens the same 768 m EPSG:25833 window with one chosen ID in the public viewer. Lillestrøm projects 2687 (12 August 1939, 20 cm) and 4834 (19 May 2025, 8 cm) showed the station and nearby streets. Multiple IDs failed to preserve both choices in the viewer's own comparison mode. Use the two individual links. Search availability does not establish direct access to [the imagery services](https://www.geonorge.no/nib). There is no automatic tile download or offline copy from this catalogue. The direct area link remains available when the search fails.
 
 The [Oslo Planinnsyn](https://od2.pbe.oslo.kommune.no/kart/) choice uses a separate WMS. The 1937 layer has 20 cm cells and the rolling recent layer 8 cm cells. Its capture date is unknown. The adapter requests EPSG:32632 and resamples to the same 768 m, 2048 px image grid as the other local photographs. The local affine fit differs by less than 0.04 m from an independent transform at sampled grid points in two Oslo windows. This only describes the projection step. Photograph offsets of several metres remain possible. Empty areas can have opaque filler. The app rejects blank windows and nearly white or black centre patches. That heuristic can reject real dark or bright surfaces. Warnings indicate possible gaps elsewhere.
+
+## Larger parcel areas from municipal files
+
+Use **Kartlag → Utsnitt uten nett → Legg til eiendomskart fra fil** to add a trusted `.gcparcel` file on the device, then **Gå til**. When online, the same library also lists photographs and downloads. Choosing a file alone stays at the current position. The map shows one municipality per file even across a municipal border. Polygon edges created by clipping are only for selecting a parcel. Only source lines draw boundaries and guides. Where street detail already exists, keep its roads. Overlapping photographs have their own labels. A jump to a distant pack leaves the previous photograph. The Svalbard file has house and building numbers but no NVDB network.
+
+The [local generator](../../reference-slice/scripts/parcel_pack.py) uses Geonorge distributions of [land parcels and edges](https://kartkatalog.geonorge.no/no/metadata/74340c24-1c8a-4454-b813-bfe498e80f16), [addresses](https://kartkatalog.geonorge.no/no/metadata/f7df7a18-b30f-4745-bd64-d0863812350c), [buildings](https://kartkatalog.geonorge.no/no/metadata/24d7e9d1-87f6-45a0-b38e-3447f8d7f9a1) and [NVDB-VegnettPluss](https://kartkatalog.geonorge.no/no/metadata/97e6a869-8dd4-4379-bf39-f7d7dbf94863). On 1 January 2027 the catalogues offered the four inputs for 357 municipalities and the first three for Svalbard. This measures availability in a directory. A particular source or combination of layers can still be empty, exceed processing limits or fail validation.
+
+Run from `reference-slice` with Python 3.11+ and GDAL Python bindings including OpenFileGDB, GEOS and PROJ. Tested with GDAL 3.10.3. Set `PRIVATE` to an existing directory outside Git on a filesystem with hard links. Check the plan and available disk and unmetered bandwidth first. The download directory and output file must be new.
+
+```sh
+python3 -B scripts/test_parcel_pack.py
+python3 -B scripts/parcel_pack.py --catalog
+python3 -B scripts/parcel_pack.py --municipality 5001 --plan
+python3 -B scripts/parcel_pack.py --municipality 5001 --download "$PRIVATE/5001" \
+  --center 10.321258 63.353546 --width 1800 --out "$PRIVATE/area.gcparcel"
+```
+
+For further areas, substitute `--from-snapshot "$PRIVATE/5001"` to verify and reuse the municipal archives offline. Use longitude then latitude, or `--bbox WEST SOUTH EAST NORTH`. Retry interrupted source downloads in a fresh directory. Refresh with new inputs and keep a working package until the replacement opens. Output is published locally in one step and cannot overwrite an existing file.
+
+* At most four ZIPs per job, 128 MiB compressed and 768 MiB expanded per input. A small output can require a much larger source. No bulk download, remote job or file hosting. Limit the area to about 3 km across. Reduce the size for dense areas. At most 40,000 features, 18 MiB GeoJSON and 10 MiB gzip.
+* Version 1 has one UTF-8 JSON header (up to 24 KiB), LF and one gzip payload. The header binds the payload length and SHA-256, bounds and per-type counts. It records input names, catalogue IDs, URLs, coordinate systems, digests, credits, source terms metadata, extraction and retrieval times. Metadata is retained locally. The importer checks source identities, dates, counts, IDs, coordinates and geometry types and never contacts a URL in a file. These checks do not authenticate the creator or prove geographic accuracy.
+* The original file remains available for revalidation on each open in the personal library. Keep the external copy separately for recovery. No entry is created for truncated input. Import dates, extraction dates and feature updates refer to different events. Avoid printing file contents in logs.

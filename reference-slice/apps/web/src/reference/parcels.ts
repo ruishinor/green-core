@@ -346,7 +346,7 @@ function storedFeature(raw: unknown, bounds: Bounds): Reference {
 export async function parcelData(area: ParcelArea): Promise<FeatureCollection<Shape, Properties>> {
   try {
     check(area.center);
-    if (area.kind !== "parcels" || area.blob.size > MAX_AREA || ![125, 250].includes(area.radius)) invalid();
+    if (area.kind !== "parcels" || area.radius === null || area.blob.size > MAX_AREA || ![125, 250].includes(area.radius)) invalid();
     const expected = square(area.center, 2 * area.radius).bounds;
     if (area.bounds.length !== 4 || !expected.every((n, i) => Math.abs(n - area.bounds[i]) < 1e-7)) invalid();
     const data = await json(area.blob);

@@ -6,6 +6,8 @@ Stacked on [#188](https://github.com/ruishinor/green-core/pull/188) at `afbc8de`
 
 The [photo catalogue increment](../05-sources/GC-SRC-012-map-references.md#finding-dated-aerial-photography) adds point-based project discovery and dated external links across the mainland, plus two independently sourced Oslo image choices. Direct Norge i bilder exports remain unavailable in this workflow.
 
+The [municipal file increment](../05-sources/GC-SRC-012-map-references.md#larger-parcel-areas-from-municipal-files) adds a local generator and offline import of larger parcel areas. A development browser reopened nine real files after a restart with networking disabled, including Trondheim, Lillestrøm, Karasjok and Longyearbyen. The browser rejected a truncated copy. Files remain private, outside Git and the published basemap catalogue. Coverage is bounded by the selected rectangle and municipality.
+
 ## Kartverket background continuity candidate – 1 January 2027
 
 Base main `910f0b6` (#186). The [WMTS check and cutover steps](../05-sources/GC-SRC-005-kartverket-online-basemap.md) supersede the earlier inability to test the live provider here. Existing map choices and addresses still work in the sample. The announced replacement remains to be verified when published. No service switch, offline data refresh, merge or deployment in this step.
