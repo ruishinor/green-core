@@ -573,7 +573,9 @@ test("going to a distant parcel pack leaves the previous historical photo and re
   expect((await read(page)).center).toEqual([11.05,59.95]);
   await library.locator("li").filter({hasText:"Vest"}).getByRole("button",{name:"Gå til"}).click();
   await expect(sheet).toBeHidden();
-  await expect(page.locator(".ref-switch")).toHaveCount(0);
+  await expect(page.locator(".ref-date")).toHaveCount(0);
+  await expect(page.locator(".ref-municipality")).toContainText("5001");
+  await expect.poll(() => page.evaluate(() => !!(window as any).__gc.core.map.getSource("gc-ref-10-image"))).toBe(false);
   await expect.poll(() => labels(page)).toContain("19B");
   expect((await read(page)).center).toEqual([10.32,63.35]);
   await expect(page.locator(".footer-map-credit")).toContainText("NVDB");

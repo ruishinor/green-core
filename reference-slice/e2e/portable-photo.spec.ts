@@ -33,7 +33,9 @@ test("compare local photographs offline and add modern house numbers only when r
   // Drop connectivity between the file read and validation. Only network
   // downloads need that connection. Keep using the real bytes and decoder.
   await context.setOffline(false);
-  await expect(library.locator("form")).toBeVisible();
+  // The two disclosures are exclusive. Reconnecting must leave the file picker open.
+  await expect(library.locator(".ref-download > summary")).toBeVisible();
+  await expect(library.locator(".ref-import input[type=file]")).toBeAttached();
   await page.evaluate(() => {
     const slice = File.prototype.slice;
     File.prototype.slice = function(...args) {
