@@ -15,6 +15,7 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { Geometry, Item, Style } from "@gc/domain";
 import type { ShelterReferenceSnapshot } from "./shelter-reference.ts";
 import { GeometryPointerHandles } from "./geometry-pointer-handles.ts";
+import { watchRaster } from "./raster-protocol.ts";
 import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, esriImageryTiles, esriLabelTiles, KARTVERKET_LAYER, KARTVERKET_SOURCE, KARTVERKET_WMTS, kartverketTiles, type MapMode } from "./map-sources.ts";
 const wmtsOrigins = [KARTVERKET_WMTS.topo, KARTVERKET_WMTS.topograatone].map(layer => new URL(layer.tiles).origin + "/");
 const LABEL_SOURCE = "gc-imagery-labels";
@@ -68,6 +69,7 @@ export class MapCore {
   private drawStyle: Style | null = null;
   readonly ready: Promise<void>;
   private basemapTheme: "light" | "dark" = "light";
+  private backgroundTiles?: ReturnType<typeof watchRaster>;
   private basemapMode: MapMode = "local";
   private localRegion:OfflineRegion=FIXTURE_REGION;
   // Layer stack (handbook Part 7, WP-E1): the Norway overview, once loaded, stays underneath;
@@ -134,6 +136,8 @@ export class MapCore {
     const clear = () => {
       for (const id of [LABEL_SOURCE, KARTVERKET_LAYER]) if (m.getLayer(id)) m.removeLayer(id);
       for (const id of [LABEL_SOURCE, KARTVERKET_SOURCE]) if (m.getSource(id)) m.removeSource(id);
+      this.backgroundTiles?.dispose();
+      this.backgroundTiles = undefined;
     };
     try {
       clear();
@@ -148,7 +152,10 @@ export class MapCore {
           m.addSource(LABEL_SOURCE, { type: "raster", tiles: [esriLabelTiles(key)], tileSize: 512, maxzoom: 18 });
           m.addLayer({ id: LABEL_SOURCE, type: "raster", source: LABEL_SOURCE, paint: { "raster-fade-duration": 0 } }, before);
         } else {
-          m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: [kartverketTiles(mode)], tileSize: KARTVERKET_WMTS.tileSize, maxzoom: KARTVERKET_WMTS.maxZoom, attribution: "© Kartverket" });
+          this.backgroundTiles = watchRaster(kartverketTiles(mode), () => {
+            if (this.basemapMode === mode) this.handlers.onlineMapError?.();
+          });
+          m.addSource(KARTVERKET_SOURCE, { type: "raster", tiles: this.backgroundTiles.tiles, tileSize: KARTVERKET_WMTS.tileSize, maxzoom: KARTVERKET_WMTS.maxZoom, attribution: "© Kartverket" });
           m.addLayer({ id: KARTVERKET_LAYER, type: "raster", source: KARTVERKET_SOURCE, paint: { "raster-fade-duration": 0 } }, before);
         }
       }
@@ -468,5 +475,5 @@ export class MapCore {
     this.selected = id;
     if (id) this.map.setFeatureState({ source: "gc-items", id }, { selected: true });
   }
-  destroy() { this.clearGeometryEdit(); this.destroyed = true; this.draw?.stop(); this.map.remove(); }
+  destroy() { this.clearGeometryEdit(); this.destroyed = true; this.draw?.stop(); this.map.remove(); this.backgroundTiles?.dispose(); }
 }

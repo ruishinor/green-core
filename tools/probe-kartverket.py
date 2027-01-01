@@ -56,7 +56,10 @@ def wmts_profile(data, capabilities, colour, grey, grid):
     matrices = {m.findtext("o:Identifier", namespaces=ns): m
                 for m in root.findall("w:Contents/w:TileMatrixSet", ns)}
     matrix = matrices.get(grid)
-    if matrix is None or not matrix.findtext("o:SupportedCRS", "", ns).endswith((":3857", "/3857")):
+    if matrix is None or matrix.findtext("o:SupportedCRS", "", ns).strip() not in {
+        "EPSG:3857", "urn:ogc:def:crs:EPSG:3857", "urn:ogc:def:crs:EPSG::3857",
+        "http://www.opengis.net/def/crs/EPSG/0/3857", "https://www.opengis.net/def/crs/EPSG/0/3857",
+    }:
         raise ValueError("no matching EPSG:3857 grid")
     levels = matrix.findall("w:TileMatrix", ns)
     size = 256
@@ -81,8 +84,10 @@ def wmts_profile(data, capabilities, colour, grey, grid):
               for layer in root.findall("w:Contents/w:Layer", ns)}
     for mode, name in (("topo", colour), ("topograatone", grey)):
         layer = layers.get(name)
-        if layer is None or grid not in [node.text for node in layer.findall("w:TileMatrixSetLink/w:TileMatrixSet", ns)]:
-            raise ValueError(f"missing {mode} layer or grid link")
+        links = [] if layer is None else [link for link in layer.findall("w:TileMatrixSetLink", ns)
+                                         if link.findtext("w:TileMatrixSet", "", ns) == grid]
+        if len(links) != 1 or links[0].find("w:TileMatrixSetLimits", ns) is not None:
+            raise ValueError(f"expected one unrestricted grid link for {mode}")
         template = next((r.get("template") for r in layer.findall("w:ResourceURL", ns)
                          if r.get("format") == "image/png" and r.get("resourceType") == "tile"), None)
         if not template or any(template.count("{" + part + "}") != 1 for part in ("TileMatrix", "TileCol", "TileRow")):

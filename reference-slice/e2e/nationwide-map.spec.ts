@@ -2,7 +2,7 @@ import { closeCardIfOpen } from "./editor-save";
 import { test, expect } from "@playwright/test";
 // Synthetic non-geographic 256 x 256 PNG; intercept every provider request.
 // No live traffic or private coordinates leave the browser.
-const tile = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAACAUlEQVR42u3TMQ0AAAgEsfdvASWMOGNGA02q4JJL9cBbkQADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAABhABQwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgAA6iAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGACuBdwpHzwYrdzFAAAAAElFTkSuQmCC","base64");
+const tile = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAACwElEQVR4nO3TIQEAIADAMKAB/R2RSEQMxLcEN5/7ngFV63cA/GQA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQZgDQDkGYA0gxAmgFIMwBpBiDNAKQ99BEDhWvW0rsAAAAASUVORK5CYII=", "base64");
 // Provider routing only; real worker/cache lifecycle remains covered elsewhere.
 test.use({ serviceWorkers: "block" });
 test("explicit nationwide map switch preserves local objects and returns offline", async ({ page, context }) => {
@@ -48,6 +48,7 @@ test("explicit nationwide map switch preserves local objects and returns offline
     return m.getLayer("gc-kartverket-basemap") && m.getSource("gc-items") && m.isSourceLoaded("gc-kartverket");
   })).toBe(true);
   expect(await page.evaluate(() => (window as any).__gc.core.map.getCenter().lng)).toBeCloseTo(5.3221,3);
+  await expect(page.locator(".map-coverage-warning")).toHaveCount(0);
   // The provider request contains only the fixed tile template and integer tile coordinates.
   expect(requests.every(u=>/^https:\/\/cache\.kartverket\.no\/v1\/wmts\/1\.0\.0\/(topo|topograatone)\/default\/webmercator\/\d+\/\d+\/\d+\.png$/.test(u))).toBe(true);
   await open.click();
@@ -64,4 +65,37 @@ test("explicit nationwide map switch preserves local objects and returns offline
   await context.setOffline(false);
   await page.getByRole("tab",{name:"Plan",exact:true}).click();
   await expect(page.getByRole("region",{name:"Plan"}).getByText("Privat testoppgave")).toBeVisible();
+});
+
+test("a missing tile warns even when a parent is available, and retry clears the warning", async ({ page, context }) => {
+  let status = 404;
+  let parents = 0;
+  await context.route("https://cache.kartverket.no/**", async route => {
+    const zoom = Number(new URL(route.request().url()).pathname.split("/").at(-3));
+    if (zoom < 17 && status === 404) parents++;
+    const code = zoom < 17 ? 200 : status;
+    await route.fulfill({ status: code, headers: { "Access-Control-Allow-Origin": "*" },
+      ...(code === 200 && { contentType: "image/png", body: tile }) });
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => (window as any).__gc?.ready);
+  await page.evaluate(() => { (window as any).__gc.core.map.jumpTo({ center: [10.321258, 63.353546], zoom: 16 }); });
+  const select = async () => {
+    await page.getByRole("button", { name: "Kartlag", exact: true }).click();
+    await page.getByRole("dialog", { name: "Kartlag", exact: true }).getByRole("button", { name: "Kart", exact: true }).click();
+    await page.waitForFunction(() => {
+      const m = (window as any).__gc.core.map;
+      return m.getSource("gc-kartverket") && m.isSourceLoaded("gc-kartverket");
+    });
+  };
+  const warning = page.locator(".map-coverage-warning");
+  await select();
+  await expect(warning).toBeVisible();
+  await expect.poll(() => parents).toBeGreaterThan(0);
+  status = 204;
+  await select();
+  await expect(warning).toBeVisible();
+  status = 200;
+  await select();
+  await expect(warning).toHaveCount(0);
 });

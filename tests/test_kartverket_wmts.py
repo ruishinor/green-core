@@ -45,7 +45,9 @@ class ProfileTest(unittest.TestCase):
 
     def test_incompatible_services_cannot_be_proposed(self):
         for original, changed in [
-            (b"3857", b"25833"), (b"grey</", b"absent</"), (b"TileRow", b"TileCol"),
+            (b"3857", b"25833"), (b"EPSG::3857", b"LOCAL::3857"),
+            (b"</TileMatrixSetLink>", b"<TileMatrixSetLimits/></TileMatrixSetLink>"),
+            (b"grey</ows:", b"colour</ows:"), (b"grey</", b"absent</"), (b"TileRow", b"TileCol"),
             (b"18</ows:", b"19</ows:"), (b"256</TileHeight", b"512</TileHeight"),
             (b"559082264", b"559"), (b"262144</MatrixWidth", b"999</MatrixWidth"),
             (b"-20037508", b"20037508"), (b"cache.kartverket.no", b"unrelated.invalid"),
