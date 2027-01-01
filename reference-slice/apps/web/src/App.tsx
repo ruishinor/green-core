@@ -1205,7 +1205,7 @@ export function App() {
               <ul>{visibleItems.map((i) => (
                 <li key={i.id} className="map-link-row"><Button className="row" data-item-row={i.id} onPress={() => { setPreview(false); setSelectedId(i.id); }}>
                   <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span>{i.locationLabel&&<span className="row-kind row-location">{i.locationLabel}</span>}{(i.verification==="disputed"||i.verification==="retracted")&&<span className="row-kind">{catalogLabel(t.verifications,i.verification)}</span>}{draftIds.has(i.id) && <span className="row-kind unsaved-tag">{t.unsavedChanges}</span>}</span>
-                  <small>{i.kind === "task" ? t.workStatuses[i.workStatus] : i.note.slice(0, 60)}</small></Button>{i.geometry&&mapState==="ready"&&<ActionButton icon="show" label={t.showOnMap} className="map-row-action" onPress={()=>showItemOnMap(i)}/>}</li>))}</ul></>)}
+                  {(i.kind === "task" || i.note) && <small>{i.kind === "task" ? t.workStatuses[i.workStatus] : i.note.slice(0, 60)}</small>}</Button>{i.geometry&&mapState==="ready"&&<ActionButton icon="show" label={t.showOnMap} className="map-row-action" onPress={()=>showItemOnMap(i)}/>}</li>))}</ul></>)}
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section data-perspective="plan" className="list perspective-panel plan-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2>
@@ -1270,7 +1270,7 @@ export function App() {
         {workspaceState==="ready"&&view==="library"&&<section data-perspective="library" className="list perspective-panel library-panel" aria-label={t.library}>
           <h2>{t.library}</h2>
           {/* Search and Add share one row; each group is its own section (owner feedback, 4 Dec 2026). */}
-          <div className="search-add-row"><input type="search" aria-label={t.librarySearch} placeholder={t.librarySearch} value={libraryQuery} onChange={e=>setLibraryQuery(e.target.value)}/>
+          <div className="search-add-row"><input type="search" aria-label={t.librarySearch} placeholder={t.libraryQueryShort} value={libraryQuery} onChange={e=>setLibraryQuery(e.target.value)}/>
           <Button className="primary" data-create-kind="resource" isDisabled={taskBusy||!!selected} onPress={()=>void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button></div>
           <section className="gc-section" aria-labelledby="things-title"><div className="section-head"><HelpHint label={t.thingsAndPlaces} text={t.thingsHelp}><h3 id="things-title">{t.thingsAndPlaces}</h3></HelpHint></div>
           {!items.some(i=>i.kind==="resource")&&<p className="section-empty">{t.noResources}</p>}
@@ -1284,6 +1284,7 @@ export function App() {
             <div><dt>{t.overviewOpenCount}</dt><dd>{taskCounts.open}</dd></div>
             {taskCounts.started > 0 && <div><dt>{t.overviewProgressCount}</dt><dd>{taskCounts.started}</dd></div>}
           </dl>
+          <div className="overview-rows">
           {outstandingTasks.length > 0 && <section className="overview-section">
             <h3>{t.overviewOutstanding}</h3>
             <ul>{outstandingTasks.map(briefRow)}</ul>
@@ -1297,12 +1298,12 @@ export function App() {
             <h3>{t.overviewOther}</h3><ul>{nonTaskBriefItems.map(briefRow)}</ul>
           </section>}
           {items.length === 0 && <p>{t.empty}</p>}
-          {!EXERCISE && <section className="overview-section overview-sources">
-            <div className="section-head"><HelpHint label={t.usefulSources} text={t.usefulSourcesIntro}><h3>{t.usefulSources}</h3></HelpHint></div>
-            <Button ref={overviewSourcesTrigger} onPress={() => { sourceOrigin.current = "overview"; setSourcesOpen(true); }}>{t.usefulSourcesOpen}</Button>
-          </section>}
-          <section className="overview-export">
-            <div className="help-heading"><h3>{t.briefTransferHeading}</h3>{!EXERCISE && <HelpHint label={t.briefMapDownload} text={t.briefMapDisclosure}/>}</div>
+          </div>
+          <div className="overview-actions">
+            {!EXERCISE && <HelpHint label={t.usefulSources} text={t.usefulSourcesIntro}>
+              <Button ref={overviewSourcesTrigger} onPress={() => { sourceOrigin.current = "overview"; setSourcesOpen(true); }}>{t.usefulSources}</Button>
+            </HelpHint>}
+            <div className="overview-export">
             {EXERCISE ? <p>{t.exerciseNoTransfer}</p> : <><MenuTrigger>
               {/* One secondary Download menu instead of three primary buttons (GC-UX-316, C-17). */}
               <Button className="brief-download-menu" isDisabled={!!selected || taskBusy || briefBusy}><DownloadIcon/><span>{t.downloadMenu}</span><span aria-hidden="true">▾</span></Button>
@@ -1313,8 +1314,11 @@ export function App() {
                 <MenuItem id="html">{t.briefHtmlExport}</MenuItem>
                 {PERSONAL && <MenuItem id="map">{t.briefMapDownload}</MenuItem>}
               </Menu></Popover>
-            </MenuTrigger>{briefBusy && <p role="status">{t.briefMapWorking}</p>}</>}
-          </section>
+            </MenuTrigger>
+            <HelpHint label={t.briefTransferHeading} text={t.briefMapDisclosure}/></>}
+            </div>
+          </div>
+          {briefBusy && <p role="status">{t.briefMapWorking}</p>}
         </section>}
         {drawing && (
           <div className="drawbar" role="region" aria-label={t.drawing}>

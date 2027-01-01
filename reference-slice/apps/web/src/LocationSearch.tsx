@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
+import { Button } from "react-aria-components";
+import { DialogHead, useBackdropClose } from "./ui/CloseButton.tsx";
 import { searchBoth, takeSearchSlot, type SearchResult } from "./location-search.ts";
 import { t } from "./i18n.ts";
 import { parsePointCoordinates, type CoordinatePair } from "./point-coordinates.ts";
@@ -92,14 +93,25 @@ export function SearchPanel({ online, onSelect, onCoordinate, pick }: { online:b
 }
 
 export function LocationSearch({online,disabled,onSelect,onCoordinate,pick=false}:{online:boolean;disabled?:boolean;onSelect:(result:SearchResult)=>void;onCoordinate:(point:CoordinatePair)=>void;pick?:boolean}) {
-  return <DialogTrigger>
-    <Button className={pick?"location-pick-button":"map-search-button"} data-tip={pick ? t.locationSearch : undefined} aria-label={t.locationSearch} isDisabled={disabled}>
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [open,setOpen]=useState(false);
+  const id=useId();
+  const close=()=>dialog.current?.close();
+  const backdrop=useBackdropClose(close);
+  useEffect(()=>{
+    if(!open || !dialog.current || dialog.current.open)return;
+    dialog.current.showModal();
+    dialog.current.querySelector<HTMLInputElement>('[role="combobox"]')?.focus();
+  },[open]);
+  // A nested picker must live in the dialog stack, above its parent form.
+  return <>
+    <Button className={pick?"location-pick-button":"map-search-button"} data-tip={pick ? t.locationSearch : undefined} aria-label={t.locationSearch} isDisabled={disabled} onPress={()=>setOpen(true)}>
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
     </Button>
-    <Popover placement="bottom start" className="location-popover">
-      <Dialog className="details location-search" aria-label={t.locationSearch}>{({close})=>
-        <SearchPanel online={online} pick={pick} onSelect={result=>{onSelect(result);close();}} onCoordinate={point=>{onCoordinate(point);close();}}/>
-      }</Dialog>
-    </Popover>
-  </DialogTrigger>;
+    <dialog className="save-dialog location-picker" ref={dialog} aria-labelledby={id} onClose={()=>setOpen(false)}
+      onCancel={event=>{event.stopPropagation();}} {...backdrop}>
+      <DialogHead id={id} title={t.locationSearch} onClose={close}/>
+      {open&&<SearchPanel online={online} pick={pick} onSelect={result=>{onSelect(result);close();}} onCoordinate={point=>{onCoordinate(point);close();}}/>}
+    </dialog>
+  </>;
 }
