@@ -46,9 +46,20 @@ export function osloGrid(center: Point) {
 }
 
 // Both services can return opaque, slightly noisy filler inside their grids.
+// A few valid pixels elsewhere in the window do not date the requested point.
+export function hasCentreDetail(data: Uint8ClampedArray) {
+  let usable = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const sum = data[i] + data[i+1] + data[i+2];
+    if (data[i+3] >= 128 && sum >= 30 && sum <= 720) usable++;
+  }
+  return usable >= 16;
+}
+
 // Treat 24 m cells with no midtones as possible gaps, including narrow swaths
 // of blank coverage. Do not erase potentially genuine roofs or snow.
 function coverage(ctx: CanvasRenderingContext2D) {
+  if (!hasCentreDetail(ctx.getImageData(size/2-8,size/2-8,16,16).data)) throw new AreaError("empty");
   let gaps = false, useful = 0, low = 765, high = 0;
   for (let y = 0; y < size; y += 64) {
     const data = ctx.getImageData(0, y, size, 64).data;

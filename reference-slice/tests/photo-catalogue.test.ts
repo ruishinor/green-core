@@ -1,10 +1,20 @@
 import { afterEach, expect, it, vi } from "vitest";
 import proj4 from "proj4";
 import { historyChoices } from "../apps/web/src/reference/history.ts";
-import { osloGrid } from "../apps/web/src/reference/oslo.ts";
+import { hasCentreDetail, osloGrid } from "../apps/web/src/reference/oslo.ts";
 import { projectsAt, readProjects } from "../apps/web/src/reference/projects.ts";
 import { aerialViewer } from "../apps/web/src/reference/presentation.ts";
 import { square, type Point } from "../apps/web/src/reference/area.ts";
+
+it("a missing Oslo photo centre can be opaque white or black, even when other parts have detail", () => {
+  const block = (grey:number, alpha:number) => Uint8ClampedArray.from(
+    Array.from({length:256},()=>[grey,grey,grey,alpha]).flat(),
+  );
+  expect(hasCentreDetail(block(253,255))).toBe(false);
+  expect(hasCentreDetail(block(2,255))).toBe(false);
+  expect(hasCentreDetail(block(100,0))).toBe(false);
+  expect(hasCentreDetail(block(130,255))).toBe(true);
+});
 
 const town: Point = [11.0496, 59.9556];
 const project = (projectId: number, orthophotoType: number, photoDate: string, pixelSize = 0.1) => ({
