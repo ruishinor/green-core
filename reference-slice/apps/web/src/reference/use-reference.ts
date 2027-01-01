@@ -86,10 +86,11 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const covers = !!live || inImage && zoom >= (landscape ? 9 : kind === "m711" ? 10 : 12) || inParcels && zoom >= 14;
   // An older photo can borrow current roads and numbers from an open
   // parcel map. Keep them off on every photo change and off scanned maps.
-  const usesParcelLabels = !!photo && !landscape && !recent(photo.area.kind) &&
+  const usesParcelLabels = !!photo && !landscape && (!recent(photo.area.kind) || !!photo.area.headerHash) &&
     photo.area.kind !== "n5" && photo.area.kind !== "m711";
-  const labels = usesParcelLabels ? parcelLabels : hybridLabels;
-  const setLabels = usesParcelLabels ? setParcelLabels : setHybridLabels;
+  const optional = usesParcelLabels && !recent(photo.area.kind);
+  const labels = optional ? parcelLabels : hybridLabels;
+  const setLabels = optional ? setParcelLabels : setHybridLabels;
   const canLabel = usesParcelLabels ? inParcels : live ? recent(live) : photo ? recent(photo.area.kind) : !!local && mode === "local";
   const hybrid = canLabel && labels;
   const numbers = (hybrid || (topographic && streetNumbers)) && !(buildings && zoom >= 18);

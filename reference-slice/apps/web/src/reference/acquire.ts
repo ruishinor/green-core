@@ -1,4 +1,4 @@
-import { AreaError, type AreaKind, type Point } from "./area.ts";
+import { AreaError, eligibleCenter, type AreaKind, type Point } from "./area.ts";
 import { acquireArchive, isArchive } from "./archive.ts";
 import { acquireHistory, historyChoices } from "./history.ts";
 import { acquireParcels } from "./parcels.ts";
@@ -13,12 +13,9 @@ export const recent = (kind: AreaKind) => kind === "wayback-2026" || kind === "t
 
 // Catalogue envelopes are deliberately coarse. Never imply uniform coverage.
 export function choices(center: Point): AreaKind[] {
-  const [lon, lat] = center;
-  if (!((lon >= 3 && lon <= 33 && lat >= 57 && lat <= 72) ||
-        (lon >= 9 && lon <= 36 && lat >= 74 && lat <= 81.5) ||
-        (lon >= -9.3 && lon <= -7.7 && lat >= 70.7 && lat <= 71.3))) return [];
+  if (!eligibleCenter(center)) return [];
   return [
-    ...(lon >= 0 ? ["parcels" as const] : []),
+    ...(center[0] >= 0 ? ["parcels" as const] : []),
     "wayback-2026", "wayback-2018", "wayback-2014", ...historyChoices(center), ...landscapeChoices(center),
   ];
 }

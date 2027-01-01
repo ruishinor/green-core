@@ -4,9 +4,13 @@ import { flightKinds } from "./flight-catalogue.ts";
  * Independent of terrain PMTiles, authored objects and sync. */
 export type Point = [longitude: number, latitude: number];
 export type Bounds = [west: number, south: number, east: number, north: number];
+export function eligibleCenter([lon,lat]:Point) {
+  return (lon>=3 && lon<=33 && lat>=57 && lat<=72) || (lon>=9 && lon<=36 && lat>=74 && lat<=81.5)
+    || (lon>=-9.3 && lon<=-7.7 && lat>=70.7 && lat<=71.3);
+}
 const historyKinds = ["trd-1973", "trd-1999", "trd-2026", "bergen-1951", "bergen-2022",
   "oslo-1937", "oslo-latest", "lyr-recent", "lyr-archive", ...flightKinds, "n5", "m711"] as const;
-const archiveKinds = ["wayback-2018", "wayback-2014", "wayback-2026"] as const;
+export const archiveKinds = ["wayback-2018", "wayback-2014", "wayback-2026"] as const;
 const landscapeKinds = ["sentinel-2018", "sentinel-2025", "jan-mayen-2019"] as const;
 export const areaKinds = ["parcels", ...archiveKinds, ...historyKinds, ...landscapeKinds, "orthophoto"] as const;
 export type HistoryKind = typeof historyKinds[number];
@@ -51,6 +55,8 @@ export type ImageArea = AreaBase & {
   pixelMetres: number;
   accuracyMetres?: number;
   weakDetail?: boolean;
+  /** The original download time carried by an imported image. */
+  downloadedAt?: string;
   archiveZoom?: 17 | 18;
   gaps: boolean;
 } & ({ kind: HistoryKind | ArchiveKind | LandscapeKind; file?: never } | {

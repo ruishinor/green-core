@@ -54,7 +54,8 @@ export function canvasBlob(canvas: HTMLCanvasElement, mime = "image/png"): Promi
 /** A 200 WMS response may still be an exception, empty coverage or transparent
  * cartography. Preserve holes in photography. On scanned maps the transparent
  * pixels can be paper, so never let the modern background show through. */
-export async function checkImage(blob: Blob, width: number, height: number, mode: "image" | "paper" | "orthophoto" = "image") {
+export async function checkImage(blob: Blob, width: number, height: number, mode: "image" | "paper" | "orthophoto" = "image",
+  inspect?: (ctx:CanvasRenderingContext2D) => void) {
   const local = mode === "orthophoto", paper = mode === "paper";
   if (local ? blob.type !== "image/webp" : !/^image\/(png|jpeg)\b/.test(blob.type)) throw new AreaError("invalid");
   const image = await createImageBitmap(blob).catch(() => { throw new AreaError("invalid"); });
@@ -82,6 +83,7 @@ export async function checkImage(blob: Blob, width: number, height: number, mode
     if (local && opaque < width*height/2) throw new AreaError("empty");
     if (!paper && gaps && ctx.getImageData(width/2,height/2,1,1).data[3] < (local ? 255 : 128))
       throw new AreaError("empty");
+    inspect?.(ctx);
     if (!paper || !gaps) return { blob, gaps };
     ctx.globalCompositeOperation = "destination-over";
     ctx.fillStyle = "#fff";

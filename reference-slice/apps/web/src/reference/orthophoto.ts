@@ -3,6 +3,7 @@ import kvithamar from "../reference-data/kvithamar.json";
 import { AreaError, square, type ImageArea } from "./area.ts";
 import { readFileParts } from "./local-file.ts";
 import { checkImage } from "./request.ts";
+import { savedHeader, decodeSaved } from "./saved-image.ts";
 
 const width = 2048, maximum = 16 * 1024 * 1024;
 const header = z.strictObject({
@@ -72,7 +73,9 @@ export function checkStaticWebP(bytes:Uint8Array) {
 
 export async function photoFile(file: Blob, signal: AbortSignal): Promise<ImageArea> {
   try {
-    const {header:h, headerHash, bytes} = await readFileParts(file, 16384, maximum, photoHeader, signal);
+    const {header:h, headerHash, bytes} = await readFileParts(file, 16384, maximum,
+      raw => (raw as {version?:unknown} | null)?.version === 2 ? savedHeader(raw) : photoHeader(raw), signal);
+    if (h.version===2) return await decodeSaved(h,headerHash,bytes,signal);
     checkStaticWebP(bytes);
     const image = await checkImage(new Blob([bytes],{type:"image/webp"}), width, width, "orthophoto");
     signal.throwIfAborted();

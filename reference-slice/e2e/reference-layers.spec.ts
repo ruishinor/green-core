@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { chooseFromAddMenu } from "./open-add-menu";
 import { selectPlacedMarking } from "./select-placed-marking";
 import { axeViolations, brokenAriaRefs, horizontalOverflow, labelCollisions } from "./a11y/structure";
@@ -253,6 +254,57 @@ test("a municipal survey checks the centre before its neighbours and never store
   await expect(sheet.locator(".ref-details")).toContainText("16.08.2023 / 18.08.2023 / 22.08.2023 / 23.08.2023");
   expect((await horizontalOverflow(page)).offenders).toEqual([]);
   expect(await axeViolations(page)).toEqual([]);
+});
+
+test("carry a dated crop and a flight as files without street or workspace data", async ({page,context},info) => {
+  test.setTimeout(150_000);
+  const {open,sheet,button,library,expand,calls} = await fixture(page);
+  await page.setViewportSize({width:320,height:760});
+  await page.evaluate(()=>(window as any).__gc.core.map.jumpTo({center:[11.088859,59.998033],zoom:17}) && true);
+  const files:string[]=[];
+  for (const kind of ["wayback-2018","lillestrom-hans"]) {
+    await open(); await expand();
+    await library.locator("form select").selectOption(kind);
+    if (kind==="wayback-2018") await library.getByRole("checkbox",{name:/Nærbilde/}).check();
+    await button("Last ned og vis").click();
+    await expect(sheet).toBeHidden();
+    await open(); await expand();
+    await library.locator(".ref-take summary").click();
+    const link = library.getByRole("link",{name:/Lagre bildefil/});
+    await expect(link).toBeVisible();
+    const [download] = await Promise.all([page.waitForEvent("download"),link.click()]);
+    const path=info.outputPath(kind+".gcimage");
+    await download.saveAs(path);
+    const bytes=await readFile(path);
+    const header=JSON.parse(bytes.subarray(0,bytes.indexOf(10)).toString());
+    expect(header).toMatchObject({version:2,kind,side:kind==="wayback-2018" ? 768 : 400});
+    expect(header.dates).toHaveLength(kind==="wayback-2018" ? 1 : 4);
+    expect(Object.keys(header)).not.toEqual(expect.arrayContaining(["streets"]));
+    expect(JSON.stringify(header)).not.toContain("http");
+    files.push(path);
+    const row=library.locator("li").filter({has:page.locator(".ref-take")});
+    await row.getByRole("button",{name:"Slett",exact:true}).click();
+    await row.getByRole("button",{name:"Slett utsnitt",exact:true}).click();
+    await expect(library.locator("li")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+  }
+  await context.setOffline(true);
+  const count = calls.length;
+  await open(); await expand();
+  await library.locator(".ref-import summary").click();
+  await library.locator("input[type=file]").setInputFiles(files);
+  await expect(library.locator("li")).toHaveCount(2);
+  await expect(library.locator("li").first()).toContainText("Importert");
+  await library.locator("li").filter({hasText:"nærbilde"}).getByRole("button",{name:"Gå til"}).click();
+  await expect(sheet).toBeHidden();
+  const select=page.getByRole("combobox",{name:"Sammenlign utsnitt"});
+  await expect(select.locator("option:checked")).toContainText("Flyfoto · 12.08.2011");
+  const before = await read(page);
+  await select.selectOption({index:1});
+  await expect(page.locator(".footer-map-credit")).toContainText("Dronegruppen");
+  expect(await read(page)).toEqual(before);
+  expect(calls).toHaveLength(count);
+  expect((await horizontalOverflow(page)).offenders).toEqual([]);
 });
 
 test("an interrupted area never joins the library, and a damaged area is recoverable", async ({ page }) => {

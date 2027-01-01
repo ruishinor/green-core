@@ -10,7 +10,8 @@ import { areaDates, byImageDate, dateText, failureMessage, imageLabel, layerName
 import { flights, isFlight } from "./flight-catalogue.ts";
 import { isLandscape, landscapes, landscapeWidth } from "./landscape.ts";
 import { PhotoCatalogue } from "./PhotoCatalogue.tsx";
-import { libraryBytes, usedBytes, type Manifest } from "./store.ts";
+import { libraryBytes, usedBytes, type Manifest, type OpenArea } from "./store.ts";
+import { savedImageFile } from "./saved-image.ts";
 import "./reference.css";
 
 type Props = { r: ReferenceMap; language: Language };
@@ -55,6 +56,10 @@ function SourceDetails({ r, language }: Props) {
         <br/>{say("Kartfliser", "Map tiles")} · {flights[kind].grid.step.toFixed(3)} m/px
       </p>}
       {capture?.source && <p>{capture.source}</p>}
+      {photo?.downloadedAt && <p>{say("Bilde fra fil · opprinnelig lastet ned", "Image from file · originally downloaded")}
+        {" "}{dateText(photo.downloadedAt.slice(0,10),language)}</p>}
+      {photo?.headerHash && !r.inParcels && <p>{say("Åpne et eiendomskart for samme sted for veier og husnummer.",
+        "Open a parcel map of the same place for roads and house numbers.")}</p>}
       {photo?.file && <p>
         {photo.file.provenance.type === "oam"
           ? <a href={"https://api.openaerialmap.org/meta/" + photo.file.provenance.item} target="_blank" rel="noreferrer">OpenAerialMap</a>
@@ -88,6 +93,33 @@ function SourceDetails({ r, language }: Props) {
       "Tap a house number for the street name. M marks a cadastral address. Its position may be approximate."
     )}</p>}
     <p>{say("Lagene er bare synlige på dette kartet. De følger ikke med i rapport eller sikkerhetskopi.", "These layers appear only on this map. Reports and backups omit them.")}</p>
+  </details>;
+}
+
+function TakeImage({entry,language}:{entry:OpenArea;language:Language}) {
+  const say = wording(language);
+  const [expanded,setExpanded] = useState(false);
+  const [url,setUrl] = useState<string>();
+  const {kind,name} = entry.manifest;
+  useEffect(()=>{
+    if (!expanded) return;
+    let closed = false, link:string | undefined;
+    void savedImageFile(entry).then(blob=>{
+      if (!closed) {
+        link = URL.createObjectURL(blob);
+        setUrl(link);
+      }
+    }).catch(()=>{ if (!closed) setUrl(""); });
+    return ()=>{ closed=true; if (link) URL.revokeObjectURL(link); };
+  },[expanded,entry]);
+  const filename = name.replace(/[^\p{L}\p{N} _-]+/gu,"").trim() || kind+" "+coord(entry.area.center);
+  return <details className="ref-take" onToggle={e=>{setUrl(undefined);setExpanded(e.currentTarget.open);}}>
+    <summary>{say("Ta med bildet som fil", "Save image as a file")}</summary>
+    <p>{say("Kun bildet, plasseringen og kildeopplysningene. Ta med en egen kartfil for veier og husnummer.",
+      "Only the image, location and source information. Use a separate parcel file for roads and house numbers.")}</p>
+    {url ? <a href={url} download={filename+".gcimage"} className="ref-viewer">{say("Lagre bildefil", "Save image file")} (.gcimage)</a>
+      : url === "" ? <p role="alert">{say("Kunne ikke lage bildefilen.", "Could not prepare this image file.")}</p>
+        : expanded && <p role="status">{say("Lager bildefil …", "Preparing image file…")}</p>}
   </details>;
 }
 
@@ -156,7 +188,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
     {online && !type && <p>{failureMessage("outside", language)}</p>}
     <details className="ref-import">
       <summary>{say("Legg til kart fra fil", "Add a map from a file")}</summary>
-      <p>{say("Velg ett eller flere eiendomskart (.gcparcel) eller flyfoto (.gcimage) fra en kjent kilde. Du kan velge de samme filene igjen etter et avbrudd.", "Choose one or more parcel maps (.gcparcel) or aerial photos (.gcimage) from a trusted source. After an interruption you can select the same files again.")}</p>
+      <p>{say("Velg ett eller flere eiendomskart (.gcparcel) eller bilder (.gcimage) fra en kjent kilde. Du kan velge de samme filene igjen etter et avbrudd.", "Choose one or more parcel maps (.gcparcel) or images (.gcimage) from a trusted source. After an interruption you can select the same files again.")}</p>
       <label>{say("Kartfil", "Map file")}
         <input type="file" multiple accept=".gcparcel,.gcimage" disabled={r.busy} onChange={event => {
           const selection = Array.from(event.target.files ?? []);
@@ -188,7 +220,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
         <strong>{item.name || coord(item.center)}</strong>
         <div>{layerName(item.kind, language)}{item.archiveZoom === 18 && say(" · nærbilde", " · close-up")}{item.municipality && " · " + item.municipality}
           {item.dates.length > 0 && <>{item.kind === "parcels" ? say(" · Teiguttak ", " · Parcel extract ") : " · "}{areaDates(item.kind, item.dates, language)}</>}</div>
-        <small>{item.municipality || item.kind === "orthophoto" ? say("Importert", "Imported") : say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>
+        <small>{item.imported || item.municipality || item.kind === "orthophoto" ? say("Importert", "Imported") : say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>
         <div className="ref-row">
           {item.id === deleting ? <>
             <button onClick={() => { void r.remove(item.id); setDeleting(""); }} disabled={r.busy}>{say("Slett utsnitt", "Delete area")}</button>
@@ -199,6 +231,8 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
             <button onClick={() => setDeleting(item.id)} disabled={r.busy}>{say("Slett", "Delete")}</button>
           </>}
         </div>
+        {r.saved && item.id===r.saved.manifest.id && !r.saved.area.headerHash && (isArchive(item.kind) || isFlight(item.kind)) &&
+          <TakeImage entry={r.saved} language={language}/>}
       </li>;
     })}</ul>
   </details>{!expanded && <>{message}{r.busy && <button onClick={r.cancel}>{say("Avbryt", "Cancel")}</button>}</>}</>;
@@ -300,7 +334,9 @@ export function ReferenceStatus({ r, language }: Props) {
     {r.landscape && r.zoom > 13 && <button className="ref-fit" onClick={r.fitSaved}>
       {say("Vis hele utsnittet", "Fit whole area")} · 10 m/px
     </button>}
-    {r.kind && r.parcels && <p>{say("Grensene kan være fra en annen dato", "Boundaries may be from another date")}</p>}
+    {r.kind && r.parcels && <p>{r.canLabel && r.labels
+      ? say("Grenser, veier og nummer kan ha andre datoer", "Boundaries, roads and numbers may have different dates")
+      : say("Grensene kan være fra en annen dato", "Boundaries may be from another date")}</p>}
     {photo?.weakDetail && r.inImage && <p role="status">{say("Lite detaljer i midten av bildet.", "Low detail at the centre of the image.")}</p>}
     {photo && (!r.inImage || photo.gaps) && <p role="status">{!r.inImage ? say("Utenfor lagret bilde", "Outside saved image")
       : isArchive(photo.kind) ? say("Deler av bildet kan mangle", "This image may have gaps")

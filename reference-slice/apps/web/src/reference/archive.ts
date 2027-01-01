@@ -135,6 +135,14 @@ export function lowContrast(data: Uint8ClampedArray, stride = 256) {
   return sum < 2.5**2 * 256 * 255;
 }
 
+export function archiveQuality(pixels:Uint8ClampedArray, center:Point, level:17|18) {
+  const { left,top,size } = archiveWindow(center,level);
+  const [cx,cy] = tilePoint(center,level).map(Math.floor);
+  const gaps = archiveGaps(new Uint32Array(pixels.buffer,pixels.byteOffset,pixels.length/4),left,top,size);
+  const start = (cy*256-top)*size + cx*256-left;
+  return { gaps, weakDetail:lowContrast(pixels.subarray(start*4),size) };
+}
+
 export async function acquireArchive(kind: ArchiveKind, center: Point, signal: AbortSignal, level: 17 | 18 = archiveZoom): Promise<ImageArea> {
   const { left, top, size, bounds, pixelMetres } = archiveWindow(center, level);
   const canvas = document.createElement("canvas");
@@ -174,9 +182,7 @@ export async function acquireArchive(kind: ArchiveKind, center: Point, signal: A
       for (const item of result) if (item.status === "rejected") throw item.reason;
     }
     const pixels = ctx.getImageData(0, 0, size, size).data;
-    const gaps = archiveGaps(new Uint32Array(pixels.buffer), left, top, size);
-    const start = (cy*256-top)*size + cx*256-left;
-    const weakDetail = lowContrast(pixels.subarray(start*4),size);
+    const {gaps, weakDetail} = archiveQuality(pixels,center,level);
     const first = await initial;
     const capture = first.dates.length || signal.aborted ? first : await lookup();
     return {

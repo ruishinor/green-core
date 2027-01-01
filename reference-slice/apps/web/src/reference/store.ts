@@ -17,6 +17,7 @@ export type Manifest = {
   dates: string[];
   medium?: "satellite" | "aerial";
   archiveZoom?: 17 | 18;
+  imported?: true;
   municipality?: string;
   size: number;
   sha256: string;
@@ -93,6 +94,7 @@ export async function saveArea(payload: Payload, name: string, signal: AbortSign
   // acquisitions keep independent IDs, even for a repeated download.
   const imported = payload.area.headerHash !== undefined;
   if (imported) {
+    manifest.imported = true;
     // The verified header binds payload bytes and metadata. Keep display
     // fields out of this key so they can evolve without creating duplicates.
     const key = JSON.stringify([manifest.name,payload.area.headerHash]);
@@ -151,6 +153,7 @@ function valid(m: Manifest) {
       typeof m.savedAt !== "string" || !Number.isFinite(Date.parse(m.savedAt)) ||
       new Date(m.savedAt).toISOString() !== m.savedAt ||
       !(m.medium === undefined || m.medium === "aerial" || m.medium === "satellite") ||
+      !(m.imported === undefined || m.imported === true) ||
       !(m.archiveZoom === undefined || (m.kind.startsWith("wayback-") && (m.archiveZoom === 17 || m.archiveZoom === 18))) ||
       !(m.municipality === undefined || m.kind === "parcels" && typeof m.municipality === "string" && /^\d{4}$/.test(m.municipality)) ||
       !Array.isArray(m.dates) || m.dates.length > 30 ||
