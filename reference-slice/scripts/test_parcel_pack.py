@@ -82,10 +82,10 @@ class ParcelTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / 'sample.gcparcel'
             pack.publish(path, b'{}', b'payload')
-            self.assertEqual(path.read_bytes(), b'{}\npayload')
+            self.assertEqual(path.read_bytes(), b'{}\n' + hashlib.sha256(b'{}').digest() + b'payload')
             with self.assertRaises(FileExistsError):
                 pack.publish(path, b'{}', b'new')
-            self.assertEqual(path.read_bytes(), b'{}\npayload')
+            self.assertEqual(path.read_bytes(), b'{}\n' + hashlib.sha256(b'{}').digest() + b'payload')
             response = io.BytesIO(b'short')
             response.status = 200
             response.headers = {'Content-Length': '20'}

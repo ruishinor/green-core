@@ -1,6 +1,6 @@
 import type { FeatureCollection, Geometry } from "geojson";
 import { z } from "zod";
-import { verifiedPackBytes } from "../offline-pack.ts";
+import { readFileParts } from "./local-file.ts";
 import { AreaError, type Bounds, type ParcelArea, type Point } from "./area.ts";
 import type { Streets } from "./streets.ts";
 
@@ -126,15 +126,11 @@ async function inflate(bytes: Uint8Array<ArrayBuffer>, size: number, signal: Abo
 }
 
 async function decode(blob: Blob, signal: AbortSignal) {
-  check(blob.size > 0 && blob.size <= headerBytes + 1 + 10*mib);
-  const prefix = new Uint8Array(await blob.slice(0, headerBytes+1).arrayBuffer());
-  const lf = prefix.indexOf(10);
-  check(lf > 0);
-  const h = header.parse(JSON.parse(decoder.decode(prefix.subarray(0,lf))));
-  checkHeader(h);
-  check(blob.size === lf + 1 + h.size);
-  const bytes = await verifiedPackBytes(new Response(blob.slice(lf+1)), h);
-  check(bytes);
+  const {header:h, preamble, bytes} = await readFileParts(blob, headerBytes, 10*mib, raw => {
+    const h = header.parse(raw);
+    checkHeader(h);
+    return h;
+  }, signal);
   const file = await inflate(bytes,h.uncompressedSize,signal);
   check(file?.type === "FeatureCollection" && !file.crs && Array.isArray(file.bbox) && file.bbox.length === 4 &&
     h.bounds.every((n,i) => n === file.bbox[i]) && Array.isArray(file.features) && file.features.length <= 40000);
@@ -166,7 +162,7 @@ async function decode(blob: Blob, signal: AbortSignal) {
   check(Object.values(remaining).every(n => n === 0));
   const area: ParcelArea = {
     kind:"parcels", bounds:h.bounds, center:h.center, radius:null,
-    blob:new Blob([prefix.slice(0,lf+1),bytes], { type:"application/octet-stream" }),
+    blob:new Blob([preamble,bytes], { type:"application/octet-stream" }),
     parcels:h.counts.parcel, buildings:h.counts.building, addresses:h.counts.address,
     boundaries:h.counts.boundary + h.counts.helper,
     municipal:{ number:h.municipality, land:dates.parcel, addresses:dates.address, buildings:dates.building, roads:dates.road },

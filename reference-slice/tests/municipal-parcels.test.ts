@@ -21,7 +21,9 @@ describe("local parcel map files", () => {
   test("refuses partial, padded, damaged, mislabelled and oversized input", async () => {
     const {pack} = fixture();
     const valid = pack();
-    for (const bytes of [valid.subarray(0,-1), Buffer.concat([valid,Buffer.from("x")]), Buffer.alloc(25000),
+    const metadata = Buffer.from(valid);
+    metadata[metadata.indexOf("2026-01-15")+9] = "6".charCodeAt(0);
+    for (const bytes of [metadata, valid.subarray(0,-1), Buffer.concat([valid,Buffer.from("x")]), Buffer.alloc(25000),
       pack({sha256:"f".repeat(64)}),pack({kind:"imagery"}),pack({version:2}),pack({uncompressedSize:10}),
       pack({uncompressedSize:19*1024*1024}),pack({bounds:[0,0,30,80]}),pack({center:[10.3201,63.35]})])
       await expect(read(bytes)).rejects.toMatchObject({reason:"file"});

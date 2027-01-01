@@ -432,6 +432,7 @@ def publish(path, header, packed):
         with part.open('xb') as dest:
             part.chmod(0o600)
             dest.write(header + b'\n')
+            dest.write(hashlib.sha256(header).digest())
             dest.write(packed)
             dest.flush()
             os.fsync(dest.fileno())

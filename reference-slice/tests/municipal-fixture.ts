@@ -39,7 +39,7 @@ export function fixture() {
     const body = gzipSync(raw);
     const line = JSON.stringify({...header, sha256:createHash("sha256").update(body).digest("hex"),
       size:body.length, uncompressedSize:raw.length, ...override});
-    return Buffer.concat([Buffer.from(line+"\n"), body]);
+    return Buffer.concat([Buffer.from(line+"\n"), createHash("sha256").update(line).digest(), body]);
   }
   return {header, data, pack};
 }
