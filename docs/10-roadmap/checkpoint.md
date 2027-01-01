@@ -1,5 +1,9 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Map controls and local recovery candidate – 1 January 2027
+
+Based on [#206](https://github.com/ruishinor/green-core/pull/206) at `b6c4d37`. Through `614aedc`, map comparisons keep dates and warnings accessible during drawing. Selecting an exact saved building works with the keyboard. A private place opens on the local map. A failed library read offers a retry and deletion needs confirmation. See [personal map references](../05-sources/GC-SRC-012-map-references.md) and [design](../07-design/README.md). Focused emulated checks cover the individual changes. See the candidate PR for combined local results. Hosted checks and real phone acceptance remain open. No release.
+
 ## Norway map references candidate – 1 January 2027
 
 Stacked on [#188](https://github.com/ruishinor/green-core/pull/188) at `afbc8de` with main at `910f0b6`. [Personal references](../05-sources/GC-SRC-012-map-references.md) add independent property, imagery and dated comparison layers. Real browser restarts with networking disabled opened saved photographs and selectable parcels in Trondheim and Lillestrøm. One Lillestrøm archive tile failed during a separate save and the existing library survived. The country is searchable and small areas can be saved on demand where data exists. No complete nationwide high-detail pack, county publication, merge or deployment. Read the candidate PR for exact validation. Hosted checks remain pending under the zero-spend constraint. Keep protections and the release hold in place.
