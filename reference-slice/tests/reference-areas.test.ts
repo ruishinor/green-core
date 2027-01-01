@@ -38,6 +38,9 @@ describe("map windows and dates", () => {
   it("does not inspect parcels in uncovered corners of the square", () => {
     const [w,s] = square(center, 500).bounds;
     expect(withinRadius([w,s], center, 250)).toBe(false);
+    const northBy = (metres:number):Point => [center[0],center[1] + metres*180/Math.PI/6378137];
+    expect(withinRadius(northBy(250.024),center,250)).toBe(true);
+    expect(withinRadius(northBy(251),center,250)).toBe(false);
     expect(withinRadius([(w+center[0])/2,(s+center[1])/2], center, 250)).toBe(true);
   });
   it("checks solid edge tiles as well as missing interior coverage", () => {

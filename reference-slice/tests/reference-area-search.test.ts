@@ -35,3 +35,18 @@ test("local search keeps numeric endings exact and returns bounded results witho
   expect(data.features.map(f=>f.properties?.house)).toEqual(houses);
   expect(areaSearch(undefined,false)).toBeUndefined();
 });
+
+test("numbered streets and Sámi names remain searchable with a plain keyboard", () => {
+  const addresses = [["Vei 605","11"],["Vei 605","110"],["Vei 605","11B"],["Vei 6050","11"],
+    ["Vei 11","605"],["Sávkadasmáđii","7"]];
+  const data: FeatureCollection = {type:"FeatureCollection",features:addresses.map(([street,house])=>({
+    type:"Feature",geometry:{type:"Point",coordinates:[15.63,78.22]},properties:{kind:"address",street,house},
+  }))};
+  const lookup = areaSearch(data,false)!;
+  const titles = (q:string) => lookup(q).map(entry => entry.title);
+  expect(titles("Vei 605 11")).toEqual(["Vei 605 11","Vei 605 11B"]);
+  expect(titles("Vei 605 11 b")).toEqual(["Vei 605 11B"]);
+  expect(titles("Vei 605")).toContain("Vei 605 110");
+  expect(titles("Vei 605")).not.toContain("Vei 6050 11");
+  expect(titles("Savkadasmadii 7")).toEqual(["Sávkadasmáđii 7"]);
+});

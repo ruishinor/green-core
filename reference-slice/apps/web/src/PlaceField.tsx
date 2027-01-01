@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useLocationSuggestions } from "./LocationSearch.tsx";
 import { parseTypedCoordinates } from "./route-planning.ts";
 import type { SearchResult } from "./location-search.ts";
@@ -10,14 +10,15 @@ export type PlaceShortcut = { key: string; label: string; detail?: string; icon?
 
 // One place field with suggestions, as in Google Maps: type a name, an address or
 // "lat, lon"; empty, it offers shortcuts such as your position or the map.
-export function PlaceField({ label, placeholder, online, value, onChoose, shortcuts = [], inputRef, autoFocus, className, onEscape, searchArea }: {
+export function PlaceField({ label, placeholder, online, value, onChoose, shortcuts = [], inputRef, autoFocus, className, onEscape, searchArea, personalMap, clearSavedLabel }: {
   label: string; placeholder: string; online: boolean; value: string; onChoose: (place: PlaceChoice) => void;
   shortcuts?: PlaceShortcut[]; inputRef?: RefObject<HTMLInputElement | null>; autoFocus?: boolean; className?: string; onEscape?: () => void;
   searchArea?: (query: string) => AreaResult[];
+  personalMap?: boolean; clearSavedLabel?: () => void;
 }) {
   const id = useId();
-  // A query started in the offline area stays on the device if the
-  // connection comes back. Clearing it permits a new online search.
+  // Protect offline text even if an area is opened later. A chosen label
+  // can outlive this field (e.g. opening and closing the list view).
   const [savedOnly, setSavedOnly] = useState(false);
   const remote = online && !savedOnly;
   const s = useLocationSuggestions(remote);
@@ -39,6 +40,9 @@ export function PlaceField({ label, placeholder, online, value, onChoose, shortc
       run: () => choose({ lon: r.lon, lat: r.lat, label: r.detail ? `${r.title}, ${r.detail}` : r.title, kind: r.kind }) })) : []),
   ];
   const listOpen = focused && s.open && rows.length > 0;
+  useEffect(() => {
+    if (listOpen && s.active >= 0) document.getElementById(`${id}-option-${s.active}`)?.scrollIntoView({block:"nearest"});
+  }, [id,listOpen,s.active]);
   const status = !editing || !s.query.trim() || typed ? "" : !remote && online && !saved?.length ? t.areaOnlineAgain
     : saved ? (!saved.length && s.query.trim().length >= 2 ? t.noAreaResult : "") : !remote ? t.searchOffline
     : s.state === "busy" ? t.searching : s.state === "limited" ? t.locationRateLimited
@@ -52,7 +56,8 @@ export function PlaceField({ label, placeholder, online, value, onChoose, shortc
       onBlur={() => { blurTimer.current = window.setTimeout(() => { setFocused(false); if (!s.query.trim()) setEditing(false); }, 150); }}
       onChange={e => {
         const next = e.target.value;
-        setSavedOnly(!!next.trim() && (savedOnly || (!!searchArea && !online)));
+        setSavedOnly(!!next.trim() && (savedOnly || (!!personalMap && !online) || (!editing && !!clearSavedLabel)));
+        if (!editing) clearSavedLabel?.();
         s.reset(); setEditing(true); s.setOpen(true); s.setQuery(next);
       }}
       onKeyDown={e => {
@@ -65,7 +70,7 @@ export function PlaceField({ label, placeholder, online, value, onChoose, shortc
           else if (onEscape) { e.preventDefault(); e.stopPropagation(); onEscape(); }
         }
       }} />
-    <ul id={`${id}-list`} role="listbox" aria-label={t.locationResultsLabel} className="place-options" hidden={!listOpen}>
+    <ul id={`${id}-list`} role="listbox" aria-label={t.locationResultsLabel} className="place-options" data-saved={saved ? "" : undefined} hidden={!listOpen}>
       {rows.map((row, i) => <li key={row.key} id={`${id}-option-${i}`} role="option" aria-selected={i === s.active} data-active={i === s.active || undefined}
         onMouseDown={e => e.preventDefault()} onClick={row.run}>
         {row.icon && <span className="place-option-icon" aria-hidden="true">{row.icon}</span>}

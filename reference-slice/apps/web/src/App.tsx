@@ -192,7 +192,7 @@ export function App() {
   const [routeMapSelect, setRouteMapSelect] = useState<{ index: number; at: number } | null>(null);
   const routePanel = useRef<HTMLDivElement>(null);
   const lastRouteOptions = useRef<unknown>(null);
-  const [searchPlace, setSearchPlace] = useState<RoutePoint | null>(null);
+  const [searchPlace, setSearchPlace] = useState<(RoutePoint & { areaId?: string }) | null>(null);
   const [pickingLocation, setPickingLocation] = useState<((point: [number, number] | null) => void) | null>(null);
   const [mapMode, setMapMode] = useState<MapMode>("local");
   const [regionChecking,setRegionChecking]=useState(false);
@@ -555,6 +555,10 @@ export function App() {
     inspectable: !selectedId && !overlapIds.length && !pickingLocation && !routeOpen && !drawing && !pendingDrawing && !graphicalEdit && view === "map",
   });
   const areaPoints = personalMap ? references.local?.data ?? references.saved?.streets?.data : undefined;
+  const areaId = references.local?.manifest.id ?? references.saved?.manifest.id;
+  useEffect(() => {
+    if (searchPlace?.areaId && searchPlace.areaId !== areaId) setSearchPlace(null);
+  }, [areaId, searchPlace]);
   const searchArea = useMemo(() => areaSearch(areaPoints, references.buildings), [areaPoints,references.buildings]);
   const chooseMap = (mode: MapMode, remember = true) => {
     if (mapState !== "ready" || !core.current || (mode !== "local" && (!online || EXERCISE))) return;
@@ -1091,15 +1095,18 @@ export function App() {
             <svg className="map-searchbar-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
             <PlaceField label={t.locationSearch} placeholder={!online && searchArea ? t.searchArea : t.searchMapPlaceholder}
               online={online} searchArea={searchArea} value={searchPlace?.label ?? ""}
+              personalMap={personalMap} clearSavedLabel={searchPlace?.areaId ? () => setSearchPlace(null) : undefined}
               onChoose={place=>{
                 if(!core.current||regionChecking||mapState!=="ready")return;
-                setSearchPlace({lon:place.lon,lat:place.lat,label:place.label});
+                setSearchPlace({lon:place.lon,lat:place.lat,label:place.label,areaId:place.kind==="saved" ? areaId : undefined});
                 if(place.kind==="saved"){core.current.map.jumpTo({center:[place.lon,place.lat],zoom:18});return;}
                 if(place.kind==="coordinates"){core.current.map.jumpTo({center:[place.lon,place.lat],zoom:mapMode==="local"?Math.min(16,activeRegion.maxZoom):16});return;}
                 showLocation({title:place.label,detail:"",lon:place.lon,lat:place.lat,kind:place.kind==="address"?"address":"place"});
               }}/>
             <Button className="map-searchbar-directions" aria-label={t.directions} data-tip={t.directions}
-              onPress={()=>openDirections(searchPlace)}><DirectionsIcon/></Button>
+              onPress={()=>openDirections(searchPlace?.areaId
+                ? {lon:searchPlace.lon,lat:searchPlace.lat,label:t.coordinatesRow}
+                : searchPlace)}><DirectionsIcon/></Button>
           </div>}
           {personalMap && !routeOpen && <ReferenceStatus r={references} language={language}/>}
           {/* C-16 coverage pill (WP-E2): on the map, never in the header. It never switches to an online map by itself. */}

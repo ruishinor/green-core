@@ -77,5 +77,8 @@ export function square([lon, lat]: Point, metres: number): { bounds: Bounds; bbo
 export function withinRadius([x,y]: Point, [lon,lat]: Point, radius: number) {
   const rad = Math.PI / 180;
   const a = Math.sin((y-lat)*rad/2) ** 2 + Math.cos(y*rad)*Math.cos(lat*rad)*Math.sin((x-lon)*rad/2) ** 2;
-  return 2 * 6378137 * Math.asin(Math.sqrt(a)) <= radius;
+  // Allow half a metre for rounding and the source's distance model. A
+  // returned address near a circular edge can lie centimetres beyond it
+  // in this spherical approximation. This controls the coverage hint only.
+  return 2 * 6378137 * Math.asin(Math.sqrt(a)) <= radius + 0.5;
 }

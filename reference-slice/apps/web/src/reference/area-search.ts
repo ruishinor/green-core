@@ -1,12 +1,12 @@
 import type { FeatureCollection } from "geojson";
+import { foldName } from "../municipality-search.ts";
 
 export type AreaResult = {
   title:string; kind:"address" | "cadastralAddress" | "building";
   lon:number; lat:number; uncertain:boolean;
 };
 type Entry = AreaResult & { key:string };
-const fold = (name:string) => name.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu,"")
-  .replaceAll("ø","o").replaceAll("æ","ae").replace(/\s+/gu," ").replace(/(\d) (\p{L})$/u,"$1$2");
+const fold = (name:string) => foldName(name).replace(/\s+/gu," ").replace(/(\d) (\p{L})$/u,"$1$2");
 const order = new Intl.Collator("nb",{numeric:true,sensitivity:"base"});
 
 // Index only the verified, currently open area. No search terms, file names
@@ -30,11 +30,15 @@ export function areaSearch(data: FeatureCollection | undefined, buildingIds: boo
     if (phrase.length < 2) return [];
     const parts = phrase.split(" ");
     const found = entries.filter(entry => {
-      if (entry.kind !== "address") return entry.key === phrase;
-      // A numeric suffix must not turn 19 into 190. Keep letter variants.
+      if (entry.key === phrase) return true;
+      if (entry.kind !== "address") return false;
+      // A numbered street such as Vei 605 may itself precede the house
+      // number. Keep all numeric tokens exact while allowing house letters.
       const words = entry.key.split(" ");
-      return parts.every(q => /^\d+$/.test(q)
-        ? words.at(-1)?.replace(/\p{L}$/u,"") === q
+      const house = words.pop()?.replace(/\p{L}$/u,"");
+      return parts.every((q,i) => /^\d+$/.test(q)
+        ? words.includes(q) || (i === parts.length-1 && house === q)
+        : /^\d+\p{L}$/u.test(q) ? entry.key.endsWith(" "+q) || words.includes(q)
         : words.some(word => word.startsWith(q)));
     });
     return found.sort((a,b) => Number(b.key === phrase)-Number(a.key === phrase) || order.compare(a.title,b.title)).slice(0,10);

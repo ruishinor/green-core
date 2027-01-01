@@ -31,12 +31,21 @@ test("a personal offline search finds street, cadastral and building numbers wit
   await expect(library.locator("li")).toHaveCount(1);
   await page.reload();
   await ready();
+  const bar = page.getByRole("search");
+  const field = bar.getByRole("combobox");
+  // Begin typing without an open area, then open one while still offline.
+  await field.fill("Prøveveien");
   await open();
   await library.getByRole("button",{name:"Gå til"}).click();
   await expect(sheet).toBeHidden();
-  const bar = page.getByRole("search");
-  const field = bar.getByRole("combobox");
   await expect(field).toHaveAttribute("placeholder","Søk i utsnittet");
+  await field.focus();
+  await expect(bar.getByRole("option")).toContainText("Prøveveien 19B");
+  await context.setOffline(false);
+  await expect(field).not.toHaveAttribute("placeholder","Søk i utsnittet");
+  await field.press("Enter");
+  await expect(field).toHaveValue("Prøveveien 19B");
+  await context.setOffline(true);
   await field.fill("testveg 88");
   await expect(bar.getByRole("status")).toContainText("Ingen treff i utsnittet");
   await field.fill("pro 19 b");
@@ -87,7 +96,13 @@ test("a personal offline search finds street, cadastral and building numbers wit
   await expect(row).toContainText("Lagret utsnitt");
   await field.press("Enter");
   await expect(field).toHaveValue("Prøveveien 19B");
+  await field.press("End");
+  await field.press("Backspace");
+  await expect(row).toContainText("Lagret utsnitt");
   expect((await horizontalOverflow(page)).offenders).toEqual([]);
   expect(lookups).toEqual([]);
+  await field.fill("");
+  await field.fill("Nytt søk");
+  await expect.poll(()=>lookups.length).toBe(2);
   expect(await page.evaluate(() => (window as any).__gc.db.items.count())).toBe(0);
 });
