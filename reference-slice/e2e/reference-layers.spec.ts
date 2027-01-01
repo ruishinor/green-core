@@ -613,8 +613,16 @@ test("a municipal choice controls house numbers and roads over recent images, in
   await open(); await expand();
   await library.locator("li").filter({hasText:"5001"}).getByRole("button",{name:"Gå til"}).click();
   const select=page.getByRole("combobox",{name:"Bytt kommunefil"});
+  // Wait on the rendered symbol. The selector and layer can update before
+  // the map worker finishes layout or the first frame after the switch.
+  const placed=(house:string)=>page.waitForFunction(house=>{
+    const map=(window as any).__gc.core.map;
+    const id="gc-ref-50-addresses-houses";
+    return !!map.getLayer(id) && map.queryRenderedFeatures({layers:[id]})
+      .some((f:any)=>f.properties.house===house);
+  },house,{timeout:20_000});
   const local=async(house:string)=>{
-    await expect.poll(()=>labels(page)).toContain(house);
+    await placed(house);
     expect(await labels(page)).not.toContain("19B");
     await expect(page.locator(".footer-map-credit")).toContainText("NVDB");
   };
@@ -632,9 +640,7 @@ test("a municipal choice controls house numbers and roads over recent images, in
   await local("9C");
   await jump(10.34);
   await expect(select).toHaveCount(0);
-  // Leaving the local area starts a new address request and symbol layout.
-  // The municipality selector disappears before either has completed.
-  await expect.poll(()=>labels(page),{timeout:15_000}).toContain("19B");
+  await placed("19B");
   await jump(10.32);
   await local("9C");
 });
