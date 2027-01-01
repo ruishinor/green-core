@@ -1,0 +1,76 @@
+TAP version 13
+# Subtest: coordinate packing matches HandyNotes getCoord/getXY
+ok 1 - coordinate packing matches HandyNotes getCoord/getXY
+  ---
+  duration_ms: 1.357894
+  type: 'test'
+  ...
+# Subtest: worked example: Elwynn Forest 1429 marker position on the canvas, at any display size
+ok 2 - worked example: Elwynn Forest 1429 marker position on the canvas, at any display size
+  ---
+  duration_ms: 0.326115
+  type: 'test'
+  ...
+# Subtest: HandyNotes file: notes are read, old-format entries reported, character names never returned
+ok 3 - HandyNotes file: notes are read, old-format entries reported, character names never returned
+  ---
+  duration_ms: 1.820234
+  type: 'test'
+  ...
+# Subtest: GreenCoreVW add-on file: notes with and without a position
+ok 4 - GreenCoreVW add-on file: notes with and without a position
+  ---
+  duration_ms: 1.33234
+  type: 'test'
+  ...
+# Subtest: the reader refuses code and malformed files instead of running or guessing
+ok 5 - the reader refuses code and malformed files instead of running or guessing
+  ---
+  duration_ms: 0.601114
+  type: 'test'
+  ...
+# Subtest: the reader keeps key types: [1429] and ["1429"] are different
+ok 6 - the reader keeps key types: [1429] and ["1429"] are different
+  ---
+  duration_ms: 0.178591
+  type: 'test'
+  ...
+# Subtest: interchange: valid document round-trips; bad notes are reported, not dropped silently
+ok 7 - interchange: valid document round-trips; bad notes are reported, not dropped silently
+  ---
+  duration_ms: 0.594744
+  type: 'test'
+  ...
+# Subtest: interchange: wrong format, wrong game flavor and Green Core files are refused whole
+ok 8 - interchange: wrong format, wrong game flavor and Green Core files are refused whole
+  ---
+  duration_ms: 0.180395
+  type: 'test'
+  ...
+# Subtest: virtual positions can never look like WGS84 in the interchange record
+ok 9 - virtual positions can never look like WGS84 in the interchange record
+  ---
+  duration_ms: 0.193075
+  type: 'test'
+  ...
+# Subtest: re-reading a HandyNotes file: same note updates, new note adds, vanished note is reported and kept
+ok 10 - re-reading a HandyNotes file: same note updates, new note adds, vanished note is reported and kept
+  ---
+  duration_ms: 1.523707
+  type: 'test'
+  ...
+# Subtest: player-typed coordinates and the HandyNotes command
+ok 11 - player-typed coordinates and the HandyNotes command
+  ---
+  duration_ms: 0.460917
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 60.948426

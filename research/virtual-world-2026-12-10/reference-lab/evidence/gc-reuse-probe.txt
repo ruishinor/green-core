@@ -1,0 +1,15 @@
+PASS B1 Isolated database opens with Green Core schema plus placement table :: {"databases":["gc-vw-forever-v1"],"tables":["items","outbox","meta","recovery","drafts","templates","vwPlacements"]}
+PASS B2 Mapless note: createItem(kind note, geometry null) + patchItem title/note :: {"kind":"note","geometry":null,"syncState":"pending"}
+PASS B3 Task planning: priority, due date, prerequisite and manual order work without geometry :: {"order":["Craft bandages","Herb spot by the river","Collect 10 Linen"],"sortKeys":["V","k","F"]}
+PASS B4 Cyclic prerequisite is refused by Green Core's task-graph check :: "Cyclic task prerequisites"
+PASS B5 Delete then Undo restores the record (unsent delete removed from outbox) :: {"hiddenAfterDelete":true,"restored":true}
+PASS B6 GC-VW-01 still holds: location label on a geometry-less note is refused :: "Location label requires a map item"
+PASS B7 Task link to a place requires geometry: linking a task to a geometry-less note is refused :: "Task link requires a live geographic object in the same workspace"
+PASS B8 HAZARD: virtual coordinates are silently accepted as WGS84 longitude/latitude :: {"0.42,0.65 (fractions)":"accepted -> would be Gulf of Guinea","42,65 (percent)":"accepted -> would be northern Russia","420.84,434.2 (pixels)":"rejected: [\n  {\n    \"origin\": \"number\",\n    \"code\""}
+PASS B9 Item and virtual placement commit atomically in one outer transaction :: {"committed":true,"rolledBackItem":true,"rolledBackPlacement":true}
+PASS B10 Records survive closing and reopening the database (reload analogue) :: {"liveItems":4,"placements":1}
+PASS B11 Green Core personal archive exports and restores the isolated database :: {"format":"green-core/personal-local@7","restoredItems":4,"restoredPlacements":0,"note":"placements are NOT in Green Core's archive"}
+PASS B12 Green Core GeoJSON import refuses a virtual-world interchange file :: "Not GeoJSON (expected Feature or FeatureCollection)"
+PASS B13 Green Core archive restore refuses a virtual-world interchange file :: "Unsupported or invalid personal archive"
+PASS B14 Archive cannot tell a game archive from a civilian one (same format string) :: {"format":"green-core/personal-local@7","consequence":"a game archive restored into the civilian app would be accepted"}
+SUMMARY {"greenCoreRevision":"f49ad7bbb53ad78690eddc09f4db8d8bf1494e84","node":"v22.23.5","passed":14,"failed":0}

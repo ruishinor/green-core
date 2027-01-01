@@ -1,0 +1,40 @@
+TAP version 13
+# Subtest: records: add with and without a spot; geometry stays null; list per map
+ok 1 - records: add with and without a spot; geometry stays null; list per map
+  ---
+  duration_ms: 35.184036
+  type: 'test'
+  ...
+# Subtest: records: edit, move, delete and Undo keep item and placement together
+ok 2 - records: edit, move, delete and Undo keep item and placement together
+  ---
+  duration_ms: 14.472576
+  type: 'test'
+  ...
+# Subtest: HandyNotes import: first read adds, second read changes nothing, a vanished note is marked not deleted
+ok 3 - HandyNotes import: first read adds, second read changes nothing, a vanished note is marked not deleted
+  ---
+  duration_ms: 20.415242
+  type: 'test'
+  ...
+# Subtest: backup: round trip into an empty workspace; refuses a non-empty one and foreign files
+ok 4 - backup: round trip into an empty workspace; refuses a non-empty one and foreign files
+  ---
+  duration_ms: 28.821649
+  type: 'test'
+  ...
+# Subtest: Green Core's civilian importers refuse the workspace backup
+ok 5 - Green Core's civilian importers refuse the workspace backup
+  ---
+  duration_ms: 6.078944
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 837.654619

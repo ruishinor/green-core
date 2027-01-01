@@ -1,0 +1,15 @@
+{
+  "name": "gc-vw-reuse-probe",
+  "private": true,
+  "type": "module",
+  "description": "Research probe: runs unmodified Green Core repo/local-db code headlessly under an isolated database name. Not part of the application.",
+  "scripts": {
+    "probe": "node --experimental-transform-types --import ./register.mjs probe.mjs"
+  },
+  "dependencies": {
+    "@tmcw/togeojson": "7.1.4",
+    "dexie": "4.4.7",
+    "fake-indexeddb": "6.2.8",
+    "zod": "4.6.7"
+  }
+}

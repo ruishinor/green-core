@@ -1,0 +1,144 @@
+{
+  "probe": "gc-vw-reuse-probe",
+  "greenCoreRevision": "f49ad7bbb53ad78690eddc09f4db8d8bf1494e84",
+  "node": "v22.23.5",
+  "ran": "2026-12-10T07:56:45.104Z",
+  "passed": 14,
+  "failed": 0,
+  "results": [
+    {
+      "id": "B1",
+      "pass": true,
+      "claim": "Isolated database opens with Green Core schema plus placement table",
+      "observed": {
+        "databases": [
+          "gc-vw-forever-v1"
+        ],
+        "tables": [
+          "items",
+          "outbox",
+          "meta",
+          "recovery",
+          "drafts",
+          "templates",
+          "vwPlacements"
+        ]
+      }
+    },
+    {
+      "id": "B2",
+      "pass": true,
+      "claim": "Mapless note: createItem(kind note, geometry null) + patchItem title/note",
+      "observed": {
+        "kind": "note",
+        "geometry": null,
+        "syncState": "pending"
+      }
+    },
+    {
+      "id": "B3",
+      "pass": true,
+      "claim": "Task planning: priority, due date, prerequisite and manual order work without geometry",
+      "observed": {
+        "order": [
+          "Craft bandages",
+          "Herb spot by the river",
+          "Collect 10 Linen"
+        ],
+        "sortKeys": [
+          "V",
+          "k",
+          "F"
+        ]
+      }
+    },
+    {
+      "id": "B4",
+      "pass": true,
+      "claim": "Cyclic prerequisite is refused by Green Core's task-graph check",
+      "observed": "Cyclic task prerequisites"
+    },
+    {
+      "id": "B5",
+      "pass": true,
+      "claim": "Delete then Undo restores the record (unsent delete removed from outbox)",
+      "observed": {
+        "hiddenAfterDelete": true,
+        "restored": true
+      }
+    },
+    {
+      "id": "B6",
+      "pass": true,
+      "claim": "GC-VW-01 still holds: location label on a geometry-less note is refused",
+      "observed": "Location label requires a map item"
+    },
+    {
+      "id": "B7",
+      "pass": true,
+      "claim": "Task link to a place requires geometry: linking a task to a geometry-less note is refused",
+      "observed": "Task link requires a live geographic object in the same workspace"
+    },
+    {
+      "id": "B8",
+      "pass": true,
+      "claim": "HAZARD: virtual coordinates are silently accepted as WGS84 longitude/latitude",
+      "observed": {
+        "0.42,0.65 (fractions)": "accepted -> would be Gulf of Guinea",
+        "42,65 (percent)": "accepted -> would be northern Russia",
+        "420.84,434.2 (pixels)": "rejected: [\n  {\n    \"origin\": \"number\",\n    \"code\""
+      }
+    },
+    {
+      "id": "B9",
+      "pass": true,
+      "claim": "Item and virtual placement commit atomically in one outer transaction",
+      "observed": {
+        "committed": true,
+        "rolledBackItem": true,
+        "rolledBackPlacement": true
+      }
+    },
+    {
+      "id": "B10",
+      "pass": true,
+      "claim": "Records survive closing and reopening the database (reload analogue)",
+      "observed": {
+        "liveItems": 4,
+        "placements": 1
+      }
+    },
+    {
+      "id": "B11",
+      "pass": true,
+      "claim": "Green Core personal archive exports and restores the isolated database",
+      "observed": {
+        "format": "green-core/personal-local@7",
+        "restoredItems": 4,
+        "restoredPlacements": 0,
+        "note": "placements are NOT in Green Core's archive"
+      }
+    },
+    {
+      "id": "B12",
+      "pass": true,
+      "claim": "Green Core GeoJSON import refuses a virtual-world interchange file",
+      "observed": "Not GeoJSON (expected Feature or FeatureCollection)"
+    },
+    {
+      "id": "B13",
+      "pass": true,
+      "claim": "Green Core archive restore refuses a virtual-world interchange file",
+      "observed": "Unsupported or invalid personal archive"
+    },
+    {
+      "id": "B14",
+      "pass": true,
+      "claim": "Archive cannot tell a game archive from a civilian one (same format string)",
+      "observed": {
+        "format": "green-core/personal-local@7",
+        "consequence": "a game archive restored into the civilian app would be accepted"
+      }
+    }
+  ]
+}

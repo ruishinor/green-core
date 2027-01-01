@@ -1,0 +1,16 @@
+PASS first load creates an empty store
+PASS add saves map, rounded position, trimmed title, id and time
+PASS add confirms in plain words
+PASS control characters in a title become spaces
+PASS no position available: saved without a spot, and the player is told
+PASS unknown map: nothing saved, player told
+PASS list shows this map's notes, nearest first
+PASS go sets the game's own map pin and turns on tracking
+PASS go with a wrong number explains what to do
+PASS del removes exactly the listed note
+PASS numbers are not reused after a delete until the list is shown again
+PASS export is one line of interchange JSON
+PASS export writes null for a missing spot
+PASS notes survive a save and reload unchanged
+PASS an unreadable saved layout is set aside, not deleted
+SUMMARY 15 checks, 0 failures
