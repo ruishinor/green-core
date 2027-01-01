@@ -1,3 +1,4 @@
+import { ActionButton } from "./ui/ActionButton.tsx";
 import { useEffect, useRef, useState } from "react";
 import type { GreenCoreDB } from "./local-db.ts";
 import { exportExerciseArchive, restoreExerciseArchive, MAX_ARCHIVE_BYTES } from "./workspace-archive.ts";
@@ -68,7 +69,7 @@ export function ExerciseDataDialog({ db, onClose, onChanged }: { db: GreenCoreDB
       <div className="section-head"><HelpHint label={t.exerciseHistoryHeading} text={t.exerciseRetentionDisclosure}><h3 id="exercise-history-title">{t.exerciseHistoryHeading}</h3></HelpHint></div>
       {stored&&retentionDue(stored)&&<p role="status">{t.exerciseRetentionDue}</p>}
       <div className="inline-row"><label>{t.exerciseRetentionDate}<input type="date" value={date} disabled={!retentionReady||busy||reloadRequired} onChange={e=>setDate(e.target.value)}/></label>
-      <button aria-label={t.exerciseRetentionSave} disabled={!retentionReady||busy||reloadRequired} onClick={()=>void run("retention")}>{t.save}</button></div>
+      <ActionButton icon="save" label={t.exerciseRetentionSave} isDisabled={!retentionReady||busy||reloadRequired} onPress={()=>void run("retention")}/></div>
     </section>
     <section className="gc-section" aria-labelledby="exercise-erase-title">
       <div className="section-head"><HelpHint label={t.exerciseEraseTitle} text={t.exerciseEraseDisclosure}><h3 id="exercise-erase-title">{t.exerciseEraseTitle}</h3></HelpHint></div>

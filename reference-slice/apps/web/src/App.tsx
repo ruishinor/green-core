@@ -1,3 +1,4 @@
+import { ActionButton } from "./ui/ActionButton.tsx";
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Button, Menu, MenuItem, MenuSection, Header, MenuTrigger, Popover, Label, RadioGroup, Radio, Dialog, DialogTrigger, I18nProvider, GridList, GridListItem, DropIndicator, useDragAndDrop } from "react-aria-components";
@@ -41,7 +42,7 @@ import { applyActivityTemplate, type TemplateId } from "./activity-templates.ts"
 import { CoordinationOverview } from "./CoordinationOverview.tsx";
 import { HouseholdPlaces } from "./HouseholdPlaces.tsx";
 import { linkHouseholdPlace } from "./household-places.ts";
-import { CopyContent } from "./CopyContent.tsx";
+import { CopyButton, CopyContent } from "./CopyContent.tsx";
 import { WorkspaceName } from "./WorkspaceName.tsx";
 import { readWorkspaceName,saveWorkspaceName } from "./workspace-name.ts";
 import { SourceDirectory } from "./SourceDirectory.tsx";
@@ -934,7 +935,7 @@ export function App() {
       {(i.sourceType==="external_feed"||i.sourceType==="reported_by_other")&&<p>{t.sourceType}: {catalogLabel(t.sources,i.sourceType)}</p>}
       {i.verification==="confirmed"&&<p>{t.verification}: {catalogLabel(t.verifications,i.verification)}</p>}
     </details>}
-    {mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="context-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}
+    {mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<ActionButton icon="show" label={i.geometry ? t.showOnMap : t.showRelatedObject} className="context-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}/>}
   </li>;
   const setStyle = async (style: Partial<Style>) => {
     try { await update({ style }); }
@@ -1083,7 +1084,7 @@ export function App() {
             <p>{homeFocus?homeFocus.label:t.homeFocusNone}</p>
             <SearchPanel online={online} pick onSelect={result=>chooseHomeFocus({lon:result.lon,lat:result.lat,zoom:result.kind==="address"?16:13,label:[result.title,result.detail].filter(Boolean).join(", ")})}
               onCoordinate={point=>chooseHomeFocus({lon:point[0],lat:point[1],zoom:14,label:t.homeFocusPicked(point[1].toFixed(4),point[0].toFixed(4))})}/>
-            <div className="row-buttons"><Button isDisabled={mapState!=="ready"||regionChecking||!!drawing||!!pendingDrawing||!!graphicalEdit} onPress={pickHomeOnMap}>{t.pickOnMap}</Button>
+            <div className="row-buttons"><ActionButton icon="pick" label={t.pickOnMap} isDisabled={mapState!=="ready"||regionChecking||!!drawing||!!pendingDrawing||!!graphicalEdit} onPress={pickHomeOnMap}/>
             {homeFocus&&<Button onPress={()=>chooseHomeFocus(null)}>{t.homeFocusClear}</Button>}</div>
             {homeFocusFailed&&<p role="alert">{t.actionFailed}</p>}
           </section>}
@@ -1177,7 +1178,7 @@ export function App() {
               </div>
             </details></>}
             {canShare && items.length > 0 && <Button className="share-trigger" isDisabled={taskBusy || !!selected} onPress={() => openShare([])}><CommIcon name="share" size={18}/>{st().shareWithGroup}</Button>}
-            {GROUP && items.length > 0 && <Button className="share-trigger" isDisabled={taskBusy || !!selected} onPress={() => setCopyOpen([])}><CommIcon name="person" size={18}/>{st().copyToMyMap}</Button>}
+            {GROUP && items.length > 0 && <CopyButton name={st().copyToMyMap} disabled={taskBusy || !!selected} onPress={() => setCopyOpen([])}/>}
             {items.length === 0 ? <div className="empty-list">
               <p>{t.empty}</p>
               <div className="row-buttons">
@@ -1202,7 +1203,7 @@ export function App() {
               <ul>{visibleItems.map((i) => (
                 <li key={i.id} className="map-link-row"><Button className="row" data-item-row={i.id} onPress={() => { setPreview(false); setSelectedId(i.id); }}>
                   <KindIcon kind={i.kind}/><span className="row-title"><span>{i.title || t.untitled(i.kind)}</span><span className="row-kind">{t.kindName(i.kind)}</span>{i.locationLabel&&<span className="row-kind row-location">{i.locationLabel}</span>}{(i.verification==="disputed"||i.verification==="retracted")&&<span className="row-kind">{catalogLabel(t.verifications,i.verification)}</span>}{draftIds.has(i.id) && <span className="row-kind unsaved-tag">{t.unsavedChanges}</span>}</span>
-                  <small>{i.kind === "task" ? t.workStatuses[i.workStatus] : i.note.slice(0, 60)}</small></Button>{i.geometry&&mapState==="ready"&&<Button className="map-row-action" aria-label={t.showOnMap} onPress={()=>showItemOnMap(i)}>{t.map}</Button>}</li>))}</ul></>)}
+                  <small>{i.kind === "task" ? t.workStatuses[i.workStatus] : i.note.slice(0, 60)}</small></Button>{i.geometry&&mapState==="ready"&&<ActionButton icon="show" label={t.showOnMap} className="map-row-action" onPress={()=>showItemOnMap(i)}/>}</li>))}</ul></>)}
           </section>)}
         {workspaceState === "ready" && view === "plan" && <section data-perspective="plan" className="list perspective-panel plan-panel" aria-label={t.plan}>
           <h2>{t.plan}</h2>
@@ -1227,7 +1228,7 @@ export function App() {
               <TaskStatusToggle status={i.workStatus} title={i.title || t.untitled(i.kind)} busy={READ_ONLY || statusBusy.includes(i.id)} onToggle={() => void changeTaskStatus(i, toggledStatus(i.workStatus))}/>
               <Button className="row" data-item-row={i.id} onPress={() => { setPreview(false); setSelectedId(i.id); }}>
                 <span className="row-title"><span id={`task-title-${i.id}`}>{i.title || t.untitled(i.kind)}</span>{i.relatedItemId && <span className="row-kind">{t.relatedObject}: {linkLabel(i)}</span>}{scheduleSummary(i)}{draftIds.has(i.id) && <span className="row-kind unsaved-tag">{t.unsavedChanges}</span>}</span>
-              </Button>{mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<Button className="task-map-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}>{i.geometry?t.showOnMap:t.showRelatedObject}</Button>}
+              </Button>{mapState==="ready"&&(i.geometry||linkTarget(i,items)?.geometry)&&<ActionButton icon="show" label={i.geometry ? t.showOnMap : t.showRelatedObject} className="task-map-action" onPress={()=>showItemOnMap(i.geometry?i:linkTarget(i,items)!)}/>}
               <span className="row-actions"><EditButton label={`${t.edit}: ${i.title || t.untitled(i.kind)}`} onPress={() => { setPreview(false); setSelectedId(i.id); }}/>
               <MenuTrigger>
                 <Button className="row-menu-trigger" aria-label={t.rowOptions(i.title || t.untitled(i.kind))}><span aria-hidden="true">⋯</span></Button>
@@ -1271,7 +1272,7 @@ export function App() {
           <Button className="primary" data-create-kind="resource" isDisabled={taskBusy||!!selected} onPress={()=>void addLocalItem("resource")}><KindIcon kind="resource"/>{t.addResource}</Button></div>
           <section className="gc-section" aria-labelledby="things-title"><div className="section-head"><HelpHint label={t.thingsAndPlaces} text={t.thingsHelp}><h3 id="things-title">{t.thingsAndPlaces}</h3></HelpHint></div>
           {!items.some(i=>i.kind==="resource")&&<p className="section-empty">{t.noResources}</p>}
-          <ul>{visibleLibraryResources.map(i=><li key={i.id} className="library-resource-row"><Button className="row" data-item-row={i.id} onPress={()=>{setPreview(false);setSelectedId(i.id);}}><KindIcon kind="resource"/><span className="row-title">{i.title||t.untitled(i.kind)}</span></Button><CopyContent value={[i.title,i.note].filter(Boolean).join("\n")} label={t.libraryResources}/>{i.geometry&&mapState==="ready"&&<Button onPress={()=>showItemOnMap(i)}>{t.showOnMap}</Button>}</li>)}</ul></section>
+          <ul>{visibleLibraryResources.map(i=><li key={i.id} className="library-resource-row"><Button className="row" data-item-row={i.id} onPress={()=>{setPreview(false);setSelectedId(i.id);}}><KindIcon kind="resource"/><span className="row-title">{i.title||t.untitled(i.kind)}</span></Button><CopyContent value={[i.title,i.note].filter(Boolean).join("\n")} label={t.libraryResources}/>{i.geometry&&mapState==="ready"&&<ActionButton icon="show" label={t.showOnMap} onPress={()=>showItemOnMap(i)}/>}</li>)}</ul></section>
           <PreparednessPanel key={`library-${exerciseDataEpoch}`} mode={MODE} online={online} onBusy={setPreparednessBusy} libraryQuery={libraryQuery} libraryMode canFocus={mapState==="ready"&&!selected&&!taskBusy&&!preparednessBusy&&!regionChecking&&!deleting&&!drawing&&!pendingDrawing&&!graphicalEdit} onFocus={showPreparednessOnMap}/>
         </section>}
         {workspaceState === "ready" && view === "brief" && <section data-perspective="brief" className="list perspective-panel overview-panel" aria-label={t.brief}>
@@ -1370,17 +1371,18 @@ export function App() {
           <section ref={selectionPanel} tabIndex={-1} className="sheet map-card" role="region" aria-label={t.itemInfo}>
             <div className="sheet-head">
               <KindIcon kind={selected.kind}/><strong className="row-title">{selected.title || t.untitled(selected.kind)}</strong>
+              <CopyContent value={[selected.title, selected.note].filter(Boolean).join("\n")} label={t.itemContent}/>
               <CloseButton onPress={closeMapSelection}/>
             </div>
             <div className="sheet-body">
               {selected.locationLabel && <p className="row-location">{selected.locationLabel}</p>}
-              {selected.copiedFrom && <p className="meta-line copied-from">{t.copiedFromLine(selected.copiedFrom)}<HelpHint label={t.copiedFrom} text={t.copiedFromHint}/></p>}
+              {selected.copiedFrom && <div className="meta-line copied-from"><HelpHint label={t.copiedFrom} text={t.copiedFromHint}><span>{t.copiedFromLine(selected.copiedFrom)}</span></HelpHint></div>}
               <div className="selection-actions">
                 {!READ_ONLY && <Button className="primary" isDisabled={deleting} onPress={() => setPreview(false)}>{t.edit}</Button>}
                 <Button isDisabled={deleting} onPress={() => {setHiddenIds(xs=>[...new Set([...xs,selected.id])]);setOverlapIds([]);closeMapSelection();}}>{t.hideMarking}</Button>
                 {!READ_ONLY && <Button className="danger" isDisabled={deleting} onPress={remove}>{t.delete}</Button>}
                 {canShare && <Button className="share-context" aria-label={st().shareWithGroup} data-tip={st().shareWithGroup} isDisabled={deleting} onPress={() => openShare([selected.id])}><CommIcon name="share" size={20}/></Button>}
-                {GROUP && <Button className="share-context" aria-label={st().copyToMyMap} data-tip={st().copyToMyMap} isDisabled={deleting} onPress={() => setCopyOpen([selected.id])}><CommIcon name="person" size={20}/></Button>}
+                {GROUP && <CopyButton name={st().copyToMyMap} disabled={deleting} onPress={() => setCopyOpen([selected.id])}/>}
                 {COMM_ENABLED&&!EXERCISE&&<MenuTrigger>
                   <Button className="comm-context" aria-label={ct().messages}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/></svg></Button>
                   <Popover placement="bottom end"><Menu aria-label={ct().messages} onAction={k=>{comm.open(k==="help"?"help":"plan",commContextFor(selected));setCommOpen(true);}}>
@@ -1391,7 +1393,6 @@ export function App() {
               {(selected.verification==="disputed"||selected.verification==="retracted")&&<div className="row-kind">{catalogLabel(t.verifications,selected.verification)}</div>}
               {selected.kind === "task" && selected.relatedItemId && <p>{t.relatedObject}: {linkLabel(selected)}</p>}
               {selected.note && <div className="copy-row"><p className="card-note">{selected.note.slice(0, 240)}{selected.note.length > 240 ? "…" : ""}</p><CopyContent value={selected.note} label={t.note}/></div>}
-              <CopyContent value={[selected.title,selected.note].filter(Boolean).join("\n")} label={t.itemContent}/>
               <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE}/>
               {selected.kind === "task" && <div className="gc-cluster card-status">
                 <TaskStatusToggle status={selected.workStatus} title={selected.title || t.untitled(selected.kind)} busy={READ_ONLY || statusBusy.includes(selected.id)} onToggle={() => void changeTaskStatus(selected, toggledStatus(selected.workStatus))}/>
@@ -1421,16 +1422,18 @@ export function App() {
               setPickingLocation(() => finish);
             } : undefined}
             locationReadback={useAsLabel => <LocationReadback key={`location-${selected.id}`} geometry={selected.geometry} allowNearby={!EXERCISE} onUseAddress={useAsLabel}/>}
-            geometryControls={<>
-            {selected.geometry && graphicalGeometrySupported(selected.geometry) && mapState === "ready" && <Button ref={editMapButton} isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={() => {
+            mapActions={<>
+            {selected.geometry && graphicalGeometrySupported(selected.geometry) && mapState === "ready" && <ActionButton icon="editMap" label={t.editOnMap} ref={editMapButton} isDisabled={deleting || !!pendingDrawing || !!drawing} onPress={() => {
               revealMapItem(selected);
               setOverlapIds([]); setGraphicalEdit({ item: selected, previousView: view }); setPreview(false); setView("map");
-            }}>{t.editOnMap}</Button>}
+            }}/>}
             {selected.geometry?.type === "Point" && selected.geometry.coordinates.length === 2 && <Button isDisabled={deleting} onPress={() => {
               if (selected.geometry?.type !== "Point") return;
               setCoordinateTarget({ kind: "edit", id: selected.id, point: [selected.geometry.coordinates[0], selected.geometry.coordinates[1]] });
-            }}>{t.editPointCoordinates}</Button>}
+            }} aria-label={t.editPointCoordinates}>{t.coordinatesShort}</Button>}
             {selected.geometry && selected.geometry.type!=="Point" && (coordinateText(selected.geometry)!==null ? <Button isDisabled={deleting} onPress={()=>setShapeCoordinates(selected)}>{t.shapeCoordinateEdit}</Button> : <p>{t.shapeCoordinateUnsupported}</p>)}
+            </>}
+            geometryControls={<>
             {(PERSONAL || !READ_ONLY) && selected.kind === "line" && selected.geometry?.type === "LineString" && <RouteWaypoints key={selected.id} item={selected}
               onMove={(expected:Line,from,to)=>updateSetting(selected.id,{geometry:expected},async()=>{
                 const next=await movePersonalWaypoint(db,selected.id,ACTOR,expected,from,to);
@@ -1445,13 +1448,13 @@ export function App() {
                 if(!current)throw Error("Route unavailable");
                 return routeText(current);
               }}/>}
-            {selected.geometry && <RadioGroup className="swatches" aria-label={t.colour} value={selected.style.fill} orientation="horizontal"
+            {selected.geometry && <RadioGroup className="swatches" value={selected.style.fill} orientation="horizontal"
               onChange={(fill) => void setStyle({ fill, stroke: fill })}>
               <Label className="group-label">{t.colour}</Label>
               {t.swatches.map(([hex, name]) => <Radio key={hex} value={hex} aria-label={name}><span className="swatch" style={{ background: hex }} /></Radio>)}
             </RadioGroup>}
             {selected.kind === "area" && (
-              <RadioGroup className="opacity" aria-label={t.opacity} value={String(selected.style.fillOpacity)} orientation="horizontal"
+              <RadioGroup className="opacity" value={String(selected.style.fillOpacity)} orientation="horizontal"
                 onChange={(v) => void setStyle({ fillOpacity: Number(v) })}>
                 <Label className="group-label">{t.opacity}</Label>
                 {t.opacities.map(([v, name]) => <Radio key={v} value={String(v)}>{name}</Radio>)}

@@ -1,3 +1,4 @@
+import { ActionButton } from "./ui/ActionButton.tsx";
 import { useEffect, useRef, useState } from "react";
 import { coordinateInputValue, parsePointCoordinates, type CoordinatePair } from "./point-coordinates.ts";
 import { t } from "./i18n.ts";
@@ -31,7 +32,7 @@ export function PointCoordinatesDialog({ initial, onCommit, onClose }: {
       <label>{t.longitude}<input inputMode="decimal" value={lon} disabled={busy}
         onChange={e => { setLon(e.target.value); setError(""); }}/></label>
       {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>{t.save}</button>
+      <ActionButton icon="save" label={t.save} type="submit" isDisabled={busy}/>
       <button type="button" disabled={busy} onClick={onClose}>{t.cancel}</button>
     </form>
   </dialog>;

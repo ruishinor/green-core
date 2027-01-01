@@ -3,6 +3,7 @@
 // one operation. Typing is journalled locally (drafts table) for crash recovery.
 // Direct manipulation passed in as `geometryControls` (colour, waypoints, map edit)
 // keeps committing immediately; it is not part of this form.
+import { ActionButton } from "./ui/ActionButton.tsx";
 import { CloseButton } from "./ui/CloseButton.tsx";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Label, Radio, RadioGroup } from "react-aria-components";
@@ -73,7 +74,7 @@ export function ItemEditor(props: {
   onClose: () => void; onDelete: () => void; onSaved: (record: LocalItem, wasNew: boolean) => void;
   onDirtyChange: (dirty: boolean) => void; onDraftsChanged: () => void;
   linkChoices: (record: LocalItem) => readonly Item[]; dependencyLabel: (record: LocalItem, id: string) => string;
-  showOnMap?: (item: LocalItem) => void; geometryControls?: ReactNode;
+  showOnMap?: (item: LocalItem) => void; mapActions?: ReactNode; geometryControls?: ReactNode;
   /** Position readback; may offer a nearby address as the location label (WP-D2). */
   locationReadback?: (useAsLabel: ((label: string) => void) | undefined) => ReactNode; allowLocationLabel?: boolean;
   /** Owner decision 3 Dec 2026: search and "Velg på kartet" in the editor move a point, saved with Save. */
@@ -219,7 +220,7 @@ export function ItemEditor(props: {
     <div className="sheet-head">
       <span className="sheet-kind">{isNew ? t.newItem(t.kindName(record.kind)) : t.kindName(record.kind)}</span>
       {!isNew && !props.readOnly && <Button className="danger" isDisabled={props.deleting || status === "saving"} onPress={props.onDelete}>{t.delete}</Button>}
-      {!props.readOnly && <Button className="primary" isDisabled={props.deleting} aria-busy={status === "saving" || undefined} onPress={() => void save()}>{t.save}</Button>}
+      {!props.readOnly && <ActionButton icon="save" label={t.save} className="primary" isDisabled={props.deleting} aria-busy={status === "saving" || undefined} onPress={() => void save()}/>}
       <CloseButton onPress={props.onClose} isDisabled={status === "saving"}/>
     </div>
     <p className="form-status" data-form-status={status === "idle" ? (dirty ? "dirty" : "clean") : status} aria-hidden={!statusText}>
@@ -230,15 +231,14 @@ export function ItemEditor(props: {
         <p>{recoverable.tabId !== tabId() ? t.draftFromOtherTab(new Date(recoverable.savedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })) : t.draftFrom(new Date(recoverable.savedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }))}</p>
         <div className="gc-cluster"><Button onPress={restore}>{t.draftRestore}</Button><Button onPress={() => void discardRecoverable()}>{t.draftDiscard}</Button></div>
       </div>}
-      {props.showOnMap && record.geometry && <Button onPress={() => props.showOnMap!(record)}>{t.showOnMap}</Button>}
-      <div className="gc-field">
+      <div className="gc-field editor-line">
         <label htmlFor={fieldId("title")}>{t.title}</label>
         <input ref={titleRef} id={fieldId("title")} type="text" value={values.title} placeholder={t.untitled(record.kind)} onChange={e => set("title", e.target.value)}
           onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void save(); } }}/>
       </div>
-      <div className="gc-field">
+      <div className="gc-field editor-line">
         <label htmlFor={fieldId("note")}>{t.note}</label>
-        <textarea id={fieldId("note")} rows={3} value={values.note} onChange={e => set("note", e.target.value)}/>
+        <textarea id={fieldId("note")} rows={values.note || !canMove ? 2 : 1} value={values.note} onChange={e => set("note", e.target.value)}/>
       </div>
       {isTask && <RadioGroup className="gc-field segmented" orientation="horizontal" value={values.workStatus === "none" ? "open" : values.workStatus}
         onChange={value => set("workStatus", value as ItemFields["workStatus"])}>
@@ -249,24 +249,29 @@ export function ItemEditor(props: {
             <Radio key={s} value={s}>{t.workStatuses[s]}</Radio>)}
         </div>
       </RadioGroup>}
-      {canLabel && <div className="gc-field">
+      {canLabel && <div className="gc-field editor-line place-line">
         <label htmlFor={fieldId("locationLabel")}>{t.locationLabel}</label>
         <input id={fieldId("locationLabel")} type="text" maxLength={200} autoComplete="off" value={values.locationLabel} onChange={e => set("locationLabel", e.target.value)}/>
-      </div>}
-      {canMove && <div className="gc-cluster location-move">
+        {canMove && <>
         <LocationSearch online={props.online ?? true} disabled={status === "saving" || picking} pick
           onSelect={result => { setMovedTo([result.lon, result.lat]); set("locationLabel", [result.title, result.detail].filter(Boolean).join(", ").slice(0, 200)); }}
           onCoordinate={point => { setMovedTo([point[0], point[1]]); set("locationLabel", ""); }}/>
-        {props.onPickOnMap && <Button ref={pickButton} isDisabled={status === "saving" || picking} onPress={() => { setPicking(true); props.onPickOnMap!(point => {
+        {props.onPickOnMap && <ActionButton icon="pick" label={t.pickOnMap} ref={pickButton} isDisabled={status === "saving" || picking} onPress={() => { setPicking(true); props.onPickOnMap!(point => {
           setPicking(false);
           if (point) { setMovedTo(point); set("locationLabel", ""); }
-        }); }}>{t.pickOnMap}</Button>}
-        {movedTo && <p role="status" className="location-moved">{t.newPositionPending(pointReadback({ type: "Point", coordinates: movedTo }) ?? "")}
-          {" "}<Button className="link-button" onPress={() => setMovedTo(null)}>{t.undoMove}</Button></p>}
+        }); }}/>}
+        </>}
       </div>}
-      {props.locationReadback?.(canLabel ? label => set("locationLabel", label.slice(0, 200)) : undefined)}
+      {movedTo && <p role="status" className="location-moved">{t.newPositionPending(pointReadback({ type: "Point", coordinates: movedTo }) ?? "")}
+          {" "}<Button className="link-button" onPress={() => setMovedTo(null)}>{t.undoMove}</Button></p>}
+      {record.geometry && <div className="gc-cluster geometry-actions">
+        {props.showOnMap && <ActionButton icon="show" label={t.showOnMap} onPress={() => props.showOnMap!(record)}/>}
+        {!movedTo && props.locationReadback?.(canLabel ? label => set("locationLabel", label.slice(0, 200)) : undefined)}
+        {props.mapActions}
+      </div>}
       {props.geometryControls}
-      {personal && record.copiedFrom && <p className="meta-line copied-from">{t.copiedFromLine(record.copiedFrom)}<HelpHint label={t.copiedFrom} text={t.copiedFromHint}/></p>}
+      {personal && record.copiedFrom && <div className="meta-line copied-from"><HelpHint label={t.copiedFrom} text={t.copiedFromHint}><span>{t.copiedFromLine(record.copiedFrom)}</span></HelpHint></div>}
+      <div className="editor-end">
       {!isNew && <p className="meta-line">{t.lastChanged} <time dateTime={record.updatedAt}>{new Date(record.updatedAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</time>{(personal || record.updatedBy === props.actor) && <> {t.byMe}</>}</p>}
       <details className="more-details" open={moreOpen} onToggle={e => { const open = (e.currentTarget as HTMLDetailsElement).open; setMoreOpen(open); writeMoreOpen(record.kind, open); }}>
         <summary><span className="more-details-label">{t.moreDetails}</span>{summary && <span className="more-details-summary">{summary}</span>}</summary>
@@ -340,6 +345,7 @@ export function ItemEditor(props: {
           {!isNew && <p className="meta-line">{t.createdAt}: <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</time></p>}
         </div>
       </details>
+      </div>
     </Body>
   </section>;
 }

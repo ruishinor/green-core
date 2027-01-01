@@ -6,6 +6,7 @@ import type { LocalItem } from "./local-db.ts";
 import { GreenCoreDB } from "./local-db.ts";
 import { DialogHead, useBackdropClose } from "./ui/CloseButton.tsx";
 import { KindIcon } from "./KindIcon.tsx";
+import { CopyButton } from "./CopyContent.tsx";
 import { CommIcon } from "./comm-icons.tsx";
 import { copyGroupItemsToPersonal } from "./repo.ts";
 import { st } from "./share-i18n.ts";
@@ -50,7 +51,6 @@ export function CopyToPersonalDialog({ groupId, groupName, items, initial, onClo
       <p role="status" className="share-line"><CommIcon name="done" size={20} className="ok"/>{w.copiedToMyMap(done)}</p>
       <div className="row-buttons">
         <a className="button-link" href={groupUrl(location.href, null)}>{w.openMyMap}</a>
-        <Button className="primary" onPress={close}>{t.close}</Button>
       </div>
     </div> : <>
       <fieldset className="comm-people share-items" disabled={busy}>
@@ -77,7 +77,7 @@ export function CopyToPersonalDialog({ groupId, groupName, items, initial, onClo
       {failed && <p className="gc-field-error" role="alert">{w.copyFailed}</p>}
       <div className="row-buttons share-actions">
         <Button isDisabled={busy} onPress={close}>{t.cancel}</Button>
-        <Button className="primary" isDisabled={busy || !picked.length} onPress={() => void copy()}>{w.copy}</Button>
+        <CopyButton primary name={w.copy} disabled={busy || !picked.length} onPress={() => void copy()}/>
       </div>
     </>}
   </dialog>;

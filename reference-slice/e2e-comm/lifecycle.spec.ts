@@ -186,12 +186,16 @@ test("change a role, copy to Mitt kart and delete an account", async ({ browser 
   // 2. Ida copies the group's meeting place to Mitt kart; the group's original stays as it is.
   await idaPage.page.goto(`/?gc-group=${ws}`); await ready(idaPage.page);
   await idaPage.page.getByRole("navigation", { name: "Visninger i arbeidsområdet" }).getByRole("tab", { name: "Liste", exact: true }).click();
+  await expect(idaPage.page.getByRole("region", { name: "Liste" }).getByRole("button", { name: "Kopier til Mitt kart" })).toHaveText("");
+  await expect(idaPage.page.getByRole("region", { name: "Liste" }).getByRole("button", { name: "Kopier til Mitt kart" })).toHaveAttribute("data-icon-action", "copy");
   await idaPage.page.getByRole("region", { name: "Liste" }).getByRole("button", { name: "Kopier til Mitt kart" }).click();
   const C = idaPage.page.getByRole("dialog", { name: "Kopier til Mitt kart" });
   await C.getByRole("checkbox", { name: /Samlingssted/ }).check();
   await expect(C).toContainText("1 element kopieres til Mitt kart");
   await checkLayout(idaPage.page);
   await shot(idaPage.page, "31-copy-to-my-map", p);
+  await expect(C.getByRole("button", { name: "Kopier", exact: true })).toHaveText("");
+  await expect(C.getByRole("button", { name: "Kopier", exact: true })).toHaveAttribute("data-icon-action", "copy");
   await C.getByRole("button", { name: "Kopier", exact: true }).click();
   await expect(C.getByRole("status")).toContainText("1 element kopiert til Mitt kart.");
   await C.getByRole("link", { name: "Åpne Mitt kart" }).click();

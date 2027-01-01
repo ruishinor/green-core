@@ -1,3 +1,4 @@
+import { ActionButton } from "./ui/ActionButton.tsx";
 import {useRef,useState} from "react";
 import {Button} from "react-aria-components";
 import type {LocalItem} from "./local-db.ts";
@@ -26,7 +27,7 @@ export function HouseholdPlaces({items,disabled,canFocus,onLink,onFocus}:{items:
      {points.map(row=><option key={row.id} value={row.id}>{row.title||t.untitled(row.kind)}</option>)}
     </select>
    </label>
-   {point&&canFocus&&<Button isDisabled={busy||disabled} onPress={()=>onFocus(point)}>{t.showOnMap}</Button>}
+   {point&&canFocus&&<ActionButton icon="show" label={t.showOnMap} isDisabled={busy||disabled} onPress={()=>onFocus(point)}/>}
   </div>)}
   {message&&<p role={message==="failed"?"alert":"status"}>{message==="failed"?t.householdPlaceFailed:t.householdPlaceSaved}</p>}
  </details>;

@@ -3,6 +3,7 @@
 // (help to answer and a due check-in open at once), then the four actions, then short rows that open.
 // The panel keeps its state while closed, so a draft survives closing it. Every answer from the server is
 // checked against the account and group it was asked for; a late answer for another scope is dropped.
+import { ActionButton } from "./ui/ActionButton.tsx";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button, Dialog, DialogTrigger, Menu, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from "react-aria-components";
 import {
@@ -635,7 +636,7 @@ function Card({ v, busy, act, onHelp, onShowOnMap }: { v: RecordView; busy: bool
   const w = ct();
   const closed = v.phase === "closed";
   const sent = clock(Date.parse(v.createdAt));
-  const place = v.location && <Button className="link-button comm-place" onPress={() => onShowOnMap(v.location as Point)}><CommIcon name="pin" size={18}/>{w.showOnMap}</Button>;
+  const place = v.location && <ActionButton icon="show" label={w.showOnMap} className="link-button comm-place" onPress={() => onShowOnMap(v.location as Point)}/>;
   const ctx = v.context && <p className="meta-line">{w.about(v.context.label)}</p>;
   const outcome = closed && <p className="comm-state">{outcomeText(v)}</p>;
 
@@ -765,7 +766,7 @@ function Plan({ v, busy, act, onHelp, outcome, ctx, place }: {
       {subject?.answer && !moving && <p className={subject.answer === "need_help" ? "comm-answer urgent" : "comm-answer"}>{w.youAnswered(w.answers[subject.answer])}</p>}
       {moving ? <div className="comm-move">
         <WhenField label={w.changeTime} value={when} onChange={setWhen}/>
-        <div className="comm-pair"><Button className="primary comm-wide" isDisabled={busy} onPress={() => void extend()}>{w.save}</Button>
+        <div className="comm-pair"><ActionButton icon="save" label={w.save} className="primary comm-wide" isDisabled={busy} onPress={() => void extend()}/>
           <Button onPress={() => setMoving(false)}>{w.cancel}</Button></div>
       </div> : <AnswerButtons v={v} busy={busy} onAnswer={async a => { if (await act({ action: "answer", answer: a }, w.answered) && a === "delayed") setMoving(true); }}/>}
       {subject?.answer === "need_help" && <Button className="comm-help-send" onPress={onHelp}><CommIcon name="help"/>{w.askHelp}</Button>}

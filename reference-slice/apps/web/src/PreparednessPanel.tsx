@@ -1,3 +1,4 @@
+import { ActionButton } from "./ui/ActionButton.tsx";
 import { contactActions } from "./contact-actions.ts";
 import {useEffect,useRef,useState} from "react";
 import {liveQuery} from "dexie";
@@ -68,10 +69,10 @@ export function PreparednessPanel({mode,online,onBusy,canFocus,onFocus,libraryMo
      </details>
    </>:<label>{t.preparednessMethod}<input maxLength={160} value={method} onChange={e=>setMethod(e.target.value)}/></label>}
    <label>{t.preparednessNote}<textarea rows={2} maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></label>
-   <button onClick={()=>void save()}>{t.save}</button>{editing&&<button onClick={reset}>{t.cancel}</button>}
+   <ActionButton icon="save" label={t.save} onPress={()=>void save()}/>{editing&&<button onClick={reset}>{t.cancel}</button>}
   </fieldset>
   <ul>{records.filter(row=>!libraryQuery.trim()||`${row.label} ${row.kind==="contact"?row.method:""} ${row.note??""}`.toLocaleLowerCase().includes(libraryQuery.trim().toLocaleLowerCase())).map(row=><li key={row.id}><div className="copy-row">{libraryMode?<button type="button" className="row" disabled={busy} onClick={()=>edit(row)}>{row.label}</button>:<strong>{row.label}</strong>}{row.kind==="contact"&&<CopyContent value={[row.label,row.method].filter(Boolean).join("\n")} label={t.contactDetails}/>}</div><div className="copy-row"><p>{row.kind==="place"?t.preparednessPlace+(row.address?": "+row.address.label:""):t.preparednessContact+(row.method?": "+row.method:"")}</p>{row.kind==="contact"&&<CopyContent value={row.method} label={t.contactMethod}/>}</div>{row.kind==="contact"&&<ContactLinks method={row.method} name={row.label}/>}{row.note&&<p className="row-note">{row.note}</p>}
-   <div className="row-buttons">{row.kind==="place"&&<button disabled={!canFocus||busy||!!editing||!!label||!!longitude||!!latitude||!!method||!!removeId} onClick={()=>onFocus(row)}>{t.showOnMap}</button>}<button disabled={busy} onClick={()=>edit(row)}>{t.edit}</button><button disabled={busy} onClick={()=>setRemoveId(row.id)}>{t.delete}</button>
+   <div className="row-buttons">{row.kind==="place"&&<ActionButton icon="show" label={t.showOnMap} isDisabled={!canFocus||busy||!!editing||!!label||!!longitude||!!latitude||!!method||!!removeId} onPress={()=>onFocus(row)}/>}<button disabled={busy} onClick={()=>edit(row)}>{t.edit}</button><button disabled={busy} onClick={()=>setRemoveId(row.id)}>{t.delete}</button>
    {removeId===row.id&&<><button className="danger" disabled={busy} onClick={()=>void remove(row)}>{t.preparednessConfirmDelete}</button><button disabled={busy} onClick={()=>setRemoveId(undefined)}>{t.cancel}</button></>}</div></li>)}</ul>
   {libraryMode&&mode==="personal"&&records.length>0&&<details className="template-eligibility"><summary>{t.templateUseInTemplates}</summary>
    <HelpHint label={t.templateUseInTemplates} text={t.templateUseHelp}/>

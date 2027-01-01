@@ -1,3 +1,4 @@
+import { ActionButton } from "./ui/ActionButton.tsx";
 import {useEffect,useRef,useState} from "react";
 import {liveQuery} from "dexie";
 import type {GreenCoreDB,LocalItem} from "./local-db.ts";
@@ -38,7 +39,7 @@ export function ExercisePlanningPanel({db,items,disabled,onApply,onBusy}:{db:Gre
    <label>{t.exerciseTemplateName}<input value={label} maxLength={100} onChange={e=>setLabel(e.target.value)}/></label>
    <label>{t.exerciseTemplateCategory}<select value={category} onChange={e=>setCategory(e.target.value as ExerciseTemplateInput["category"])}>{(["household","community","activity"] as const).map(value=><option key={value} value={value}>{t.exerciseTemplateCategories[value]}</option>)}</select></label>
    <label>{t.exerciseTemplateTasks}<textarea rows={4} maxLength={4200} value={taskText} onChange={e=>setTaskText(e.target.value)}/></label>
-   <button onClick={()=>void run(async()=>{await saveExerciseTemplate(prep,{label,category,tasks:taskText.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)},editing);resetTemplate();return t.exercisePlanningSaved;})}>{t.save}</button>
+   <ActionButton icon="save" label={t.save} onPress={()=>void run(async()=>{await saveExerciseTemplate(prep,{label,category,tasks:taskText.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)},editing);resetTemplate();return t.exercisePlanningSaved;})}/>
    {editing&&<button onClick={resetTemplate}>{t.cancel}</button>}
   </fieldset>
   <ul>{templates.map(row=><li key={row.id}><strong>{row.label}</strong><p>{t.exerciseTemplateCategories[row.category]} · {row.tasks.length}</p><ol>{row.tasks.map((task,i)=><li key={i}>{task}</li>)}</ol>
@@ -50,7 +51,7 @@ export function ExercisePlanningPanel({db,items,disabled,onApply,onBusy}:{db:Gre
   <fieldset disabled={blocked}><legend>{expected?t.exerciseAssignmentEdit:t.exerciseAssignmentAdd}</legend><p>{t.exerciseAssignmentDisclosure}</p>
    <label>{t.exerciseAssignmentTask}<select disabled={!!expected} value={taskId} onChange={e=>setTaskId(e.target.value)}><option value="">{t.chooseTask}</option>{available.map(row=><option key={row.id} value={row.id}>{row.title||t.untitled("task")}</option>)}</select></label>
    <label>{t.exerciseAssignmentRole}<select value={role} onChange={e=>setRole(e.target.value as ExerciseAssignment["role"])}>{EXERCISE_ROLES.map(value=><option key={value} value={value}>{t.exerciseRoles[value]}</option>)}</select></label>
-   <button disabled={!taskId} onClick={()=>void run(async()=>{await saveExerciseAssignment(prep,db,taskId,role,expected);resetAssignment();return t.exercisePlanningSaved;})}>{t.save}</button>
+   <ActionButton icon="save" label={t.save} isDisabled={!taskId} onPress={()=>void run(async()=>{await saveExerciseAssignment(prep,db,taskId,role,expected);resetAssignment();return t.exercisePlanningSaved;})}/>
    {expected&&<button onClick={resetAssignment}>{t.cancel}</button>}
   </fieldset>
   <ul>{assignments.map(row=>{const task=tasks.find(item=>item.id===row.taskId);return <li key={row.taskId}><strong>{task?.title||t.prerequisiteUnavailable}</strong><p>{t.exerciseRoles[row.role]} · {task?t.workStatuses[task.workStatus]:t.prerequisiteUnavailable}</p>

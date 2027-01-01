@@ -26,9 +26,11 @@ test("a point takes a nearby address as its location on Save, and lists show it"
   const sheet = page.getByRole("region", { name: "Valgt element" });
   const field = sheet.getByRole("textbox", { name: "Sted", exact: true });
   await expect(field).toHaveValue("");
-  await sheet.getByText("Posisjon", { exact: true }).click();
-  await sheet.getByRole("button", { name: "Finn adresser i nærheten" }).click();
-  await sheet.getByRole("button", { name: "Bruk som sted" }).click();
+  await sheet.getByRole("button", { name: "Posisjon", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Posisjon", exact: true });
+  await panel.getByRole("button", { name: "Finn adresser i nærheten" }).click();
+  await panel.getByRole("button", { name: "Bruk som sted" }).click();
+  await expect(panel).toHaveCount(0);
   await expect(field).toHaveValue("Nær Fiktiv gate 1");
   const stored = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.items.toArray())[0].locationLabel ?? null);
   expect(await stored()).toBeNull(); // only Save commits (D-01)

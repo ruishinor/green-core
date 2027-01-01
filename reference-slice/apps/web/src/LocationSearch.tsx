@@ -93,9 +93,8 @@ export function SearchPanel({ online, onSelect, onCoordinate, pick }: { online:b
 
 export function LocationSearch({online,disabled,onSelect,onCoordinate,pick=false}:{online:boolean;disabled?:boolean;onSelect:(result:SearchResult)=>void;onCoordinate:(point:CoordinatePair)=>void;pick?:boolean}) {
   return <DialogTrigger>
-    <Button className={pick?"location-pick-button":"map-search-button"} aria-label={t.locationSearch} isDisabled={disabled}>
+    <Button className={pick?"location-pick-button":"map-search-button"} data-tip={pick ? t.locationSearch : undefined} aria-label={t.locationSearch} isDisabled={disabled}>
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
-      {pick&&<span>{t.locationSearch}</span>}
     </Button>
     <Popover placement="bottom start" className="location-popover">
       <Dialog className="details location-search" aria-label={t.locationSearch}>{({close})=>
