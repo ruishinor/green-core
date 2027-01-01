@@ -1,6 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import { verifiedPackBytes } from "../offline-pack.ts";
-import { areaKinds, AreaError, type Area, type AreaKind, type Bounds, type ImageArea, type ParcelArea, type Point } from "./area.ts";
+import { areaKinds, AreaError, type Area, type AreaKind, type Bounds, type Point } from "./area.ts";
 import type { Streets } from "./streets.ts";
 
 // Private device data. An area is neither a published PMTiles region nor an
@@ -25,8 +25,10 @@ export type OpenArea = { manifest: Manifest; area: Area; streets?: Streets };
 type Payload = { area: Area; streets?: Streets };
 // Some WebKit stores reject Blobs even with ample free space. Use structured
 // clone's byte representation, retaining read compatibility with Blob rows.
+// Preserve the distinct shape of circular and municipal areas.
+type AreaFields<T extends Area> = T extends Area ? Omit<T, "blob"> : never;
 type BytePayload = {
-  area: Omit<ImageArea, "blob"> | Omit<ParcelArea, "blob">;
+  area: AreaFields<Area>;
   streets?: Streets;
   bytes: ArrayBuffer;
   mime: string;
