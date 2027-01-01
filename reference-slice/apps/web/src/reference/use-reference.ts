@@ -13,7 +13,7 @@ import { listAreas, openArea, removeArea, saveArea, type LibraryRow, type OpenAr
 import { municipalFile } from "./municipal.ts";
 import { photoFile } from "./orthophoto.ts";
 import { interruptibleRead } from "./local-file.ts";
-import { addressHere, parcelHere, showArchive, showCadastre, showHouses, showImage, showParcels, showRoads } from "./layers.ts";
+import { addressHere, parcelHere, showArchive, showCadastre, showDetailNumbers, showHouses, showImage, showParcels, showRoads } from "./layers.ts";
 
 export const inside = ([x,y]: Point, [w,s,e,n]: Bounds) => x >= w && x <= e && y >= s && y <= n;
 const inParcelArea = (point: Point, area: ParcelArea) => area.radius === null
@@ -44,6 +44,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const [hybridLabels, setHybridLabels] = useState(true);
   const [parcelLabels, setParcelLabels] = useState(false);
   const [streetNumbers, setStreetNumbers] = useState(false);
+  const [detailNumbers, setDetailNumbers] = useState(true);
   const [requestedCapture, setCapture] = useState<Capture>();
   const [address, setAddress] = useState<ReturnType<typeof addressHere>>();
   const [info, setInfo] = useState<Info>(null);
@@ -83,6 +84,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const photo = saved && (inImage || visiblePhoto || !inParcels) ? saved : null;
   const topographic = !photo && !live && (mode === "topo" || mode === "topograatone");
   const localStreets = !!core?.hasOfflineStreets(...center);
+  const plainMap = mode === "local" && !active;
   const landscape = !!kind && isLandscape(kind);
   const covers = !!live || inImage && zoom >= (landscape ? 9 : kind === "m711" ? 10 : 12) || inParcels && zoom >= 14;
   // In a municipal clip the visible addresses and roads must follow the
@@ -273,9 +275,14 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   // Do not rebuild a large local address source on every pan.
   useEffect(() => {
     report("houses", false);
+    // MapLibre handles the detail tiles and z18 cutoff even when the
+    // layers panel is closed and we are not tracking the camera.
+    if (map && plainMap && detailNumbers) {
+      try { return showDetailNumbers(map); } catch { report("houses"); }
+    }
     if (!map || !houseLayer || !savedAddresses) return;
     try { return showHouses(map, savedAddresses); } catch { report("houses"); }
-  }, [map, houseLayer, savedAddresses, report]);
+  }, [map, houseLayer, savedAddresses, report, plainMap, detailNumbers]);
   useEffect(() => {
     if (!map || !houseLayer || savedAddresses || !online || !(live || topographic)) return;
     report("houses", false);
@@ -368,6 +375,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     center, zoom, picture, saved, live, kind, hasImage, capture, parcels, local, labels, setLabels, canLabel, usesParcelLabels,
     topographic, streetNumbers, setStreetNumbers, buildings, setBuildings, info, address, inspect, dismiss: () => { query.current?.abort(); setAddress(undefined); setInfo(null); },
     inImage, inParcels, covers, hasLimit, backgroundChosen, supersede,
+    showDetailChoice:plainMap && localStreets, detailNumbers, setDetailNumbers,
     landscape, fitSaved: () => { if (saved) locateArea(saved); },
     show: (next: Picture) => { supersede(); show(next); },
     boundaries: (next: Parcels) => { supersede(); boundaries(next); },

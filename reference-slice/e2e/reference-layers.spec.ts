@@ -111,6 +111,49 @@ const labels = (page: Page) => page.evaluate(() => {
   return !m.getLayer(id) ? null : m.queryRenderedFeatures({ layers: [id] }).map((f: any) => f.properties.house);
 });
 
+test("bundled house numbers appear only on bare offline detail at close zoom", async ({page,context})=>{
+  test.setTimeout(120_000);
+  const {open,button,sheet,calls}=await fixture(page);
+  await page.setViewportSize({width:320,height:760});
+  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30_000});
+  const place=(zoom:number)=>page.evaluate(zoom=>{
+    (window as any).__gc.core.map.jumpTo({center:[11.05017,59.95551],zoom});
+  },zoom);
+  const placed=()=>page.evaluate(()=>{
+    const m=(window as any).__gc.core.map;
+    const id="gc-ref-50-detail-numbers";
+    if(!m.getLayer(id))return null;
+    return m.queryRenderedFeatures({layers:[id]}).map((f:any)=>f.properties.addr_housenumber);
+  });
+  await place(17);
+  await expect.poll(placed).toEqual([]);
+  await place(18);
+  // Real address features in the pinned, bundled MVT. Network layers in
+  // this test are synthetic and only used to check switching.
+  await expect.poll(placed,{timeout:25_000}).toContainEqual(expect.stringMatching(/^\d+\p{L}$/u));
+  const initial=await read(page);
+  expect(calls).toHaveLength(0);
+  await open();
+  await button("Bildekart").click();
+  await expect.poll(placed).toBeNull();
+  await page.getByRole("button",{name:"Lukk bildet"}).click();
+  await expect.poll(placed).not.toBeNull();
+  await open();
+  await button("Eiendomsgrenser").click();
+  await expect.poll(placed).toBeNull();
+  await button("Eiendomsgrenser").click();
+  const toggle=sheet.getByRole("checkbox",{name:"Husnummer fra OpenStreetMap"});
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
+  await expect.poll(placed).toBeNull();
+  await context.setOffline(true);
+  await toggle.check();
+  await page.keyboard.press("Escape");
+  await expect.poll(placed,{timeout:25_000}).toContainEqual(expect.stringMatching(/^\d+\p{L}$/u));
+  expect(await read(page)).toEqual(initial);
+  expect((await horizontalOverflow(page)).offenders).toEqual([]);
+});
+
 test("hybrid, history and boundaries preserve the camera, authored selection and Terra Draw", async ({ page, isMobile }) => {
   const { open, sheet, button, calls } = await fixture(page);
   await chooseFromAddMenu(page, "Punkt");

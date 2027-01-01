@@ -57,6 +57,22 @@ export function showImage(map: MapLibre, area: ImageArea) {
 
 const font = ["sans-serif"];
 const white = { "text-color": "#fff", "text-halo-color": "#122330", "text-halo-width": 1.7 };
+
+// Protomaps basemaps 5.7.2, address_label. The offline layer has a house
+// number but no street name or registry identity. Keep it visual only, on
+// the original vector source and below authored items. Never add it to a
+// photograph, another number layer or the shared brief style.
+export function showDetailNumbers(map:MapLibre) {
+  const id="gc-ref-50-detail-numbers";
+  map.addLayer({
+    id, source:"protomaps", "source-layer":"buildings", type:"symbol", minzoom:18,
+    filter:["all",["==",["get","kind"],"address"],["has","addr_housenumber"]],
+    layout:{ "text-field":["get","addr_housenumber"], "text-size":13, "text-font":font, "text-padding":4 },
+    paint:white,
+  }, "gc-shelter-reference");
+  return () => { if (map.getStyle() && map.getLayer(id)) map.removeLayer(id); };
+}
+
 const address: Style = {
   type: "symbol", id: "houses", minzoom: 16,
   filter: ["==", ["get", "kind"], "address"],

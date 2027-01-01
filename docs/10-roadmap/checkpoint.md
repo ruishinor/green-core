@@ -26,6 +26,8 @@ The [address position check](../05-sources/GC-SRC-012-map-references.md#numbers-
 
 [Municipality limits](../05-sources/GC-SRC-012-map-references.md#municipality-limits-in-an-area) keep guide lines and boundaries distinct. A local file for 3224 spans the Nitelva and Lillestrøm sample centres and can be selected alongside overlapping 3205 files. Differing road geometry and source dates rule out joining by ID alone. The first new 2.4 km clip contained 1,659 parcels, 1,524 street addresses, 2,037 building points and 34 coded limit segments. One file shows at a time.
 
+The [bundled detail layer](../05-sources/GC-SRC-001-protomaps-basemap.md#house-numbers-on-local-detail) can show OpenStreetMap house numbers from already retained vector tiles at zoom 18. The personal map hides these labels under other references. No new tile data or change to brief numbering.
+
 ## Kartverket background continuity candidate – 1 January 2027
 
 Base main `910f0b6` (#186). The [WMTS check and cutover steps](../05-sources/GC-SRC-005-kartverket-online-basemap.md) supersede the earlier inability to test the live provider here. Existing map choices and addresses still work in the sample. The announced replacement remains to be verified when published. No service switch, offline data refresh, merge or deployment in this step.
