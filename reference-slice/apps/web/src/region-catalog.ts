@@ -31,14 +31,14 @@ export const FIXTURE_REGION:OfflineRegion={
   bounds:[10.98,59.93,11.12,59.99],center:[11.0496,59.9556],zoom:14,maxZoom:15,sourceDate:"2026-11-30",credit:PROTOMAPS_CREDIT,
 };
 export const NORWAY_REGION:OfflineRegion={kind:"overview-webp",id:"norway-topo",path:`/basemap/${norway.filename}`,size:norway.size,sha256:norway.sha256,bounds:[norway.bounds[0]!,norway.bounds[1]!,norway.bounds[2]!,norway.bounds[3]!],center:[17,65],zoom:4,maxZoom:norway.maxZoom,sourceDate:norway.sourceDate,credit:"© Kartverket — Topografisk norgeskart WMS, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Converted to Web Mercator and overview tiles."};
-// Explicit staging identity measured in hosted acquisition 48495201729 (10 December 2026).
+// Staging identity verified with go-pmtiles 1.31.2 on 1 January 2027.
 // This is deliberately test-only; never publish this registry entry by
 // setting the flag in a production build. Source rights/visual acceptance
 // and publication inventory require separate review.
 const BERGEN:OfflineRegion={
   kind:"protomaps",id:"bergen-detail",path:"/basemap/bergen-detail.pmtiles",
-  size:3722900,sha256:"a962386b4e58e45852b848ad3367cf79a89be217ceb3a5bd43f47f6a1391d0fa",
-  bounds:[5.25,60.34,5.42,60.45],center:[5.3221,60.393],zoom:13,maxZoom:14,sourceDate:"2026-12-09",credit:"Data © OpenStreetMap contributors — https://www.openstreetmap.org/copyright — ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Protomaps Basemap, daily build 20261209; Natural Earth (public domain).",
+  size:3724218,sha256:"803d356e42167b5397b08a50fe2279b7fe936ef054724d363abe90728f2ba1c0",
+  bounds:[5.25,60.34,5.42,60.45],center:[5.3221,60.393],zoom:13,maxZoom:14,sourceDate:"2026-12-31",credit:"Data © OpenStreetMap contributors — https://www.openstreetmap.org/copyright — ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Protomaps Basemap, daily build 20261231; Natural Earth (public domain).",
 };
 
 // County detail packages (zoom 14), published as verified parts. The catalog

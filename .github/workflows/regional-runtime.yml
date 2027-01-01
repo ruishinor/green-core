@@ -71,8 +71,8 @@ jobs:
           ulimit -f 65536
           node reference-slice/scripts/acquire-regional-package.mjs "$RUNNER_TEMP/gc-pmtiles-cli/pmtiles" "$RUNNER_TEMP/gc-regional-staging/bergen-detail" bergen-detail
           staged="$RUNNER_TEMP/gc-regional-staging/bergen-detail/bergen-detail.pmtiles"
-          test "$(wc -c < "$staged")" = 3722900
-          printf '%s  %s\n' 'a962386b4e58e45852b848ad3367cf79a89be217ceb3a5bd43f47f6a1391d0fa' "$staged" | sha256sum -c -
+          test "$(wc -c < "$staged")" = 3724218
+          printf '%s  %s\n' '803d356e42167b5397b08a50fe2279b7fe936ef054724d363abe90728f2ba1c0' "$staged" | sha256sum -c -
           pack="reference-slice/apps/web/public/basemap/bergen-detail.pmtiles"
           test ! -e "$pack"
           cp "$staged" "$pack"
