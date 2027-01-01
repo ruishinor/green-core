@@ -9,7 +9,10 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
   const cacheName = `gc-basemaps-v2-${norway.sha256}`;
   await page.goto("/");
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready");
+  // The worker can control the page before MapLibre and the verified
+  // basemap are ready. Use the same gates as the regional package tests.
+  await page.waitForFunction(() => (window as any).__gc?.ready === true);
+  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap", "ready", { timeout: 30_000 });
 
   const cacheHasMap = () => page.evaluate(async ({ file, cacheName }) => {
     const cache = await caches.open(cacheName);
@@ -34,6 +37,7 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
   try {
     // Keep both sources usable across a fresh page, without fetching a new pack.
     await page.reload();
+    await page.waitForFunction(() => (window as any).__gc?.ready === true);
     await expect(basemap).toHaveAttribute("data-map-mode", "local");
     await expect.poll(() => packages.size).toBeGreaterThan(1);
     await expect.poll(() => page.evaluate(() => {
@@ -96,6 +100,7 @@ test("Kartverket and the real DSB snapshot work together after an offline restar
     // Lost storage is disclosed and the existing local map still opens.
     expect(await page.evaluate(key => caches.delete(key), cacheName)).toBe(true);
     await page.reload();
+    await page.waitForFunction(() => (window as any).__gc?.ready === true);
     // The overview check starts after map initialization. Establish the local
     // map and its usable control before asserting the missing-overview notice.
     await expect(basemap).toHaveAttribute("data-map-mode", "local");
