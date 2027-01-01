@@ -59,9 +59,19 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const hasImage = !!kind, active = hasImage || !!parcels;
   const inImage = !!saved && inside(center, saved.area.bounds);
   const inParcels = !!local && local.area.kind === "parcels" && inParcelArea(center, local.area);
-  // Outside a smaller photograph, use the local parcel pack at the
-  // centre. Inside a historical photograph, keep modern labels off.
-  const photo = saved && (inImage || !inParcels) ? saved : null;
+  // At the edge the centre can be on the parcel map while half of the
+  // screen is still a historical image. Respect the photograph's labels
+  // until even its edge has left the viewport.
+  const [visiblePhoto, setVisiblePhoto] = useState(false);
+  useEffect(() => {
+    if (!map || !saved || !local) return;
+    const read = () => setVisiblePhoto(map.getBounds().intersects(saved.area.bounds));
+    read();
+    map.on("move", read);
+    map.on("resize", read);
+    return () => { map.off("move", read); map.off("resize", read); };
+  }, [map, saved, local]);
+  const photo = saved && (inImage || visiblePhoto || !inParcels) ? saved : null;
   const topographic = !photo && !live && (mode === "topo" || mode === "topograatone");
   const localStreets = !!core?.hasOfflineStreets(...center);
   const covers = !!live || inImage && zoom >= (kind === "m711" ? 10 : 12) || inParcels && zoom >= 14;
