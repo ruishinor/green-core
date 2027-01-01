@@ -11,6 +11,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json",
+    "pretest": "node scripts/assemble-basemap.mjs",
     "test": "vitest run",
     "build": "npm run build -w @gc/web",
     "e2e": "playwright test",

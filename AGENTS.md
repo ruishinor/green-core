@@ -42,6 +42,7 @@
 
 ## Prevent recurring engineering errors
 
+- For generated test data, browser storage or map hit testing, use the [early checks](agents/playbooks/candidate-preflight.md#early-checks) at the first working change. Catch missing inputs, engine differences and boundary errors before extending the work or running a broad suite.
 - Before the first push, run the applicable [candidate preflight](agents/playbooks/candidate-preflight.md). Map canonical inputs, derived assets and all affected consumers and test families before changing them. Preserve stable identities and approved product behaviour.
 - If a check fails, inspect the first failure, exact run and revision; classify product, test oracle, generation, environment, permissions or release binding. Sweep related consumers before retry. After a second avoidable failure in the same family, stop speculative patches and inventory the complete affected source and test family.
 - Preserve user work and existing protections. After an ambiguous write response, inspect the actual remote state before repeating a mutation. Use exact paths, explicit staging and native exit checks where relevant.
