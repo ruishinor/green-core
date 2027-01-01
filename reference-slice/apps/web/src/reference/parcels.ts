@@ -1,4 +1,5 @@
 import { Geometry } from "@gc/domain";
+import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
 import type { Feature, FeatureCollection, LineString, MultiPolygon, Point as GeoPoint, Polygon } from "geojson";
 import proj4 from "proj4";
 import { AreaError, square, type Bounds, type ParcelArea, type ParcelInfo, type Point } from "./area.ts";
@@ -16,6 +17,20 @@ const tiles = (layers: string) =>
 export const liveParcelTiles = tiles("eiendomsgrense,hjelpelinje,teig");
 export const liveLineTiles = tiles("eiendomsgrense,hjelpelinje");
 export const liveBuildingTiles = tiles("bygningsnummer");
+
+// Only the verified, open file. Query its original coordinates even while
+// the map worker is preparing tiles. A shared edge or an overlap cannot
+// establish which parcel the user intended.
+export function savedParcelAt(data: FeatureCollection, point: Point): ParcelInfo | "ambiguous" | null {
+  let hit: ParcelInfo | null = null;
+  for (const { properties, geometry } of data.features) {
+    if (properties?.kind !== "parcel" || (geometry.type !== "Polygon" && geometry.type !== "MultiPolygon")) continue;
+    if (!booleanPointInPolygon(point, geometry)) continue;
+    if (hit) return "ambiguous";
+    hit = properties as ParcelInfo;
+  }
+  return hit;
+}
 
 type Address = { sourceId: string; updated?: string; positionVerified?: boolean } & (
   { kind: "address"; street: string; house: string } | { kind: "cadastralAddress"; label: string }

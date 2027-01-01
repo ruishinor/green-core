@@ -2,7 +2,7 @@ import type { FeatureCollection } from "geojson";
 import type { AreaNumber } from "./area-search.ts";
 import type { LayerSpecification, Map as MapLibre, SourceSpecification } from "maplibre-gl";
 import { watchRaster } from "../raster-protocol.ts";
-import { municipalLimits, type ArchiveKind, type ImageArea, type ParcelArea, type ParcelInfo, type Point } from "./area.ts";
+import { municipalLimits, type ArchiveKind, type ImageArea, type ParcelArea, type Point } from "./area.ts";
 import { archiveTiles, archiveZoom } from "./archive.ts";
 import { liveBuildingTiles, liveLineTiles, liveParcelTiles } from "./parcels.ts";
 
@@ -185,10 +185,7 @@ export function showCadastre(map: MapLibre, buildings: boolean, linesOnly: boole
 }
 
 export function showParcels(map: MapLibre, area: ParcelArea, data: FeatureCollection, buildings: boolean, hasLimit: boolean) {
-  const layers: Style[] = [
-    { type: "fill", id: "select", minzoom: 14, filter: ["==", ["get", "kind"], "parcel"],
-      paint: { "fill-opacity": 0 } },
-  ];
+  const layers: Style[] = [];
   if (area.boundaries === null) {
     // Polygon outlines are a fallback only. They carry no line measurement.
     layers.push({ type: "line", id: "outlines", minzoom: 14,
@@ -220,14 +217,10 @@ export function showParcels(map: MapLibre, area: ParcelArea, data: FeatureCollec
         "line-width": 2, "line-dasharray": [2, 2] } });
   }
   if (buildings) layers.push(building);
-  const features = data.features.filter(feature => !["address","cadastralAddress"].includes(feature.properties?.kind)
-    && (buildings || feature.properties?.kind !== "building"));
+  // Do not send non-rendered parcel polygons to the tile worker. The
+  // inspector reads the verified geometry directly, including holes.
+  const features = data.features.filter(({properties:p}) =>
+    (buildings && p?.kind === "building") || (area.boundaries === null
+      ? p?.kind === "parcel" : p?.kind === "boundary" || p?.kind === "helper"));
   return mount(map, "40-parcels", { type: "geojson", data: { type:"FeatureCollection", features }, maxzoom: 18, tolerance: 0 }, layers);
-}
-
-export function parcelHere(map: MapLibre, coordinates: Point): ParcelInfo | null {
-  const layer = "gc-ref-40-parcels-select";
-  if (!map.getLayer(layer)) return null;
-  const hit = map.queryRenderedFeatures(map.project(coordinates), { layers: [layer] })[0];
-  return hit ? hit.properties as ParcelInfo : null;
 }

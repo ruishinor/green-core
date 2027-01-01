@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DOMParser } from "@xmldom/xmldom";
-import { acquireParcels, addressData, inspectParcel, liveBuildingTiles, liveParcelTiles, parcelData } from "../apps/web/src/reference/parcels.ts";
+import type { FeatureCollection } from "geojson";
+import { acquireParcels, addressData, inspectParcel, liveBuildingTiles, liveParcelTiles, parcelData, savedParcelAt } from "../apps/web/src/reference/parcels.ts";
 import type { Point } from "../apps/web/src/reference/area.ts";
 
 const center: Point = [15, 60];
@@ -45,6 +46,37 @@ function line(kind: string, id: string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("bounded Kartverket overlays", () => {
+  it("inspects original polygons, holes and detached islands before the first tile has rendered", () => {
+    const ring = (x:number, y:number, width:number) =>
+      [[x,y],[x+width,y],[x+width,y+width],[x,y+width],[x,y]];
+    const info = {kind:"parcel", sourceId:"123", municipality:"5001", number:"10/3", multiple:true, quality:"Gult"};
+    const data: FeatureCollection = { type:"FeatureCollection", features:[
+      {type:"Feature", properties:info, geometry:{type:"MultiPolygon",coordinates:[
+        [ring(10,62,1),ring(10.25,62.25,0.5)], [ring(12,62,0.5)],
+      ]}},
+      {type:"Feature", properties:{kind:"address"}, geometry:{type:"Point",coordinates:[10.5,62.5]}},
+    ]};
+    expect(savedParcelAt(data,[10.125,62.5])).toEqual(info);
+    expect(savedParcelAt(data,[10.5,62.5])).toBeNull();
+    expect(savedParcelAt(data,[12.125,62.25])).toEqual(info);
+    expect(savedParcelAt(data,[11.75,62.5])).toBeNull();
+  });
+
+  it("cannot resolve a shared edge or an overlap by display order", () => {
+    const data:FeatureCollection = {type:"FeatureCollection",features:[10,11].map(x=>({
+      type:"Feature", properties:{kind:"parcel",sourceId:String(x),municipality:"5001",number:x+"/1"},
+      geometry:{type:"Polygon",coordinates:[[[x,62],[x+1,62],[x+1,63],[x,63],[x,62]]]},
+    }))};
+    expect(savedParcelAt(data,[11,62.5])).toBe("ambiguous");
+    expect(savedParcelAt(data,[11,63])).toBe("ambiguous");
+    expect(savedParcelAt(data,[11.000001,62.5])).toMatchObject({sourceId:"11"});
+    expect(savedParcelAt(data,[10.999999,62.5])).toMatchObject({sourceId:"10"});
+    data.features.reverse();
+    expect(savedParcelAt(data,[11,62.5])).toBe("ambiguous");
+    data.features.push({...data.features[0],properties:{kind:"parcel",sourceId:"33"}});
+    expect(savedParcelAt(data,[11.5,62.5])).toBe("ambiguous");
+  });
+
   it("keeps cadastral IDs separate from street labels, building numbers, measured lines and helpers after restart", async () => {
     vi.stubGlobal("DOMParser", DOMParser);
     const fetcher = vi.fn(async (href: string) => {

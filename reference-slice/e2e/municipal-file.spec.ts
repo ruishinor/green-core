@@ -79,10 +79,15 @@ test("a guide-only clip still allows parcel inspection without inventing propert
   await library.locator(":scope > summary").click();
   await library.locator(".ref-import summary").click();
   const sample=fixture(false,"2100");
-  sample.data.features=[sample.data.features[0], sample.data.features[2]];
+  const next=structuredClone(sample.data.features[0]);
+  next.geometry={type:"Polygon",coordinates:[[
+    [10.321,63.349],[10.322,63.349],[10.322,63.351],[10.321,63.351],[10.321,63.349],
+  ]]};
+  Object.assign(next.properties,{sourceId:"1234",number:"99/10",uuid:"aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"});
+  sample.data.features=[sample.data.features[0], next, sample.data.features[2]];
   const buffer=sample.pack({
     sources:{...sample.header.sources,roads:undefined},unavailable:["roads"],
-    counts:{...sample.header.counts,boundary:0,building:0,address:0,road:0},
+    counts:{...sample.header.counts,parcel:2,boundary:0,building:0,address:0,road:0},
   });
   await library.locator("input[type=file]").setInputFiles({name:"Guide.gcparcel",mimeType:"application/octet-stream",buffer});
   await library.getByRole("button",{name:"Gå til"}).click();
@@ -93,6 +98,24 @@ test("a guide-only clip still allows parcel inspection without inventing propert
   await expect(sheet.getByRole("checkbox",{name:"Bygningsnummer ved nærvisning"})).toBeDisabled();
   await sheet.getByRole("button",{name:"Eiendom i kartmidten"}).click();
   await expect(page.locator(".ref-card")).toContainText("99/9");
+  // No invisible polygon tiles are needed for the local point lookup.
+  const kinds = await page.evaluate(async()=>{
+    const layer=(window as any).__gc.core.map.getSource("gc-ref-40-parcels");
+    return (await layer.getData()).features.map((f:any)=>f.properties.kind);
+  });
+  expect(kinds).toEqual(["helper"]);
+  const at=async(lon:number,text:string)=>{
+    await page.getByRole("button",{name:"Lukk eiendomsinfo"}).click();
+    await page.evaluate(x=>{ (window as any).__gc.core.map.jumpTo({center:[x,63.35]}); },lon);
+    await layers.click();
+    await sheet.getByRole("button",{name:"Eiendom i kartmidten"}).click();
+    await expect(page.locator(".ref-card")).toContainText(text);
+  };
+  await at(10.321,"Flere teiger ved punktet");
+  await expect(page.locator(".ref-card")).not.toContainText("99/");
+  await at(10.3215,"99/10");
+  await at(10.323,"Ingen teig her i denne kommunefilen");
+  await at(10.34,"Utenfor lagret eiendomsområde");
   expect((await horizontalOverflow(page)).offenders).toEqual([]);
 });
 

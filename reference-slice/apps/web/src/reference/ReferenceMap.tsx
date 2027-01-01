@@ -307,6 +307,8 @@ function ParcelCard({ r, language }: Props) {
       </div>}
       {p && (typeof p === "string"
         ? p === "outside" ? say("Utenfor lagret eiendomsområde", "Outside saved parcel area") :
+          p === "ambiguous" ? say("Flere teiger ved punktet. Trykk lenger inne i én teig.",
+            "Several parcels meet here. Tap further inside one parcel.") :
           p === "empty" ? r.local?.manifest.municipality
             ? say("Ingen teig her i denne kommunefilen.", "No parcel here in this municipality file.")
             : say("Ingen teig funnet her.", "No parcel found here.") :

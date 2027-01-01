@@ -7,13 +7,13 @@ import { captureAt, type Capture } from "./archive.ts";
 import { acquire, recent } from "./acquire.ts";
 import { isFlight } from "./flight-catalogue.ts";
 import { isLandscape } from "./landscape.ts";
-import { addressData, inspectParcel, parcelData } from "./parcels.ts";
+import { addressData, inspectParcel, parcelData, savedParcelAt } from "./parcels.ts";
 import { roadTemplate } from "./streets.ts";
 import { listAreas, openArea, removeArea, saveArea, type LibraryRow, type OpenArea } from "./store.ts";
 import { municipalFile } from "./municipal.ts";
 import { photoFile } from "./orthophoto.ts";
 import { interruptibleRead } from "./local-file.ts";
-import { addressHere, parcelHere, showArchive, showCadastre, showChosenNumber, showDetailNumbers, showHouses, showImage, showParcels, showRoads } from "./layers.ts";
+import { addressHere, showArchive, showCadastre, showChosenNumber, showDetailNumbers, showHouses, showImage, showParcels, showRoads } from "./layers.ts";
 import type { AreaNumber } from "./area-search.ts";
 
 export const inside = ([x,y]: Point, [w,s,e,n]: Bounds) => x >= w && x <= e && y >= s && y <= n;
@@ -24,7 +24,7 @@ const timeout = (controller: AbortController, ms = 15000) =>
 const reason = (error: unknown) => error instanceof AreaError ? error.reason : "network";
 type Picture = ArchiveKind | OpenArea | null;
 type Parcels = "live" | (OpenArea & { data: FeatureCollection }) | null;
-type Info = ParcelInfo | "loading" | "empty" | "outside" | "network" | null;
+type Info = ParcelInfo | "loading" | "empty" | "ambiguous" | "outside" | "network" | null;
 type Layer = "image" | "parcels" | "roads" | "houses";
 type FileProgress = { done:number; total:number; reused:number; current:string; name?:string };
 type JobScope = "local" | "network" | "files";
@@ -210,7 +210,7 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
     query.current?.abort();
     if (parcels !== "live") {
       const a = parcels.area;
-      setInfo(a.kind === "parcels" && inParcelArea(point, a) ? parcelHere(map, point) ?? "empty" : "outside");
+      setInfo(a.kind === "parcels" && inParcelArea(point, a) ? savedParcelAt(parcels.data, point) ?? "empty" : "outside");
     } else {
       const controller = new AbortController();
       query.current = controller;
@@ -255,20 +255,22 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
       if (saved && saved.area.kind !== "parcels") return showImage(map, saved.area);
     } catch { report("image"); }
   }, [map, live, saved, report]);
-  const linesOnly = buildings || numbers || (hasImage && !canLabel);
+  // Only the live WMS needs a different tile request as labels change.
+  const liveParcels = parcels === "live" && online;
+  const linesOnly = liveParcels && (buildings || numbers || (hasImage && !canLabel));
   useEffect(() => {
     report("parcels", false);
     if (!map || !parcels) return;
     let remove: (() => void) | undefined;
     try {
       if (local && local.area.kind === "parcels") return showParcels(map, local.area, local.data, buildings, hasLimit);
-      if (!online) return;
+      if (!liveParcels) return;
       const missing = () => report("parcels");
       remove = showCadastre(map, false, linesOnly, missing);
       const removeNumbers = buildings ? showCadastre(map, true, false, missing) : null;
       return () => { removeNumbers?.(); remove?.(); };
     } catch { remove?.(); report("parcels"); }
-  }, [map, parcels, local, buildings, linesOnly, online, report, hasLimit]);
+  }, [map, parcels, local, buildings, linesOnly, liveParcels, report, hasLimit]);
 
   useEffect(() => {
     setCapture(undefined);
