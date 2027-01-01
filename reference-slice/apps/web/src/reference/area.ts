@@ -26,6 +26,8 @@ export type ParcelArea = AreaBase & {
   kind: "parcels";
   parcels: number;
   addresses: number | null;
+  /** Subset of addresses using cadastral notation instead of a street. */
+  cadastralAddresses?: number;
   buildings: number | null;
   boundaries: number | null;
 } & ({ radius: number; municipal?: never } | {

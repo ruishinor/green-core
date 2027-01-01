@@ -52,14 +52,17 @@ describe("bounded Kartverket overlays", () => {
         parcel, { ...parcel, properties: { ...parcel.properties, bruksnummer: 2 } },
         { ...parcel, properties: { ...parcel.properties, objekttype: "Anleggsprojeksjonsflate" } },
       ]);
-      if (pathname.endsWith("/punktsok")) return json({ metadata: { totaltAntallTreff: 1 }, adresser: [address] });
+      if (pathname.endsWith("/punktsok")) return json({ metadata: { totaltAntallTreff: 2 }, adresser: [address,{
+        adresseid:"124", objtype:"Matrikkeladresse", adressetekstutenadressetilleggsnavn:"7/1/3-2",
+        representasjonspunkt:address.representasjonspunkt, stedfestingverifisert:false, bruksenhetsnummer:["H0999"],
+      }] });
       const buildings = pathname.endsWith("-bygningspunkt");
       if (q.get("resultType") === "hits") return wfs(buildings ? "1" : "2");
       return wfs("unknown", buildings ? building : line("Eiendomsgrense", "1") + line("Hjelpelinje", "2"));
     });
     vi.stubGlobal("fetch", fetcher);
     const area = await acquireParcels(center, signal);
-    expect(area).toMatchObject({ center, radius: 250, parcels: 1, buildings: 1, boundaries: 2, addresses: 1 });
+    expect(area).toMatchObject({ center, radius: 250, parcels: 1, buildings: 1, boundaries: 2, addresses: 2, cadastralAddresses:1 });
     for (const [href, opts] of fetcher.mock.calls as unknown as [string, RequestInit][]) {
       expect(new URL(href).origin).toMatch(/^https:\/\/(api\.kartverket\.no|wfs\.geonorge\.no)$/);
       expect(opts).toMatchObject({ credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", redirect: "error" });
@@ -70,12 +73,14 @@ describe("bounded Kartverket overlays", () => {
     expect(data.features.map(f => f.properties)).toEqual(expect.arrayContaining([
       expect.objectContaining({ kind: "parcel", sourceId: "6800000001", number: "7/1,2", municipality: "0301", quality: "Gult", updated: "2025-01-02", multiple: true }),
       expect.objectContaining({ kind: "address", house: "12B", street: "Testveg" }),
+      expect.objectContaining({kind:"cadastralAddress",label:"7/1/3-2",sourceId:"124",positionVerified:false}),
       expect.objectContaining({ kind: "building", number: "45003", sourceId: "22", status: "FA", buildingType: "111" }),
       expect.objectContaining({ kind: "boundary", quality: "IngenNøyaktighet", disputed: true }),
       expect.objectContaining({ kind: "helper", helperType: "Fiktiv" }),
     ]));
     expect(await area.blob.text()).not.toMatch(/bruksenhet|H0999|ignored/);
     await expect(parcelData({ ...area, addresses: 0 })).rejects.toMatchObject({ reason: "corrupt" });
+    await expect(parcelData({ ...area, cadastralAddresses: 0 })).rejects.toMatchObject({ reason: "corrupt" });
     await expect(parcelData({ ...area, center: [NaN, 60] })).rejects.toMatchObject({ reason: "corrupt" });
     await expect(parcelData({ ...area, bounds: [0, 0, 1, 1] })).rejects.toMatchObject({ reason: "corrupt" });
     await expect(parcelData({ ...area, blob: new Blob(["{}"]) })).rejects.toMatchObject({ reason: "corrupt" });

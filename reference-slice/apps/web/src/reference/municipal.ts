@@ -24,7 +24,8 @@ const header = z.object({
   bounds: z.tuple([z.number(),z.number(),z.number(),z.number()]), center: z.tuple([z.number(),z.number()]),
   credit: text, licence: text, gdal: text, size: z.int().positive().max(10*mib),
   sha256: digest, uncompressedSize: z.int().positive().max(18*mib),
-  counts: z.strictObject({ parcel:count, building:count, address:count, road:count, boundary:count, helper:count }),
+  counts: z.strictObject({ parcel:count, building:count, address:count, cadastralAddress:count.default(0),
+    road:count, boundary:count, helper:count }),
   unavailable: z.array(z.literal("roads")).max(1),
   sources: z.strictObject({ parcels:basis, addresses:basis, buildings:basis,
     roads:source.extend({ collectionDates:z.array(date).max(366) }).optional() }),
@@ -51,6 +52,8 @@ const properties = z.discriminatedUnion("kind", [
   z.object({ ...edge, kind:z.literal("helper"), helperType:text }),
   z.object({ ...base, kind:z.literal("building"), number:digits, buildingType:digits, status:text, positionVerified:z.boolean() }),
   z.object({ ...base, kind:z.literal("address"), street:text, house:text.regex(/^\d+\p{L}?$/u) }),
+  z.object({ ...base, kind:z.literal("cadastralAddress"), label:text.regex(/^\d+\/\d+(?:\/\d+)?(?:-\d+)?$/),
+    positionVerified:z.boolean() }),
   z.object({ ...base, kind:z.literal("road"), sourceId:z.string().regex(/^\d{1,20}_\d{1,20}$/),
     updated:date.optional(), roadType:text, street:text.optional() }),
 ]);
@@ -99,7 +102,7 @@ function shape(g: { type: string; coordinates: unknown }, kind: Kind, [w,s,e,n]:
   if (kind === "parcel") {
     if (type === "Polygon") polygon(coordinates);
     else { check(type === "MultiPolygon"); for (const part of coordinates) polygon(part); }
-  } else if (kind === "address" || kind === "building") {
+  } else if (kind === "address" || kind === "cadastralAddress" || kind === "building") {
     check(type === "Point"); point(coordinates);
   } else if (type === "LineString") line(coordinates);
   else { check(type === "MultiLineString"); for (const part of coordinates) line(part); }
@@ -139,6 +142,7 @@ async function decode(blob: Blob, signal: AbortSignal) {
   const sources = h.sources;
   const dates = { parcel:sources.parcels.extractionDates, boundary:sources.parcels.extractionDates,
     helper:sources.parcels.extractionDates, address:sources.addresses.extractionDates,
+    cadastralAddress:sources.addresses.extractionDates,
     building:sources.buildings.extractionDates, road:sources.roads?.collectionDates };
   for (const row of file.features) {
     if (ids.size % 1000 === 0) {
@@ -163,13 +167,14 @@ async function decode(blob: Blob, signal: AbortSignal) {
   const area: ParcelArea = {
     kind:"parcels", bounds:h.bounds, center:h.center, radius:null,
     blob:new Blob([preamble,bytes], { type:"application/octet-stream" }),
-    parcels:h.counts.parcel, buildings:h.counts.building, addresses:h.counts.address,
+    parcels:h.counts.parcel, buildings:h.counts.building, addresses:h.counts.address + h.counts.cadastralAddress,
+    cadastralAddresses:h.counts.cadastralAddress,
     boundaries:h.counts.boundary + h.counts.helper,
     municipal:{ number:h.municipality, land:dates.parcel, addresses:dates.address, buildings:dates.building, roads:dates.road },
   };
   const streets: Streets = {
     data:{ type:"FeatureCollection", features:roads }, nvdb:true,
-    roadBuild:dates.road?.join(" / ") || null, addresses:h.counts.address,
+    roadBuild:dates.road?.join(" / ") || null, addresses:area.addresses,
   };
   const data: FeatureCollection = {type:"FeatureCollection",features};
   return { area, data, streets };

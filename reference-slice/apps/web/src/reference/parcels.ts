@@ -17,9 +17,11 @@ export const liveParcelTiles = tiles("eiendomsgrense,hjelpelinje,teig");
 export const liveLineTiles = tiles("eiendomsgrense,hjelpelinje");
 export const liveBuildingTiles = tiles("bygningsnummer");
 
-type Address = { kind: "address"; street: string; house: string; sourceId: string; updated?: string };
+type Address = { sourceId: string; updated?: string; positionVerified?: boolean } & (
+  { kind: "address"; street: string; house: string } | { kind: "cadastralAddress"; label: string }
+);
 type Identity = { sourceId: string; uuid?: string; updated?: string };
-type Building = Identity & { kind: "building"; number: string; status?: string; buildingType?: string };
+type Building = Identity & { kind: "building"; number: string; status?: string; buildingType?: string; positionVerified?: boolean };
 type Boundary = Identity & {
   kind: "boundary" | "helper"; quality?: string; disputed?: boolean; helperType?: string;
   accuracyCm?: number; method?: string;
@@ -165,13 +167,20 @@ async function parcels(center: Point, radius: number, signal: AbortSignal): Prom
   return [...result.values()];
 }
 
+function cadastralLabel(value: unknown) {
+  const label = text(value);
+  if (!/^\d+\/\d+(?:\/\d+)?(?:-\d+)?$/.test(label)) invalid();
+  return label;
+}
+
 export async function addressData(center: Point, radius: number, signal: AbortSignal): Promise<FeatureCollection<GeoPoint, Address>> {
   check(center, signal);
   if (!Number.isInteger(radius) || radius < 1 || radius > 500) invalid();
   const query = url(API + "adresser/v1/punktsok", {
     lon: String(center[0]), lat: String(center[1]), radius: String(radius), koordsys: "4326", utkoordsys: "4326",
     treffPerSide: "1000", side: "0", filtrer: "metadata.totaltAntallTreff,adresser.objtype,adresser.adressenavn," +
-      "adresser.nummer,adresser.bokstav,adresser.representasjonspunkt,adresser.adresseid,adresser.oppdateringsdato",
+      "adresser.nummer,adresser.bokstav,adresser.representasjonspunkt,adresser.adresseid,adresser.oppdateringsdato," +
+      "adresser.adressetekstutenadressetilleggsnavn,adresser.stedfestingverifisert",
   });
   const body = await json(await requestBlob(query, signal, MIB / 2));
   if (!Array.isArray(body.adresser) || body.adresser.length > 1000 ||
@@ -181,17 +190,26 @@ export async function addressData(center: Point, radius: number, signal: AbortSi
   const { bounds } = square(center, 2 * radius + 10);
   for (const raw of body.adresser) {
     const p = record(raw);
-    if (p.objtype === "Matrikkeladresse") continue;
     const point = record(p.representasjonspunkt);
-    if (p.objtype !== "Vegadresse" || point.epsg !== "EPSG:4326") invalid();
+    if (point.epsg !== "EPSG:4326") invalid();
     const geometry = shape({ type: "Point", coordinates: [point.lon, point.lat] }, bounds);
     if (geometry.type !== "Point") invalid();
-    const house = digits(p.nummer) + (optional(p.bokstav) ?? "");
     const sourceId = digits(p.adresseid);
-    if (!/^\d+\p{L}?$/u.test(house) || ids.has(sourceId)) invalid();
+    if (ids.has(sourceId)) invalid();
     ids.add(sourceId);
+    const positionVerified = flag(p.stedfestingverifisert);
+    if (p.objtype === "Matrikkeladresse") {
+      features.push({ type:"Feature", geometry, properties:{
+        kind:"cadastralAddress", label:cadastralLabel(p.adressetekstutenadressetilleggsnavn),
+        sourceId, positionVerified, updated:day(p.oppdateringsdato),
+      }});
+      continue;
+    }
+    if (p.objtype !== "Vegadresse") invalid();
+    const house = digits(p.nummer) + (optional(p.bokstav) ?? "");
+    if (!/^\d+\p{L}?$/u.test(house)) invalid();
     features.push({ type: "Feature", geometry, properties: {
-      kind: "address", street: text(p.adressenavn), house, sourceId, updated: day(p.oppdateringsdato),
+      kind: "address", street: text(p.adressenavn), house, sourceId, positionVerified, updated: day(p.oppdateringsdato),
     } });
   }
   check(center, signal);
@@ -264,9 +282,11 @@ async function supplemental(center: Point, radius: number, buildings: boolean, s
     }
     if (buildings) {
       if (Math.hypot(numbers[0] - x, numbers[1] - y) > radius) continue;
+      const verified = field("stedfestingVerifisert");
       features.push({ type: "Feature", geometry: { type: "Point", coordinates: points[0] }, properties: {
         kind: "building", ...id, number: digits(field("bygningsnummer")), status: optional(field("bygningsstatus")),
         buildingType: optional(field("bygningstype")),
+        positionVerified: verified === "true" ? true : verified === "false" ? false : undefined,
       } });
     } else {
       const disputed = field("omtvistet");
@@ -317,6 +337,7 @@ export async function acquireParcels(center: Point, signal: AbortSignal): Promis
   return {
     kind: "parcels", center, bounds: square(center, radius * 2).bounds, radius, blob,
     parcels: count, addresses: addresses?.length ?? null, buildings: buildings?.length ?? null,
+    cadastralAddresses: addresses?.filter(f => f.properties.kind === "cadastralAddress").length,
     boundaries: boundaries?.length ?? null,
   };
 }
@@ -330,11 +351,15 @@ function storedFeature(raw: unknown, bounds: Bounds): Reference {
     properties = { kind: "parcel", ...info(p) };
   } else if (p.kind === "building" && geometry.type === "Point") {
     properties = { kind: "building", ...identity(p), number: digits(p.number),
-      status: optional(p.status), buildingType: optional(p.buildingType) };
+      status: optional(p.status), buildingType: optional(p.buildingType), positionVerified:flag(p.positionVerified) };
   } else if (p.kind === "address" && geometry.type === "Point") {
     const house = text(p.house);
     if (!/^\d+\p{L}?$/u.test(house)) invalid();
-    properties = { kind: "address", street: text(p.street), house, sourceId: digits(p.sourceId), updated: day(p.updated) };
+    properties = { kind: "address", street: text(p.street), house, sourceId: digits(p.sourceId),
+      positionVerified:flag(p.positionVerified), updated: day(p.updated) };
+  } else if (p.kind === "cadastralAddress" && geometry.type === "Point") {
+    properties = { kind:"cadastralAddress", label:cadastralLabel(p.label), sourceId:digits(p.sourceId),
+      positionVerified:flag(p.positionVerified), updated:day(p.updated) };
   } else if ((p.kind === "boundary" || p.kind === "helper") && geometry.type === "LineString") {
     properties = { kind: p.kind, ...identity(p), quality: optional(p.quality), disputed: flag(p.disputed),
       accuracyCm: accuracyCm(p.accuracyCm), method: optional(p.method),
@@ -359,7 +384,8 @@ export async function parcelData(area: ParcelArea): Promise<FeatureCollection<Sh
     const ids = new Set(features.map(f => f.properties.kind + ":" + f.properties.sourceId));
     const count = (kind: Properties["kind"]) => features.filter(f => f.properties.kind === kind).length;
     if (ids.size !== features.length || !(area.parcels > 0 && area.parcels < 500) || count("parcel") !== area.parcels ||
-        count("address") !== (area.addresses ?? 0) || count("building") !== (area.buildings ?? 0) ||
+        count("cadastralAddress") !== (area.cadastralAddresses ?? 0) ||
+        count("address") + count("cadastralAddress") !== (area.addresses ?? 0) || count("building") !== (area.buildings ?? 0) ||
         count("boundary") + count("helper") !== (area.boundaries ?? 0)) invalid();
     return { type: "FeatureCollection", features };
   } catch { throw new AreaError("corrupt"); }

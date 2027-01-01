@@ -40,7 +40,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const [fileLabels, setFileLabels] = useState(false);
   const [streetNumbers, setStreetNumbers] = useState(false);
   const [requestedCapture, setCapture] = useState<Capture>();
-  const [address, setAddress] = useState<string>();
+  const [address, setAddress] = useState<ReturnType<typeof addressHere>>();
   const [info, setInfo] = useState<Info>(null);
   const [library, setLibrary] = useState<LibraryRow[]>([]);
   const [busy, setBusy] = useState(false);
@@ -157,7 +157,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     if (!map || map.getZoom() < 14) return false;
     const label = exact ? undefined : addressHere(map, tap);
     const point = label?.point ?? tap;
-    setAddress(label?.text);
+    setAddress(label);
     if (!parcels) return !!label;
     query.current?.abort();
     if (parcels !== "live") {

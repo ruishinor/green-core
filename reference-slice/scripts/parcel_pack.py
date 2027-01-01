@@ -41,7 +41,7 @@ MAX_GEOJSON = 18 * MIB
 MAX_GZIP = 10 * MIB
 MAX_HEADER = 24 * 1024
 MAX_FEATURES = 40000
-KINDS = ('parcel', 'boundary', 'helper', 'address', 'building', 'road')
+KINDS = ('parcel', 'boundary', 'helper', 'address', 'cadastralAddress', 'building', 'road')
 
 
 class DirectOnly(HTTPRedirectHandler):
@@ -211,6 +211,7 @@ FIELDS = {
     'eiendomsgrense': EDGE,
     'hjelpelinje': EDGE + ' hjelpelinjetype',
     'vegadresse': 'adresseid uuidadresse kommunenummer adressenavn nummer bokstav',
+    'matrikkeladresse': 'adresseid uuidadresse kommunenummer adressetekstutenadressetilleggsnavn stedfestingverifisert',
     'bygning': 'bygningid uuidbygning kommunenummer bygningsnummer bygningsstatus bygningstype stedfestingverifisert',
 }
 
@@ -233,6 +234,15 @@ def properties(layer, f):
             raise ValueError('Malformed street number')
         return dict(kind='address', sourceId=f['adresseid'], uuid=f['uuidadresse'],
                     street=f['adressenavn'], house=str(f['nummer']) + letter)
+    if layer == 'matrikkeladresse':
+        # Keep Kartverket's own notation, including any lease and subnumber.
+        label = f['adressetekstutenadressetilleggsnavn']
+        if not isinstance(label, str) or not re.fullmatch(r'[0-9]+/[0-9]+(?:/[0-9]+)?(?:-[0-9]+)?', label):
+            raise ValueError('Malformed cadastral address')
+        # This FGDB address flag encodes true as -1 (checked against REST).
+        verified = f['stedfestingverifisert']
+        return dict(kind='cadastralAddress', sourceId=f['adresseid'], uuid=f['uuidadresse'],
+                    label=label, positionVerified=flag(1 if verified == -1 else verified))
     if layer == 'bygning':
         return dict(kind='building', sourceId=f['bygningid'], uuid=f['uuidbygning'],
                     number=str(f['bygningsnummer']), status=f['bygningsstatus'],
@@ -254,6 +264,11 @@ def from_gdb(path, source, layers, bounds, number):
     transform = osr.CoordinateTransformation(srs(epsg), srs(4326))
     for layer in layers:
         rows = ds.GetLayerByName(layer)
+        # Empty address types can be absent from a municipal distribution.
+        if rows is None and layer == 'matrikkeladresse' and ds.GetLayerByName('vegadresse') is not None:
+            continue
+        if rows is None and layer == 'vegadresse' and ds.GetLayerByName('matrikkeladresse') is not None:
+            continue
         if rows is None or not rows.GetSpatialRef() or rows.GetSpatialRef().GetAuthorityCode(None) != str(epsg):
             raise ValueError(f'Missing layer or unexpected CRS for {layer}')
         rows.SetSpatialFilterRect(*project_bounds(bounds, epsg))
@@ -366,7 +381,8 @@ def fields(p):
     kind = p['kind']
     required = {
         'parcel': ('number', 'municipality'), 'boundary': (), 'helper': ('helperType',),
-        'address': ('street', 'house'), 'building': ('number', 'status', 'buildingType'),
+        'address': ('street', 'house'), 'cadastralAddress': ('label',),
+        'building': ('number', 'status', 'buildingType'),
         'road': ('roadType',),
     }
     keys = ('sourceId', 'uuid', 'extracted') + required[kind]
@@ -445,7 +461,8 @@ def build(folder, number, bounds, output):
     clip = ogr.CreateGeometryFromWkt(f'POLYGON(({w} {s},{e} {s},{e} {n},{w} {n},{w} {s}))')
     data = []
     for key, layers in [('parcels', ['teig', 'eiendomsgrense', 'hjelpelinje']),
-                        ('addresses', ['vegadresse']), ('buildings', ['bygning']), ('roads', [])]:
+                        ('addresses', ['vegadresse', 'matrikkeladresse']),
+                        ('buildings', ['bygning']), ('roads', [])]:
         path = folder / f'{key}.zip'
         if key not in sources:
             continue

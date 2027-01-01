@@ -10,6 +10,8 @@ The [municipal file increment](../05-sources/GC-SRC-012-map-references.md#larger
 
 The [portable photo increment](../05-sources/GC-SRC-012-map-references.md#offline-aerial-photographs-from-files) adds private GeoTIFF conversion, verified file import and a dated pair at Kvithamar. A local browser reopened the real 2024 and 2025 photos offline. Changing date preserved the camera and cleared optional modern road and number labels. Source files and test packages stay outside Git. Hosted checks remain pending. No deployment.
 
+[Numbers in the open area](../05-sources/GC-SRC-012-map-references.md#numbers-in-the-open-area) extends offline map search and inspection to both official address forms and optional building IDs. Regenerating the nine municipal samples retained the original 70,000 features and added 92 cadastral addresses. The files remain bounded, private and separate from the national overview.
+
 ## Kartverket background continuity candidate – 1 January 2027
 
 Base main `910f0b6` (#186). The [WMTS check and cutover steps](../05-sources/GC-SRC-005-kartverket-online-basemap.md) supersede the earlier inability to test the live provider here. Existing map choices and addresses still work in the sample. The announced replacement remains to be verified when published. No service switch, offline data refresh, merge or deployment in this step.

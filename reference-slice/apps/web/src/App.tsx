@@ -9,6 +9,7 @@ import { EXTRA_OFFLINE_REGIONS, NORWAY_REGION, type OfflineRegion } from "./regi
 import { RoutePlanner, DirectionsIcon, type RouteView } from "./RoutePlanner.tsx";
 import { ReferenceCredit, ReferencePanel, ReferenceStatus } from "./reference/ReferenceMap.tsx";
 import { useReference } from "./reference/use-reference.ts";
+import { areaSearch } from "./reference/area-search.ts";
 import { PlaceField } from "./PlaceField.tsx";
 import type { RoutePoint } from "./route-planning.ts";
 import type { SearchResult } from "./location-search.ts";
@@ -553,6 +554,8 @@ export function App() {
     core: personalMap && mapState === "ready" ? core.current : null, online, panel: visibilityOpen, mode: mapMode,
     inspectable: !selectedId && !overlapIds.length && !pickingLocation && !routeOpen && !drawing && !pendingDrawing && !graphicalEdit && view === "map",
   });
+  const areaPoints = personalMap ? references.local?.data ?? references.saved?.streets?.data : undefined;
+  const searchArea = useMemo(() => areaSearch(areaPoints, references.buildings), [areaPoints,references.buildings]);
   const chooseMap = (mode: MapMode, remember = true) => {
     if (mapState !== "ready" || !core.current || (mode !== "local" && (!online || EXERCISE))) return;
     setOnlineMapFailed(false);
@@ -1086,10 +1089,12 @@ export function App() {
         {view === "map" && mapState === "ready" && workspaceState === "ready" && !drawing && !pendingDrawing && !graphicalEdit && !selected && !overlapIds.length && <div className="map-switch">
           {!EXERCISE && !routeOpen && <div className="map-searchbar" role="search">
             <svg className="map-searchbar-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
-            <PlaceField label={t.locationSearch} placeholder={t.searchMapPlaceholder} online={online} value={searchPlace?.label ?? ""}
+            <PlaceField label={t.locationSearch} placeholder={!online && searchArea ? t.searchArea : t.searchMapPlaceholder}
+              online={online} searchArea={searchArea} value={searchPlace?.label ?? ""}
               onChoose={place=>{
                 if(!core.current||regionChecking||mapState!=="ready")return;
                 setSearchPlace({lon:place.lon,lat:place.lat,label:place.label});
+                if(place.kind==="saved"){core.current.map.jumpTo({center:[place.lon,place.lat],zoom:18});return;}
                 if(place.kind==="coordinates"){core.current.map.jumpTo({center:[place.lon,place.lat],zoom:mapMode==="local"?Math.min(16,activeRegion.maxZoom):16});return;}
                 showLocation({title:place.label,detail:"",lon:place.lon,lat:place.lat,kind:place.kind==="address"?"address":"place"});
               }}/>

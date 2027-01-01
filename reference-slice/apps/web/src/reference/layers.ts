@@ -63,21 +63,41 @@ const address: Style = {
   layout: { "text-field": ["get", "house"], "text-size": 13, "text-font": font, "text-padding": 3 },
   paint: white,
 };
-export function addressHere(map: MapLibre, coordinates: Point) {
-  const layer = "gc-ref-50-addresses-houses";
-  if (!map.getLayer(layer)) return;
-  const hit = map.queryRenderedFeatures(map.project(coordinates), { layers: [layer] })[0];
+const cadastral: Style = {
+  type:"symbol", id:"cadastral", minzoom:17,
+  filter:["==",["get","kind"],"cadastralAddress"],
+  layout:{ "text-field":["concat","M ",["get","label"]], "text-size":13, "text-font":font, "text-padding":5 },
+  paint:{ ...white, "text-color":"#a6f6ff" },
+};
+export type NumberLabel = {
+  kind:"address" | "cadastralAddress" | "building";
+  text:string;
+  point:Point;
+  positionVerified?:boolean;
+  status?:string;
+  updated?:string;
+};
+
+export function addressHere(map: MapLibre, coordinates: Point): NumberLabel | undefined {
+  const layers = ["gc-ref-50-addresses-houses","gc-ref-50-addresses-cadastral","gc-ref-40-parcels-buildings"]
+    .filter(id => map.getLayer(id));
+  if (!layers.length) return;
+  const hit = map.queryRenderedFeatures(map.project(coordinates), { layers })[0];
   // Use the address point, even when the pointer hit the edge of a glyph
   // over the neighbouring property. The map-centre command bypasses labels.
-  if (hit?.geometry.type === "Point") return {
-    text: hit.properties.street + " " + hit.properties.house,
+  if (hit?.geometry.type !== "Point") return;
+  const p = hit.properties;
+  return {
+    kind:p.kind, text:p.kind === "address" ? p.street + " " + p.house : p.kind === "building" ? p.number : p.label,
+    positionVerified:p.positionVerified, status:p.status, updated:p.updated,
     point: hit.geometry.coordinates as Point,
   };
 }
 
 export function showHouses(map: MapLibre, data: FeatureCollection) {
-  const features = data.features.filter(feature => feature.properties?.kind === "address");
-  return mount(map, "50-addresses", { type: "geojson", data: { type:"FeatureCollection", features } }, [address]);
+  const features = data.features.filter(feature => ["address","cadastralAddress"].includes(feature.properties?.kind));
+  // Lay out street numbers ahead of the longer cadastral addresses.
+  return mount(map, "50-addresses", { type: "geojson", data: { type:"FeatureCollection", features } }, [cadastral,address]);
 }
 
 export function showRoads(map: MapLibre, data: FeatureCollection | string, overImage = true) {
@@ -164,7 +184,7 @@ export function showParcels(map: MapLibre, area: ParcelArea, data: FeatureCollec
     layout: { "text-field": ["get", "number"], "text-size": 13, "text-font": font, "text-padding": 4 },
     paint: { ...white, "text-color": "#fff185" },
   });
-  const features = data.features.filter(feature => feature.properties?.kind !== "address"
+  const features = data.features.filter(feature => !["address","cadastralAddress"].includes(feature.properties?.kind)
     && (buildings || feature.properties?.kind !== "building"));
   return mount(map, "40-parcels", { type: "geojson", data: { type:"FeatureCollection", features }, maxzoom: 18, tolerance: 0 }, layers);
 }

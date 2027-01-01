@@ -1,0 +1,93 @@
+import { expect,test } from "@playwright/test";
+import { fixture } from "../tests/municipal-fixture";
+import { brokenAriaRefs, horizontalOverflow } from "./a11y/structure";
+
+test("a personal offline search finds street, cadastral and building numbers without submitting an offline query on reconnect", async ({page,context}) => {
+  test.setTimeout(120_000);
+  const lookups:string[] = [];
+  await context.route("https://**/*",route=>{
+    const url = new URL(route.request().url());
+    if (url.pathname.includes("adresser/") || url.pathname.includes("stedsnavn/")) lookups.push(url.pathname);
+    return route.abort();
+  });
+  await page.setViewportSize({width:320,height:760});
+  await page.goto("/");
+  const ready = () => page.waitForFunction(() => (window as any).__gc?.ready && !!navigator.serviceWorker.controller);
+  await ready();
+  await expect(page.locator("[data-basemap]")).toHaveAttribute("data-basemap","ready",{timeout:30_000});
+  await context.setOffline(true);
+  const layers = page.getByRole("button",{name:"Kartlag",exact:true});
+  const sheet = page.getByRole("dialog",{name:"Kartlag",exact:true});
+  const library = sheet.locator(".ref-library");
+  const open = async () => {
+    await layers.click();
+    await library.locator(":scope > summary").click();
+  };
+  await open();
+  await library.locator(".ref-import summary").click();
+  await library.locator("input[type=file]").setInputFiles({
+    name:"Test.gcparcel",mimeType:"application/octet-stream",buffer:fixture(true).pack(),
+  });
+  await expect(library.locator("li")).toHaveCount(1);
+  await page.reload();
+  await ready();
+  await open();
+  await library.getByRole("button",{name:"Gå til"}).click();
+  await expect(sheet).toBeHidden();
+  const bar = page.getByRole("search");
+  const field = bar.getByRole("combobox");
+  await expect(field).toHaveAttribute("placeholder","Søk i utsnittet");
+  await field.fill("testveg 88");
+  await expect(bar.getByRole("status")).toContainText("Ingen treff i utsnittet");
+  await field.fill("pro 19 b");
+  await expect(bar.getByRole("option")).toContainText("Prøveveien 19B");
+  await field.press("ArrowDown");
+  expect(await brokenAriaRefs(page)).toEqual([]);
+  await field.press("Enter");
+  const camera = () => page.evaluate(() => {
+    const m = (window as any).__gc.core.map;
+    return {center:m.getCenter().toArray().map((v:number)=>+v.toFixed(6)),zoom:m.getZoom()};
+  });
+  await expect.poll(camera).toEqual({center:[10.32,63.35],zoom:18});
+  await field.fill("99/9-2");
+  const row = bar.getByRole("option");
+  await expect(row).toContainText("Matrikkeladresse");
+  await expect(row).toContainText("Plassering ikke bekreftet");
+  await row.click();
+  await expect.poll(camera).toEqual({center:[10.3205,63.35025],zoom:18});
+  const centre = async (layer:string) => {
+    await page.waitForFunction(id=>{
+      const m = (window as any).__gc.core.map;
+      return !!m.getLayer(id) && !!m.queryRenderedFeatures(m.project(m.getCenter()),{layers:[id]}).length;
+    },layer);
+    await page.locator(".maplibregl-canvas").click();
+  };
+  await centre("gc-ref-50-addresses-cadastral");
+  const card = page.locator(".ref-card");
+  await expect(card).toContainText("Matrikkeladresse 99/9-2");
+  await expect(card).toContainText("Plassering ikke bekreftet");
+  await card.getByRole("button").click();
+  await field.fill("888888");
+  await expect(row).toHaveCount(0);
+  await field.fill("");
+  await layers.click();
+  await sheet.getByRole("checkbox",{name:"Bygningsnummer ved nærvisning"}).check();
+  await page.keyboard.press("Escape");
+  await field.fill("888888");
+  await expect(row).toContainText("Bygningsnummer");
+  await field.press("Enter");
+  await expect.poll(camera).toEqual({center:[10.32,63.35],zoom:18});
+  await centre("gc-ref-40-parcels-buildings");
+  await expect(card).toContainText("Bygningsnummer 888888");
+  await expect(card).toContainText("rammetillatelse");
+  await card.getByRole("button").click();
+  await field.fill("Prøveveien");
+  await context.setOffline(false);
+  await field.fill("Prøveveien 19");
+  await expect(row).toContainText("Lagret utsnitt");
+  await field.press("Enter");
+  await expect(field).toHaveValue("Prøveveien 19B");
+  expect((await horizontalOverflow(page)).offenders).toEqual([]);
+  expect(lookups).toEqual([]);
+  expect(await page.evaluate(() => (window as any).__gc.db.items.count())).toBe(0);
+});

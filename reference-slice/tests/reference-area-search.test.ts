@@ -1,0 +1,37 @@
+import { expect, test } from "vitest";
+import type {FeatureCollection} from "geojson";
+import { areaSearch } from "../apps/web/src/reference/area-search.ts";
+import { municipalFile } from "../apps/web/src/reference/municipal.ts";
+import { fixture } from "./municipal-fixture.ts";
+
+test("separate address forms, verified counts and opt-in building IDs survive local import", async () => {
+  const read = (buffer:Uint8Array) => municipalFile(new Blob([Uint8Array.from(buffer)]),new AbortController().signal);
+  const sample = fixture(true);
+  const {data,area} = await read(sample.pack());
+  expect(area).toMatchObject({addresses:2,cadastralAddresses:1});
+  const search = areaSearch(data,false)!;
+  expect(search("99/9-2")).toMatchObject([{kind:"cadastralAddress",lon:10.3205,lat:63.35025,uncertain:true}]);
+  expect(search("M 99/9-2")).toEqual(search("99/9-2"));
+  expect(search("99/9")).toHaveLength(0);
+  expect(search("pro 19 b")).toMatchObject([{kind:"address",title:"Prøveveien 19B"}]);
+  expect(search("888888")).toHaveLength(0);
+  expect(areaSearch(data,true)!("888888")).toMatchObject([{kind:"building",uncertain:true}]);
+  await expect(read(sample.pack({counts:fixture().header.counts}))).rejects.toMatchObject({reason:"file"});
+  const invalid = fixture(true);
+  Object.assign(invalid.data.features.at(-1)!.properties,{label:"Testveg 12"});
+  await expect(read(invalid.pack())).rejects.toMatchObject({reason:"file"});
+});
+
+test("local search keeps numeric endings exact and returns bounded results without changing feature order", () => {
+  const houses = ["190","19C","19B","19",...Array.from({length:18},(_,i)=>String(i+1))];
+  const data: FeatureCollection = {type:"FeatureCollection",features:houses.map(house => ({
+    type:"Feature",geometry:{type:"Point",coordinates:[10,60]},properties:{kind:"address",street:"Åsvegen",house},
+  }))};
+  const search = areaSearch(data,false)!;
+  expect(search("Åsvegen 19").map(e=>e.title)).toEqual(["Åsvegen 19","Åsvegen 19B","Åsvegen 19C"]);
+  expect(search("Asveg 19c").map(e=>e.title)).toEqual(["Åsvegen 19C"]);
+  expect(search("ås")).toHaveLength(10);
+  expect(search(" ")).toHaveLength(0);
+  expect(data.features.map(f=>f.properties?.house)).toEqual(houses);
+  expect(areaSearch(undefined,false)).toBeUndefined();
+});

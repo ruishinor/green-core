@@ -44,6 +44,44 @@ class ParcelTests(unittest.TestCase):
         self.assertEqual(line['method'], '10')
         self.assertTrue(line['disputed'])
 
+    def test_cadastral_addresses_preserve_official_notation_separately(self):
+        row = dict(adresseid='6500000001', uuidadresse='00000000-0000-0000-0000-000000000001',
+                   stedfestingverifisert=0)
+        for label in ('16/17', '16/17-2', '16/17/3', '16/17/3-2'):
+            row['adressetekstutenadressetilleggsnavn'] = label
+            point = pack.properties('matrikkeladresse', row)
+            actual = pack.fields(dict(point, updated='2025-01-01', extracted='2026-12-01'))
+            self.assertEqual(actual['kind'], 'cadastralAddress')
+            self.assertEqual(actual['label'], label)
+            self.assertIs(actual['positionVerified'], False)
+            self.assertNotIn('house', actual)
+            self.assertNotIn('street', actual)
+        row['stedfestingverifisert'] = -1
+        self.assertIs(pack.properties('matrikkeladresse', row)['positionVerified'], True)
+        with self.assertRaises(ValueError):
+            pack.properties('matrikkeladresse', dict(row, stedfestingverifisert=-2))
+        with self.assertRaises(ValueError):
+            pack.flag(-1)
+        for invalid in (None, '19A', '16/17-', 'Storgata 2'):
+            row['adressetekstutenadressetilleggsnavn'] = invalid
+            with self.assertRaises(ValueError):
+                pack.properties('matrikkeladresse', row)
+
+    def test_empty_address_type_may_be_absent_but_not_both(self):
+        names = ['vegadresse', 'matrikkeladresse']
+        def read(db):
+            with patch.object(pack.gdal, 'OpenEx', return_value=db):
+                return list(pack.from_gdb(Path('sample.zip'), dict(epsg=25832, filename='sample.zip'),
+                                          names, (10, 60, 10.01, 60.01), '5001'))
+        for name in names:
+            db = ogr.GetDriverByName('Memory').CreateDataSource('')
+            layer = db.CreateLayer(name, srs=pack.srs(25832), geom_type=ogr.wkbPoint)
+            for key in (pack.FIELDS[name] + ' oppdateringsdato datauttaksdato').split():
+                layer.CreateField(ogr.FieldDefn(key, ogr.OFTString))
+            self.assertEqual(read(db), [])
+        with self.assertRaises(ValueError):
+            read(ogr.GetDriverByName('Memory').CreateDataSource(''))
+
     def test_clipping_preserves_split_lines_and_excludes_point_contacts(self):
         bounds = (10, 60, 11, 61)
         box = ogr.CreateGeometryFromWkt('POLYGON((10 60,11 60,11 61,10 61,10 60))')
@@ -67,6 +105,7 @@ class ParcelTests(unittest.TestCase):
         self.assertNotIn(b'\n', raw)
         self.assertEqual(manifest['version'], 1)
         self.assertEqual(manifest['counts']['building'], 0)
+        self.assertEqual(manifest['counts']['cadastralAddress'], 0)
         self.assertEqual(manifest['sha256'], hashlib.sha256(payload).hexdigest())
         self.assertEqual(manifest['size'], len(payload))
         plain = gzip.decompress(payload)

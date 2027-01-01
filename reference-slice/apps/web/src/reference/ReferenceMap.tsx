@@ -68,7 +68,10 @@ function SourceDetails({ r, language }: Props) {
       </p>}
     </>}
     {streets && !streets.nvdb && <p>OpenFreeMap · {streets.roadBuild ?? "–"} · Kartverket · {streets.addresses ?? "–"} {say("adresser", "addresses")}</p>}
-    {(r.canLabel && r.labels || r.topographic && r.streetNumbers) && <p>{say("Trykk på et husnummer for å se gatenavnet.", "Tap a house number for the street name.")}</p>}
+    {(r.canLabel && r.labels || r.topographic && r.streetNumbers) && <p>{say(
+      "Trykk på et husnummer for å se gatenavnet. M foran et nummer betyr matrikkeladresse. Plasseringen kan være usikker.",
+      "Tap a house number for the street name. M marks a cadastral address. Its position may be approximate."
+    )}</p>}
     <p>{say("Lagene er bare synlige på dette kartet. De følger ikke med i rapport eller sikkerhetskopi.", "These layers appear only on this map. Reports and backups omit them.")}</p>
   </details>;
 }
@@ -188,7 +191,15 @@ function ParcelCard({ r, language }: Props) {
   return <div className="ref-card">
     <button aria-label={p ? say("Lukk eiendomsinfo", "Close parcel details") : say("Lukk adressen", "Close address")} onClick={r.dismiss}>×</button>
     <div role="status">
-      {r.address && <div><strong>{r.address}</strong></div>}
+      {r.address && <div>
+        <strong>{r.address.kind === "cadastralAddress" ? say("Matrikkeladresse ", "Cadastral address ")
+          : r.address.kind === "building" ? say("Bygningsnummer ", "Building ID ") : ""}{r.address.text}</strong>
+        {r.address.status && <div>{say("Byggstatus", "Building status")} · {r.address.status}
+          {r.address.status === "RA" && say(" · rammetillatelse", " · framework permit")}</div>}
+        {r.address.updated && <div>{say("Oppdatert", "Updated")} {dateText(r.address.updated,language)}</div>}
+        {(r.address.positionVerified === false || (r.address.positionVerified === undefined && r.address.kind !== "address")) &&
+          <div>{say("Plassering ikke bekreftet", "Position unconfirmed")}</div>}
+      </div>}
       {p && (typeof p === "string"
         ? p === "outside" ? say("Utenfor lagret eiendomsområde", "Outside saved parcel area") :
           p === "empty" ? say("Ingen teig funnet her.", "No parcel found here.") :

@@ -3,7 +3,7 @@ import { gzipSync } from "node:zlib";
 
 // A deliberately tiny, synthetic package. No captured addresses, parcels,
 // municipal archives, service requests or native GDAL dependency in CI.
-export function fixture() {
+export function fixture(includeCadastral = false) {
   const stamp = "2026-01-15T00:00:00Z", extracted = stamp.slice(0,10);
   const core = { updated:"2025-05-05", extracted, uuid:"11111111-0000-0000-0000-123456789abc" };
   const center = [10.32,63.35], bounds = [10.31,63.345,10.33,63.355];
@@ -18,6 +18,9 @@ export function fixture() {
     feature("Point", center, {kind:"address",sourceId:"4",house:"19B",street:"Prøveveien"}),
     feature("Point", center, {kind:"building",sourceId:"5",number:"888888",buildingType:"111",positionVerified:false,status:"RA"}),
     feature("LineString", ring.slice(1,3), {kind:"road",sourceId:"6_4",roadType:"gagate",street:"Prøvetorget"}),
+    ...(includeCadastral ? [feature("Point", [10.3205,63.35025], {
+      kind:"cadastralAddress",sourceId:"7",label:"99/9-2",positionVerified:false,
+    })] : []),
   ] };
   function source(dataset: string, catalogId: string, road = false) {
     const epsg = road ? 5973 : 25832, group = road ? "Samferdsel" : "Basisdata", format = road ? "GML" : "FGDB";
@@ -27,7 +30,8 @@ export function fixture() {
       ...(road ? {collectionDates:[extracted]} : {extractionDates:[extracted]})};
   }
   const header = { version:1, kind:"parcel", format:"geojson-gzip", filename:"parcels.geojson.gz", municipality:"5001",
-    center,bounds,counts:{ parcel:1,building:1,address:1,road:1,boundary:1,helper:1 },
+    center,bounds,counts:{ parcel:1,building:1,address:1,road:1,boundary:1,helper:1,
+      ...(includeCadastral && {cadastralAddress:1}) },
     credit:"Test",licence:"Test",gdal:"test",unavailable:[],sources:{
       parcels:source("MatrikkelenEiendomskartTeig","74340c24-1c8a-4454-b813-bfe498e80f16"),
       addresses:source("MatrikkelenAdresse","f7df7a18-b30f-4745-bd64-d0863812350c"),
