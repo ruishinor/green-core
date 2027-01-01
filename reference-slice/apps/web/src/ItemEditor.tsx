@@ -134,7 +134,10 @@ export function ItemEditor(props: {
     for (const field of Object.keys(fields)) base[field] = (stored as Record<string, unknown>)[field] ?? null;
     try {
       await journalDraft(db, { key, workspaceId, recordId: record.id, isNew, kind: record.kind, baseUpdatedAt: isNew ? null : record.updatedAt, base, fields: dirty ? fields : {},
-        ...(movedTo ? { pointMove: { position: movedTo, label: values.locationLabel } } : {}) });
+        ...(movedTo && record.geometry?.type === "Point" ? { pointMove: {
+          position: movedTo, label: values.locationLabel,
+          from: { position: record.geometry.coordinates, label: stored.locationLabel ?? null },
+        } } : {}) });
       wroteDraft.current = dirty;
       props.onDraftsChanged();
     } catch { /* journalling is best effort; Save still works */ }
@@ -180,7 +183,14 @@ export function ItemEditor(props: {
     const base: Record<string, unknown> = {};
     for (const field of Object.keys(changed)) base[field] = (stored as Record<string, unknown>)[field] ?? null;
     const patch: Partial<ItemFields> = { ...(changed as Partial<ItemFields>) };
-    if (movedTo) { patch.geometry = { type: "Point", coordinates: movedTo }; base.geometry = record.geometry; }
+    if (movedTo) {
+      patch.geometry = { type: "Point", coordinates: movedTo };
+      base.geometry = record.geometry;
+      // Even an unchanged label belongs to this move. A concurrent rename must
+      // conflict, and a second entrance to the same address must keep its name.
+      patch.locationLabel = current.locationLabel ?? null;
+      base.locationLabel = stored.locationLabel ?? null;
+    }
     try {
       const saved = await commitItemForm(db, { workspaceId, actor: props.actor, recordId: record.id, isNew, kind: record.kind, style: record.style,
         changed: patch, base: base as Partial<ItemFields>, draftKey: key });
@@ -201,7 +211,11 @@ export function ItemEditor(props: {
     const move = recoverable.pointMove;
     setMovedTo(null);
     if (move) {
-      if (!canMove || record.updatedAt !== recoverable.baseUpdatedAt || typeof move.label !== "string" ||
+      // A style-only update is independent of the position and its address.
+      const unchanged = move.from ? record.geometry?.type === "Point" &&
+        JSON.stringify(record.geometry.coordinates) === JSON.stringify(move.from.position) &&
+        (stored.locationLabel ?? null) === move.from.label : record.updatedAt === recoverable.baseUpdatedAt;
+      if (!canMove || !unchanged || typeof move.label !== "string" || move.label.length > 200 ||
           !Array.isArray(move.position) || move.position.length !== 2 || !pointReadback({ type:"Point", coordinates:move.position })) {
         setStatus("stale");
         return;

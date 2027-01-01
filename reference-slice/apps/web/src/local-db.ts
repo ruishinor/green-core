@@ -28,7 +28,8 @@ export type FormDraft = {
   fields: DraftFields;          // only the fields the person changed
   // Keep the proposed address with its point. Older readers can only
   // restore the original point's words from fields.locationLabel.
-  pointMove?: { position: [number, number]; label: string };
+  pointMove?: { position: [number, number]; label: string;
+    from?: { position: number[]; label: string | null } };
   savedAt: string;
   tabId: string;
 };

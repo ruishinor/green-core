@@ -77,6 +77,23 @@ test("search and Pick on map in the editor move the point only on Save", async (
   const draft = () => page.evaluate(async () => (await (window as any).__gcWorkspace.db.drafts.toArray())[0]);
   await expect.poll(draft).toMatchObject({ fields: { locationLabel: "Opprinnelig møteplass" },
     pointMove: { position:[11.06,59.96], label:expect.stringContaining("Fiktiv gate 2") } });
+  // A restart and an unrelated edit must not turn a draft address into
+  // a label for the stored position. Restore still requires a decision.
+  await page.evaluate(async () => {
+    const db = (window as any).__gcWorkspace.db;
+    const item = (await db.items.toArray())[0];
+    await db.items.update(item.id,{updatedAt:new Date(Date.parse(item.updatedAt)+1000).toISOString()});
+  });
+  page.once("dialog", dialog => void dialog.accept());
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__gc?.ready === true);
+  await page.getByRole("tab", {name:"Liste",exact:true}).click();
+  await list.getByRole("button", { name: /Møtepunkt/ }).click();
+  await sheet.getByRole("button", {name:"Gjenopprett",exact:true}).click();
+  await expect(place).toHaveValue(/Fiktiv gate 2/);
+  await expect(sheet.getByRole("status").filter({hasText:"Ny plassering"})).toContainText("59.96, 11.06");
+  expect(await geometry()).toEqual([11.05,59.95]);
+  expect(await label()).toBeNull();
   await sheet.getByRole("button", {name:"Behold gammel plassering"}).click();
   await expect(place).toHaveValue("Opprinnelig møteplass");
   await expect.poll(async () => (await draft())?.pointMove).toBeUndefined();
