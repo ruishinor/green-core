@@ -59,9 +59,9 @@ function SourceDetails({ r, language }: Props) {
         <br/>{say("Kartfliser", "Map tiles")} · {flights[kind].grid.step.toFixed(3)} m/px
       </p>}
       {capture?.source && <p>{capture.source}</p>}
-      {photo?.downloadedAt && <p>{say("Bilde fra fil · opprinnelig lastet ned", "Image from file · originally downloaded")}
+      {photo?.downloadedAt && <p>{say("Fra fil · opprinnelig lastet ned", "From file · originally downloaded")}
         {" "}{dateText(photo.downloadedAt.slice(0,10),language)}</p>}
-      {photo?.headerHash && !r.inParcels && <p>{say("Åpne et eiendomskart for samme sted for veier og husnummer.",
+      {photo?.headerHash && !r.inParcels && kind!=="n5" && kind!=="m711" && <p>{say("Åpne et eiendomskart for samme sted for veier og husnummer.",
         "Open a parcel map of the same place for roads and house numbers.")}</p>}
       {photo?.file && <p>
         {photo.file.provenance.type === "oam"
@@ -112,6 +112,7 @@ function TakeImage({entry,language}:{entry:OpenArea;language:Language}) {
   const [expanded,setExpanded] = useState(false);
   const [url,setUrl] = useState<string>();
   const {kind,name} = entry.manifest;
+  const paper = kind==="n5" || kind==="m711";
   useEffect(()=>{
     if (!expanded) return;
     let closed = false, link:string | undefined;
@@ -125,10 +126,13 @@ function TakeImage({entry,language}:{entry:OpenArea;language:Language}) {
   },[expanded,entry]);
   const filename = name.replace(/[^\p{L}\p{N} _-]+/gu,"").trim() || kind+" "+coord(entry.area.center);
   return <details className="ref-take" onToggle={e=>{setUrl(undefined);setExpanded(e.currentTarget.open);}}>
-    <summary>{say("Ta med bildet som fil", "Save image as a file")}</summary>
-    <p>{say("Kun bildet, plasseringen og kildeopplysningene. Ta med en egen kartfil for veier og husnummer.",
+    <summary>{paper ? say("Ta med kartbladet som fil", "Save map crop as a file")
+      : say("Ta med bildet som fil", "Save image as a file")}</summary>
+    <p>{paper ? say("Kartutsnittet med plassering og kildeopplysninger. Dagens veier og husnummer er utelatt.",
+      "Map crop with location and source information. Modern roads and house numbers are excluded.")
+      : say("Kun bildet, plasseringen og kildeopplysningene. Ta med en egen kartfil for veier og husnummer.",
       "Only the image, location and source information. Use a separate parcel file for roads and house numbers.")}</p>
-    {url ? <a href={url} download={filename+".gcimage"} className="ref-viewer">{say("Lagre bildefil", "Save image file")} (.gcimage)</a>
+    {url ? <a href={url} download={filename+".gcimage"} className="ref-viewer">{paper ? say("Lagre kartutsnitt", "Save map crop") : say("Lagre bildefil", "Save image file")} (.gcimage)</a>
       : url === "" ? <p role="alert">{say("Kunne ikke lage bildefilen.", "Could not prepare this image file.")}</p>
         : expanded && <p role="status">{say("Lager bildefil …", "Preparing image file…")}</p>}
   </details>;
@@ -199,7 +203,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
     {online && !type && <p>{failureMessage("outside", language)}</p>}
     <details className="ref-import">
       <summary>{say("Legg til kart fra fil", "Add a map from a file")}</summary>
-      <p>{say("Velg ett eller flere eiendomskart (.gcparcel) eller bilder (.gcimage) fra en kjent kilde. Du kan velge de samme filene igjen etter et avbrudd.", "Choose one or more parcel maps (.gcparcel) or images (.gcimage) from a trusted source. After an interruption you can select the same files again.")}</p>
+      <p>{say("Velg eiendomskart (.gcparcel), bilder eller historiske kart (.gcimage) fra en kjent kilde. Du kan velge de samme filene igjen etter et avbrudd.", "Choose parcel maps (.gcparcel), images or historic maps (.gcimage) from a trusted source. After an interruption you can select the same files again.")}</p>
       <label>{say("Kartfil", "Map file")}
         <input type="file" multiple accept=".gcparcel,.gcimage" disabled={r.busy} onChange={event => {
           const selection = Array.from(event.target.files ?? []);
@@ -242,7 +246,8 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
             <button onClick={() => setDeleting(item.id)} disabled={r.busy}>{say("Slett", "Delete")}</button>
           </>}
         </div>
-        {r.saved && item.id===r.saved.manifest.id && !r.saved.area.headerHash && (isArchive(item.kind) || isFlight(item.kind)) &&
+        {r.saved && item.id===r.saved.manifest.id && !r.saved.area.headerHash &&
+          (isArchive(item.kind) || isFlight(item.kind) || item.kind==="n5" || item.kind==="m711") &&
           <TakeImage entry={r.saved} language={language}/>}
       </li>;
     })}</ul>

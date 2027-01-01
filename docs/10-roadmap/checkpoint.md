@@ -30,6 +30,8 @@ The [bundled detail layer](../05-sources/GC-SRC-001-protomaps-basemap.md#house-n
 
 A [Barentsburg window](../05-sources/GC-SRC-012-map-references.md#larger-parcel-areas-from-municipal-files) adds dated polar imagery and permits parcel inspection even where a file has no boundary segments. Shoreline guides do not count as property boundaries. Local GeoTIFF conversion now retains a documented span of years. Source details name the four August 2023 survey dates for Hans by location.
 
+The [additional archive choice](../05-sources/GC-SRC-012-map-references.md#historical-maps-and-gaps-between-imagery-editions) supplies dated satellite comparisons at three further centres. The private file workflow also supports N5 and M711 windows and retains their map years and sheet identities when available. Modern labels stay off these maps.
+
 ## Kartverket background continuity candidate – 1 January 2027
 
 Base main `910f0b6` (#186). The [WMTS check and cutover steps](../05-sources/GC-SRC-005-kartverket-online-basemap.md) supersede the earlier inability to test the live provider here. Existing map choices and addresses still work in the sample. The announced replacement remains to be verified when published. No service switch, offline data refresh, merge or deployment in this step.

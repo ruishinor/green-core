@@ -3,12 +3,12 @@ import { archiveKinds, AreaError, eligibleCenter, square, type ImageArea } from 
 import { archiveQuality, archiveWindow, editions, isArchive } from "./archive.ts";
 import { flightChoices, flightKinds, flights, isFlight, type Flight } from "./flight-catalogue.ts";
 import { hasCentreDetail } from "./projected-grid.ts";
-import { checkImage } from "./request.ts";
+import { canvasBlob, checkImage } from "./request.ts";
 import type { OpenArea } from "./store.ts";
 
 const sampling = z.number().positive().max(10000).optional();
 const id = z.string().regex(/^[a-f0-9]{32}$/);
-const schema = z.strictObject({
+const photo = z.strictObject({
   version:z.literal(2), kind:z.enum([...archiveKinds,...flightKinds]), item:id, credit:z.string().max(512),
   crs:z.literal("EPSG:3857"), center:z.tuple([z.number(),z.number()]),
   bounds:z.tuple([z.number(),z.number(),z.number(),z.number()]),
@@ -18,14 +18,41 @@ const schema = z.strictObject({
   sourceMetres:sampling, accuracyMetres:sampling,
   size:z.int().positive().max(3*1024*1024), sha256:z.string().regex(/^[a-f0-9]{64}$/),
 });
+const sheets = {
+  n5:{item:"n5raster_foerstegang",side:1536,metres:768},
+  m711:{item:"georefererte",side:1024,metres:4096},
+} as const;
+const paper = photo.pick({version:true,crs:true,center:true,bounds:true,downloadedAt:true,sha256:true}).extend({
+  kind:z.enum(["n5","m711"]), credit:z.literal("© Kartverket"),
+  item:z.enum(["n5raster_foerstegang","georefererte"]), side:z.int(),
+  dates:z.array(z.string().regex(/^(?:19|20)\d{2}$/)).max(1), sheet:z.string().max(25).optional(),
+  size:z.int().positive().max(10*1024*1024),
+});
+const schema = z.discriminatedUnion("kind",[photo,paper]);
 type Header = z.infer<typeof schema>;
+function isSheet(h:Header): h is z.infer<typeof paper> {
+  return h.kind==="n5" || h.kind==="m711";
+}
 function check(value:unknown): asserts value { if (!value) throw new AreaError("file"); }
 
 // This is a single existing image in its original grid. No tile URLs,
 // account, overlay, scene markup or workspace data travels with it.
 export function savedHeader(raw:unknown) {
   const h = schema.parse(raw);
-  const { kind, center, dates } = h;
+  const { center, dates } = h;
+  if (isSheet(h)) {
+    const [lon,lat] = center;
+    const source = sheets[h.kind];
+    check(lon>=3 && lon<=33 && lat>=57 && lat<=72 && h.side===source.side && h.item===source.item);
+    check(!dates.length || dates[0] <= h.downloadedAt.slice(0,4));
+    if (h.kind==="m711") {
+      check(dates.length && dates[0]>="1952" && h.sheet && /^M711 #[1-9]\d{0,15}$/.test(h.sheet) &&
+        Number.isSafeInteger(Number(h.sheet.slice(6))));
+    } else check(h.sheet===undefined || /^[A-Z0-9_-]{3,25}$/.test(h.sheet));
+    check(square(center,source.metres).bounds.every((v,i)=>Math.abs(v-h.bounds[i])<1e-8));
+    return h;
+  }
+  const {kind} = h;
   let bounds;
   if (isArchive(kind)) {
     const entry = editions[kind];
@@ -79,10 +106,21 @@ export function checkCanvasPNG(bytes:Uint8Array,side:number) {
 }
 
 export async function decodeSaved(h:Header, headerHash:string, bytes:Uint8Array<ArrayBuffer>, signal:AbortSignal): Promise<ImageArea> {
-  const {side,kind,center,archiveZoom} = h;
+  const {side,kind,center} = h;
   checkCanvasPNG(bytes,side);
+  const blob = new Blob([bytes],{type:"image/png"});
+  if (isSheet(h)) {
+    // N5 has already been composited onto white. Fine black ink can be
+    // the only content at the centre. Do not apply the aerial midtone test.
+    const image = await checkImage(blob,side,side);
+    signal.throwIfAborted();
+    check(h.kind!=="n5" || !image.gaps);
+    return {...image, headerHash, kind:h.kind, center, bounds:h.bounds, width:side, height:side,
+      sheet:h.sheet, dates:h.dates, downloadedAt:h.downloadedAt, pixelMetres:sheets[h.kind].metres/side};
+  }
+  const {archiveZoom} = h;
   let quality:{gaps:boolean;weakDetail:boolean} | undefined;
-  const image = await checkImage(new Blob([bytes],{type:"image/png"}),side,side,"image",ctx=>{
+  const image = await checkImage(blob,side,side,"image",ctx=>{
     if (archiveZoom) quality = archiveQuality(ctx.getImageData(0,0,side,side).data,center,archiveZoom);
     else check(hasCentreDetail(ctx.getImageData(side/2-8,side/2-8,16,16).data));
   });
@@ -90,27 +128,50 @@ export async function decodeSaved(h:Header, headerHash:string, bytes:Uint8Array<
   check(!archiveZoom || !image.gaps);
   return {
     ...image, ...quality, headerHash, kind, center, bounds:h.bounds, width:side,height:side,
-    pixelMetres:isFlight(kind) ? flights[kind].width/side : archiveWindow(center,archiveZoom).pixelMetres,
+    pixelMetres:isFlight(h.kind) ? flights[h.kind].width/side : archiveWindow(center,archiveZoom).pixelMetres,
     medium:h.medium, dates:h.dates, downloadedAt:h.downloadedAt, archiveZoom,
     source:h.source, sourceMetres:h.sourceMetres, accuracyMetres:h.accuracyMetres,
   };
 }
 
+// A provider PNG can be indexed or include ancillary metadata. Export
+// only the displayed pixels in the same static canvas format as photos.
+async function sheetPixels(blob:Blob, side:number) {
+  const bitmap = await createImageBitmap(blob);
+  const canvas = document.createElement("canvas");
+  try {
+    check(bitmap.width===side && bitmap.height===side);
+    canvas.width=canvas.height=side;
+    const ctx = canvas.getContext("2d");
+    check(ctx);
+    ctx.drawImage(bitmap,0,0);
+    return await canvasBlob(canvas);
+  } finally {
+    bitmap.close();
+    canvas.width=canvas.height=0;
+  }
+}
+
 export async function savedImageFile({area,manifest}:OpenArea) {
   const {kind,center,bounds,blob} = area;
-  check(area.kind !== "parcels" && (isArchive(kind) || isFlight(kind)) && blob.type==="image/png");
-  const {item,credit} = isArchive(kind) ? editions[kind] : flights[kind];
-  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const map = kind==="n5" || kind==="m711";
+  check(area.kind !== "parcels" && (map || isArchive(kind) || isFlight(kind)) && blob.type==="image/png");
+  const fields = map ? {item:sheets[kind].item,credit:"© Kartverket",sheet:area.sheet} : {
+    item:isArchive(kind) ? editions[kind].item : flights[kind].item,
+    credit:isArchive(kind) ? editions[kind].credit : flights[kind].credit,
+    archiveZoom:isArchive(kind) ? area.archiveZoom ?? 17 : undefined,
+    medium:area.medium,source:area.source,sourceMetres:area.sourceMetres,accuracyMetres:area.accuracyMetres,
+  };
+  const pixels = map ? await sheetPixels(blob,area.width) : blob;
+  const bytes = new Uint8Array(await pixels.arrayBuffer());
   checkCanvasPNG(bytes,area.width);
   const hash = await crypto.subtle.digest("SHA-256",bytes);
   const header = savedHeader({
-    version:2,kind,item,credit,crs:"EPSG:3857",center,bounds,side:area.width,
-    archiveZoom:isArchive(kind) ? area.archiveZoom ?? 17 : undefined,
-    dates:area.dates, downloadedAt:area.downloadedAt ?? manifest.savedAt, medium:area.medium,
-    source:area.source,sourceMetres:area.sourceMetres,accuracyMetres:area.accuracyMetres,
+    version:2,kind,...fields,crs:"EPSG:3857",center,bounds,side:area.width,
+    dates:area.dates, downloadedAt:area.downloadedAt ?? manifest.savedAt,
     size:bytes.length,sha256:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join(""),
   });
   const raw = new TextEncoder().encode(JSON.stringify(header));
   check(raw.length <= 16384);
-  return new Blob([raw,"\n",await crypto.subtle.digest("SHA-256",raw),blob],{type:"application/octet-stream"});
+  return new Blob([raw,"\n",await crypto.subtle.digest("SHA-256",raw),pixels],{type:"application/octet-stream"});
 }

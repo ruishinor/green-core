@@ -353,6 +353,62 @@ test("carry a dated crop and a flight as files without street or workspace data"
   expect((await horizontalOverflow(page)).offenders).toEqual([]);
 });
 
+test("carry sparse N5 linework on white paper with its sheet year and no modern numbers",async({page,context},info)=>{
+  test.setTimeout(120_000);
+  const {open,expand,library,button,sheet}=await fixture(page);
+  await page.setViewportSize({width:320,height:740});
+  const png=await page.evaluate(()=>{
+    const c=document.createElement("canvas");
+    c.width=c.height=1536;
+    const ctx=c.getContext("2d")!;
+    for(let i=16;i<1536;i+=64)ctx.fillRect(i,0,2,1536);
+    return c.toDataURL().split(",")[1];
+  });
+  const headers={"Access-Control-Allow-Origin":"*"};
+  await context.route("https://wms.geonorge.no/skwms1/wms.n5raster2?*",route=>{
+    if (new URL(route.request().url()).searchParams.get("REQUEST")==="GetFeatureInfo") {
+      return route.fulfill({headers,contentType:"text/plain",body:
+        "Layer 'n5raster_foerstegang_metadata'\nFeature 1:\nAJOURAAR = '1975'\nKARTID = 'BP044-5-2'\n"});
+    }
+    return route.fulfill({headers,contentType:"image/png",body:Buffer.from(png,"base64")});
+  });
+  await open();await expand();
+  await library.locator("form select").selectOption("n5");
+  await button("Last ned og vis").click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".ref-switch")).toContainText("N5 · 1975");
+  await open();await expand();
+  await library.locator(".ref-take summary").click();
+  const link=library.getByRole("link",{name:/Lagre kartutsnitt/});
+  const [download]=await Promise.all([page.waitForEvent("download"),link.click()]);
+  const path=info.outputPath("n5.gcimage");
+  await download.saveAs(path);
+  const bytes=await readFile(path),line=bytes.indexOf(10);
+  expect(JSON.parse(bytes.subarray(0,line).toString())).toMatchObject({kind:"n5",dates:["1975"],sheet:"BP044-5-2",side:1536});
+  const samples=await page.evaluate(async base64=>{
+    const data=Uint8Array.from(atob(base64),v=>v.charCodeAt(0));
+    const image=await createImageBitmap(new Blob([data],{type:"image/png"}));
+    const ctx=document.createElement("canvas").getContext("2d")!;
+    ctx.drawImage(image,0,0); image.close();
+    return [0,16].map(i=>Array.from(ctx.getImageData(i,0,1,1).data));
+  },bytes.subarray(line+33).toString("base64"));
+  expect(samples).toEqual([[255,255,255,255],[0,0,0,255]]);
+  await button("Slett").click();
+  await button("Slett utsnitt").click();
+  await expect(library.locator("li")).toHaveCount(0);
+  await context.setOffline(true);
+  await library.locator(".ref-import summary").click();
+  await library.locator("input[type=file]").setInputFiles(path);
+  await library.getByRole("button",{name:"Gå til"}).click();
+  await expect(page.locator(".ref-switch")).toContainText("N5 · 1975");
+  expect(await labels(page)).toBeNull();
+  await open();
+  await sheet.locator(".ref-details summary").click();
+  await expect(sheet.locator(".ref-details")).toContainText("BP044-5-2");
+  await expect(sheet.getByText(/Åpne et eiendomskart/)).toHaveCount(0);
+  expect((await horizontalOverflow(page)).offenders).toEqual([]);
+});
+
 test("an interrupted area never joins the library, and a damaged area is recoverable", async ({ page }) => {
   const { open, sheet, state, library, button, expand } = await fixture(page);
   const save = button("Last ned og vis");

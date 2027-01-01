@@ -24,6 +24,24 @@ describe("a single portable image",()=>{
       expect(()=>savedHeader({...photo,...changes})).toThrow();
     }
   });
+  it("binds historic maps to their original grids, year and kind of sheet",()=>{
+    const map={
+      version:2,kind:"n5",item:"n5raster_foerstegang",credit:"© Kartverket",crs:"EPSG:3857",
+      center,bounds:square(center,768).bounds,side:1536,dates:["1975"],sheet:"BP044-5-2",
+      downloadedAt:photo.downloadedAt,size:4123456,sha256:photo.sha256,
+    };
+    expect(savedHeader(map)).toEqual(map);
+    expect(savedHeader({...map,dates:[],sheet:undefined}).dates).toHaveLength(0);
+    const early={...map,kind:"m711",item:"georefererte",bounds:square(center,4096).bounds,
+      side:1024,dates:["1953"],sheet:"M711 #15838"};
+    expect(savedHeader(early)).toEqual(early);
+    for (const changes of [{medium:"aerial"},{side:1024},{dates:["1975","1977"]},{sheet:"M711 #123"},
+      {dates:["1975-05-01"]},{bounds:early.bounds},{credit:"another"},{size:11*1024*1024}])
+      expect(()=>savedHeader({...map,...changes})).toThrow();
+    for (const changes of [{dates:[]},{dates:["1951"]},{dates:["2028"]},{sheet:"M711 #0"},
+      {sheet:undefined},{side:768},{item:map.item},{sheet:"M711 #9999999999999999"}])
+      expect(()=>savedHeader({...early,...changes})).toThrow();
+  });
   it("keeps the whole municipal flight series and its grid",()=>{
     const project=flights["lillestrom-hans"];
     const local = { ...photo,kind:"lillestrom-hans",item:project.item,credit:project.credit,
