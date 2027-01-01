@@ -153,7 +153,16 @@ test("a personal offline search finds street, cadastral and building numbers wit
 
 test("Enter inspects only the chosen building at its own point in the active parcel file", async ({page,context}) => {
   test.setTimeout(120_000);
-  await context.route("https://**/*", route => route.abort());
+  // A controlling worker can handle requests before Playwright routing.
+  // Guard the actual fetch boundary during startup, then disable the network.
+  await page.addInitScript(()=>{
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (input,init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+      if (url.protocol === "https:" && url.origin !== location.origin) throw new TypeError("Offline fixture");
+      return fetch(input,init);
+    };
+  });
   await page.setViewportSize({width:320,height:760});
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready && !!navigator.serviceWorker.controller);
