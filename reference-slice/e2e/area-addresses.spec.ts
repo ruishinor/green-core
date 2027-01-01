@@ -163,7 +163,7 @@ test("Enter inspects only the chosen building at its own point in the active par
       return fetch(input,init);
     };
   });
-  await page.setViewportSize({width:320,height:760});
+  await page.setViewportSize({width:320,height:740});
   await page.goto("/");
   await page.waitForFunction(() => (window as any).__gc?.ready && !!navigator.serviceWorker.controller);
   await context.setOffline(true);
@@ -210,7 +210,6 @@ test("Enter inspects only the chosen building at its own point in the active par
   // This phone height left the final line partly hidden while the search
   // bar was still visible. A DOM hit test alone missed a solid block
   // painted over the map by the scrolling element's own background.
-  await page.setViewportSize({width:320,height:740});
   await expect.poll(() => card.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
   const map = (await page.locator(".maplibregl-canvas").boundingBox())!;
   const sample = await page.screenshot({scale:"css",clip:{
@@ -230,16 +229,19 @@ test("Enter inspects only the chosen building at its own point in the active par
     return el.getBoundingClientRect().bottom < map.top + map.height / 2;
   });
   await expect.poll(checkClear).toBe(true);
-  await page.setViewportSize({width:320,height:568});
-  await expect.poll(checkClear).toBe(true);
-  await expect(close).toBeInViewport({ratio:1});
-  await page.setViewportSize({width:320,height:760});
   const tapped = await card.innerText();
   await close.press("Enter");
+  // Resize moves the map and dismisses an open inspection. Open the same
+  // building from the keyboard after the short layout settles.
+  await page.setViewportSize({width:320,height:568});
+  await chosen();
   await layers.press("Enter");
   await inspect.press("Enter");
   await expect(card).toHaveText(tapped,{useInnerText:true});
+  await expect.poll(checkClear).toBe(true);
+  await expect(close).toBeInViewport({ratio:1});
   await close.press("Enter");
+  await page.setViewportSize({width:320,height:760});
 
   const onlyParcel = async (id:string) => {
     await inspect.press("Enter");
