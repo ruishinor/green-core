@@ -6,7 +6,7 @@ import { choices } from "./acquire.ts";
 import { archiveWindow, editions, isArchive } from "./archive.ts";
 import type { AreaKind } from "./area.ts";
 import { inside, type ReferenceMap } from "./use-reference.ts";
-import { areaDates, dateText, failureMessage, imageLabel, layerName, wording } from "./presentation.ts";
+import { areaDates, byImageDate, dateText, failureMessage, imageLabel, layerName, wording } from "./presentation.ts";
 import { flights, isFlight } from "./flight-catalogue.ts";
 import { isLandscape, landscapes, landscapeWidth } from "./landscape.ts";
 import { PhotoCatalogue } from "./PhotoCatalogue.tsx";
@@ -36,6 +36,7 @@ function SourceDetails({ r, language }: Props) {
         <p>{r.live ? say("Opptak ved kartmidten. Flere bilder kan møtes her.", "Captures at the map centre. Images can overlap.")
           : say("Opptak i midten av det lagrede utsnittet. Flere bilder kan møtes her.", "Captures at the saved centre. Images can overlap.")}
           {" "}{say("Utgitt", "Released")} {dateText(editions[kind].date, language)}.</p>
+        <p>{say("En nyere utgave kan ha eldre opptak. Se på opptaksdatoen.", "A newer edition can contain older imagery. Check the capture date.")}</p>
         <a href={"https://www.arcgis.com/home/item.html?id=" + editions[kind].item} target="_blank" rel="noreferrer">{editions[kind].credit}</a>
       </>}
       {kind === "n5" && <p>{say("Kartets ajourføringsår i midten av det lagrede utsnittet. Naboblad kan ha andre år.", "Map revision year at the saved centre. Adjacent sheets can differ.")}</p>}
@@ -283,7 +284,7 @@ export function ReferenceStatus({ r, language }: Props) {
     {r.kind && <div className="ref-switch">
       {r.saved && other.length > 0 ?
         <select aria-label={say("Sammenlign utsnitt", "Compare areas")} value={r.saved.manifest.id} disabled={r.busy} onChange={e => { void r.open(e.target.value, false); }}>
-          {[r.saved.manifest, ...other].map(row => <option key={row.id} value={row.id}>
+          {[r.saved.manifest, ...other].sort(byImageDate).map(row => <option key={row.id} value={row.id}>
             {imageLabel(row.kind, row.dates, language, row.medium)}
             {row.archiveZoom === 18 && say(" · nærbilde", " · close-up")}
             {isArchive(row.kind) && " · " + say("utg. ", "ed. ") + editions[row.kind].date.slice(0,4)}
@@ -292,7 +293,7 @@ export function ReferenceStatus({ r, language }: Props) {
         </select> :
         <span role="status">{imageLabel(r.kind, focusDate(r), language, medium(r))}</span>}
       {r.live && <button onClick={() => r.show(older ? "wayback-2026" : "wayback-2018")}>
-        {older ? say("Nyere utgave", "Newer edition") : say("Eldre utgave", "Older edition")}
+        {say("Vis utgave ", "Show edition ")}{editions[older ? "wayback-2026" : "wayback-2018"].date.slice(0,4)}
       </button>}
       <button className="ref-dismiss" aria-label={say("Lukk bildet", "Close image")} onClick={() => r.show(null)}>×</button>
     </div>}
@@ -300,6 +301,7 @@ export function ReferenceStatus({ r, language }: Props) {
       {say("Vis hele utsnittet", "Fit whole area")} · 10 m/px
     </button>}
     {r.kind && r.parcels && <p>{say("Grensene kan være fra en annen dato", "Boundaries may be from another date")}</p>}
+    {photo?.weakDetail && r.inImage && <p role="status">{say("Lite detaljer i midten av bildet.", "Low detail at the centre of the image.")}</p>}
     {photo && (!r.inImage || photo.gaps) && <p role="status">{!r.inImage ? say("Utenfor lagret bilde", "Outside saved image")
       : isArchive(photo.kind) ? say("Deler av bildet kan mangle", "This image may have gaps")
       : say("Grå felt kan mangle bilde", "Grey areas may lack imagery")}</p>}

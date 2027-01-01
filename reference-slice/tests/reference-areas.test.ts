@@ -2,7 +2,8 @@ import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { square, withinRadius, type ImageArea, type Point } from "../apps/web/src/reference/area.ts";
-import { archiveGaps, archiveTiles, archiveWindow, captureAt, tileCapture, readCapture } from "../apps/web/src/reference/archive.ts";
+import { archiveGaps, archiveTiles, archiveWindow, captureAt, tileCapture, readCapture, lowContrast } from "../apps/web/src/reference/archive.ts";
+import { byImageDate } from "../apps/web/src/reference/presentation.ts";
 import { clipRoad, roadTemplate } from "../apps/web/src/reference/streets.ts";
 import { archiveDestination, requestBlob } from "../apps/web/src/reference/request.ts";
 import { saveArea, listAreas, openArea, removeArea, usedBytes } from "../apps/web/src/reference/store.ts";
@@ -75,6 +76,32 @@ describe("map windows and dates", () => {
     expect(readCapture({ features: [a] }, "wayback-2014").accuracyMetres).toBeUndefined();
     expect(readCapture({ features: [entry("2025-01-01", "X")] }, "wayback-2014").dates).toEqual([]);
     expect(readCapture({ error: {} }, "wayback-2026").dates).toEqual([]);
+  });
+  it("classifies the two verified Legion codes without extrapolating to unknown sensors", () => {
+    const capture = (codes:string[]) => readCapture({features:codes.map(SRC_DESC=>({
+      attributes:{ SRC_DESC, SRC_DATE2: Date.parse("2025-05-16") },
+    }))},"wayback-2026");
+    expect(capture(["LG01","LG02"]).medium).toBe("satellite");
+    expect(capture(["LG02","UC-G"]).medium).toBeUndefined();
+    expect(capture(["LG00"]).medium).toBeUndefined();
+  });
+  it("orders overlapping scenes by first recorded date, even when editions reverse it", () => {
+    const rows = [
+      {name:"2018",dates:["2012-07-03"]}, {name:"unknown",dates:[]},
+      {name:"2026",dates:["2010-07-23"]}, {name:"multi",dates:["2008","2015"]},
+    ];
+    expect(rows.sort(byImageDate).map(r=>r.name)).toEqual(["multi","2026","2018","unknown"]);
+  });
+  it("flags very smooth centre tiles even inside a busier crop", () => {
+    const data = new Uint8ClampedArray(768*768*4);
+    for (let y=0;y<768;y++) for (let x=0;x<768;x++) {
+      const smooth = x>=128 && x<384 && y>=256 && y<512;
+      const i = 4*(y*768+x);
+      data[i] = data[i+1] = data[i+2] = smooth ? x-128 : (x+y)%2 * 230;
+      data[i+3] = 255;
+    }
+    expect(lowContrast(data,768)).toBe(false);
+    expect(lowContrast(data.subarray((256*768+128)*4),768)).toBe(true);
   });
   it("asks for the metadata of the scale actually displayed, with a maximum and no low-zoom query", async () => {
     const request = vi.fn(async (_: string) => new Response('{"features":[]}'));

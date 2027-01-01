@@ -63,6 +63,14 @@ export function areaDates(kind: AreaKind, dates: string[], language: Language) {
   const period = kind === "bodo-may" || kind === "oygarden-2023" || kind.startsWith("sentinel-");
   return dates.map(day => dateText(day, language)).join(period ? " – " : " / ");
 }
+// Sort by the first recorded date of a scene, series or sheet. Leave
+// unknowns last. Publication order can reverse actual capture order.
+export function byImageDate(a:{dates:string[]},b:{dates:string[]}) {
+  const first = a.dates[0], second = b.dates[0];
+  if (!first || !second) return Number(!first)-Number(!second);
+  return first < second ? -1 : first > second ? 1 : 0;
+}
+
 export function imageLabel(kind: AreaKind, dates: string[] | undefined, language: Language, medium?: string) {
   const say = wording(language);
   const title = kind === "n5" ? "N5" : kind === "m711" ? "M711" :

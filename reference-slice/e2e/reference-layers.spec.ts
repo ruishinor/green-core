@@ -129,12 +129,12 @@ test("hybrid, history and boundaries preserve the camera, authored selection and
   await expect(page.locator(".ref-switch")).toContainText("Satellitt · 15.05.2025");
   await expect.poll(() => labels(page)).toContain("19B");
   await expect(page.locator(".footer-map-credit")).toContainText("OpenFreeMap");
-  await page.getByRole("button", { name: "Eldre utgave" }).click();
+  await page.getByRole("button", { name: "Vis utgave 2018" }).click();
   await expect(page.locator(".ref-switch")).toContainText("Flyfoto · 12.08.2011");
   await expect.poll(() => labels(page)).toBeNull();
   await expect(page.locator(".footer-map-credit")).not.toContainText("OpenFreeMap");
   expect(await read(page)).toEqual(initial);
-  await page.getByRole("button", { name: "Nyere utgave" }).click();
+  await page.getByRole("button", { name: "Vis utgave 2026" }).click();
   await open();
   await button("Eiendomsgrenser").click();
   await page.keyboard.press("Escape");

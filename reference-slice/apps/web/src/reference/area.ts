@@ -50,6 +50,7 @@ export type ImageArea = AreaBase & {
   sourceMetres?: number;
   pixelMetres: number;
   accuracyMetres?: number;
+  weakDetail?: boolean;
   archiveZoom?: 17 | 18;
   gaps: boolean;
 } & ({ kind: HistoryKind | ArchiveKind | LandscapeKind; file?: never } | {

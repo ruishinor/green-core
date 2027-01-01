@@ -46,7 +46,7 @@ export function readCapture(json: unknown, kind: ArchiveKind): Capture {
   const only = features.length === 1 && features[0]?.attributes;
   // Only classify known sensors. Other mosaics can mix airborne and orbital data.
   const sensors = features.map(f => label(f?.attributes?.SRC_DESC));
-  const medium = sensors.every(s => /^(WV0[1-4](_VNIR)?|GE01|QB02)$/.test(s)) ? "satellite"
+  const medium = sensors.every(s => /^(WV0[1-4](_VNIR)?|GE01|QB02|LG0[12])$/.test(s)) ? "satellite"
     : sensors.every(s => s === "UC-G") ? "aerial" : undefined;
   return {
     dates: [...dates].sort(), medium,
@@ -115,6 +115,26 @@ export function archiveGaps(pixels: Uint32Array, left: number, top: number, size
   return gaps;
 }
 
+// Some served JPEGs are extremely soft even when the metadata describes
+// sub-metre imagery. Measure adjacent greyscale differences in the single
+// centre tile. Water, fields and snow can give the same result, so this
+// is a display hint only. Never reject or change source metadata here.
+export function lowContrast(data: Uint8ClampedArray, stride = 256) {
+  let sum = 0;
+  const above = new Uint8Array(256);
+  for (let y=0; y<256; y++) {
+    let previous = 0;
+    for (let x=0; x<256; x++) {
+      const i = 4 * (y*stride+x);
+      const value = Math.round((299*data[i]+587*data[i+1]+114*data[i+2])/1000);
+      if (x) sum += (value-previous)**2;
+      if (y) sum += (value-above[x])**2;
+      above[x] = previous = value;
+    }
+  }
+  return sum < 2.5**2 * 256 * 255;
+}
+
 export async function acquireArchive(kind: ArchiveKind, center: Point, signal: AbortSignal, level: 17 | 18 = archiveZoom): Promise<ImageArea> {
   const { left, top, size, bounds, pixelMetres } = archiveWindow(center, level);
   const canvas = document.createElement("canvas");
@@ -153,12 +173,14 @@ export async function acquireArchive(kind: ArchiveKind, center: Point, signal: A
       const result = await Promise.allSettled(slots.slice(i, i + 2).map(([x, y]) => fetchTile(x,y)));
       for (const item of result) if (item.status === "rejected") throw item.reason;
     }
-    const pixels = new Uint32Array(ctx.getImageData(0, 0, size, size).data.buffer);
-    const gaps = archiveGaps(pixels, left, top, size);
+    const pixels = ctx.getImageData(0, 0, size, size).data;
+    const gaps = archiveGaps(new Uint32Array(pixels.buffer), left, top, size);
+    const start = (cy*256-top)*size + cx*256-left;
+    const weakDetail = lowContrast(pixels.subarray(start*4),size);
     const first = await initial;
     const capture = first.dates.length || signal.aborted ? first : await lookup();
     return {
-      kind, center, bounds, width: size, height: size, pixelMetres, gaps, archiveZoom:level,
+      kind, center, bounds, width: size, height: size, pixelMetres, gaps, weakDetail, archiveZoom:level,
       ...capture, blob: await canvasBlob(canvas),
     };
   } catch (error) {

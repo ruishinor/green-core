@@ -84,6 +84,8 @@ test("compare local photographs offline and add modern house numbers only when r
   await page.keyboard.press("Escape");
   await expect.poll(state).toMatchObject({numbers:true});
   const select = page.getByRole("combobox",{name:"Sammenlign utsnitt"});
+  await expect(select.locator("option")).toHaveText(["Flyfoto · 29.02.2004 · Før","Flyfoto · 2008 · Etter"]);
+  await expect(select.locator("option:checked")).toContainText("2008");
   await select.selectOption({label:"Flyfoto · 29.02.2004 · Før"});
   await expect(select.locator("option:checked")).toContainText("29.02.2004");
   await expect.poll(state).toEqual(before);

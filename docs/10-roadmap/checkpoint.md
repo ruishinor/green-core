@@ -18,6 +18,8 @@ The [local surveys](../05-sources/GC-SRC-012-map-references.md#local-aerial-surv
 
 [Multiple file import and filtering](../05-sources/GC-SRC-012-map-references.md#adding-several-areas) support larger private libraries. The prepared set has example clips in each mainland county and Svalbard. It covers portions of municipalities. The public county catalogue stays unchanged.
 
+An older imagery edition at Dombås contained a later scene than the newest edition. The [comparison controls](../05-sources/GC-SRC-012-map-references.md#local-packages-and-recovery) now separate edition years and recorded dates. A low-detail hint on saved archive crops leaves the original pixels available. The 23 prepared parcel centres each had dated metadata and a nonblank centre image in the December 2026 edition. The reported dates range from 2010 to 2026. Centre checks alone do not establish complete downloads.
+
 ## Kartverket background continuity candidate – 1 January 2027
 
 Base main `910f0b6` (#186). The [WMTS check and cutover steps](../05-sources/GC-SRC-005-kartverket-online-basemap.md) supersede the earlier inability to test the live provider here. Existing map choices and addresses still work in the sample. The announced replacement remains to be verified when published. No service switch, offline data refresh, merge or deployment in this step.
