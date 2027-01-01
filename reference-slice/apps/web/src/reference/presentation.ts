@@ -8,6 +8,7 @@ export function layerName(kind: AreaKind, language: Language) {
   const say = wording(language);
   return ({
     parcels: say("Eiendommer og adresser", "Parcels and addresses"),
+    orthophoto: say("Flyfoto fra fil", "Aerial from file"),
     "wayback-2026": say("Bildekart · utgave 2026", "Imagery · 2026 edition"),
     "wayback-2018": say("Bildekart · utgave 2018", "Imagery · 2018 edition"),
     "wayback-2014": say("Bildekart · utgave 2014", "Imagery · 2014 edition"),
@@ -36,7 +37,7 @@ export function failureMessage(reason: Failure, language: Language) {
     network: say("Kilden svarte ikke eller mangler data her. Prøv igjen eller velg en annen kilde.", "The source is unavailable or has no data here. Retry or choose another source."),
     corrupt: say("Utsnittet mangler eller er skadet. Last det ned på nytt.", "The area is missing or damaged. Download it again."),
     cancelled: say("Avbrutt.", "Cancelled."),
-    file: say("Ugyldig eller skadet kartfil. Velg en hel .gcparcel-fil.", "Invalid or damaged map file. Choose a complete .gcparcel file."),
+    file: say("Ugyldig eller skadet kartfil. Velg en hel .gcparcel- eller .gcimage-fil.", "Invalid or damaged map file. Choose a complete .gcparcel or .gcimage file."),
     unsupported: say("Nettleseren kan ikke pakke ut filen. Prøv en nyere nettleser.", "This browser cannot unpack the file. Try a newer browser."),
   }[reason];
 }

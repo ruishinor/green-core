@@ -16,6 +16,7 @@ coverage/
 __pycache__/
 .pytest_cache/
 *.gcparcel
+*.gcimage
 
 # Synthetic qualification accounts written by reference-slice/scripts/qual-seed.ts
 accounts.local.txt

@@ -40,6 +40,13 @@ function SourceDetails({ r, language }: Props) {
       {kind.startsWith("lyr") && <p>{say("Katalogår for området. Opptakene kan variere innenfor bildet.", "Area catalogue year. Capture dates may vary within the image.")}</p>}
       {kind === "bergen-2022" && <p>{say("Satt sammen av opptak fra juni til september 2022.", "Multiple flights from June to September 2022.")}</p>}
       {capture?.source && <p>{capture.source}</p>}
+      {photo?.file && <p>
+        {photo.file.provenance.type === "oam"
+          ? <a href={"https://api.openaerialmap.org/meta/" + photo.file.provenance.item} target="_blank" rel="noreferrer">OpenAerialMap</a>
+          : say("Kilde og dato fra filen", "Source and date supplied in the file")}
+        {photo.file.metadataDate && <> · {say("Kildeopplysninger", "Source record")} {dateText(photo.file.metadataDate, language)}</>}
+        <br/>{say("Fil laget", "File created")} {dateText(photo.file.generatedAt.slice(0,10), language)}
+      </p>}
       {capture?.sourceMetres && <p>{say("Kilde", "Source")} · {Number(capture.sourceMetres.toFixed(2))} m/px</p>}
       {photo && <p>{say("Lagret bilde", "Saved image")} · {photo.width} × {photo.height} px · ≈ {photo.pixelMetres.toFixed(2)} m/px</p>}
       {capture?.accuracyMetres && <p>{say("Oppgitt nøyaktighet", "Reported accuracy")} · {capture.accuracyMetres.toFixed(2)} m</p>}
@@ -105,10 +112,10 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
     </form>}
     {online && !type && <p>{failureMessage("outside", language)}</p>}
     <details className="ref-import">
-      <summary>{say("Legg til eiendomskart fra fil", "Add a parcel map from a file")}</summary>
-      <p>{say("Velg en .gcparcel-fil fra en kjent kilde. Filen dekker et utsnitt i én kommune.", "Choose a .gcparcel file from a trusted source. Each file covers an area of one municipality.")}</p>
+      <summary>{say("Legg til kart fra fil", "Add a map from a file")}</summary>
+      <p>{say("Velg et eiendomskart (.gcparcel) eller flyfoto (.gcimage) fra en kjent kilde.", "Choose a parcel map (.gcparcel) or aerial photograph (.gcimage) from a trusted source.")}</p>
       <label>{say("Kartfil", "Map file")}
-        <input type="file" accept=".gcparcel" disabled={r.busy} onChange={async event => {
+        <input type="file" accept=".gcparcel,.gcimage" disabled={r.busy} onChange={async event => {
           const file = event.target.files?.[0];
           event.target.value = "";
           if (file) { setAddedId(undefined); setAddedId(await r.importFile(file)); }
@@ -128,7 +135,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
       return <li key={item.id}>
         <strong>{item.name || coord(item.center)}</strong>
         <div>{layerName(item.kind, language)}{item.municipality && " · " + item.municipality}{item.dates.length > 0 && " · " + item.dates.map(d => dateText(d, language)).join(" / ")}</div>
-        <small>{item.municipality ? say("Importert", "Imported") : say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>
+        <small>{item.municipality || item.kind === "orthophoto" ? say("Importert", "Imported") : say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>
         <div className="ref-row">
           {item.id === deleting ? <>
             <button onClick={() => { void r.remove(item.id); setDeleting(""); }} disabled={r.busy}>{say("Slett utsnitt", "Delete area")}</button>
@@ -159,7 +166,9 @@ export function ReferencePanel(props: Props & { online: boolean; close: () => vo
       <button type="button" aria-pressed={!!r.parcels} disabled={!online && !r.parcels} onClick={() => r.boundaries(r.parcels ? null : "live")}>{say("Eiendomsgrenser", "Boundaries")}</button>
     </div>
     {r.topographic && <label><input type="checkbox" checked={r.streetNumbers} disabled={r.buildings && r.zoom >= 18} onChange={e => r.setStreetNumbers(e.target.checked)} />{say("Husnummer ved nærvisning", "House numbers at close zoom")}</label>}
-    {r.canLabel && <label><input type="checkbox" checked={r.labels} onChange={e => r.setLabels(e.target.checked)} />{say("Dagens veier og husnummer", "Modern roads and house numbers")}</label>}
+    {r.canLabel && <label><input type="checkbox" checked={r.labels} onChange={e => r.setLabels(e.target.checked)} />{r.filePhoto
+      ? say("Veier og husnummer fra eiendomskartet", "Roads and house numbers from the parcel map")
+      : say("Dagens veier og husnummer", "Modern roads and house numbers")}</label>}
     {r.parcels && <>
       <label><input type="checkbox" disabled={!!parcels && !parcels.buildings} checked={r.buildings} onChange={e => r.setBuildings(e.target.checked)} />{say("Bygningsnummer ved nærvisning", "Building IDs at close zoom")}</label>
       {parcels?.buildings === null && <p>{say("Bygningsnummer mangler i dette utsnittet.", "Building IDs unavailable in this area.")}</p>}
@@ -258,6 +267,7 @@ export function ReferenceCredit({ r, osm, topo }: { r: ReferenceMap; osm: boolea
     {kind?.startsWith("bergen") && <a href="https://kart.bergen.kommune.no/" target="_blank" rel="noreferrer">© Bergen kommune</a>}
     {kind?.startsWith("oslo") && <a href="https://od2.pbe.oslo.kommune.no/kart/" target="_blank" rel="noreferrer">© Plan- og bygningsetaten, Oslo kommune</a>}
     {kind?.startsWith("lyr") && <a href="https://toposvalbard.npolar.no/" target="_blank" rel="noreferrer">© Norsk Polarinstitutt</a>}
+    {kind === "orthophoto" && r.saved?.area.kind === "orthophoto" && r.saved.area.source}
     {kartverket && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noreferrer">© Kartverket</a></>}
     {nvdb && <> · <a href="https://www.vegvesen.no/fag/teknologi/nasjonal-vegdatabank/" target="_blank" rel="noreferrer">NVDB © Statens vegvesen / Kartverket</a></>}
     {r.usesRoads && !nvdb && <> · <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>{!osm && <> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></>}</>}

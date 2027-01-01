@@ -82,7 +82,7 @@ async function firstEdition(center: Point, signal: AbortSignal): Promise<ImageAr
   const size = 1536;
   const { bbox, bounds } = square(center, 768);
   const params = wms(bbox, size, "n5raster_foerstegang");
-  const image = await checkImage(await requestBlob(url(N5, params), signal, 8 * mib), size, size, true);
+  const image = await checkImage(await requestBlob(url(N5, params), signal, 8 * mib), size, size, "paper");
   checkAbort(signal);
   const metadata = params.LAYERS + "_metadata";
   const info = url(N5, {

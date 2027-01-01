@@ -54,8 +54,9 @@ export function canvasBlob(canvas: HTMLCanvasElement, mime = "image/png"): Promi
 /** A 200 WMS response may still be an exception, empty coverage or transparent
  * cartography. Preserve holes in photography. On scanned maps the transparent
  * pixels can be paper, so never let the modern background show through. */
-export async function checkImage(blob: Blob, width: number, height: number, paper = false) {
-  if (!/^image\/(png|jpeg)\b/.test(blob.type)) throw new AreaError("invalid");
+export async function checkImage(blob: Blob, width: number, height: number, mode: "image" | "paper" | "orthophoto" = "image") {
+  const local = mode === "orthophoto", paper = mode === "paper";
+  if (local ? blob.type !== "image/webp" : !/^image\/(png|jpeg)\b/.test(blob.type)) throw new AreaError("invalid");
   const image = await createImageBitmap(blob).catch(() => { throw new AreaError("invalid"); });
   const canvas = document.createElement("canvas");
   try {
@@ -64,21 +65,23 @@ export async function checkImage(blob: Blob, width: number, height: number, pape
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) throw new AreaError("capacity");
     ctx.drawImage(image, 0, 0);
-    let sample = -1, varied = false, gaps = false;
+    let sample = -1, varied = false, gaps = false, opaque = 0;
     for (let y = 0; y < height; y += 128) {
       const rgba = ctx.getImageData(0, y, width, Math.min(128, height - y)).data;
       for (let i = 0; i < rgba.length; i += 4) {
         if (rgba[i+3] < 255) gaps = true;
-        if (!rgba[i+3]) continue;
+        if (!rgba[i+3] || (local && rgba[i+3] < 255)) continue;
+        if (local) opaque++;
         const rgb = (rgba[i] << 16) | (rgba[i+1] << 8) | rgba[i+2];
         if (sample === -1) sample = rgb;
         if (rgb !== sample) varied = true;
       }
     }
     if (sample === -1 || (!varied && !(paper && gaps))) throw new AreaError("empty");
-    // Do not describe the underlying modern map as an old photograph when
-    // the requested centre falls outside the flown pixels.
-    if (!paper && gaps && ctx.getImageData(width/2,height/2,1,1).data[3] < 128) throw new AreaError("empty");
+    // Never show a date over an uncovered photo centre.
+    if (local && opaque < width*height/2) throw new AreaError("empty");
+    if (!paper && gaps && ctx.getImageData(width/2,height/2,1,1).data[3] < (local ? 255 : 128))
+      throw new AreaError("empty");
     if (!paper || !gaps) return { blob, gaps };
     ctx.globalCompositeOperation = "destination-over";
     ctx.fillStyle = "#fff";

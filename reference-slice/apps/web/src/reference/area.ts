@@ -5,10 +5,10 @@ export type Bounds = [west: number, south: number, east: number, north: number];
 const historyKinds = ["trd-1973", "trd-1999", "trd-2026", "bergen-1951", "bergen-2022",
   "oslo-1937", "oslo-latest", "lyr-recent", "lyr-archive", "n5", "m711"] as const;
 const archiveKinds = ["wayback-2018", "wayback-2014", "wayback-2026"] as const;
-export const areaKinds = ["parcels", ...archiveKinds, ...historyKinds] as const;
+export const areaKinds = ["parcels", ...archiveKinds, ...historyKinds, "orthophoto"] as const;
 export type HistoryKind = typeof historyKinds[number];
 export type ArchiveKind = typeof archiveKinds[number];
-export type ImageKind = HistoryKind | ArchiveKind;
+export type ImageKind = HistoryKind | ArchiveKind | "orthophoto";
 export type AreaKind = "parcels" | ImageKind;
 export type ParcelInfo = {
   number: string;
@@ -32,8 +32,8 @@ export type ParcelArea = AreaBase & {
   radius: null;
   municipal: { number: string; land: string[]; addresses: string[]; buildings: string[]; roads?: string[] };
 });
+export type PhotoOrigin = { type:"local" } | { type:"oam"; item:string; uri:string; catalog:string };
 export type ImageArea = AreaBase & {
-  kind: ImageKind;
   width: number;
   height: number;
   /** Date(s) or sheet year at the requested centre. Absent if not known. */
@@ -45,7 +45,10 @@ export type ImageArea = AreaBase & {
   pixelMetres: number;
   accuracyMetres?: number;
   gaps: boolean;
-};
+} & ({ kind: HistoryKind | ArchiveKind; file?: never } | {
+  kind: "orthophoto";
+  file: { provenance: PhotoOrigin; generatedAt: string; metadataDate: string | null; sha256: string };
+});
 export type Area = ParcelArea | ImageArea;
 
 export type Failure = "outside" | "empty" | "invalid" | "dense" | "large" | "capacity" | "network" | "corrupt" | "cancelled" | "file" | "unsupported";

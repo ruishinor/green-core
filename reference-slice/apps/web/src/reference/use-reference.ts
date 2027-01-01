@@ -9,6 +9,7 @@ import { addressData, inspectParcel, parcelData } from "./parcels.ts";
 import { roadTemplate } from "./streets.ts";
 import { listAreas, openArea, removeArea, saveArea, type LibraryRow, type OpenArea } from "./store.ts";
 import { municipalFile } from "./municipal.ts";
+import { photoFile } from "./orthophoto.ts";
 import { addressHere, parcelHere, showArchive, showCadastre, showHouses, showImage, showParcels, showRoads } from "./layers.ts";
 
 export const inside = ([x,y]: Point, [w,s,e,n]: Bounds) => x >= w && x <= e && y >= s && y <= n;
@@ -35,7 +36,8 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const [picture, setPicture] = useState<Picture>(null);
   const [parcels, setParcels] = useState<Parcels>(null);
   const [buildings, setBuildings] = useState(false);
-  const [labels, setLabels] = useState(true);
+  const [hybridLabels, setHybridLabels] = useState(true);
+  const [fileLabels, setFileLabels] = useState(false);
   const [streetNumbers, setStreetNumbers] = useState(false);
   const [requestedCapture, setCapture] = useState<Capture>();
   const [address, setAddress] = useState<string>();
@@ -75,12 +77,17 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const topographic = !photo && !live && (mode === "topo" || mode === "topograatone");
   const localStreets = !!core?.hasOfflineStreets(...center);
   const covers = !!live || inImage && zoom >= (kind === "m711" ? 10 : 12) || inParcels && zoom >= 14;
-  const canLabel = live ? recent(live) : photo ? recent(photo.area.kind) : !!local && mode === "local";
+  // A dated orthophoto has no modern cartography of its own. Allow the
+  // user to opt in to a covering parcel pack, without any network lookup.
+  const filePhoto = photo?.area.kind === "orthophoto";
+  const labels = filePhoto ? fileLabels : hybridLabels;
+  const setLabels = filePhoto ? setFileLabels : setHybridLabels;
+  const canLabel = filePhoto ? inParcels : live ? recent(live) : photo ? recent(photo.area.kind) : !!local && mode === "local";
   const hybrid = canLabel && labels;
   const numbers = (hybrid || (topographic && streetNumbers)) && !(buildings && zoom >= 18);
-  const streetSource = live ? undefined : (photo ?? local)?.streets;
+  const streetSource = live ? undefined : (filePhoto ? local : photo ?? local)?.streets;
   const streets = hybrid ? streetSource : undefined;
-  const savedAddresses = live ? undefined : photo ? streets?.data : local?.data;
+  const savedAddresses = live ? undefined : photo && !filePhoto ? streets?.data : local?.data;
   const houseLayer = numbers && zoom >= 16;
   const usesRoads = hybrid && (onlineImage || !!streets?.roadBuild && (!!photo || !localStreets));
   const refresh = useCallback(() => listAreas().then(setLibrary).catch(() => setFailure("capacity")), []);
@@ -126,11 +133,13 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   }
   function show(next: Picture) {
     setFailure(undefined);
+    setFileLabels(false);
     setCapture(undefined);
     if (next && !recent(typeof next === "string" ? next : next.area.kind)) setBuildings(false);
     setPicture(next);
   }
   function boundaries(next: Parcels) {
+    setFileLabels(false);
     query.current?.abort();
     setAddress(undefined);
     setInfo(null);
@@ -295,10 +304,11 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   async function importFile(file: File) {
     let id: string | undefined;
     await run(async signal => {
-      const { area } = await municipalFile(file, signal);
-      // Only the verified original file is kept. Derive renderable features
-      // on open. Import itself never changes the camera or requests a tile.
-      const entry = await saveArea({ area }, file.name.replace(/\.gcparcel$/i, ""), signal);
+      // The extension only dispatches the reader. Both readers independently
+      // verify the metadata, actual content, footprint and byte budget.
+      const area = /\.gcimage$/i.test(file.name) ? await photoFile(file, signal)
+        : (await municipalFile(file, signal)).area;
+      const entry = await saveArea({ area }, file.name.replace(/\.gc(parcel|image)$/i, ""), signal);
       id = entry.manifest.id;
       await refresh();
     });
@@ -312,7 +322,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   });
 
   return {
-    center, zoom, picture, saved, live, kind, hasImage, capture, parcels, local, labels, setLabels, canLabel,
+    center, zoom, picture, saved, live, kind, hasImage, capture, parcels, local, labels, setLabels, canLabel, filePhoto,
     topographic, streetNumbers, setStreetNumbers, buildings, setBuildings, info, address, inspect, dismiss: () => { query.current?.abort(); setAddress(undefined); setInfo(null); },
     inImage, inParcels, covers, backgroundChosen, supersede,
     show: (next: Picture) => { supersede(); show(next); },

@@ -21,7 +21,7 @@ export function choices(center: Point): AreaKind[] {
 }
 
 export async function acquire(kind: AreaKind, center: Point, name: string, signal: AbortSignal) {
-  if (!choices(center).includes(kind)) throw new AreaError("outside");
+  if (kind === "orthophoto" || !choices(center).includes(kind)) throw new AreaError("outside");
   const area = kind === "parcels" ? await acquireParcels(center, signal)
     : isArchive(kind) ? await acquireArchive(kind, center, signal)
     : await acquireHistory(kind, center, signal);
