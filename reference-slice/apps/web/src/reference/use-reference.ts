@@ -85,21 +85,26 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const localStreets = !!core?.hasOfflineStreets(...center);
   const landscape = !!kind && isLandscape(kind);
   const covers = !!live || inImage && zoom >= (landscape ? 9 : kind === "m711" ? 10 : 12) || inParcels && zoom >= 14;
-  // An older photo can borrow current roads and numbers from an open
-  // parcel map. Keep them off on every photo change and off scanned maps.
-  const usesParcelLabels = !!photo && !landscape && (!recent(photo.area.kind) || !!photo.area.headerHash) &&
-    photo.area.kind !== "n5" && photo.area.kind !== "m711";
-  const optional = usesParcelLabels && !recent(photo.area.kind);
+  // In a municipal clip the visible addresses and roads must follow the
+  // same file as search. Outside, a recent image can use its own data.
+  // A saved older photo only borrows modern labels by explicit request.
+  const municipal = inParcels && !!local?.manifest.municipality;
+  const usesParcelLabels = live ? municipal && recent(live)
+    : !!photo && !landscape && photo.area.kind !== "n5" && photo.area.kind !== "m711" &&
+      (municipal || !recent(photo.area.kind) || !!photo.area.headerHash);
+  const optional = usesParcelLabels && !!photo && !recent(photo.area.kind);
   const labels = optional ? parcelLabels : hybridLabels;
   const setLabels = optional ? setParcelLabels : setHybridLabels;
   const canLabel = usesParcelLabels ? inParcels : live ? recent(live) : photo ? recent(photo.area.kind) : !!local && mode === "local";
   const hybrid = canLabel && labels;
   const numbers = (hybrid || (topographic && streetNumbers)) && !(buildings && zoom >= 18);
-  const streetSource = live ? undefined : (usesParcelLabels ? local : photo ?? local)?.streets;
+  const networkLabels = onlineImage && !usesParcelLabels;
+  const streetSource = networkLabels ? undefined : (usesParcelLabels ? local : photo ?? local)?.streets;
   const streets = hybrid ? streetSource : undefined;
-  const savedAddresses = live ? undefined : photo && !usesParcelLabels ? streets?.data : local?.data;
+  const savedAddresses = networkLabels ? undefined : photo && !usesParcelLabels ? streets?.data : local?.data;
   const houseLayer = numbers && zoom >= 16;
-  const usesRoads = hybrid && (onlineImage || !!streets?.roadBuild && (!!photo || !localStreets));
+  const overImage = onlineImage || !!photo;
+  const usesRoads = hybrid && (networkLabels || !!streets?.roadBuild && (overImage || !localStreets));
   const refresh = useCallback(() => listAreas().then(setLibrary).catch(() => setFailure("capacity")), []);
 
   useEffect(() => {
@@ -255,15 +260,15 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     if (!map || !usesRoads) return;
     const controller = new AbortController();
     let remove: (() => void) | undefined;
-    if (live) {
+    if (networkLabels) {
       roadTemplate(timeout(controller)).then(({ template }) => {
         if (!controller.signal.aborted) remove = showRoads(map, template);
       }).catch(() => { if (!controller.signal.aborted) report("roads"); });
     } else if (streets?.roadBuild) {
-      try { remove = showRoads(map, streets.data, !!photo); } catch { report("roads"); }
+      try { remove = showRoads(map, streets.data, overImage); } catch { report("roads"); }
     }
     return () => { controller.abort(); remove?.(); };
-  }, [map, usesRoads, live, streets, photo, report]);
+  }, [map, usesRoads, networkLabels, streets, overImage, report]);
 
   // Do not rebuild a large local address source on every pan.
   useEffect(() => {

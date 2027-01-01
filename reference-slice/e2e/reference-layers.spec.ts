@@ -11,7 +11,7 @@ test.use({ serviceWorkers: "block" });
 
 async function fixture(page: Page) {
   const calls: URL[] = [];
-  const state = { fail: "", stop: false };
+  const state = { fail: "", stop: false, addressAtCentre:false };
   const headers = { "Access-Control-Allow-Origin": "*" };
   let image: Buffer, boundary: Buffer;
   await page.context().route("https://**/*", async route => {
@@ -50,9 +50,12 @@ async function fixture(page: Page) {
       return route.fulfill({ headers, contentType: "image/png", body: boundary });
     }
     if (hostname === "api.kartverket.no" && pathname.endsWith("/punktsok")) {
+      if (state.fail === "addresses") return route.fulfill({headers,status:503});
       return json({ metadata: { totaltAntallTreff: 1 }, adresser: [{
         adresseid: "192", adressenavn: "Prøvevei", nummer: 19, bokstav: "B", objtype: "Vegadresse",
-        representasjonspunkt: { epsg: "EPSG:4326", lon: 11.05, lat: 59.95 },
+        representasjonspunkt: { epsg: "EPSG:4326",
+          lon:state.addressAtCentre ? Number(searchParams.get("lon")) : 11.05,
+          lat:state.addressAtCentre ? Number(searchParams.get("lat")) : 59.95 },
       }] });
     }
     if (hostname === "api.kartverket.no" && pathname.endsWith("/omrader")) {
@@ -376,6 +379,57 @@ test("going to a distant parcel pack leaves the previous historical photo and re
   await expect.poll(() => labels(page)).toContain("19B");
   expect((await read(page)).center).toEqual([10.32,63.35]);
   await expect(page.locator(".footer-map-credit")).toContainText("NVDB");
+});
+
+test("a municipal choice controls house numbers and roads over recent images, including missing image addresses",async({page})=>{
+  test.setTimeout(150_000);
+  const {open,expand,sheet,library,button,state}=await fixture(page);
+  state.addressAtCentre=true;
+  const jump=(lon:number)=>page.evaluate(x=>{
+    (window as any).__gc.core.map.jumpTo({center:[x,63.35],zoom:17});
+  },lon);
+  await jump(10.32);
+  await open(); await expand();
+  await library.locator(".ref-import summary").click();
+  const files=["5001","5002"].map((id,i)=>{
+    const f=parcelFile(false,id);
+    Object.assign(f.data.features[3].properties,{house:i ? "9C" : "7A"});
+    return {name:id+".gcparcel",mimeType:"application/octet-stream",buffer:f.pack()};
+  });
+  await library.locator("input[type=file]").setInputFiles(files);
+  await expect(library.locator("li")).toHaveCount(2);
+  const save=async()=>{
+    await library.locator("form select").selectOption("wayback-2026");
+    await button("Last ned og vis").click();
+    await expect(sheet).toBeHidden();
+  };
+  await save();
+  await expect.poll(()=>labels(page)).toContain("19B");
+  await open(); await expand();
+  await library.locator("li").filter({hasText:"5001"}).getByRole("button",{name:"Gå til"}).click();
+  const select=page.getByRole("combobox",{name:"Bytt kommunefil"});
+  const local=async(house:string)=>{
+    await expect.poll(()=>labels(page)).toContain(house);
+    expect(await labels(page)).not.toContain("19B");
+    await expect(page.locator(".footer-map-credit")).toContainText("NVDB");
+  };
+  await local("7A");
+  const position=await read(page);
+  await select.selectOption({index:1});
+  await local("9C");
+  expect(await read(page)).toEqual(position);
+  state.fail="addresses";
+  await open(); await expand(); await save();
+  await local("9C");
+  state.fail="";
+  await page.getByRole("button",{name:"Lukk bildet"}).click();
+  await open(); await button("Bildekart").click();
+  await local("9C");
+  await jump(10.34);
+  await expect(select).toHaveCount(0);
+  await expect.poll(()=>labels(page)).toContain("19B");
+  await jump(10.32);
+  await local("9C");
 });
 
 test("missing imagery and cadastral tiles have independent warnings on a narrow screen", async ({ page }) => {
