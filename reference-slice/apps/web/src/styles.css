@@ -1307,7 +1307,7 @@ button[data-icon-action][data-tip]::after { white-space:normal; inline-size:max-
    keyboard target borrow the whole width when five captions no longer fit. */
 @media (max-width:639px) {
   .perspectives { container: navigation / inline-size; }
-  @container navigation (width < 19.9rem) {
+  @container navigation (width < 19.9em) {
     .perspective-tablist { position:relative; padding-block-end:1.15em; }
     .perspectives [role=tab] { min-height:44px; justify-content:center; }
     .perspectives .perspective-label { position:absolute; inset:auto 0 0; clip-path:inset(50%); visibility:visible; pointer-events:none; color:var(--fg); }
@@ -1316,7 +1316,7 @@ button[data-icon-action][data-tip]::after { white-space:normal; inline-size:max-
   }
 }
 .layers-panel { container: layers / inline-size; }
-@container layers (width < 17rem) {
+@container layers (width < 17em) {
   .layers-panel .dialog-head { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; }
   .layers-panel .dialog-head .layer-switch { grid-area:2/1/3/-1; }
   .layers-panel .dialog-head .close-x { grid-area:1/2; }
@@ -1331,7 +1331,7 @@ button[data-icon-action][data-tip]::after { white-space:normal; inline-size:max-
   .layers-panel .ref-library .row-menu-trigger { grid-area:2/3; }
 }
 .item-editor .sheet-body { container: editor / inline-size; }
-@container editor (width < 15rem) {
+@container editor (width < 15em) {
   .item-editor .editor-line { grid-template-columns:minmax(0,1fr); }
   .item-editor .editor-line > label { grid-column:1/-1; }
   .item-editor .place-line { grid-template-columns:minmax(0,1fr) auto auto; }
@@ -1344,3 +1344,9 @@ button[data-icon-action][data-tip]::after { white-space:normal; inline-size:max-
 .household-place label { flex:1; display:grid; gap:var(--space-1); min-width:0; }
 .household-place select, .activity-templates .help-line select { max-inline-size:100%; min-width:0; }
 .household-place [data-icon-action] { margin:0; }
+@media(min-width:900px) {
+  /* Leave the whole row, including its map shortcut, beside the editor. */
+  .stage:has(> .work-stack.other-work.has-work) > .perspective-panel {
+    padding-inline:max(24px,calc((100% - 1344px) / 2)) max(468px,calc((100% - 900px) / 2));
+  }
+}

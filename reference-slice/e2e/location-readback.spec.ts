@@ -49,6 +49,13 @@ test("stored point readback, explicit copy, fallback and unchanged local rows", 
   const position = sheet.getByRole("button", { name: "Posisjon", exact: true });
   for (const [width,height] of [[320,568], [390,844], [1280,800]] as const) {
     await page.setViewportSize({ width, height });
+    if (width === 1280) {
+      const listAction = list.getByRole("button",{name:"Vis på kart",exact:true}).first();
+      expect(await listAction.evaluate(el => {
+        const r=el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      })).toBe(true);
+    }
     const body = sheet.locator(".sheet-body");
     const swatches = body.locator(".swatches .react-aria-Radio");
     await expect(swatches).toHaveCount(6);
