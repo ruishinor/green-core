@@ -1248,7 +1248,7 @@ button[data-icon-action][data-tip]::after { white-space:normal; inline-size:max-
 /* Map backgrounds and user markings each have a short view. The same
    heading returns to the options without resetting a layer selection. */
 .layers-panel {
-  inline-size:min(26rem,calc(100vw - 16px)); max-inline-size:calc(100vw - 16px);
+  inline-size:min(26rem,calc(100vw - 1rem)); max-inline-size:calc(100vw - 1rem);
   max-block-size:calc(100dvh - 16px); padding:var(--space-2); margin-block:auto;
 }
 .layers-panel .dialog-head { margin:-8px -8px 6px; padding:4px 10px; top:-8px; }
