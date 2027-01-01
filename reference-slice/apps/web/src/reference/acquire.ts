@@ -4,9 +4,11 @@ import { acquireHistory, historyChoices } from "./history.ts";
 import { acquireParcels } from "./parcels.ts";
 import { acquireStreets } from "./streets.ts";
 import { saveArea } from "./store.ts";
+import { flights, isFlight } from "./flight-catalogue.ts";
 
 export const recent = (kind: AreaKind) => kind === "wayback-2026" || kind === "trd-2026" ||
-  kind === "bergen-2022" || kind === "lyr-recent" || kind === "oslo-latest";
+  kind === "bergen-2022" || kind === "lyr-recent" || kind === "oslo-latest" ||
+  (isFlight(kind) && flights[kind].modern);
 
 // Catalogue envelopes are deliberately coarse. Never imply uniform coverage.
 export function choices(center: Point): AreaKind[] {

@@ -21,6 +21,14 @@ export function layerName(kind: AreaKind, language: Language) {
     "oslo-1937": say("Flyfoto Oslo 1937", "Oslo aerial 1937"),
     "lyr-recent": say("Flyfoto Longyearbyen 2024", "Longyearbyen aerial 2024"),
     "lyr-archive": say("Flyfoto Longyearbyen 2008–12", "Longyearbyen aerial 2008–12"),
+    "lillestrom-hans": say("Drone · Hans i Lillestrøm 2023", "Drone · Hans in Lillestrøm 2023"),
+    "oygarden-2026": say("Flyfoto Øygarden 2026", "Øygarden aerial 2026"),
+    "oygarden-2023": say("Flyfoto Øygarden 2023", "Øygarden aerial 2023"),
+    "oygarden-1962": say("Flyfoto Øygarden 1962", "Øygarden aerial 1962"),
+    "bodo-june": say("Drone · Bodø juni 2025", "Drone · Bodø June 2025"),
+    "bodo-may": say("Drone · Bodø mai 2025", "Drone · Bodø May 2025"),
+    "sarpsborg-2017": say("Flyfoto Sarpsborg 2017", "Sarpsborg aerial 2017"),
+    "olderdalen-2025": say("Flyfoto Olderdalen aug. 2025", "Olderdalen aerial Aug 2025"),
     n5: say("Økonomisk kart · første utgave", "Economic map · first edition"),
     m711: say("Historisk kart · 1:50 000", "Historical map · 1:50,000"),
   } satisfies Record<AreaKind, string>)[kind];
@@ -42,7 +50,13 @@ export function failureMessage(reason: Failure, language: Language) {
   }[reason];
 }
 export function dateText(day: string, language: Language) {
+  if (/^\d{4}-\d\d$/.test(day)) return new Intl.DateTimeFormat(language, {
+    year: "numeric", month: "short", timeZone: "UTC",
+  }).format(new Date(day + "-01T00:00:00Z"));
   return day.length === 10 && language === "nb" ? day.split("-").reverse().join(".") : day;
+}
+export function areaDates(kind: AreaKind, dates: string[], language: Language) {
+  return dates.map(day => dateText(day, language)).join(kind === "bodo-may" || kind === "oygarden-2023" ? " – " : " / ");
 }
 export function imageLabel(kind: AreaKind, dates: string[] | undefined, language: Language, medium?: string) {
   const say = wording(language);
@@ -50,7 +64,9 @@ export function imageLabel(kind: AreaKind, dates: string[] | undefined, language
     medium === "satellite" ? say("Satellitt", "Satellite") :
     !isArchive(kind) || medium === "aerial" ? say("Flyfoto", "Aerial") : say("Bilde", "Image");
   if (dates && !dates.length) return title + " · " + say("ukjent dato", "date unknown");
-  return title + " · " + (dates ? dates.map(day => dateText(day, language)).join(" / ") : "…");
+  if (dates && dates.length > 1 && (kind === "lillestrom-hans" || kind === "bodo-may" || kind === "oygarden-2023"))
+    return title + " · " + dateText(dates[0].slice(0,7), language);
+  return title + " · " + (dates ? areaDates(kind, dates, language) : "…");
 }
 
 export function aerialViewer(center: Point, projectId?: number) {

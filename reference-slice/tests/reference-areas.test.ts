@@ -20,8 +20,9 @@ describe("map windows and dates", () => {
     expect(trustedOfflineRegion("parcels" as never)).toBeUndefined();
   });
   it("offers national choices far from the two sample points and regional photography only inside its envelope", () => {
-    for (const p of [[29.75, 70.07], [11.05, 59.95], [8.32, 60.22]] as Point[])
+    for (const p of [[29.75, 70.07], [11.0, 59.95], [8.32, 60.22]] as Point[])
       expect(choices(p)).toEqual(["parcels", "wayback-2026", "wayback-2018", "wayback-2014", "n5", "m711"]);
+    expect(choices([11.05, 59.95])).toEqual(["parcels", "wayback-2026", "wayback-2018", "wayback-2014", "lillestrom-hans", "n5", "m711"]);
     expect(choices(center)).toContain("trd-1973");
     expect(choices([5.32, 60.39])).toContain("bergen-1951");
     expect(choices([NaN, 65])).toEqual([]);

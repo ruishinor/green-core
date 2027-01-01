@@ -5,6 +5,7 @@ import type { MapMode } from "../map-sources.ts";
 import { withinRadius, AreaError, type ArchiveKind, type AreaKind, type Bounds, type Failure, type ParcelArea, type ParcelInfo, type Point } from "./area.ts";
 import { captureAt, type Capture } from "./archive.ts";
 import { acquire, recent } from "./acquire.ts";
+import { isFlight } from "./flight-catalogue.ts";
 import { addressData, inspectParcel, parcelData } from "./parcels.ts";
 import { roadTemplate } from "./streets.ts";
 import { listAreas, openArea, removeArea, saveArea, type LibraryRow, type OpenArea } from "./store.ts";
@@ -296,7 +297,10 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
       if (locate && local?.area.kind === "parcels" && !inParcelArea(entry.area.center, local.area)) boundaries(null);
       show(entry);
     }
-    if (locate) map?.jumpTo({ center: entry.area.center, zoom: entry.area.kind === "m711" ? 13 : 16 });
+    if (locate) map?.jumpTo({
+      center: entry.area.center,
+      zoom: entry.area.kind === "m711" ? 13 : isFlight(entry.area.kind) ? 17 : 16,
+    });
   }
   const save = (type: AreaKind, name: string) => run(async signal => {
     const entry = await acquire(type, center, name, signal);

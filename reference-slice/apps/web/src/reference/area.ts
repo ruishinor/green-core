@@ -1,9 +1,11 @@
+import { flightKinds } from "./flight-catalogue.ts";
+
 /** A small, explicitly requested reference at a fixed place. Always WGS84 lon, lat.
  * Independent of terrain PMTiles, authored objects and sync. */
 export type Point = [longitude: number, latitude: number];
 export type Bounds = [west: number, south: number, east: number, north: number];
 const historyKinds = ["trd-1973", "trd-1999", "trd-2026", "bergen-1951", "bergen-2022",
-  "oslo-1937", "oslo-latest", "lyr-recent", "lyr-archive", "n5", "m711"] as const;
+  "oslo-1937", "oslo-latest", "lyr-recent", "lyr-archive", ...flightKinds, "n5", "m711"] as const;
 const archiveKinds = ["wayback-2018", "wayback-2014", "wayback-2026"] as const;
 export const areaKinds = ["parcels", ...archiveKinds, ...historyKinds, "orthophoto"] as const;
 export type HistoryKind = typeof historyKinds[number];
@@ -38,7 +40,7 @@ export type PhotoOrigin = { type:"local" } | { type:"oam"; item:string; uri:stri
 export type ImageArea = AreaBase & {
   width: number;
   height: number;
-  /** Date(s) or sheet year at the requested centre. Absent if not known. */
+  /** Capture, project date(s) or sheet year. Empty if unknown. */
   dates: string[];
   source?: string;
   medium?: "satellite" | "aerial";

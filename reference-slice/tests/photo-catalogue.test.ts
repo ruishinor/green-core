@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import proj4 from "proj4";
 import { historyChoices } from "../apps/web/src/reference/history.ts";
-import { hasCentreDetail, osloGrid } from "../apps/web/src/reference/oslo.ts";
+import { osloGrid } from "../apps/web/src/reference/oslo.ts";
+import { hasCentreDetail } from "../apps/web/src/reference/projected-grid.ts";
 import { projectsAt, readProjects } from "../apps/web/src/reference/projects.ts";
 import { aerialViewer } from "../apps/web/src/reference/presentation.ts";
 import { square, type Point } from "../apps/web/src/reference/area.ts";
@@ -66,7 +67,7 @@ it("sends only the chosen point to the fixed catalogue and never follows redirec
 it("keeps the Oslo UTM crop aligned with the projected image grid, including the direction of north", () => {
   const point: Point = [10.7389,59.9139];
   expect(historyChoices(point)).toEqual(["oslo-latest","oslo-1937","n5","m711"]);
-  expect(historyChoices(town)).toEqual(["n5","m711"]);
+  expect(historyChoices(town)).toEqual(["lillestrom-hans","n5","m711"]);
   const { matrix: [a,b,c,d], source: [w,s,e,n], bounds } = osloGrid(point);
   const target = square(point, 768);
   expect(bounds).toEqual(target.bounds);

@@ -32,7 +32,7 @@ describe("fixed-window historical references", () => {
     expect(historyChoices(bergen)).toEqual(["bergen-2022", "bergen-1951", "n5", "m711"]);
     expect(historyChoices(longyearbyen)).toEqual(["lyr-recent", "lyr-archive"]);
     expect(historyChoices([15.2, 78.22])).toEqual([]);
-    expect(historyChoices(lillestrom)).toEqual(["n5", "m711"]);
+    expect(historyChoices(lillestrom)).toEqual(["lillestrom-hans", "n5", "m711"]);
     expect(historyChoices([NaN, 60])).toEqual([]);
     await expect(acquireHistory("trd-1973", lillestrom, signal)).rejects.toMatchObject({ reason: "outside" });
     await expect(acquireHistory("n5", [60, 11], signal)).rejects.toMatchObject({ reason: "outside" });

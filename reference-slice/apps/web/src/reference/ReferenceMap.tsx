@@ -5,7 +5,8 @@ import { choices } from "./acquire.ts";
 import { archiveWindow, editions, isArchive } from "./archive.ts";
 import type { AreaKind } from "./area.ts";
 import { inside, type ReferenceMap } from "./use-reference.ts";
-import { dateText, failureMessage, imageLabel, layerName, wording } from "./presentation.ts";
+import { areaDates, dateText, failureMessage, imageLabel, layerName, wording } from "./presentation.ts";
+import { flights, isFlight } from "./flight-catalogue.ts";
 import { PhotoCatalogue } from "./PhotoCatalogue.tsx";
 import { libraryBytes, type Manifest } from "./store.ts";
 import "./reference.css";
@@ -39,6 +40,11 @@ function SourceDetails({ r, language }: Props) {
       {kind === "m711" && <p>{say("År for kartbladet. Kartkantene kan være tomme.", "Sheet year. Margins may be blank.")}</p>}
       {kind.startsWith("lyr") && <p>{say("Katalogår for området. Opptakene kan variere innenfor bildet.", "Area catalogue year. Capture dates may vary within the image.")}</p>}
       {kind === "bergen-2022" && <p>{say("Satt sammen av opptak fra juni til september 2022.", "Multiple flights from June to September 2022.")}</p>}
+      {isFlight(kind) && photo && <p>
+        {say("Prosjekt", "Survey")} · {areaDates(kind, photo.dates, language)}.
+        {" "}{say("Datoen for et enkelt sted kan være usikker.", "The date for a particular place may be uncertain.")}
+        <br/>{say("Kartfliser", "Map tiles")} · {flights[kind].grid.step.toFixed(3)} m/px
+      </p>}
       {capture?.source && <p>{capture.source}</p>}
       {photo?.file && <p>
         {photo.file.provenance.type === "oam"
@@ -95,7 +101,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
   const type = selected && options.includes(selected) ? selected : r.live && options.includes(r.live) ? r.live : options[0];
   const extent = type === "parcels" ? say("Radius 250 m, 125 m i tette områder", "250 m radius, 125 m in dense areas") :
     say("Kvadrat", "Square") + " · " + (isArchive(type ?? "") ? "≈ " + Math.round(archiveWindow(r.center).pixelMetres * 768)
-      : type === "m711" ? "4096" : "768") + say(" m bredt", " m wide");
+      : type && isFlight(type) ? flights[type].width : type === "m711" ? "4096" : "768") + say(" m bredt", " m wide");
   const total = r.library.reduce((n,row) => n + ("damaged" in row ? 0 : row.size), 0);
   return <><details className="ref-library" onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>{online ? say("Flyfoto, kartarkiv og utsnitt uten nett", "Aerial photos, archives and offline areas") : say("Utsnitt uten nett", "Offline areas")} ({r.library.length})</summary>
@@ -109,6 +115,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
         </select>
       </label>
       <small>{extent}</small>
+      {type && isFlight(type) && <small>{say("Lokal flygning. Det kan være hull i dekningen.", "Local survey. Coverage may have gaps.")}</small>}
       <input aria-label={say("Navn på utsnitt", "Area name")} placeholder={say("Navn (valgfritt)", "Name (optional)")}
         value={name} maxLength={60} onChange={e => setName(e.target.value)} />
       <button disabled={r.busy} className="primary">{say("Last ned og vis", "Download and show")}</button>
@@ -137,7 +144,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
       const shown = item.id === r.saved?.manifest.id || item.id === r.local?.manifest.id;
       return <li key={item.id}>
         <strong>{item.name || coord(item.center)}</strong>
-        <div>{layerName(item.kind, language)}{item.municipality && " · " + item.municipality}{item.dates.length > 0 && " · " + item.dates.map(d => dateText(d, language)).join(" / ")}</div>
+        <div>{layerName(item.kind, language)}{item.municipality && " · " + item.municipality}{item.dates.length > 0 && " · " + areaDates(item.kind, item.dates, language)}</div>
         <small>{item.municipality || item.kind === "orthophoto" ? say("Importert", "Imported") : say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>
         <div className="ref-row">
           {item.id === deleting ? <>
@@ -277,6 +284,7 @@ export function ReferenceCredit({ r, osm, topo }: { r: ReferenceMap; osm: boolea
     {kind?.startsWith("trd") && <a href="https://kart.trondheim.kommune.no/trondheimskartet/" target="_blank" rel="noreferrer">© Trondheim kommune</a>}
     {kind?.startsWith("bergen") && <a href="https://kart.bergen.kommune.no/" target="_blank" rel="noreferrer">© Bergen kommune</a>}
     {kind?.startsWith("oslo") && <a href="https://od2.pbe.oslo.kommune.no/kart/" target="_blank" rel="noreferrer">© Plan- og bygningsetaten, Oslo kommune</a>}
+    {kind && isFlight(kind) && <a href={"https://www.arcgis.com/home/item.html?id=" + flights[kind].item} target="_blank" rel="noreferrer">© {flights[kind].credit}</a>}
     {kind?.startsWith("lyr") && <a href="https://toposvalbard.npolar.no/" target="_blank" rel="noreferrer">© Norsk Polarinstitutt</a>}
     {kind === "orthophoto" && r.saved?.area.kind === "orthophoto" && r.saved.area.source}
     {kartverket && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noreferrer">© Kartverket</a></>}

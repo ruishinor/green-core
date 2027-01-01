@@ -109,7 +109,7 @@ function valid(m: Manifest) {
       !(m.medium === undefined || m.medium === "aerial" || m.medium === "satellite") ||
       !(m.municipality === undefined || m.kind === "parcels" && typeof m.municipality === "string" && /^\d{4}$/.test(m.municipality)) ||
       !Array.isArray(m.dates) || m.dates.length > 30 ||
-      !m.dates.every(day => typeof day === "string" && /^\d{4}(-\d\d-\d\d|–\d{4})?$/.test(day)) ||
+      !m.dates.every(day => typeof day === "string" && /^\d{4}(-(0[1-9]|1[0-2])(-\d\d)?|–\d{4})?$/.test(day)) ||
       !Array.isArray(m.center) || m.center.length !== 2 || !m.center.every(Number.isFinite) ||
       !Array.isArray(m.bounds) || m.bounds.length !== 4 || !m.bounds.every(Number.isFinite)) return false;
   const [x, y] = m.center, [w, s, e, n] = m.bounds;
