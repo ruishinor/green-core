@@ -65,6 +65,18 @@ test("compare local photographs offline and add modern house numbers only when r
   await select.selectOption({label:"Flyfoto · 29.02.2004 · Før"});
   await expect(select.locator("option:checked")).toContainText("29.02.2004");
   await expect.poll(state).toEqual(before);
+  // The 320 m crop ends at about 10.3232. A 320 px screen at z16
+  // still shows its eastern edge when the centre is 180 m east.
+  const pan = (lon: number) => page.evaluate(x => {
+    (window as any).__gc.core.map.jumpTo({center:[x,63.35]});
+  },lon);
+  await pan(10.3236);
+  await expect(page.locator(".ref-status")).toContainText("Utenfor lagret bilde");
+  expect((await state()).numbers).toBe(false);
+  await pan(10.328);
+  await expect.poll(state).toMatchObject({numbers:true});
+  await pan(10.3236);
+  await expect.poll(state).toMatchObject({numbers:false});
   expect((await horizontalOverflow(page)).offenders).toEqual([]);
   expect(await page.evaluate(() => (window as any).__gc.db.items.count())).toBe(0);
   expect(remote).toEqual([]);
