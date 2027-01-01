@@ -1,6 +1,21 @@
 import { verifiedPackBytes, type PackIdentity } from "../offline-pack.ts";
 import { AreaError } from "./area.ts";
 
+// A file picker can return a cloud-backed placeholder. A stalled read
+// must not hold the map busy after Cancel. Detach only the read, before
+// any database transaction. Both readers also check the signal.
+export async function interruptibleRead<T>(read: () => Promise<T>, signal: AbortSignal): Promise<T> {
+  const error = () => new AreaError(signal.reason?.name === "TimeoutError" ? "large" : "cancelled");
+  if (signal.aborted) throw error();
+  let abort: () => void;
+  const cancelled = new Promise<never>((_, reject) => {
+    abort = () => reject(error());
+    signal.addEventListener("abort", abort, {once:true});
+  });
+  try { return await Promise.race([read(),cancelled]); }
+  finally { signal.removeEventListener("abort",abort!); }
+}
+
 /** A bounded UTF-8 header followed by exactly one payload. Snapshot the
  * checked bytes so reopening never depends on a path or a file handle. */
 export async function readFileParts<T extends PackIdentity>(
@@ -12,6 +27,7 @@ export async function readFileParts<T extends PackIdentity>(
   const digestLength = 32;
   if (!file.size || file.size > headerBytes + 1 + digestLength + maximum) throw new AreaError("file");
   const prefix = new Uint8Array(await file.slice(0,headerBytes+1+digestLength).arrayBuffer());
+  signal.throwIfAborted();
   const lf = prefix.indexOf(10);
   if (lf <= 0 || lf > headerBytes) throw new AreaError("file");
   const offset = lf + 1 + digestLength;
@@ -23,5 +39,6 @@ export async function readFileParts<T extends PackIdentity>(
   const bytes = await verifiedPackBytes(new Response(file.slice(offset)), header);
   if (!bytes) throw new AreaError("file");
   signal.throwIfAborted();
-  return {header, preamble:prefix.slice(0,offset), bytes};
+  const headerHash = Array.from(digest,b=>b.toString(16).padStart(2,"0")).join("");
+  return {header, headerHash, preamble:prefix.slice(0,offset), bytes};
 }

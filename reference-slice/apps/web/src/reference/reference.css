@@ -11,10 +11,10 @@
 .ref-panel form .ref-detail input { min-height: 0; flex: none; }
 .ref-choice { border-bottom: 1px solid var(--line); margin-top: 6px; }
 .ref-choice select { width: 100%; }
-.ref-import label { align-items: stretch; flex-direction: column; }
+.ref-import label, .ref-panel .ref-filter { align-items: stretch; flex-direction: column; }
 .ref-import input { max-width: 100%; }
 .ref-import input::file-selector-button { min-height: 44px; }
-.ref-panel form input, .ref-panel select, .ref-switch select {
+.ref-panel form input, .ref-panel .ref-filter input, .ref-panel select, .ref-switch select {
   background: var(--bg); color: var(--fg); font: inherit; min-width: 0; max-width: 100%; padding: 4px 6px;
   min-height: 44px; border: 1px solid var(--control-border, #6e7781); border-radius: 8px;
 }

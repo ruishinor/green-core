@@ -129,7 +129,7 @@ async function inflate(bytes: Uint8Array<ArrayBuffer>, size: number, signal: Abo
 }
 
 async function decode(blob: Blob, signal: AbortSignal) {
-  const {header:h, preamble, bytes} = await readFileParts(blob, headerBytes, 10*mib, raw => {
+  const {header:h, headerHash, preamble, bytes} = await readFileParts(blob, headerBytes, 10*mib, raw => {
     const h = header.parse(raw);
     checkHeader(h);
     return h;
@@ -165,7 +165,7 @@ async function decode(blob: Blob, signal: AbortSignal) {
   }
   check(Object.values(remaining).every(n => n === 0));
   const area: ParcelArea = {
-    kind:"parcels", bounds:h.bounds, center:h.center, radius:null,
+    kind:"parcels", headerHash, bounds:h.bounds, center:h.center, radius:null,
     blob:new Blob([preamble,bytes], { type:"application/octet-stream" }),
     parcels:h.counts.parcel, buildings:h.counts.building, addresses:h.counts.address + h.counts.cadastralAddress,
     cadastralAddresses:h.counts.cadastralAddress,

@@ -72,13 +72,13 @@ export function checkStaticWebP(bytes:Uint8Array) {
 
 export async function photoFile(file: Blob, signal: AbortSignal): Promise<ImageArea> {
   try {
-    const {header:h, bytes} = await readFileParts(file, 16384, maximum, photoHeader, signal);
+    const {header:h, headerHash, bytes} = await readFileParts(file, 16384, maximum, photoHeader, signal);
     checkStaticWebP(bytes);
     const image = await checkImage(new Blob([bytes],{type:"image/webp"}), width, width, "orthophoto");
     signal.throwIfAborted();
     check(image.gaps === h.gaps);
     return {
-      ...image, kind:"orthophoto", center:h.center, bounds:h.bounds, width, height:width,
+      ...image, kind:"orthophoto", headerHash, center:h.center, bounds:h.bounds, width, height:width,
       source:h.credit, medium:"aerial", dates:[h.captured], sourceMetres:h.sourceMetres ?? undefined,
       pixelMetres:h.groundMetres/width,
       file:{provenance:h.provenance, generatedAt:h.generatedAt, metadataDate:h.metadataDate, sha256:h.sha256},

@@ -25,7 +25,7 @@ export type ParcelInfo = {
   disputed?: boolean;
   multiple?: boolean;
 };
-type AreaBase = { center: Point; bounds: Bounds; blob: Blob };
+type AreaBase = { center: Point; bounds: Bounds; blob: Blob; headerHash?: string };
 export type ParcelArea = AreaBase & {
   kind: "parcels";
   parcels: number;

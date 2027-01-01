@@ -12,6 +12,7 @@ import { roadTemplate } from "./streets.ts";
 import { listAreas, openArea, removeArea, saveArea, type LibraryRow, type OpenArea } from "./store.ts";
 import { municipalFile } from "./municipal.ts";
 import { photoFile } from "./orthophoto.ts";
+import { interruptibleRead } from "./local-file.ts";
 import { addressHere, parcelHere, showArchive, showCadastre, showHouses, showImage, showParcels, showRoads } from "./layers.ts";
 
 export const inside = ([x,y]: Point, [w,s,e,n]: Bounds) => x >= w && x <= e && y >= s && y <= n;
@@ -24,6 +25,8 @@ type Picture = ArchiveKind | OpenArea | null;
 type Parcels = "live" | (OpenArea & { data: FeatureCollection }) | null;
 type Info = ParcelInfo | "loading" | "empty" | "outside" | "network" | null;
 type Layer = "image" | "parcels" | "roads" | "houses";
+type FileProgress = { done:number; total:number; reused:number; current:string; name?:string };
+type JobScope = "local" | "network" | "files";
 
 type Input = {
   core: MapCore | null; online: boolean; panel: boolean; inspectable: boolean; mode: MapMode;
@@ -46,11 +49,12 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const [info, setInfo] = useState<Info>(null);
   const [library, setLibrary] = useState<LibraryRow[]>([]);
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<FileProgress>();
   const [failure, setFailure] = useState<Failure>();
   const [issues, setIssues] = useState<Partial<Record<Layer, boolean>>>({});
   const report = useCallback((layer: Layer, failed = true) =>
     setIssues(state => !!state[layer] === failed ? state : { ...state, [layer]: failed }), []);
-  const job = useRef<{ controller: AbortController; network: boolean } | null>(null);
+  const job = useRef<{ controller: AbortController; scope: JobScope } | null>(null);
   const query = useRef<AbortController | null>(null);
   const live = typeof picture === "string" && online ? picture : null;
   // A missing tile may be replaced by a parent with different photography.
@@ -126,20 +130,26 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   useEffect(() => {
     if (!online) {
       leaveNetwork();
-      if (job.current?.network) job.current.controller.abort();
+      if (job.current?.scope === "network") job.current.controller.abort();
     }
   }, [online]);
 
   // Cancel an obsolete request before it can replace a newer layer or
   // close a subsequently opened panel. The current verified area stays.
-  function supersede() { job.current?.controller.abort("superseded"); }
+  function supersede() {
+    // A file import never changes the visible map or closes the panel.
+    // Only explicit cancellation or leaving this map should interrupt it.
+    if (job.current?.scope === "files") return;
+    job.current?.controller.abort("superseded");
+    if (!failure) setFiles(undefined);
+  }
   function backgroundChosen(next: MapMode) {
     supersede();
     setPicture(null);
     if (next === "local") leaveNetwork();
   }
   function show(next: Picture) {
-    setFailure(undefined);
+    if (!files || files.done === files.total) setFailure(undefined);
     setParcelLabels(false);
     setCapture(undefined);
     if (next && !recent(typeof next === "string" ? next : next.area.kind)) setBuildings(false);
@@ -150,7 +160,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     query.current?.abort();
     setAddress(undefined);
     setInfo(null);
-    setFailure(undefined);
+    if (!files || files.done === files.total) setFailure(undefined);
     setBuildings(false);
     setParcels(next);
   }
@@ -272,15 +282,19 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     return () => { clearTimeout(timer); controller.abort(); remove?.(); };
   }, [map, houseLayer, live, view, savedAddresses, topographic, online, report]);
 
-  async function run(operation: (signal: AbortSignal) => Promise<void>, network = false) {
+  async function run(operation: (signal: AbortSignal) => Promise<void>, scope: JobScope = "local") {
     if (job.current) return false;
     const controller = new AbortController();
-    job.current = { controller, network };
+    job.current = { controller, scope };
     setBusy(true);
     setFailure(undefined);
-    try { await operation(timeout(controller, 90000)); return true; }
+    setFiles(undefined);
+    try { await operation(scope === "files" ? controller.signal : timeout(controller, 90000)); return true; }
     catch (error) {
-      if (controller.signal.reason !== "superseded") setFailure(reason(error));
+      if (controller.signal.reason !== "superseded") {
+        const why = reason(error);
+        setFailure(scope === "files" && why === "network" ? "capacity" : why);
+      }
       return false;
     }
     finally { job.current = null; setBusy(false); }
@@ -315,21 +329,25 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     const entry = await acquire(type, center, name, signal, level);
     await refresh();
     await activate(entry.manifest.id, false, signal);
-  }, true);
+  }, "network");
   const open = (id: string, locate: boolean) => run(signal => activate(id, locate, signal));
-  async function importFile(file: File) {
-    let id: string | undefined;
-    await run(async signal => {
-      // The extension only dispatches the reader. Both readers independently
-      // verify the metadata, actual content, footprint and byte budget.
-      const area = /\.gcimage$/i.test(file.name) ? await photoFile(file, signal)
-        : (await municipalFile(file, signal)).area;
-      const entry = await saveArea({ area }, file.name.replace(/\.gc(parcel|image)$/i, ""), signal);
-      id = entry.manifest.id;
-      await refresh();
-    });
-    return id;
-  }
+  const importFiles = (selection: File[]) => run(async signal => {
+    let done = 0, reused = 0;
+    const total = selection.length;
+    try {
+      // One bounded decode and transaction at a time. Count a file only
+      // after the transaction finishes. Stop on the first failure.
+      for (const file of selection) {
+        setFiles({done,total,reused,current:file.name});
+        const step = AbortSignal.any([signal, AbortSignal.timeout(90000)]);
+        const area = await interruptibleRead(async () => /\.gcimage$/i.test(file.name) ? await photoFile(file,step)
+          : (await municipalFile(file,step)).area,step);
+        const entry = await saveArea({ area }, file.name.replace(/\.gc(parcel|image)$/i, ""), step);
+        if (entry.reused) reused++;
+        setFiles({done:++done,total,reused,current:"",name:entry.manifest.name});
+      }
+    } finally { await refresh(); }
+  }, "files");
   const remove = (id: string) => run(async () => {
     await removeArea(id);
     if (saved?.manifest.id === id) show(null);
@@ -344,8 +362,8 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
     landscape, fitSaved: () => { if (saved) locateArea(saved); },
     show: (next: Picture) => { supersede(); show(next); },
     boundaries: (next: Parcels) => { supersede(); boundaries(next); },
-    library, save, open, importFile, remove, usesRoads, streetSource, busy, cancel: () => job.current?.controller.abort(), failure, issues,
-    clearFailure: () => setFailure(undefined),
+    library, save, open, files, panel, importFiles, remove, usesRoads, streetSource, busy, cancel: () => job.current?.controller.abort(), failure, issues,
+    clearFailure: () => { setFailure(undefined); setFiles(undefined); },
   };
 }
 export type ReferenceMap = ReturnType<typeof useReference>;

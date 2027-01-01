@@ -5,7 +5,7 @@ import { square, withinRadius, type ImageArea, type Point } from "../apps/web/sr
 import { archiveGaps, archiveTiles, archiveWindow, captureAt, tileCapture, readCapture } from "../apps/web/src/reference/archive.ts";
 import { clipRoad, roadTemplate } from "../apps/web/src/reference/streets.ts";
 import { archiveDestination, requestBlob } from "../apps/web/src/reference/request.ts";
-import { saveArea, listAreas, openArea, removeArea } from "../apps/web/src/reference/store.ts";
+import { saveArea, listAreas, openArea, removeArea, usedBytes } from "../apps/web/src/reference/store.ts";
 import { choices } from "../apps/web/src/reference/acquire.ts";
 import { FIXTURE_REGION, NORWAY_REGION, trustedOfflineRegion } from "../apps/web/src/region-catalog.ts";
 
@@ -138,6 +138,35 @@ describe("device map library", () => {
     expect(await (await openArea(manifest.id)).area.blob.text()).toBe("synthetic");
     await removeArea(manifest.id);
   });
+  it("retries verified file selections safely, including on a full device, and preserves revisions", async () => {
+    const imported: ImageArea = { ...area, kind:"orthophoto", source:"Test", headerHash:"a".repeat(64),
+      file:{provenance:{type:"local"}, generatedAt:"2026-01-01T00:00:00Z", metadataDate:null, sha256:"0".repeat(64)} };
+    const save = () => saveArea({ area: imported }, "Sample", signal);
+    const original = await save();
+    const updated = await saveArea({ area:{ ...imported, headerHash:"b".repeat(64), dates:["1975"] } }, "Sample",signal);
+    expect(updated.manifest.id).not.toBe(original.manifest.id);
+    const db = new Dexie("gc-personal-reference-areas");
+    try {
+      vi.stubGlobal("navigator",{ storage:{ estimate:async () => ({ quota:1, usage:1 }) } });
+      await expect(save()).resolves.toMatchObject({reused:true,manifest:original.manifest});
+      expect(await listAreas()).toHaveLength(2);
+      await db.open();
+      await db.table("payloads").delete(original.manifest.id);
+      await expect(save()).rejects.toMatchObject({reason:"capacity"});
+      vi.unstubAllGlobals();
+      await expect(save()).resolves.toMatchObject({manifest:{id:original.manifest.id}});
+      expect((await openArea(original.manifest.id)).area).toMatchObject({dates:["1974"]});
+      await db.table("manifests").delete(original.manifest.id);
+      await expect(save()).resolves.toMatchObject({manifest:{id:original.manifest.id}});
+      expect(await listAreas()).toHaveLength(2);
+      expect(await db.table("payloads").count()).toBe(2);
+      expect((await openArea(updated.manifest.id)).area).toMatchObject({dates:["1975"]});
+    } finally {
+      db.close();
+      await removeArea(original.manifest.id);
+      await removeArea(updated.manifest.id);
+    }
+  });
   it("stores portable bytes, rejects damaged bytes and still opens the same snapshot as a legacy Blob", async () => {
     const { manifest } = await saveArea({ area }, "portable", signal);
     const db = new Dexie("gc-personal-reference-areas");
@@ -162,6 +191,7 @@ describe("device map library", () => {
       await db.open();
       await db.table("manifests").update(manifest.id, { savedAt: undefined, dates: null, center: ["nan", 0] });
       expect(await listAreas()).toEqual([{ id: manifest.id, damaged: true }]);
+      expect(usedBytes(await listAreas())).toBe(24*1024*1024);
       await expect(openArea(manifest.id)).rejects.toMatchObject({ reason: "corrupt" });
       await removeArea(manifest.id);
       expect(await listAreas()).toEqual([]);

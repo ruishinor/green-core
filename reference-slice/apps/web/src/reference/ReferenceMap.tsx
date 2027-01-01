@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { HelpHint } from "../HelpHint.tsx";
 import type { Language } from "../i18n.ts";
+import { foldName } from "../municipality-search.ts";
 import { choices } from "./acquire.ts";
 import { archiveWindow, editions, isArchive } from "./archive.ts";
 import type { AreaKind } from "./area.ts";
@@ -9,7 +10,7 @@ import { areaDates, dateText, failureMessage, imageLabel, layerName, wording } f
 import { flights, isFlight } from "./flight-catalogue.ts";
 import { isLandscape, landscapes, landscapeWidth } from "./landscape.ts";
 import { PhotoCatalogue } from "./PhotoCatalogue.tsx";
-import { libraryBytes, type Manifest } from "./store.ts";
+import { libraryBytes, usedBytes, type Manifest } from "./store.ts";
 import "./reference.css";
 
 type Props = { r: ReferenceMap; language: Language };
@@ -97,15 +98,29 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
   const [name, setName] = useState("");
   const [deleting, setDeleting] = useState("");
   const [expanded, setExpanded] = useState(false);
-  const [addedId, setAddedId] = useState<string>();
-  const added = r.library.find(item => item.id === addedId);
+  const [filter,setFilter] = useState("");
+  const phrase = foldName(filter);
+  const rows = phrase ? r.library.filter(item => {
+    if ("damaged" in item) return true;
+    const fields = foldName([item.name,item.municipality,layerName(item.kind,language),
+      areaDates(item.kind,item.dates,language),...item.dates].join(" "));
+    return phrase.split(/\s+/).every(word => fields.includes(word));
+  }) : r.library;
+  const { files } = r;
   const feedback = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (!r.busy && (r.failure || addedId)) feedback.current?.scrollIntoView({block:"nearest"});
-  }, [r.busy, r.failure, addedId]);
-  const message = r.busy ? <p role="status">{say("Henter utsnitt …", "Loading area…")}</p>
-    : r.failure ? <p ref={feedback} role="alert">{failureMessage(r.failure, language)}</p>
-    : added && !("damaged" in added) ? <p ref={feedback} role="status">{say("Lagt til", "Added")} · {added.name || coord(added.center)}</p> : null;
+    if (!r.busy && (r.failure || files)) feedback.current?.scrollIntoView({block:"nearest"});
+  }, [r.busy, r.failure, files]);
+  const count = files && <>{files.done} / {files.total}
+    {files.reused > 0 && <> · {say("Fra før", "Already saved")} {files.reused}</>}</>;
+  const message = r.busy ? <p role="status">{files
+    ? <>{say("Leser kartfiler", "Reading map files")} · {count}</> : say("Henter utsnitt …", "Loading area…")}</p>
+    : r.failure ? <p ref={feedback} role="alert">
+      {files && <>{say("Fullført", "Completed")} {count} · <bdi>{files.current}</bdi><br/></>}
+      {failureMessage(r.failure, language)}</p>
+    : files && files.done === files.total ? <p ref={feedback} role="status">
+      {files.total === 1 ? <>{files.reused ? say("Fra før", "Already saved") : say("Lagt til", "Added")} · <bdi>{files.name}</bdi></>
+        : <>{say("Fullført", "Completed")} {count}</>}</p> : null;
   const type = selected && options.includes(selected) ? selected : r.live && options.includes(r.live) ? r.live : options[0];
   const archive = !!type && isArchive(type);
   const level = archive && fine ? 18 : 17;
@@ -114,7 +129,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
     say("Kvadrat", "Square") + " · " + (grid ? "≈ " + Math.round(grid.pixelMetres * grid.size)
       : type && isFlight(type) ? flights[type].width : type && isLandscape(type) ? landscapeWidth
       : type === "m711" ? "4096" : "768") + say(" m bredt", " m wide");
-  const total = r.library.reduce((n,row) => n + ("damaged" in row ? 0 : row.size), 0);
+  const total = usedBytes(r.library);
   return <><details className="ref-library" onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>{online ? say("Flyfoto, kartarkiv og utsnitt uten nett", "Aerial photos, archives and offline areas") : say("Utsnitt uten nett", "Offline areas")} ({r.library.length})</summary>
     {online && type && <form onSubmit={async e => {
@@ -140,12 +155,12 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
     {online && !type && <p>{failureMessage("outside", language)}</p>}
     <details className="ref-import">
       <summary>{say("Legg til kart fra fil", "Add a map from a file")}</summary>
-      <p>{say("Velg et eiendomskart (.gcparcel) eller flyfoto (.gcimage) fra en kjent kilde.", "Choose a parcel map (.gcparcel) or aerial photograph (.gcimage) from a trusted source.")}</p>
+      <p>{say("Velg ett eller flere eiendomskart (.gcparcel) eller flyfoto (.gcimage) fra en kjent kilde. Du kan velge de samme filene igjen etter et avbrudd.", "Choose one or more parcel maps (.gcparcel) or aerial photos (.gcimage) from a trusted source. After an interruption you can select the same files again.")}</p>
       <label>{say("Kartfil", "Map file")}
-        <input type="file" accept=".gcparcel,.gcimage" disabled={r.busy} onChange={async event => {
-          const file = event.target.files?.[0];
+        <input type="file" multiple accept=".gcparcel,.gcimage" disabled={r.busy} onChange={event => {
+          const selection = Array.from(event.target.files ?? []);
           event.target.value = "";
-          if (file) { setAddedId(undefined); setAddedId(await r.importFile(file)); }
+          if (selection.length) { setFilter(""); setDeleting(""); void r.importFiles(selection); }
         }}/>
       </label>
     </details>
@@ -153,7 +168,16 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
     {r.busy && <button onClick={r.cancel}>{say("Avbryt", "Cancel")}</button>}
     {expanded && message}
     <p>{size(total)} / {size(libraryBytes)} · {say("Bare på denne enheten. Nettleseren kan slette lagrede kart.", "On this device only. The browser may evict saved maps.")}</p>
-    <ul>{r.library.map(item => {
+    {r.library.some(row=>"damaged" in row) && <p>{say("Hvert skadet utsnitt teller som 24 MiB.", "Each damaged entry counts as 24 MiB.")}</p>}
+    {(r.library.length >= 6 || !!filter) && <>
+      <label className="ref-filter">{say("Filtrer lagrede kart", "Filter saved maps")}
+        <input type="search" value={filter} maxLength={80}
+          placeholder={say("Navn, kommunenr., karttype eller år", "Name, municipality no., type or year")}
+          onChange={e => { setDeleting(""); setFilter(e.target.value); }}/>
+      </label>
+      <small role="status">{say("Viser", "Showing")} {rows.length} / {r.library.length}</small>
+    </>}
+    <ul>{rows.map(item => {
       if ("damaged" in item) return <li key={item.id}>
         {failureMessage("corrupt", language)}
         <button disabled={r.busy} onClick={() => { void r.remove(item.id); }}>{say("Slett skadet utsnitt", "Remove damaged area")}</button>
@@ -161,7 +185,8 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
       const shown = item.id === r.saved?.manifest.id || item.id === r.local?.manifest.id;
       return <li key={item.id}>
         <strong>{item.name || coord(item.center)}</strong>
-        <div>{layerName(item.kind, language)}{item.archiveZoom === 18 && say(" · nærbilde", " · close-up")}{item.municipality && " · " + item.municipality}{item.dates.length > 0 && " · " + areaDates(item.kind, item.dates, language)}</div>
+        <div>{layerName(item.kind, language)}{item.archiveZoom === 18 && say(" · nærbilde", " · close-up")}{item.municipality && " · " + item.municipality}
+          {item.dates.length > 0 && <>{item.kind === "parcels" ? say(" · Teiguttak ", " · Parcel extract ") : " · "}{areaDates(item.kind, item.dates, language)}</>}</div>
         <small>{item.municipality || item.kind === "orthophoto" ? say("Importert", "Imported") : say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>
         <div className="ref-row">
           {item.id === deleting ? <>
@@ -175,7 +200,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
         </div>
       </li>;
     })}</ul>
-  </details>{!expanded && message}</>;
+  </details>{!expanded && <>{message}{r.busy && <button onClick={r.cancel}>{say("Avbryt", "Cancel")}</button>}</>}</>;
 }
 
 export function ReferencePanel(props: Props & { online: boolean; close: () => void }) {
@@ -285,8 +310,14 @@ export function ReferenceStatus({ r, language }: Props) {
     {local?.boundaries === null && <p>{say("Bare teigomriss. Grensekvalitet mangler.", "Parcel outlines only. Line quality unavailable.")}</p>}
     {local?.boundaries === 0 && r.inParcels && <p>{say("Ingen registrerte grenselinjer her.", "No registered boundary lines here.")}</p>}
     {warning && <p role="alert">{warning}</p>}
+    {r.files && !r.panel && !r.failure && <p role="status">
+      {r.busy ? <button className="ref-dismiss" aria-label={say("Avbryt import", "Cancel import")} onClick={r.cancel}>×</button>
+        : <button className="ref-dismiss" aria-label={say("Lukk meldingen", "Dismiss message")} onClick={r.clearFailure}>×</button>}
+      {r.busy ? say("Leser kartfiler", "Reading map files") : say("Fullført", "Completed")} {r.files.done} / {r.files.total}
+    </p>}
     {r.failure && <p role="status">
       <button className="ref-dismiss" aria-label={say("Lukk meldingen", "Dismiss message")} onClick={r.clearFailure}>×</button>
+      {r.files && <>{say("Fullført", "Completed")} {r.files.done} / {r.files.total} · </>}
       {failureMessage(r.failure, language)}
     </p>}
     <ParcelCard r={r} language={language}/>

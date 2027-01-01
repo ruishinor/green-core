@@ -38,6 +38,18 @@ const mib = 1024 * 1024;
 export const libraryBytes = 96 * mib;
 const packageBytes = 24 * mib;
 
+// The library budget reserves a whole slot for any unreadable entry.
+// Apply the same estimate on the device and in the save transaction.
+export function usedBytes(rows: LibraryRow[]) {
+  return rows.reduce((sum,row) => sum + ("damaged" in row || !valid(row) ? packageBytes : row.size),0);
+}
+
+function displayDates(area:Area) {
+  if (area.kind !== "parcels") return area.dates;
+  const days = [...new Set(area.municipal?.land)].sort();
+  return days.length > 1 ? [days[0],days[days.length-1]] : days;
+}
+
 class AreaLibrary extends Dexie {
   manifests!: Table<Manifest, string>;
   payloads!: Table<BytePayload | Payload, string>;
@@ -59,23 +71,45 @@ function checkAbort(signal: AbortSignal) {
   if (signal.aborted) throw new AreaError(signal.reason?.name === "TimeoutError" ? "network" : "cancelled");
 }
 
-export async function saveArea(payload: Payload, name: string, signal: AbortSignal): Promise<OpenArea> {
+async function hexDigest(bytes:ArrayBuffer) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function saveArea(payload: Payload, name: string, signal: AbortSignal): Promise<OpenArea & { reused?: boolean }> {
   checkAbort(signal);
   const { kind, center, bounds } = payload.area;
   const manifest: Manifest = {
     version: 1, id: crypto.randomUUID(), name: name.trim().slice(0, 60), kind, center, bounds,
-    savedAt: new Date().toISOString(), dates: payload.area.kind === "parcels" ? [] : payload.area.dates,
+    savedAt: new Date().toISOString(), dates: displayDates(payload.area),
     medium: payload.area.kind !== "parcels" ? payload.area.medium : undefined,
     archiveZoom: payload.area.kind !== "parcels" ? payload.area.archiveZoom : undefined,
     municipality: payload.area.kind === "parcels" ? payload.area.municipal?.number : undefined,
     size: 0, sha256: "",
   };
+  // A selection can be retried after a bad file, a full disk or a restart.
+  // Key verified imports by displayed name and contents, excluding the
+  // time of this attempt. A new revision must get its own copy. Online
+  // acquisitions keep independent IDs, even for a repeated download.
+  const imported = payload.area.headerHash !== undefined;
+  if (imported) {
+    // The verified header binds payload bytes and metadata. Keep display
+    // fields out of this key so they can evolve without creating duplicates.
+    const key = JSON.stringify([manifest.name,payload.area.headerHash]);
+    manifest.id = "file-" + await hexDigest(new TextEncoder().encode(key).buffer);
+    checkAbort(signal);
+    const exists = await db.manifests.get(manifest.id).catch(() => { throw new AreaError("capacity"); });
+    if (exists) {
+      const existing = await openArea(manifest.id).catch(() => null);
+      checkAbort(signal);
+      if (existing) return { ...existing, reused:true };
+    }
+  }
   const data = content(payload, manifest);
   if (!payload.area.blob.size || data.size > packageBytes) throw new AreaError("large");
   manifest.size = data.size;
   const buffer = await data.arrayBuffer();
-  const digest = await crypto.subtle.digest("SHA-256", buffer);
-  manifest.sha256 = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  manifest.sha256 = await hexDigest(buffer);
   const estimate = await navigator.storage?.estimate?.().catch(() => undefined);
   if (estimate?.quota !== undefined && estimate.usage !== undefined && estimate.quota - estimate.usage < data.size)
     throw new AreaError("capacity");
@@ -88,9 +122,17 @@ export async function saveArea(payload: Payload, name: string, signal: AbortSign
       signal.addEventListener("abort", abort, { once: true });
       try {
         const saved = await db.manifests.toArray();
-        if (saved.reduce((n, row) => n + (valid(row) ? row.size : packageBytes), data.size) > libraryBytes) throw new AreaError("capacity");
-        await db.payloads.add(stored, manifest.id);
-        await db.manifests.add(manifest);
+        const previous = saved.filter(row => row.id !== manifest.id);
+        if (usedBytes(previous) + data.size > libraryBytes) throw new AreaError("capacity");
+        // Repair either half of a damaged import atomically. The key
+        // includes all the validated contents, including the source dates.
+        if (imported) {
+          await db.payloads.put(stored, manifest.id);
+          await db.manifests.put(manifest);
+        } else {
+          await db.payloads.add(stored, manifest.id);
+          await db.manifests.add(manifest);
+        }
         checkAbort(signal);
       } finally { signal.removeEventListener("abort", abort); }
     });

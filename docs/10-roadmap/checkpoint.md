@@ -16,6 +16,8 @@ The [local surveys](../05-sources/GC-SRC-012-map-references.md#local-aerial-surv
 
 [Close-ups and regional context](../05-sources/GC-SRC-012-map-references.md#close-ups-and-regional-context) add optional z18 archive crops and separate 10 m satellite views. Offline restarts reopened 2011 aerial and 2025 satellite close-ups in Lillestrøm, both summer mosaics there and the Jan Mayen scene. Missing centre tiles still prevent a save.
 
+[Multiple file import and filtering](../05-sources/GC-SRC-012-map-references.md#adding-several-areas) support larger private libraries. The prepared set has example clips in each mainland county and Svalbard. It covers portions of municipalities. The public county catalogue stays unchanged.
+
 ## Kartverket background continuity candidate – 1 January 2027
 
 Base main `910f0b6` (#186). The [WMTS check and cutover steps](../05-sources/GC-SRC-005-kartverket-online-basemap.md) supersede the earlier inability to test the live provider here. Existing map choices and addresses still work in the sample. The announced replacement remains to be verified when published. No service switch, offline data refresh, merge or deployment in this step.
