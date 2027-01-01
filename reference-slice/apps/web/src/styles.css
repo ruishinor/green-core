@@ -1296,11 +1296,6 @@ button[data-icon-action][data-tip]::after { white-space:normal; inline-size:max-
 }
 .layers-panel .ref-panel > * { grid-column:1/-1; }
 .layers-panel .ref-panel > :is(.ref-details,.ref-projects) { grid-column:auto; }
-.layers-panel .ref-library li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; padding-block:4px; }
-.layers-panel .ref-library li > * { grid-column:1/-1; }
-.layers-panel .ref-library li > strong { grid-column:1; margin-inline-end:6px; }
-.layers-panel .ref-library li > strong ~ .ref-row { grid-area:1/2; margin:0; }
-.layers-panel .ref-library li > strong ~ .ref-row:has(> :nth-child(3)) { grid-area:auto/1/auto/-1; }
 @media (max-height:740px) and (min-width:20em) {
   .layers-panel .map-type:has(.download-map) { display:grid; grid-template-columns:minmax(0,1fr) auto; }
   .layers-panel .map-type:has(.download-map) .section-head { grid-area:1/1; margin-inline-end:0; padding-inline-end:0; }

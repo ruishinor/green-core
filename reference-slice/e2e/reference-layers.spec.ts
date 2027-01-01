@@ -411,6 +411,7 @@ test("carry a dated crop and a flight as files without street or workspace data"
     await button("Last ned og vis").click();
     await expect(sheet).toBeHidden();
     await open(); await expand();
+    await library.getByRole("button",{name:/Valg for/}).click();
     await library.locator(".ref-take summary").click();
     const link = library.getByRole("link",{name:/Lagre bildefil/});
     await expect(link).toBeVisible();
@@ -474,6 +475,7 @@ test("carry sparse N5 linework on white paper with its sheet year and no modern 
   await expect(sheet).toBeHidden();
   await expect(page.locator(".ref-switch")).toContainText("N5 · 1975");
   await open();await expand();
+  await library.getByRole("button",{name:/Valg for/}).click();
   await library.locator(".ref-take summary").click();
   const link=library.getByRole("link",{name:/Lagre kartutsnitt/});
   const [download]=await Promise.all([page.waitForEvent("download"),link.click()]);
@@ -539,6 +541,7 @@ test("an interrupted area never joins the library, and a damaged area is recover
   }));
   await open(); await expand(); await button("Gå til").click();
   await expect(sheet.getByRole("alert")).toContainText("skadet");
+  await library.getByRole("button", { name: /Valg for/ }).click();
   await library.getByRole("button", { name: "Slett", exact: true }).click();
   await button("Slett utsnitt").click();
   await expect(library.locator("li")).toHaveCount(0);
@@ -713,13 +716,14 @@ test("a municipal choice controls house numbers and roads over recent images, in
 });
 
 test("missing imagery and cadastral tiles have independent warnings on a narrow screen", async ({ page }) => {
-  const { open, state, button, expand } = await fixture(page);
+  const { open, state, button, expand, library } = await fixture(page);
   await page.setViewportSize({ width: 320, height: 760 });
   state.fail = "image";
   await open(); await expand();
   expect(await brokenAriaRefs(page)).toEqual([]);
   expect(await labelCollisions(page)).toEqual([]);
   expect(await axeViolations(page)).toEqual([]);
+  await library.locator(":scope > summary").click();
   await button("Bildekart").click();
   const alert = page.locator(".ref-status [role=alert]");
   await expect(alert).toContainText("Bilder mangler");

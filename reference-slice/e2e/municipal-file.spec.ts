@@ -77,6 +77,7 @@ test("import a parcel file without network, reject truncation, reload and inspec
   await expect(library.locator("form")).toBeVisible();
   await context.setOffline(true);
   await expect(library.locator("form")).toHaveCount(0);
+  await library.locator(":scope > summary").click();
   await expect(sheet.getByRole("checkbox",{name:"Bygningsnummer ved nærvisning"})).toBeChecked();
   await page.keyboard.press("Escape");
   await expect.poll(() => drawn("gc-ref-40-parcels-buildings")).toContainEqual(expect.objectContaining({number:"888888"}));
@@ -305,10 +306,19 @@ test("stop a multi-file import at a bad file, retry offline and filter the verif
   await page.evaluate(() => (window as any).resumeAreaRead());
   await input.setInputFiles(files);
   await expect(library.locator('p[role="status"]')).toContainText("Fullført 6 / 6 · Fra før 2");
-  await expect(rows).toHaveCount(6);
+  await expect(library.locator(":scope > summary")).toContainText("(6)");
+  await library.locator(".ref-import summary").click();
   const filter = library.getByLabel("Filtrer lagrede kart");
   await filter.fill("5001 eiendom 2026");
-  await expect(rows).toHaveCount(6);
+  await expect(library.locator(".ref-filter [role=status]")).toHaveText("Treff 6 / 6");
+  const titles = new Set<string>();
+  for (let i=1; i<=3; i++) {
+    await expect(library.locator(".ref-pages [role=status]")).toHaveText(i+" / 3");
+    await expect(rows).toHaveCount(2);
+    for (const title of await rows.locator("strong").allTextContents()) titles.add(title);
+    if (i<3) await library.getByRole("button",{name:"Neste",exact:true}).click();
+  }
+  expect([...titles].sort()).toEqual(files.map(file=>file.name.split(".")[0]).sort());
   await filter.fill("ukjent");
   await expect(rows).toHaveCount(0);
   await filter.fill("karasjohka");
@@ -382,12 +392,15 @@ test("recover a saved library after a transient offline read error and confirm d
   await expect(library.getByRole("alert")).toContainText("Kunne ikke lese det lagrede kartet");
   await page.evaluate(() => sessionStorage.removeItem("failArea"));
   const confirm = library.locator(".gc-confirm");
+  const options = library.getByRole("button",{name:"Valg for «Prøve»"});
+  await options.click();
   for (const name of ["Slett","Slett skadet utsnitt"]) {
     await button(name).click();
     await expect(confirm.getByRole("button")).toHaveText(["Avbryt","Slett utsnitt"]);
     await expect(button("Avbryt")).toBeFocused();
     await button("Avbryt").click();
     await expect(button(name)).toBeFocused();
+    if (name === "Slett") await options.click();
     await expect(rows).toHaveCount(2);
   }
   await page.evaluate(() => sessionStorage.setItem("failArea","readwrite"));

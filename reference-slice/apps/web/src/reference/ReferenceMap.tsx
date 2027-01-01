@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { DialogHead, useBackdropClose } from "../ui/CloseButton.tsx";
+import { ActionButton } from "../ui/ActionButton.tsx";
 import { FileChoice } from "../ui/FileChoice.tsx";
 import { HelpHint } from "../HelpHint.tsx";
 import { t, type Language } from "../i18n.ts";
@@ -148,6 +149,10 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
   const [fine, setFine] = useState(false);
   const [name, setName] = useState("");
   const [deleting, setDeleting] = useState("");
+  const [optionsFor, setOptionsFor] = useState("");
+  const [page, setPage] = useState(0);
+  const rowId = useId();
+  const libraryTitle = useRef<HTMLElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [filter,setFilter] = useState("");
   const phrase = foldName(filter);
@@ -157,6 +162,13 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
       areaDates(item.kind,item.dates,language),...item.dates].join(" "));
     return phrase.split(/\s+/).every(word => fields.includes(word));
   }) : r.library;
+  // On small screens, the filter and pager take the space of two files.
+  const pageSize = r.library.length > 4 ? 2 : 4;
+  const lastPage = Math.max(0, Math.ceil(rows.length / pageSize) - 1);
+  const currentPage = Math.min(page, lastPage);
+  function changePage(next: number) {
+    setDeleting(""); setOptionsFor(""); setPage(next);
+  }
   const { files, libraryState, operation } = r;
   const ready = libraryState === "ready";
   const removing = operation === "delete";
@@ -196,12 +208,13 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
   const choose = say("Velg filer", "Choose files");
   return <><details className="ref-library" onToggle={event => {
     setExpanded(event.currentTarget.open);
-    if (!event.currentTarget.open) setDeleting("");
+    if (!event.currentTarget.open) changePage(0);
   }}>
-    <summary>{online ? say("Flyfoto og kart uten nett", "Offline photos and maps") : say("Utsnitt uten nett", "Offline areas")}{ready && ` (${r.library.length})`}</summary>
+    <summary ref={libraryTitle}>{online ? say("Flyfoto og kart uten nett", "Offline photos and maps") : say("Utsnitt uten nett", "Offline areas")}{ready && ` (${r.library.length})`}</summary>
     {expanded && readNotice}
-    {online && type && <details className="ref-download" open={ready && !r.library.length}>
-      <summary>{say("Last ned nytt utsnitt", "Download a new area")}</summary>
+    <div className="ref-acquire">
+    {online && type && <details className="ref-download" name="map-source" open={ready && !r.library.length}>
+      <summary>{say("Last ned", "Download")}</summary>
       <form onSubmit={async e => {
         e.preventDefault();
         setDeleting("");
@@ -225,42 +238,59 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
       </form>
     </details>}
     {online && !type && <p>{failureMessage("outside", language)}</p>}
-    <details className="ref-import">
-      <summary>{say("Legg til kart fra fil", "Add a map from a file")}</summary>
+    <details className="ref-import" name="map-source">
+      <summary>{say("Legg til fil", "Add file")}</summary>
       <HelpHint label={choose} text={say(
         "Velg eiendomskart (.gcparcel), bilder eller historiske kart (.gcimage). Etter et avbrudd kan du velge de samme filene igjen.",
         "Choose parcel maps (.gcparcel), images or historic maps (.gcimage). After an interruption you can select the same files again."
       )}><span>{say("Bruk bare filer du stoler på.", "Only use files you trust.")}</span></HelpHint>
       <FileChoice multiple label={choose} accept=".gcparcel,.gcimage" disabled={r.busy}
         selectionLabel={n => say(`${n} filer valgt`, `${n} files selected`)}
-        onFiles={selection => { setFilter(""); setDeleting(""); void r.importFiles(selection); }}/>
+        onFiles={selection => { setFilter(""); changePage(0); void r.importFiles(selection); }}/>
     </details>
+    </div>
     {expanded && <>{(!removing || !rows.some(item => item.id === deleting)) && message}{cancel}</>}
     {ready && !online && !r.library.length && <p>{say("Ingen lagrede utsnitt.", "No saved areas.")}</p>}
-    <p>{ready && <>{size(total)} / {size(libraryBytes)} · </>}{say("Bare på denne enheten. Nettleseren kan slette lagrede kart.", "On this device only. The browser may remove saved maps.")}</p>
+    {ready && <HelpHint label={say("Lagringsplass for kart", "Map storage")} text={say(
+      "Bare på denne enheten. Nettleseren kan slette lagrede kart.",
+      "On this device only. The browser may remove saved maps.")}>
+      <span>{say("Lagret her", "On this device")} · {size(total)} / {size(libraryBytes)}</span>
+    </HelpHint>}
     {ready && <>
       {r.library.some(row=>"damaged" in row) && <p>{say("Hvert skadet utsnitt teller som 24 MiB.", "Each damaged entry counts as 24 MiB.")}</p>}
-      {(r.library.length >= 6 || !!filter) && <>
+      {(r.library.length > 4 || !!filter) && <>
         <label className="ref-filter">
-          <span>{say("Filtrer lagrede kart", "Filter saved maps")} · <small role="status">{say("Viser", "Showing")} {rows.length} / {r.library.length}</small></span>
+          <span>{say("Filtrer lagrede kart", "Filter saved maps")} · <small role="status">{say("Treff", "Matches")} {rows.length} / {r.library.length}</small></span>
           <input type="search" value={filter} maxLength={80}
             placeholder={say("Navn, kommunenr., karttype eller år", "Name, municipality no., type or year")}
-            onChange={e => { setDeleting(""); setFilter(e.target.value); }}/>
+            onChange={e => { changePage(0); setFilter(e.target.value); }}/>
         </label>
       </>}
-      <ul>{rows.map(item => {
+      {lastPage > 0 && <div className="ref-pages">
+        <button disabled={r.busy || !currentPage} onClick={() => changePage(currentPage-1)}>{say("Forrige", "Previous")}</button>
+        <span role="status">{currentPage+1} / {lastPage+1}</span>
+        <button disabled={r.busy || currentPage === lastPage} onClick={() => changePage(currentPage+1)}>{say("Neste", "Next")}</button>
+      </div>}
+      <ul>{rows.slice(currentPage * pageSize, (currentPage+1) * pageSize).map((item, index) => {
         const damaged = "damaged" in item;
         const shown = item.id === r.saved?.manifest.id || item.id === r.local?.manifest.id;
         const title = damaged ? say("Skadet utsnitt", "Damaged area") : item.name || coord(item.center);
         const question = damaged ? say("Slette det skadede utsnittet fra enheten?", "Delete the damaged area from this device?")
           : say(`Slette «${title}» fra enheten?`, `Delete “${title}” from this device?`);
-        return <li key={item.id}>
+        const more = optionsFor === item.id;
+        return <li key={item.id} className={more || item.id === deleting ? "ref-active-row" : undefined}>
           {damaged ? <p>{failureMessage("corrupt", language)}</p> : <>
-            <strong>{title}</strong>
+            <div className="ref-file-title" id={rowId+index}><strong>{title}</strong>
             <div>{layerName(item.kind, language)}{item.archiveZoom === 18 && say(" · nærbilde", " · close-up")}{item.municipality && " · " + item.municipality}
               {item.dates.length > 0 && <>{item.kind === "parcels" ? say(" · Uttrekk ", " · Extract ") : " · "}{areaDates(item.kind, item.dates, language)}</>}</div>
-            <small>{item.imported || item.municipality || item.kind === "orthophoto" ? say("Importert", "Imported") : say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>
+            </div>
+            <ActionButton icon="show" aria-describedby={rowId+index} label={say("Gå til", "Go to")} isDisabled={r.busy}
+              onPress={async () => { setDeleting(""); if (await r.open(item.id, true)) close(); }}/>
+            <button className="row-menu-trigger" aria-label={t.rowOptions(title)} aria-expanded={more} disabled={r.busy}
+              onClick={() => { setDeleting(""); setOptionsFor(more ? "" : item.id); }}><span aria-hidden="true">{more ? "×" : "⋯"}</span></button>
           </>}
+          <div hidden={!damaged && !more} className="ref-file-actions">
+            {!damaged && <small>{item.imported || item.municipality || item.kind === "orthophoto" ? say("Importert", "Imported") : say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>}
           {item.id === deleting && removing ? message : item.id === deleting && !r.busy ? <div className="gc-confirm" role="group" aria-label={question}>
             <p>{question}</p>
             <div className="ref-row">
@@ -269,20 +299,23 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
                 setDeleting("");
                 requestAnimationFrame(() => row?.querySelector<HTMLButtonElement>(".ref-delete")?.focus());
               }}>{say("Avbryt", "Cancel")}</button>
-              <button className="danger" onClick={async () => { await r.remove(item.id); setDeleting(""); }}>{say("Slett utsnitt", "Delete area")}</button>
+              <button className="danger" onClick={async () => {
+                const removed = await r.remove(item.id);
+                setDeleting("");
+                if (removed) setOptionsFor("");
+                requestAnimationFrame(() => libraryTitle.current?.focus());
+              }}>{say("Slett utsnitt", "Delete area")}</button>
             </div>
           </div> : <div className="ref-row">
-            {!damaged && <>
-              <button disabled={r.busy} onClick={async () => { setDeleting(""); if (await r.open(item.id, true)) close(); }}>{say("Gå til", "Go to")}</button>
-              {shown && <button onClick={() => item.kind === "parcels" ? r.boundaries(null) : r.show(null)}>{say("Skjul", "Hide")}</button>}
-            </>}
+            {!damaged && shown && <button onClick={() => item.kind === "parcels" ? r.boundaries(null) : r.show(null)}>{say("Skjul", "Hide")}</button>}
             <button className="ref-delete" onClick={() => setDeleting(item.id)} disabled={r.busy}>
               {damaged ? say("Slett skadet utsnitt", "Delete damaged area") : say("Slett", "Delete")}
             </button>
           </div>}
-          {!damaged && r.saved && item.id===r.saved.manifest.id && !r.saved.area.headerHash &&
+          {more && !damaged && r.saved && item.id===r.saved.manifest.id && !r.saved.area.headerHash &&
             (isArchive(item.kind) || isFlight(item.kind) || item.kind==="n5" || item.kind==="m711") &&
             <TakeImage entry={r.saved} language={language}/>}
+          </div>
         </li>;
       })}</ul>
     </>}

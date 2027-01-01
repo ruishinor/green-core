@@ -23,6 +23,20 @@ test("the date and municipality controls stay clear of the map centre and Add", 
   await go("5001");
   await layers.click();
   await library.locator(":scope > summary").click();
+  await page.setViewportSize({width:320,height:568});
+  const body = page.locator(".map-visibility-body");
+  expect(await body.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  const more = library.getByRole("button",{name:"Valg for «Før»"});
+  await expect(more).toBeInViewport({ratio:1});
+  await more.press("Enter");
+  await expect(library.getByRole("button",{name:"Slett",exact:true})).toBeInViewport({ratio:1});
+  await more.press("Enter");
+  // Switching to markings and back must preserve the open library.
+  await page.getByRole("button",{name:"Vis i kartet",exact:true}).click();
+  await expect(library).toBeHidden();
+  await expect(page.getByRole("checkbox",{name:"Oppgave",exact:true})).toBeInViewport({ratio:1});
+  await page.getByRole("button",{name:"Tilbake",exact:true}).click();
+  await expect(more).toBeInViewport({ratio:1});
   await go("Før");
   await page.waitForFunction(() => {
     const map = (window as any).__gc.core.map;
