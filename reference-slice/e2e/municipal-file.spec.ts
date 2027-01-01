@@ -50,6 +50,16 @@ test("import a parcel file without network, reject truncation, reload and inspec
   },id);
   await expect.poll(() => drawn("gc-ref-50-addresses-houses")).toContainEqual(expect.objectContaining({house:"19B"}));
   expect(await drawn("gc-ref-40-parcels-buildings")).toHaveLength(0);
+  // The casing must never turn a disputed boundary into a solid line.
+  const dashLengths = await page.evaluate(() => {
+    const map = (window as any).__gc.core.map;
+    return ["uncertain-casing","uncertain"].map(suffix => {
+      const id = "gc-ref-40-parcels-" + suffix;
+      const width = map.getPaintProperty(id, "line-width");
+      return map.getPaintProperty(id, "line-dasharray").map((n:number) => n * width);
+    });
+  });
+  expect(dashLengths).toEqual([[14,6],[14,6]]);
   await page.getByRole("button",{name:"Kartlag",exact:true}).click();
   await sheet.getByRole("button",{name:"Eiendom i kartmidten"}).click();
   await expect(page.locator(".ref-card")).toContainText("99/9");

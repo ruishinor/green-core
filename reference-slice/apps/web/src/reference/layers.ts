@@ -219,12 +219,22 @@ export function showParcels(map: MapLibre, area: ParcelArea, data: FeatureCollec
     if (hasLimit) layers.push({
       type: "line", id: "municipal-limit", minzoom: 14,
       filter: ["in", ["get", "administrative"], ["literal", [...municipalLimits]]],
-      paint: { "line-color":"#092a49", "line-gap-width":3, "line-width":2, "line-dasharray":[3,2] },
+      paint: { "line-color":"#092a49", "line-gap-width":4, "line-width":2, "line-dasharray":[3,2] },
     });
     for (const disputed of [false, true]) {
-      layers.push({ type: "line", id: disputed ? "uncertain" : "edges", minzoom: 14,
-        filter: ["all", ["==", ["get", "kind"], "boundary"],
-          ["==", ["boolean", ["get", "disputed"], false], disputed]],
+      const filter: Extract<LayerSpecification, {type:"line"}>["filter"] =
+        ["all", ["==", ["get", "kind"], "boundary"],
+          ["==", ["boolean", ["get", "disputed"], false], disputed]];
+      // A bright green edge can disappear on pale streets. Leave a 1 px
+      // casing on each side. Dash lengths are multiples of stroke width,
+      // so the gap on a disputed segment stays transparent on both strokes.
+      const id = disputed ? "uncertain" : "edges";
+      layers.push({ type: "line", id: id + "-casing", minzoom:14, filter,
+        paint: {
+          "line-color": ["case", ["==", ["get", "quality"], "MindreNøyaktigeMålingerOgGrenserFraTK"], "#fff", "#112434"],
+          "line-width": 4, ...(disputed && { "line-dasharray": [3.5, 1.5] }),
+        } });
+      layers.push({ type: "line", id, minzoom:14, filter,
         paint: {
           "line-color": ["match", ["get", "quality"],
             "NøyaktigeMålinger", "#00ff00", "MiddelsNøyaktigeOgTransformerteMålinger", "#00bf42",
