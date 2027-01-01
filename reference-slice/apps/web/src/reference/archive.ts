@@ -27,33 +27,38 @@ export const archiveTiles = (kind: ArchiveKind) =>
   "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/"
   + editions[kind].id + "/{z}/{y}/{x}";
 
-export type Capture = Pick<ImageArea, "dates" | "source" | "medium" | "sourceMetres" | "accuracyMetres">;
+export type Capture = Pick<ImageArea, "dates" | "partialDates" | "source" | "medium" | "sourceMetres" | "accuracyMetres">;
 const label = (s: unknown) => typeof s === "string" && s.length <= 80 && !/[\u0000-\u001f<>]/.test(s) ? s.trim() : "";
 const metres = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 10000 ? v : undefined;
 
 // Multiple overlapping footprints are possible. Never pick an arbitrary first
 // record or assign one sensor's accuracy to another sensor.
 export function readCapture(json: unknown, kind: ArchiveKind): Capture {
-  const features = (json as { features?: { attributes?: Record<string, unknown> }[] })?.features;
+  const result = json as { features?: { attributes?: Record<string, unknown> }[]; exceededTransferLimit?: boolean };
+  const features = result?.features;
   if (!Array.isArray(features) || !features.length || features.length > 30) return { dates: [] };
   const dates = new Set<string>(), sources = new Set<string>();
+  const truncated = result.exceededTransferLimit === true;
+  // Track missing dates before deduplication. Two scenes can share a day.
+  let missingDate = truncated;
   for (const feature of features) {
     const a = feature?.attributes;
-    if (!a) continue;
-    const t = a.SRC_DATE2;
+    const t = a?.SRC_DATE2;
     if (typeof t === "number" && t > 0 && t < Date.parse(editions[kind].date) + 86400000) {
       dates.add(new Date(t).toISOString().slice(0, 10));
-    }
+    } else missingDate = true;
+    if (!a) continue;
     const source = [label(a.NICE_DESC), label(a.SRC_DESC)].filter(Boolean).join(" ");
     if (source) sources.add(source);
   }
-  const only = features.length === 1 && features[0]?.attributes;
+  const only = !truncated && features.length === 1 && features[0]?.attributes;
   // Only classify known sensors. Other mosaics can mix airborne and orbital data.
   const sensors = features.map(f => label(f?.attributes?.SRC_DESC));
-  const medium = sensors.every(s => /^(WV0[1-4](_VNIR)?|GE01|QB02|LG0[12])$/.test(s)) ? "satellite"
+  const medium = truncated ? undefined : sensors.every(s => /^(WV0[1-4](_VNIR)?|GE01|QB02|LG0[12])$/.test(s)) ? "satellite"
     : sensors.every(s => s === "UC-G") ? "aerial" : undefined;
   return {
     dates: [...dates].sort(), medium,
+    ...(dates.size > 0 && missingDate && { partialDates: true }),
     ...(sources.size && { source: [...sources].join(" / ") }),
     ...(only && { sourceMetres: metres(only.SAMP_RES), accuracyMetres: metres(only.SRC_ACC) }),
   };

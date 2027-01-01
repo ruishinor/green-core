@@ -52,6 +52,8 @@ export type ImageArea = AreaBase & {
   height: number;
   /** Capture, project date(s) or sheet year. Empty if unknown. */
   dates: string[];
+  /** Known archive dates cover only part of the result. */
+  partialDates?: true;
   source?: string;
   medium?: "satellite" | "aerial";
   sheet?: string;

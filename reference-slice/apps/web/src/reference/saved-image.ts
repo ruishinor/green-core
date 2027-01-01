@@ -13,7 +13,7 @@ const photo = z.strictObject({
   crs:z.literal("EPSG:3857"), center:z.tuple([z.number(),z.number()]),
   bounds:z.tuple([z.number(),z.number(),z.number(),z.number()]),
   side:z.int().min(400).max(768), archiveZoom:z.union([z.literal(17),z.literal(18)]).optional(),
-  dates:z.array(z.string().max(10)).max(30), downloadedAt:z.iso.datetime(),
+  dates:z.array(z.string().max(10)).max(30), partialDates:z.literal(true).optional(), downloadedAt:z.iso.datetime(),
   source:z.string().max(5000).regex(/^[^<>\p{C}]+$/u).optional(), medium:z.enum(["satellite","aerial"]).optional(),
   sourceMetres:sampling, accuracyMetres:sampling,
   size:z.int().positive().max(3*1024*1024), sha256:z.string().regex(/^[a-f0-9]{64}$/),
@@ -63,11 +63,12 @@ export function savedHeader(raw:unknown) {
     check(h.side === window.size && entry.date <= h.downloadedAt.slice(0,10));
     check(dates.every((day,i)=>z.iso.date().safeParse(day).success && day>="1970-01-01" &&
       day<=entry.date && (!i || dates[i-1]<day)));
-    check(dates.length<=1 || (!h.sourceMetres && !h.accuracyMetres));
+    check(!h.partialDates || dates.length > 0);
+    check((dates.length<=1 && !h.partialDates) || (!h.sourceMetres && !h.accuracyMetres));
   } else {
     const project:Flight = flights[kind];
     check(flightChoices(center).includes(kind) && project.item === h.item && project.credit === h.credit);
-    check(h.archiveZoom === undefined && h.medium === "aerial" && !h.source && !h.accuracyMetres &&
+    check(h.archiveZoom === undefined && h.partialDates === undefined && h.medium === "aerial" && !h.source && !h.accuracyMetres &&
       h.sourceMetres === project.sourceMetres && h.side === (project.width === 120 ? 400 : 640));
     check(project.dates.length === dates.length && dates.every((day,i)=>day === project.dates[i] && day<=h.downloadedAt.slice(0,10)));
     bounds = square(center,project.width).bounds;
@@ -129,7 +130,7 @@ export async function decodeSaved(h:Header, headerHash:string, bytes:Uint8Array<
   return {
     ...image, ...quality, headerHash, kind, center, bounds:h.bounds, width:side,height:side,
     pixelMetres:isFlight(h.kind) ? flights[h.kind].width/side : archiveWindow(center,archiveZoom).pixelMetres,
-    medium:h.medium, dates:h.dates, downloadedAt:h.downloadedAt, archiveZoom,
+    medium:h.medium, dates:h.dates, partialDates:h.partialDates, downloadedAt:h.downloadedAt, archiveZoom,
     source:h.source, sourceMetres:h.sourceMetres, accuracyMetres:h.accuracyMetres,
   };
 }
@@ -160,6 +161,7 @@ export async function savedImageFile({area,manifest}:OpenArea) {
     item:isArchive(kind) ? editions[kind].item : flights[kind].item,
     credit:isArchive(kind) ? editions[kind].credit : flights[kind].credit,
     archiveZoom:isArchive(kind) ? area.archiveZoom ?? 17 : undefined,
+    partialDates:area.partialDates,
     medium:area.medium,source:area.source,sourceMetres:area.sourceMetres,accuracyMetres:area.accuracyMetres,
   };
   const pixels = map ? await sheetPixels(blob,area.width) : blob;

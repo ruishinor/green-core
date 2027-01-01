@@ -64,9 +64,11 @@ export function dateText(day: string, language: Language) {
   }).format(new Date(day + "-01T00:00:00Z"));
   return day.length === 10 && language === "nb" ? day.split("-").reverse().join(".") : day;
 }
-export function areaDates(kind: AreaKind, dates: string[], language: Language) {
+export function areaDates(kind: AreaKind, dates: string[], language: Language, partialDates = false) {
   const period = kind === "bodo-may" || kind === "oygarden-2023" || kind.startsWith("sentinel-");
-  return dates.map(day => dateText(day, language)).join(period ? " – " : " / ");
+  const labels = dates.map(day => dateText(day, language));
+  if (partialDates && isArchive(kind)) labels.push(wording(language)("ukjent dato", "date unknown"));
+  return labels.join(period ? " – " : " / ");
 }
 // Sort by the first recorded date of a scene, series or sheet. Leave
 // unknowns last. Publication order can reverse actual capture order.
@@ -76,7 +78,7 @@ export function byImageDate(a:{dates:string[]},b:{dates:string[]}) {
   return first < second ? -1 : first > second ? 1 : 0;
 }
 
-export function imageLabel(kind: AreaKind, dates: string[] | undefined, language: Language, medium?: string) {
+export function imageLabel(kind: AreaKind, dates: string[] | undefined, language: Language, medium?: string, partialDates = false) {
   const say = wording(language);
   const title = kind === "n5" ? "N5" : kind === "m711" ? "M711" :
     medium === "satellite" ? say("Satellitt", "Satellite") :
@@ -85,7 +87,7 @@ export function imageLabel(kind: AreaKind, dates: string[] | undefined, language
   if (dates?.length && kind.startsWith("sentinel-")) return title + say(" · sommer ", " · summer ") + dates[0].slice(0,4);
   if (dates && dates.length > 1 && (kind === "lillestrom-hans" || kind === "bodo-may" || kind === "oygarden-2023"))
     return title + " · " + dateText(dates[0].slice(0,7), language);
-  return title + " · " + (dates ? areaDates(kind, dates, language) : "…");
+  return title + " · " + (dates ? areaDates(kind, dates, language, partialDates) : "…");
 }
 
 export function aerialViewer(center: Point, projectId?: number) {

@@ -3,7 +3,7 @@ import Dexie from "dexie";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { square, withinRadius, type ImageArea, type Point } from "../apps/web/src/reference/area.ts";
 import { archiveGaps, archiveTiles, archiveWindow, captureAt, tileCapture, readCapture, lowContrast } from "../apps/web/src/reference/archive.ts";
-import { byImageDate } from "../apps/web/src/reference/presentation.ts";
+import { areaDates, byImageDate, imageLabel } from "../apps/web/src/reference/presentation.ts";
 import { clipRoad, roadTemplate } from "../apps/web/src/reference/streets.ts";
 import { archiveDestination, requestBlob } from "../apps/web/src/reference/request.ts";
 import { saveArea, listAreas, openArea, removeArea, usedBytes } from "../apps/web/src/reference/store.ts";
@@ -86,6 +86,28 @@ describe("map windows and dates", () => {
     expect(readCapture({ features: [entry("2025-01-01", "X")] }, "wayback-2014").dates).toEqual([]);
     expect(readCapture({ error: {} }, "wayback-2026").dates).toEqual([]);
   });
+  it("preserves known dates alongside undated overlaps without counting repeated days as missing", () => {
+    const kind = "wayback-2018";
+    const known = {attributes:{SRC_DATE2:Date.parse("2011-08-12"),SRC_DESC:"UC-G",SAMP_RES:0.6}};
+    const second = {attributes:{SRC_DATE2:Date.parse("2010-05-01")}};
+    for (const unknown of [{}, {attributes:{}}, {attributes:{SRC_DATE2:null}}, {attributes:{SRC_DATE2:Date.parse("2025-01-01")}}]) {
+      const result = readCapture({features:[known,unknown]},kind);
+      expect(result).toMatchObject({dates:["2011-08-12"],partialDates:true});
+      expect(result.sourceMetres).toBeUndefined();
+      expect(imageLabel(kind,result.dates,"nb",result.medium,result.partialDates)).toBe("Bilde · 12.08.2011 / ukjent dato");
+      expect(areaDates(kind,result.dates,"en",result.partialDates)).toBe("2011-08-12 / date unknown");
+    }
+    expect(readCapture({features:[known,known]},kind)).toEqual({dates:["2011-08-12"],source:"UC-G",medium:"aerial"});
+    expect(readCapture({features:[known,{},second,known]},kind)).toMatchObject({dates:["2010-05-01","2011-08-12"],partialDates:true});
+    const unknown = readCapture({features:[{},{}]},kind);
+    expect(unknown.dates).toEqual([]);
+    expect(unknown.partialDates).toBeUndefined();
+    expect(imageLabel(kind,unknown.dates,"nb")).toBe("Bilde · ukjent dato");
+    const limited = readCapture({features:[known],exceededTransferLimit:true},kind);
+    expect(limited).toMatchObject({dates:["2011-08-12"],partialDates:true});
+    expect(limited.sourceMetres).toBeUndefined();
+    expect(limited.medium).toBeUndefined();
+  });
   it("classifies the two verified Legion codes without extrapolating to unknown sensors", () => {
     const capture = (codes:string[]) => readCapture({features:codes.map(SRC_DESC=>({
       attributes:{ SRC_DESC, SRC_DATE2: Date.parse("2025-05-16") },
@@ -154,7 +176,7 @@ describe("device map library", () => {
   it("publishes atomically and refuses a modified date even with intact image bytes", async () => {
     const { manifest } = await saveArea({ area }, "sample", signal);
     expect((await openArea(manifest.id)).area.center).toEqual(center);
-    expect((await listAreas()).map(row => row.name)).toEqual(["sample"]);
+    expect(await listAreas()).toMatchObject([{ name:"sample", dates:area.dates }]);
     const db = new Dexie("gc-personal-reference-areas");
     try {
       await db.open();

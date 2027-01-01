@@ -19,14 +19,20 @@ import "./reference.css";
 
 type Props = { r: ReferenceMap; language: Language };
 const coord = ([lon,lat]: number[]) => lat.toFixed(5) + ", " + lon.toFixed(5);
-const medium = (r: ReferenceMap) => r.live ? r.capture?.medium : r.saved?.manifest.medium;
-const focusDate = (r: ReferenceMap) => r.live ? r.capture?.dates : r.saved?.manifest.dates;
+function currentImage(r: ReferenceMap, language: Language) {
+  const capture = r.live ? r.capture : r.saved?.manifest;
+  return {
+    label: r.kind && imageLabel(r.kind, capture?.dates, language, capture?.medium, capture?.partialDates),
+    note: capture?.partialDates ? wording(language)("Noen bilder mangler opptaksdato.", "Some capture dates are unknown.") : undefined,
+  };
+}
 
 function SourceDetails({ r, language }: Props) {
   const say = wording(language);
   const kind = r.kind;
   const photo = r.saved?.area.kind !== "parcels" ? r.saved?.area : undefined;
   const capture = r.live ? r.capture : photo;
+  const image = currentImage(r, language);
   const parcels = r.local?.area.kind === "parcels" ? r.local.area : undefined;
   const streets = r.streetSource;
   if (!kind && !r.parcels && !(r.topographic && r.streetNumbers)) return null;
@@ -34,10 +40,11 @@ function SourceDetails({ r, language }: Props) {
     <summary>{say("Kilder og tegn", "Sources and key")}</summary>
     {kind && <>
       <strong>{layerName(kind, language)}</strong>
-      <p>{imageLabel(kind, focusDate(r), language, medium(r))}{photo?.sheet && " · " + photo.sheet}</p>
+      <p>{image.label}{photo?.sheet && " · " + photo.sheet}</p>
       {isArchive(kind) && <>
-        <p>{r.live ? say("Opptak ved kartmidten. Flere bilder kan møtes her.", "Captures at the map centre. Images can overlap.")
-          : say("Opptak i midten av det lagrede utsnittet. Flere bilder kan møtes her.", "Captures at the saved centre. Images can overlap.")}
+        <p>{r.live ? say("Opptak ved kartmidten.", "Captures at the map centre.")
+          : say("Opptak i midten av det lagrede utsnittet.", "Captures at the saved centre.")}
+          {" "}{image.note ?? say("Flere bilder kan møtes her.", "Images can overlap.")}
           {" "}{say("Utgitt", "Released")} {dateText(editions[kind].date, language)}.</p>
         <p>{say("En nyere utgave kan ha eldre opptak. Se på opptaksdatoen.", "A newer edition can contain older imagery. Check the capture date.")}</p>
         <a href={"https://www.arcgis.com/home/item.html?id=" + editions[kind].item} target="_blank" rel="noreferrer">{editions[kind].credit}</a>
@@ -159,7 +166,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
   const rows = phrase ? r.library.filter(item => {
     if ("damaged" in item) return true;
     const fields = foldName([item.name,item.municipality,layerName(item.kind,language),
-      areaDates(item.kind,item.dates,language),...item.dates].join(" "));
+      areaDates(item.kind,item.dates,language,item.partialDates),...item.dates].join(" "));
     return phrase.split(/\s+/).every(word => fields.includes(word));
   }) : r.library;
   // On small screens, the filter and pager take the space of two files.
@@ -279,7 +286,7 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
           {damaged ? <p>{failureMessage("corrupt", language)}</p> : <>
             <div className="ref-file-title" id={rowId+index}><strong>{title}</strong>
             <div>{layerName(item.kind, language)}{item.archiveZoom === 18 && say(" · nærbilde", " · close-up")}{item.municipality && " · " + item.municipality}
-              {item.dates.length > 0 && <>{item.kind === "parcels" ? say(" · Uttrekk ", " · Extract ") : " · "}{areaDates(item.kind, item.dates, language)}</>}</div>
+              {item.dates.length > 0 && <>{item.kind === "parcels" ? say(" · Uttrekk ", " · Extract ") : " · "}{areaDates(item.kind, item.dates, language, item.partialDates)}</>}</div>
             </div>
             <ActionButton icon="show" aria-describedby={rowId+index} label={say("Gå til", "Go to")} isDisabled={r.busy}
               onPress={async () => { setDeleting(""); if (await r.open(item.id, true)) close(); }}/>
@@ -447,17 +454,17 @@ export function ReferenceStatus({ r, language, readOnly }: Props & { readOnly: b
       ? say("Zoom helt inn for bygningsnummer.", "Zoom all the way in for building IDs.") : say("Zoom inn for grenser.", "Zoom in for boundaries.")),
   ].filter((message): message is string => !!message);
   const municipality = local?.municipal && r.inParcels && current;
-  const date = r.kind && imageLabel(r.kind, focusDate(r), language, medium(r));
+  const { label: date, note: dateNote } = currentImage(r, language);
   const [imageType, captureDate] = date?.split(" · ") ?? [];
   const title = t.moreDetails;
   const nextEdition = say("Vis utgave ", "Show edition ") + editions[older ? "wayback-2026" : "wayback-2018"].date.slice(0,4);
   const fit = say("Vis hele utsnittet", "Fit whole area") + " · 10 m/px";
-  const imageOption = (row: Manifest) => imageLabel(row.kind, row.dates, language, row.medium)
+  const imageOption = (row: Manifest) => imageLabel(row.kind, row.dates, language, row.medium, row.partialDates)
     + (row.archiveZoom === 18 ? say(" · nærbilde", " · close-up") : "")
     + (isArchive(row.kind) ? " · " + say("utg. ", "ed. ") + editions[row.kind].date.slice(0,4) : "")
     + (row.name ? " · " + row.name : "");
   const areaOption = (row: Manifest) => [row.municipality, row.name === row.municipality ? "" : row.name || coord(row.center),
-    areaDates(row.kind,row.dates,language)].filter(Boolean).join(" · ");
+    areaDates(row.kind,row.dates,language,row.partialDates)].filter(Boolean).join(" · ");
   // Disabling a focused native select drops keyboard focus on the first change.
   // Keep its identity and value while the local file is being opened.
   const switchArea = (id: string) => { if (!r.busy) void r.open(id, false); };
@@ -510,6 +517,7 @@ export function ReferenceStatus({ r, language, readOnly }: Props & { readOnly: b
         {date && <p>{r.saved ? imageOption(r.saved.manifest) : date}
           {r.live && " · " + say("utg. ", "ed. ") + editions[r.live].date.slice(0,4)}
         </p>}
+        {dateNote && <p>{dateNote}</p>}
         {municipality && <p>{r.hasLimit ? say("Kommunegrense i utsnittet · viser kun", "Municipal limit in area · only showing")
           : say("Kartfil · kun kommune", "Map file · only municipality")} {areaOption(municipality)}</p>}
         {messages.map(message => <p key={message}>{message}</p>)}
