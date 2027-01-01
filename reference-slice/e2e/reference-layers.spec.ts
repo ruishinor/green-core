@@ -182,7 +182,8 @@ test("an unavailable archive close-up costs one request and keeps wider areas av
   await button("Last ned og vis").click();
   await expect(sheet).toBeHidden();
   await expect(page.locator(".ref-switch option")).toHaveCount(2);
-  await expect(page.locator(".ref-switch option").last()).toContainText("nærbilde");
+  await expect(page.locator(".ref-switch option").first()).toContainText("12.08.2011 · nærbilde");
+  await expect(page.locator(".ref-switch option:checked")).toContainText("ukjent dato");
   expect((await horizontalOverflow(page)).offenders).toEqual([]);
 });
 
