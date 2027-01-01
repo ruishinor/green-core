@@ -4,15 +4,22 @@ import { brokenAriaRefs, horizontalOverflow } from "./a11y/structure";
 
 test("a personal offline search finds street, cadastral and building numbers without submitting an offline query on reconnect", async ({page,context}) => {
   test.setTimeout(120_000);
-  const lookups:string[] = [];
-  // sw-route-safe: only external HTTPS providers are routed. The worker
-  // serves the same-origin shell and basemaps for the offline reload. The
-  // two lookups after clearing the input verify interception in this engine.
-  await context.route("https://**/*",route=>{
-    const url = new URL(route.request().url());
-    if (url.pathname.includes("adresser/") || url.pathname.includes("stedsnavn/")) lookups.push(url.pathname);
-    return route.abort();
+  // Check at the fetch boundary. With a real worker on reload, WebKit
+  // can bypass context routing even when the requests appear in a trace.
+  await page.addInitScript(()=>{
+    const queries:string[] = [];
+    (window as any).__searchRequests = queries;
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (input,init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+      if (url.pathname.includes("adresser/") || url.pathname.includes("stedsnavn/")) {
+        queries.push(url.pathname+" "+url.searchParams.get("sok"));
+        throw new TypeError("Search provider unavailable");
+      }
+      return fetch(input,init);
+    };
   });
+  const lookups = () => page.evaluate(()=>(window as any).__searchRequests.slice().sort());
   await page.setViewportSize({width:320,height:760});
   await page.goto("/");
   const ready = () => page.waitForFunction(() => (window as any).__gc?.ready && !!navigator.serviceWorker.controller);
@@ -103,9 +110,9 @@ test("a personal offline search finds street, cadastral and building numbers wit
   await field.press("Backspace");
   await expect(row).toContainText("Lagret utsnitt");
   expect((await horizontalOverflow(page)).offenders).toEqual([]);
-  expect(lookups).toEqual([]);
+  expect(await lookups()).toEqual([]);
   await field.fill("");
   await field.fill("Nytt søk");
-  await expect.poll(()=>lookups.length).toBe(2);
+  await expect.poll(lookups).toEqual(["/adresser/v1/sok Nytt søk*","/stedsnavn/v1/navn Nytt søk"]);
   expect(await page.evaluate(() => (window as any).__gc.db.items.count())).toBe(0);
 });
