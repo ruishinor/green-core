@@ -4,6 +4,29 @@ import { expect, test } from "@playwright/test";
 // A partial image should neither hide a failed acquisition nor reveal the
 // current basemap through an old date.
 test.use({serviceWorkers:"block"});
+test("a missing tile with available metadata does not date fallback imagery", async ({page}) => {
+  let seen = false;
+  const headers = {"Access-Control-Allow-Origin":"*"};
+  await page.context().route("https://**/*", route => {
+    const url = new URL(route.request().url());
+    if (url.hostname === "metadata.maptiles.arcgis.com") {
+      seen = true;
+      return route.fulfill({headers,json:{features:[{attributes:{
+        SRC_DATE2: Date.parse("2025-05-15"), SRC_DESC:"GE01", SAMP_RES:0.3,
+      }}]}});
+    }
+    if (url.hostname === "wayback.maptiles.arcgis.com") return route.fulfill({headers,status:204});
+    return route.abort();
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => !!(window as any).__gc?.ready);
+  await page.getByRole("button",{name:"Kartlag",exact:true}).click();
+  await page.getByRole("button",{name:"Bildekart",exact:true}).click();
+  await expect.poll(() => seen).toBe(true);
+  await expect(page.locator(".ref-status [role=alert]")).toContainText("Bilder mangler");
+  await expect(page.locator(".ref-switch")).toContainText("ukjent dato");
+});
+
 test("an empty photo centre is refused and visible holes have a neutral backing", async ({page}) => {
   test.setTimeout(120_000);
   let picture: Buffer;
@@ -34,7 +57,7 @@ test("an empty photo centre is refused and visible holes have a neutral backing"
   await library.locator("form select").selectOption("trd-1973");
   const save = library.getByRole("button",{name:"Last ned og vis"});
   await save.click();
-  await expect(library.getByRole("alert")).toContainText("Ingen dekning",{timeout:15_000});
+  await expect(page.getByRole("dialog",{name:"Kartlag",exact:true}).getByRole("alert")).toContainText("Ingen dekning",{timeout:15_000});
   await expect(library.locator("li")).toHaveCount(0);
   picture = covered;
   await save.click();

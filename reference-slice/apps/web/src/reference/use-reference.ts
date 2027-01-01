@@ -34,7 +34,7 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const [buildings, setBuildings] = useState(false);
   const [labels, setLabels] = useState(true);
   const [streetNumbers, setStreetNumbers] = useState(false);
-  const [capture, setCapture] = useState<Capture>();
+  const [requestedCapture, setCapture] = useState<Capture>();
   const [address, setAddress] = useState<string>();
   const [info, setInfo] = useState<Info>(null);
   const [library, setLibrary] = useState<LibraryRow[]>([]);
@@ -46,6 +46,9 @@ export function useReference({ core, online, panel, inspectable, mode }: Input) 
   const job = useRef<AbortController | null>(null);
   const query = useRef<AbortController | null>(null);
   const live = typeof picture === "string" && online ? picture : null;
+  // A missing tile may be replaced by a parent with different photography.
+  // Requested-scale metadata cannot date those fallback pixels.
+  const capture: Capture | undefined = live && issues.image ? { dates: [] } : requestedCapture;
   const onlineImage = !!live;
   const saved = typeof picture === "object" ? picture : null;
   const local = typeof parcels === "object" ? parcels : null;
