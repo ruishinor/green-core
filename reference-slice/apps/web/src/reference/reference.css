@@ -1,0 +1,47 @@
+.ref-panel { font-size: .9375rem; overflow-wrap: anywhere; }
+.ref-panel .ref-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.ref-panel .ref-row button { flex: 1 1 auto; }
+.ref-panel button:not(.help-trigger) { margin: 0; min-width: 44px; padding: 5px 9px; }
+.ref-panel button[aria-pressed=true] { border-color: var(--focus); font-weight: 650; box-shadow: inset 0 -3px var(--focus); }
+.ref-panel button:disabled { cursor: default; opacity: .6; }
+.ref-panel label, .ref-panel form { display: flex; gap: 6px; padding-block: 5px; }
+.ref-panel label { align-items: center; min-height: 44px; }
+.ref-panel form, .ref-panel form label { flex-direction: column; align-items: stretch; }
+.ref-panel form input, .ref-panel select, .ref-switch select {
+  background: var(--bg); color: var(--fg); font: inherit; min-width: 0; max-width: 100%; padding: 4px 6px;
+  min-height: 44px; border: 1px solid var(--control-border, #6e7781); border-radius: 8px;
+}
+.ref-panel summary, .ref-viewer { display: block; line-height: 1.4; cursor: pointer; padding: 11px 0; min-height: 44px; }
+.ref-panel summary { display: list-item; font-weight: 600; }
+.ref-panel a { color: var(--link); }
+.ref-panel p { margin: 5px 0 8px; }
+.ref-library ul { margin: 0; padding: 0; list-style: none; }
+.ref-library li { border-top: 1px solid var(--line); padding-block: 8px; }
+.ref-library .ref-row { margin-top: 5px; }
+.ref-switch, .ref-status p, .ref-card {
+  margin: 6px 0 0; padding: 6px 10px; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 2px 5px #0003;
+  width: fit-content; max-width: 100%; font-size: .875rem; overflow-wrap: anywhere;
+}
+.ref-switch { display: flex; align-items: center; padding: 2px 4px 2px 8px; gap: 4px; }
+.ref-switch span { min-width: 0; }
+.ref-switch button, .ref-card button, .ref-status .ref-dismiss { padding: 3px 6px; font-size: inherit; min-height: 44px; }
+.ref-status .ref-dismiss, .ref-card button { flex: none; min-width: 44px; border-color: transparent; font-size: 1.4rem; }
+.ref-status p .ref-dismiss { float: right; }
+.ref-status p:has(.ref-dismiss) { display: flow-root; }
+.ref-card { max-height: min(38dvh, 240px); overflow-y: auto; line-height: 1.4; }
+.ref-card button { float: right; }
+.ref-status:empty { display: none; }
+.map-attribution .footer-map-credit { min-width: 0; overflow-wrap: anywhere; }
+
+/* Keep the viewport steady when imagery changes and modern labels hide.
+   Leave room for the longest credits without clipping or tiny type. */
+.map-attribution[data-image] { min-block-size: 2.2rem; align-content: center; }
+@media (max-width: 900px) {
+  .map-attribution[data-image] { display: grid; grid-template-columns: minmax(0, 1fr); min-block-size: 3.75rem; }
+  .map-attribution[data-image] .footer-map-credit { text-align: start; margin-left: 0; }
+}
+@media (max-width: 490px) {
+  .map-attribution[data-image] { min-block-size: 4.8rem; }
+  .ref-switch { line-height: 1.25; }
+}

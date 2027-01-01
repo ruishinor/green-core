@@ -19,7 +19,7 @@ import { watchRaster } from "./raster-protocol.ts";
 import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, esriImageryTiles, esriLabelTiles, KARTVERKET_LAYER, KARTVERKET_SOURCE, KARTVERKET_WMTS, kartverketTiles, type MapMode } from "./map-sources.ts";
 const wmtsOrigins = [KARTVERKET_WMTS.topo, KARTVERKET_WMTS.topograatone].map(layer => new URL(layer.tiles).origin + "/");
 const LABEL_SOURCE = "gc-imagery-labels";
-import { FIXTURE_REGION, EXTRA_OFFLINE_REGIONS, NORWAY_REGION, coverageFor, type Coverage, type OfflineRegion } from "./region-catalog.ts";
+import { FIXTURE_REGION, EXTRA_OFFLINE_REGIONS, coverageFor, type Coverage, type OfflineRegion } from "./region-catalog.ts";
 
 const NORWAY_RASTER = "gc-norway-offline";
 const ROUTE_SOURCE = "gc-route";
@@ -59,6 +59,8 @@ export interface MapCoreEvents {
 export class MapCore {
   /** Set while the item editor waits for one tap on the map. */
   pointPick: ((point: [number, number]) => void) | null = null;
+  /** Called only after the draw, pick, route and authored feature handlers decline a click. */
+  inspectReference: ((point: [number, number]) => boolean) | null = null;
   readonly map: MlMap;
   private draw!: TerraDraw;
   private handlers: Partial<MapCoreEvents> = {};
@@ -75,6 +77,7 @@ export class MapCore {
   // Layer stack (handbook Part 7, WP-E1): the Norway overview, once loaded, stays underneath;
   // one detailed vector package draws on top. Where the detail ends, the overview shows through.
   private overview=false;
+  private backgroundCovered=false;
   private detail:OfflineRegion=FIXTURE_REGION;
   private localLayers: {id: string; visibility: "visible" | "none"}[] = [];
 
@@ -142,7 +145,8 @@ export class MapCore {
     try {
       clear();
       if (mode !== "local") {
-        const before = m.getLayer("gc-shelter-reference") ? "gc-shelter-reference" : "gc-fill";
+        const before = m.getStyle().layers.find(layer => layer.id.startsWith("gc-ref-"))?.id
+          ?? (m.getLayer("gc-shelter-reference") ? "gc-shelter-reference" : "gc-fill");
         if (mode === "satellite") {
           const key = arcgisKey();
           if (!key) throw new Error("Satellite map needs an ArcGIS key");
@@ -167,6 +171,15 @@ export class MapCore {
       this.basemapMode = "local";
       throw error;
     }
+  }
+
+  // Suspend the completely obscured background during full-screen imagery.
+  // Keep the active source, user choice and drawing editor intact.
+  setBackgroundCovered(covered: boolean) {
+    this.backgroundCovered = covered;
+    if (this.basemapMode === "local") this.setOfflineVisibility(!covered);
+    else for (const id of [KARTVERKET_LAYER, LABEL_SOURCE])
+      if (this.map.getLayer(id)) this.map.setLayoutProperty(id, "visibility", covered ? "none" : "visible");
   }
 
   private setOfflineVisibility(visible: boolean) {
@@ -195,7 +208,7 @@ export class MapCore {
     if(region===this.localRegion)return;
     const map = this.map;
     const url = `pmtiles://${location.origin}${region.path}`;
-    if (region === NORWAY_REGION) {
+    if (region.kind === "overview-webp") {
       if (!map.getSource(NORWAY_RASTER)) {
         map.addSource(NORWAY_RASTER, {
           type: "raster", url, tileSize: 256, maxzoom: region.maxZoom, attribution: "© Kartverket",
@@ -226,7 +239,7 @@ export class MapCore {
       this.detail = region;
     }
     this.localRegion = region;
-    this.setOfflineVisibility(this.basemapMode === "local");
+    this.setOfflineVisibility(this.basemapMode === "local" && !this.backgroundCovered);
     this.emitCoverage();
   }
 
@@ -337,6 +350,10 @@ export class MapCore {
       if (!layers.length) { this.handlers.select?.(null); return; }
       const hits = m.queryRenderedFeatures([[x-12,y-12],[x+12,y+12]], {layers});
       const ids = [...new Set(hits.flatMap(feature => typeof feature.id === "string" ? [feature.id] : []))];
+      if (!ids.length && this.inspectReference) {
+        const p = e.lngLat.wrap();
+        if (this.inspectReference([p.lng, p.lat])) return;
+      }
       if (ids.length > 1) this.handlers.selectOverlaps?.(ids);
       else this.handlers.select?.(ids[0] ?? null);
     });

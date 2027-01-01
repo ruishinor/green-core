@@ -1,0 +1,73 @@
+/** A small, explicitly requested reference at a fixed place. Always WGS84 lon, lat.
+ * Independent of terrain PMTiles, authored objects and sync. */
+export type Point = [longitude: number, latitude: number];
+export type Bounds = [west: number, south: number, east: number, north: number];
+const historyKinds = ["trd-1973", "trd-1999", "trd-2026", "bergen-1951", "bergen-2022", "lyr-recent", "lyr-archive", "n5", "m711"] as const;
+const archiveKinds = ["wayback-2018", "wayback-2014", "wayback-2026"] as const;
+export const areaKinds = ["parcels", ...archiveKinds, ...historyKinds] as const;
+export type HistoryKind = typeof historyKinds[number];
+export type ArchiveKind = typeof archiveKinds[number];
+export type ImageKind = HistoryKind | ArchiveKind;
+export type AreaKind = "parcels" | ImageKind;
+export type ParcelInfo = {
+  number: string;
+  municipality: string;
+  sourceId: string;
+  uuid?: string;
+  note?: string;
+  quality?: string;
+  updated?: string;
+  disputed?: boolean;
+  multiple?: boolean;
+};
+type AreaBase = { center: Point; bounds: Bounds; blob: Blob };
+export type ParcelArea = AreaBase & {
+  kind: "parcels";
+  radius: number;
+  parcels: number;
+  addresses: number | null;
+  buildings: number | null;
+  boundaries: number | null;
+};
+export type ImageArea = AreaBase & {
+  kind: ImageKind;
+  width: number;
+  height: number;
+  /** Date(s) or sheet year at the requested centre. Absent if not known. */
+  dates: string[];
+  source?: string;
+  medium?: "satellite" | "aerial";
+  sheet?: string;
+  sourceMetres?: number;
+  pixelMetres: number;
+  accuracyMetres?: number;
+  gaps: boolean;
+};
+export type Area = ParcelArea | ImageArea;
+
+export type Failure = "outside" | "empty" | "invalid" | "dense" | "large" | "capacity" | "network" | "corrupt" | "cancelled";
+export class AreaError extends Error {
+  readonly reason: Failure;
+  constructor(reason: Failure) { super(reason); this.reason = reason; }
+}
+
+// Metric windows are defined at the requested latitude. Keep the same projected
+// edges for WMS and MapLibre, even when comparing different grid resolutions.
+export function square([lon, lat]: Point, metres: number): { bounds: Bounds; bbox: string } {
+  const r = 6378137, rad = Math.PI / 180;
+  const x = lon * r * rad, y = r * Math.asinh(Math.tan(lat * rad));
+  const d = metres / (2 * Math.cos(lat * rad));
+  const latitude = (v: number) => Math.atan(Math.sinh(v / r)) / rad;
+  return {
+    bounds: [(x - d) / (r * rad), latitude(y - d), (x + d) / (r * rad), latitude(y + d)],
+    bbox: [x - d, y - d, x + d, y + d].join(","),
+  };
+}
+
+// The parcel API returns areas intersecting a circle, including whole polygons
+// beyond it. A point in the bounding rectangle alone is not a coverage check.
+export function withinRadius([x,y]: Point, [lon,lat]: Point, radius: number) {
+  const rad = Math.PI / 180;
+  const a = Math.sin((y-lat)*rad/2) ** 2 + Math.cos(y*rad)*Math.cos(lat*rad)*Math.sin((x-lon)*rad/2) ** 2;
+  return 2 * 6378137 * Math.asin(Math.sqrt(a)) <= radius;
+}

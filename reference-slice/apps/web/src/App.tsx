@@ -5,8 +5,10 @@ import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry, newItemField
 import { type Coverage, MapCore, type DrawKind } from "./map-core.ts";
 import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, LOCAL_REGION, type MapMode } from "./map-sources.ts";
 const SATELLITE = arcgisKey() !== null;
-import { EXTRA_OFFLINE_REGIONS, NORWAY_REGION, type OfflineRegion } from "./region-catalog.ts";
+import { EXTRA_OFFLINE_REGIONS, NORWAY_REGION, regionContains, type OfflineRegion } from "./region-catalog.ts";
 import { RoutePlanner, DirectionsIcon, type RouteView } from "./RoutePlanner.tsx";
+import { ReferenceCredit, ReferencePanel, ReferenceStatus } from "./reference/ReferenceMap.tsx";
+import { useReference } from "./reference/use-reference.ts";
 import { PlaceField } from "./PlaceField.tsx";
 import type { RoutePoint } from "./route-planning.ts";
 import type { SearchResult } from "./location-search.ts";
@@ -546,9 +548,17 @@ export function App() {
     c.on("drawn", (kind, geometry) => queueCompletedDrawing(kind, geometry, false));
   }, [queueCompletedDrawing]);
 
+  const personalMap = !EXERCISE && !GROUP;
+  const detail = core.current?.map.getCenter();
+  const references = useReference({
+    core: personalMap && mapState === "ready" ? core.current : null, online, panel: visibilityOpen, mode: mapMode,
+    inspectable: !selectedId && !pickingLocation && !routeOpen && !drawing && !graphicalEdit && view === "map",
+    localStreets: !!detail && activeRegion.kind === "protomaps" && regionContains(activeRegion, detail.lng, detail.lat),
+  });
   const chooseMap = (mode: MapMode, remember = true) => {
     if (mapState !== "ready" || !core.current || (mode !== "local" && (!online || EXERCISE))) return;
     setOnlineMapFailed(false);
+    if (remember) references.backgroundChosen(mode);
     if (remember && !EXERCISE) saveMapPreference(localStorage, mode);
     try { core.current.setBasemap(mode, onlineMapFailed); setMapMode(mode); }
     catch { setMapMode("local"); setOnlineMapFailed(true); }
@@ -601,7 +611,7 @@ export function App() {
     try{
       const ready=await ensureRegionalPack(region,allowDownload,setRegionalState);
       if(ready!=="ready"||core.current!==map)return false;
-      if(show){map.setBasemap("local");setMapMode("local");setOnlineMapFailed(false);}
+      if(show){references.backgroundChosen("local");map.setBasemap("local");setMapMode("local");setOnlineMapFailed(false);}
       map.setOfflineRegion(region);setActiveRegion(region);if(region===NORWAY_REGION)setOverviewLoaded(true);
       if(show){
         if(allowDownload)saveMapPreference(localStorage,"local");
@@ -1088,14 +1098,15 @@ export function App() {
             <Button className="map-searchbar-directions" aria-label={t.directions} data-tip={t.directions}
               onPress={()=>openDirections(searchPlace)}><DirectionsIcon/></Button>
           </div>}
+          {personalMap && !routeOpen && <ReferenceStatus r={references} language={language}/>}
           {/* C-16 coverage pill (WP-E2): on the map, never in the header. It never switches to an online map by itself. */}
-          {!EXERCISE && mapMode === "local" && coverage !== "detail" && <div className="map-coverage-pill">
+          {!EXERCISE && mapMode === "local" && !references.covers && coverage !== "detail" && <div className="map-coverage-pill">
             <span role="status">{coverage === "none" ? t.localOutside : t.overviewLessDetail}</span>
             {online && <Button className="quiet" onPress={() => chooseMap("topo")}>{t.useOnlineMap}</Button>}
           </div>}
           {!EXERCISE && mapMode==="local"&&offlineRestoreFailed&&<p className="map-coverage-warning" role="status">{t.norwayOfflineMissing}</p>}
           {!EXERCISE && mapMode==="local"&&countyRestoreFailed&&<p className="map-coverage-warning" role="status">{t.countyOfflineMissing(countyRestoreFailed)}</p>}
-          {!EXERCISE && onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
+          {!EXERCISE && !references.live && onlineMapFailed && <p className="map-coverage-warning" role="alert">{t.onlineMapError}</p>}
         </div>}
         {!EXERCISE && routeOpen && mapState === "ready" && <div ref={routePanel} className="route-panel-host" hidden={view !== "map" || !!drawing || !!pendingDrawing || !!graphicalEdit}>
           <RoutePlanner online={online} homeFocus={homeFocus} initial={routeDestination} selectFromMap={routeMapSelect}
@@ -1418,8 +1429,11 @@ export function App() {
             </>}/>)}
         </div>
       </main>
-      <footer className="map-attribution" aria-label={t.mapAttribution}><span className="footer-build"><BuildInfo/></span><span className="footer-map-credit">
-        {t.mapAttribution}: {mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>{overviewLoaded && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a></>}</> : mapMode === "satellite" ? <>Powered by <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> · {ESRI_IMAGERY_ATTRIBUTION}</> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
+      <footer className="map-attribution" data-image={references.hasImage || undefined} aria-label={t.mapAttribution}><span className="footer-build"><BuildInfo/></span><span className="footer-map-credit">
+        {!references.hasImage && t.mapAttribution + ": "}{references.live ? null : mapMode === "local" ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank" rel="noopener noreferrer">Protomaps</a>{overviewLoaded && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a></>}</> : mapMode === "satellite" ? <>Powered by <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> · {ESRI_IMAGERY_ATTRIBUTION}</> : <a href="https://www.kartverket.no/" target="_blank" rel="noopener noreferrer">© Kartverket</a>}
+        {(references.picture || references.parcels) && <ReferenceCredit r={references}
+          osm={!references.live && mapMode === "local"}
+          topo={!references.live && (references.topographic || mapMode === "topo" || mapMode === "topograatone" || (overviewLoaded && mapMode === "local"))}/>}{sheltersVisible && shelterSnapshot && <> · {shelterSnapshot.source === "synthetic-test" ? t.syntheticReference : <a href="https://www.dsb.no/" target="_blank" rel="noopener noreferrer">DSB / Geonorge ({shelterSnapshot.sourceDate})</a>}</>}
       </span></footer>
       {!EXERCISE && transferChoice && <dialog ref={transferDialog} className="save-dialog transfer-choice" aria-labelledby="transfer-choice-title" {...transferBackdrop}
         onClose={() => { setTransferChoice(null); moreTrigger.current?.focus(); }}>
@@ -1449,7 +1463,7 @@ export function App() {
           <div className="section-head"><HelpHint label={t.mapTypeHeading} text={SATELLITE ? `${t.mapNetworkDisclosure} ${t.satelliteNetworkDisclosure}` : t.mapNetworkDisclosure}><h3 id="map-type-title">{t.mapTypeHeading}</h3></HelpHint></div>
           <div className="map-type-tiles">
             {([["topo",t.mapTypeTopo],...(SATELLITE?[["satellite",t.mapTypeSatellite]] as const:[]),["topograatone",t.mapTypeGray],["local",t.mapTypeOffline]] as const).map(([mode,label])=>
-              <Button key={mode} className="map-type-tile" aria-pressed={mapMode===mode} isDisabled={regionChecking||(mode!=="local"&&!online)}
+              <Button key={mode} className="map-type-tile" aria-pressed={!references.live && mapMode===mode} isDisabled={regionChecking||(mode!=="local"&&!online)}
                 onPress={()=>{chooseMap(mode);visibilityDialog.current?.close();}}><span className={`layers-thumb layers-thumb-${mode}`} aria-hidden="true"/>{label}</Button>)}
           </div>
           {EXTRA_OFFLINE_REGIONS.length===1
@@ -1460,6 +1474,7 @@ export function App() {
             </details>}
           {regionalState!==null&&regionalState!=="ready"&&<p role="status" className="section-lead" data-regional-state={regionalState}>{t.basemap[regionalState]}</p>}
         </section>}
+        {personalMap && <ReferencePanel r={references} language={language} online={online} close={() => visibilityDialog.current?.close()}/>}
         <section className="gc-section map-show" aria-labelledby="map-show-title">
         <div className="section-head"><h3 id="map-show-title" className="map-show-heading">{t.showOnMapHeading}</h3></div>
         <fieldset className="map-item-visibility authored-visibility" aria-label={t.visibleMapItems}>

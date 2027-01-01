@@ -18,6 +18,8 @@ The existing Protomaps basemap is qualified for bounded reference-fixture use, i
 - [GC-SRC-010: route planning](GC-SRC-010-route-planning.md) — OpenStreetMap router (FOSSGIS) and Entur Journey Planner; development candidate.
 - [GC-SRC-011: satellite imagery](GC-SRC-011-satellite-imagery.md) — Esri World Imagery as the Satellitt map type; needs an ArcGIS key; development candidate.
 
+- [GC-SRC-012 — Personal map references](GC-SRC-012-map-references.md) — optional cadastre, imagery, comparison, local storage and recovery. Development candidate.
+
 - [Source readback contract](source-readback-contract.md) — freshness and retrieval states.
 - [Polling policy and snapshot guard](poll-contract-guard.md) — reference policy and synthetic session; no live polling.
 

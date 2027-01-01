@@ -1,0 +1,158 @@
+import type { FeatureCollection } from "geojson";
+import type { LayerSpecification, Map as MapLibre, SourceSpecification } from "maplibre-gl";
+import { watchRaster } from "../raster-protocol.ts";
+import type { ArchiveKind, ImageArea, ParcelArea, ParcelInfo, Point } from "./area.ts";
+import { archiveTiles, archiveZoom } from "./archive.ts";
+import { liveBuildingTiles, liveLineTiles, liveParcelTiles } from "./parcels.ts";
+
+// Reconcile only the affected group, independently of the basemap and of
+// Terra Draw. The numeric prefix fixes layer order across asynchronous loads.
+type Layer = Exclude<LayerSpecification, { type: "background" | "sky" | "custom" }>;
+type Style = Layer extends infer L ? L extends Layer ? Omit<L, "source"> : never : never;
+function mount(map: MapLibre, key: string, source: SourceSpecification, styles: Style[]) {
+  const name = "gc-ref-" + key;
+  const before = map.getStyle().layers.find(l =>
+    l.id.startsWith("gc-ref-") && l.id > name || l.id === "gc-shelter-reference")?.id;
+  function remove() {
+    if (!map.getStyle()) return;
+    for (const style of styles) if (map.getLayer(name + "-" + style.id)) map.removeLayer(name + "-" + style.id);
+    if (map.getSource(name)) map.removeSource(name);
+  }
+  try {
+    map.addSource(name, source);
+    for (const style of styles) map.addLayer({ ...style, id: name + "-" + style.id, source: name }, before);
+    return remove;
+  } catch (error) { remove(); throw error; }
+}
+const pixels: Style = { id: "pixels", type: "raster", paint: { "raster-fade-duration": 0 } };
+
+export function showArchive(map: MapLibre, kind: ArchiveKind, missing: () => void) {
+  const stream = watchRaster(archiveTiles(kind), missing);
+  try {
+    const remove = mount(map, "10-image", {
+      type: "raster", tiles: stream.tiles, tileSize: 256, maxzoom: archiveZoom,
+    }, [pixels]);
+    return () => { remove(); stream.dispose(); };
+  } catch (error) { stream.dispose(); throw error; }
+}
+
+export function showImage(map: MapLibre, area: ImageArea) {
+  const [w, s, e, n] = area.bounds;
+  const url = URL.createObjectURL(area.blob);
+  try {
+    const remove = mount(map, "10-image", {
+      type: "image", url, coordinates: [[w,n], [e,n], [e,s], [w,s]],
+    }, [pixels]);
+    return () => { remove(); URL.revokeObjectURL(url); };
+  } catch (error) { URL.revokeObjectURL(url); throw error; }
+}
+
+const font = ["sans-serif"];
+const white = { "text-color": "#fff", "text-halo-color": "#122330", "text-halo-width": 1.7 };
+const address: Style = {
+  type: "symbol", id: "houses", minzoom: 16,
+  filter: ["==", ["get", "kind"], "address"],
+  layout: { "text-field": ["get", "house"], "text-size": 13, "text-font": font, "text-padding": 3 },
+  paint: white,
+};
+export function addressHere(map: MapLibre, coordinates: Point) {
+  const layer = "gc-ref-50-addresses-houses";
+  if (!map.getLayer(layer)) return;
+  const hit = map.queryRenderedFeatures(map.project(coordinates), { layers: [layer] })[0];
+  // Use the address point, even when the pointer hit the edge of a glyph
+  // over the neighbouring property. The map-centre command bypasses labels.
+  if (hit?.geometry.type === "Point") return {
+    text: hit.properties.street + " " + hit.properties.house,
+    point: hit.geometry.coordinates as Point,
+  };
+}
+
+export function showHouses(map: MapLibre, data: FeatureCollection) {
+  return mount(map, "50-addresses", { type: "geojson", data }, [address]);
+}
+
+export function showRoads(map: MapLibre, data: FeatureCollection | string) {
+  const live = typeof data === "string";
+  const roads = live ? { "source-layer": "transportation" } : {};
+  const named = live ? { "source-layer": "transportation_name" } : {};
+  const source: SourceSpecification = live
+    ? { type: "vector", tiles: [data], minzoom: 4, maxzoom: 14 }
+    : { type: "geojson", data };
+  const layers: Style[] = [
+    {
+      ...roads, type: "line", id: "roads", minzoom: 10,
+      filter: ["all", ["==", ["geometry-type"], "LineString"],
+        live ? true : ["==", ["get", "kind"], "transportation"],
+        ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"]]]],
+      paint: { "line-color": "#ffda75", "line-opacity": 0.62,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 16, 2, 18, 3] },
+    },
+    {
+      ...named, type: "symbol", id: "names", minzoom: 11,
+      filter: live ? ["has", "name"] : ["==", ["get", "kind"], "transportation_name"],
+      layout: { "symbol-placement": "line", "symbol-spacing": 230, "text-field": ["get", "name"],
+        "text-font": font, "text-size": 13, "text-padding": 5 },
+      paint: white,
+    },
+  ];
+  if (live) layers.push({
+    "source-layer": "place", type: "symbol", id: "places", minzoom: 5, maxzoom: 16,
+    filter: ["in", ["get", "class"], ["literal", ["city", "town", "village", "suburb", "hamlet", "neighbourhood"]]],
+    layout: { "text-field": ["get", "name"], "text-font": font, "text-size": 15, "text-padding": 12 },
+    paint: white,
+  });
+  return mount(map, "20-roads", source, layers);
+}
+
+export function showCadastre(map: MapLibre, buildings: boolean, linesOnly: boolean, missing: () => void) {
+  const stream = watchRaster(buildings ? liveBuildingTiles : linesOnly ? liveLineTiles : liveParcelTiles, missing);
+  try {
+    const remove = mount(map, buildings ? "55-buildings" : "40-parcels", {
+      type: "raster", tiles: stream.tiles, tileSize: 512, minzoom: buildings ? 18 : 14, maxzoom: 18,
+    }, [pixels]);
+    return () => { remove(); stream.dispose(); };
+  } catch (error) { stream.dispose(); throw error; }
+}
+
+export function showParcels(map: MapLibre, area: ParcelArea, data: FeatureCollection, buildings: boolean) {
+  const layers: Style[] = [
+    { type: "fill", id: "select", minzoom: 14, filter: ["==", ["get", "kind"], "parcel"],
+      paint: { "fill-opacity": 0 } },
+  ];
+  if (area.boundaries === null) {
+    // Polygon outlines are a fallback only. They carry no line measurement.
+    layers.push({ type: "line", id: "outlines", minzoom: 14,
+      filter: ["==", ["get", "kind"], "parcel"],
+      paint: { "line-color": "#665d96", "line-width": 2, "line-dasharray": [2, 2] } });
+  } else {
+    for (const disputed of [false, true]) {
+      layers.push({ type: "line", id: disputed ? "uncertain" : "edges", minzoom: 14,
+        filter: ["all", ["==", ["get", "kind"], "boundary"],
+          ["==", ["boolean", ["get", "disputed"], false], disputed]],
+        paint: {
+          "line-color": ["match", ["get", "quality"],
+            "NøyaktigeMålinger", "#00ff00", "MiddelsNøyaktigeOgTransformerteMålinger", "#00bf42",
+            "MindreNøyaktigeMålingerOgGrenserFraTK", "#7f00ff", "MindreNøyaktigeGrenserOgGrenserFraØK", "#e000e0",
+            "LiteNøyaktigeGrenserOgGrenserFraN50", "#ff8000", "#ff0000"],
+          "line-width": 2, ...(disputed && { "line-dasharray": [7, 3] }),
+        } });
+    }
+    layers.push({ type: "line", id: "helper", minzoom: 14,
+      filter: ["all", ["==", ["get", "kind"], "helper"], ["!=", ["get", "helperType"], "Teigdeler"]],
+      paint: { "line-color": ["case", ["==", ["get", "helperType"], "Vannkant"], "#006ee6", "#797979"],
+        "line-width": 2, "line-dasharray": [2, 2] } });
+  }
+  if (buildings) layers.push({
+    type: "symbol", id: "buildings", minzoom: 18, filter: ["==", ["get", "kind"], "building"],
+    layout: { "text-field": ["get", "number"], "text-size": 13, "text-font": font, "text-padding": 4 },
+    paint: { ...white, "text-color": "#fff185" },
+  });
+  return mount(map, "40-parcels", { type: "geojson", data, maxzoom: 18, tolerance: 0 }, layers);
+}
+
+export function parcelHere(map: MapLibre, coordinates: Point): ParcelInfo | null {
+  const layer = "gc-ref-40-parcels-select";
+  if (!map.getLayer(layer)) return null;
+  const hit = map.queryRenderedFeatures(map.project(coordinates), { layers: [layer] })[0];
+  return hit ? hit.properties as ParcelInfo : null;
+}

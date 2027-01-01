@@ -1,0 +1,213 @@
+import { expect, test, type Page } from "@playwright/test";
+import { chooseFromAddMenu } from "./open-add-menu";
+import { selectPlacedMarking } from "./select-placed-marking";
+import { axeViolations, brokenAriaRefs, horizontalOverflow, labelCollisions } from "./a11y/structure";
+
+// Deliberately synthetic. The live provider and service-worker restart
+// qualification is separate. No test fixture may trigger a public request.
+test.use({ serviceWorkers: "block" });
+
+async function fixture(page: Page) {
+  const calls: URL[] = [];
+  const state = { fail: "", stop: false };
+  const headers = { "Access-Control-Allow-Origin": "*" };
+  let image: Buffer, boundary: Buffer;
+  await page.context().route("https://**/*", async route => {
+    const url = new URL(route.request().url());
+    const { hostname, pathname, searchParams } = url;
+    calls.push(url);
+    const json = (value: unknown) => route.fulfill({ headers, json: value });
+    if (hostname === "metadata.maptiles.arcgis.com") {
+      const past = pathname.includes("_2018_");
+      return json({ features: [{ attributes: {
+        SRC_DATE2: Date.parse(past ? "2011-08-12" : "2025-05-15"), NICE_DESC: "Sample",
+        SRC_DESC: past ? "UC-G" : "GE01", SAMP_RES: 0.3, SRC_ACC: 8,
+      } }] });
+    }
+    if (hostname === "wayback.maptiles.arcgis.com") {
+      if (state.fail === "image") return route.fulfill({ headers, status: 204 });
+      return route.fulfill({ headers, contentType: "image/jpeg", body: image });
+    }
+    if (hostname === "tiles.openfreemap.org") {
+      if (pathname === "/planet") return json({ maxzoom: 14, tiles: [
+        "https://tiles.openfreemap.org/planet/20261227_080001_pt/{z}/{x}/{y}.pbf",
+      ] });
+      return route.fulfill({ headers, contentType: "application/x-protobuf", body: Buffer.alloc(0) });
+    }
+    if (hostname === "wms.geonorge.no") {
+      if (state.fail === "wms") return route.fulfill({ headers, status: 204 });
+      if (searchParams.get("REQUEST") === "GetFeatureInfo") return route.fulfill({
+        headers, contentType: "text/plain",
+        body: "Layer 'teig'\n Feature 1:\n  objtype = 'Teig'\n  teigid = '603'\n  kommunenummer = '0301'\n  matrikkelnummertekst = '7/5'\n  noyaktighetsklasseteig = 'Gult'\n  oppdateringsdato = '2020-02-03'",
+      });
+      return route.fulfill({ headers, contentType: "image/png", body: boundary });
+    }
+    if (hostname === "api.kartverket.no" && pathname.endsWith("/punktsok")) {
+      return json({ metadata: { totaltAntallTreff: 1 }, adresser: [{
+        adresseid: "192", adressenavn: "Prøvevei", nummer: 19, bokstav: "B", objtype: "Vegadresse",
+        representasjonspunkt: { epsg: "EPSG:4326", lon: 11.05, lat: 59.95 },
+      }] });
+    }
+    if (hostname === "api.kartverket.no" && pathname.endsWith("/omrader")) {
+      if (state.stop) return route.abort("connectionreset");
+      return json({ type: "FeatureCollection", features: [{
+        type: "Feature", geometry: { type: "Polygon", coordinates: [[
+          [11.049,59.949],[11.051,59.949],[11.051,59.951],[11.049,59.951],[11.049,59.949],
+        ]] }, properties: { objekttype: "Teig", kommunenummer: "0301", lokalid: 603, matrikkelnummertekst: "7/5",
+          nøyaktighetsklasseteig: "Gult", oppdateringsdato: "2020-02-03", meterFraPunkt: 0 },
+      }] });
+    }
+    // Simulate unavailable building and line data. Never fabricate quality.
+    return route.abort();
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => !!(window as any).__gc?.ready);
+  const draw = await page.evaluate(() => {
+    const m = (window as any).__gc.core.map;
+    m.jumpTo({ center: [11.05,59.95], zoom: 16 });
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "green"; ctx.fillRect(0,0,8,256);
+    const png = canvas.toDataURL("image/png");
+    ctx.fillStyle = "#367"; ctx.fillRect(8,0,248,256);
+    return [png, canvas.toDataURL("image/jpeg")];
+  });
+  [boundary, image] = draw.map(data => Buffer.from(data.split(",")[1], "base64"));
+  const sheet = page.getByRole("dialog", { name: "Kartlag", exact: true });
+  const open = async () => {
+    await page.getByRole("button", { name: "Kartlag", exact: true }).click();
+    await expect(sheet).toBeVisible();
+  };
+  const button = (name: string) => sheet.getByRole("button", { name, exact: true });
+  const library = sheet.locator(".ref-library");
+  const expand = async () => {
+    if (!await library.evaluate((d: HTMLDetailsElement) => d.open)) await library.locator("summary").click();
+  };
+  return { open, sheet, button, calls, state, library, expand };
+}
+
+const read = (page: Page) => page.evaluate(async () => {
+  const { db, core } = (window as any).__gc;
+  const rows = await db.items.toArray();
+  return {
+    rows, drawing: core.isDrawing(), selected: rows.length && core.map.getFeatureState({ source: "gc-items", id: rows[0].id }).selected,
+    center: core.map.getCenter().toArray().map((n: number) => +n.toFixed(6)), zoom: core.map.getZoom(),
+  };
+});
+const labels = (page: Page) => page.evaluate(() => {
+  const m = (window as any).__gc.core.map;
+  const id = "gc-ref-50-addresses-houses";
+  return !m.getLayer(id) ? null : m.queryRenderedFeatures({ layers: [id] }).map((f: any) => f.properties.house);
+});
+
+test("hybrid, history and boundaries preserve the camera, authored selection and Terra Draw", async ({ page, isMobile }) => {
+  const { open, sheet, button, calls } = await fixture(page);
+  await chooseFromAddMenu(page, "Punkt");
+  const rect = (await page.locator(".maplibregl-canvas").boundingBox())!;
+  const x = rect.x + rect.width * 0.32, y = rect.y + rect.height * 0.62;
+  if (isMobile) await page.touchscreen.tap(x,y); else await page.mouse.click(x,y);
+  await expect.poll(async () => (await read(page)).rows.length).toBe(1);
+  // The normal toolbar is hidden while drawing or reading a selection.
+  // Exercise these core states across actual React layer switches.
+  await page.evaluate(async () => {
+    const { core, db } = (window as any).__gc, item = (await db.items.toArray())[0];
+    core.setSelected(item.id);
+    core.startDrawing("line", item.style);
+  });
+  const initial = await read(page);
+  expect(initial).toMatchObject({ selected: true, drawing: true, zoom: 16 });
+  await open();
+  expect(calls).toHaveLength(0);
+  await button("Bildekart").click();
+  await expect(page.locator(".ref-switch")).toContainText("Satellitt · 15.05.2025");
+  await expect.poll(() => labels(page)).toContain("19B");
+  await expect(page.locator(".footer-map-credit")).toContainText("OpenFreeMap");
+  await page.getByRole("button", { name: "Eldre utgave" }).click();
+  await expect(page.locator(".ref-switch")).toContainText("Flyfoto · 12.08.2011");
+  await expect.poll(() => labels(page)).toBeNull();
+  await expect(page.locator(".footer-map-credit")).not.toContainText("OpenFreeMap");
+  expect(await read(page)).toEqual(initial);
+  await page.getByRole("button", { name: "Nyere utgave" }).click();
+  await open();
+  await button("Eiendomsgrenser").click();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect.poll(() => calls.some(url => url.searchParams.get("LAYERS") === "eiendomsgrense,hjelpelinje" &&
+    url.searchParams.get("BBOX")?.split(",").filter(value => Number.isFinite(Number(value))).length === 4)).toBe(true);
+  expect(await read(page)).toEqual(initial);
+  await page.evaluate(() => {
+    const { core } = (window as any).__gc;
+    core.cancelDrawing(); core.setSelected(null);
+  });
+  await open();
+  await button("Eiendom i kartmidten").click();
+  await expect(page.locator(".ref-card")).toContainText("7/5");
+  await expect(page.locator(".ref-card")).toContainText("03.02.2020");
+  await page.getByRole("button", { name: "Lukk eiendomsinfo" }).click();
+  await selectPlacedMarking(page, "point", !!isMobile, false);
+  expect((await read(page)).rows).toEqual(initial.rows);
+});
+
+test("an interrupted area never joins the library, and a damaged area is recoverable", async ({ page }) => {
+  const { open, sheet, state, library, button, expand } = await fixture(page);
+  const save = button("Last ned og vis");
+  await open(); await expand();
+  await library.locator("input").fill("Testområdet");
+  await save.click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".ref-status")).toContainText("Bare teigomriss");
+  await open(); await button("Eiendom i kartmidten").click();
+  await expect(page.locator(".ref-card")).toContainText("603");
+  await page.getByRole("button", { name: "Lukk eiendomsinfo" }).click();
+  state.stop = true;
+  await open(); await expand(); await save.click();
+  await expect(sheet.getByRole("alert")).toContainText("Kilden svarte ikke");
+  await expect(library.locator("li")).toHaveCount(1);
+  // A fresh app instance still lists the intact saved entry with its data.
+  await page.reload(); await page.waitForFunction(() => !!(window as any).__gc?.ready);
+  await open(); await expand();
+  await expect(library.locator("li")).toContainText("Testområdet");
+  await button("Gå til").click(); await expect(sheet).toBeHidden();
+  expect(await read(page)).toMatchObject({ rows: [], center: [11.05,59.95] });
+  await page.evaluate(() => new Promise<void>((resolve,reject) => {
+    const request = indexedDB.open("gc-personal-reference-areas");
+    request.onsuccess = () => {
+      const db = request.result;
+      const transaction = db.transaction("payloads", "readwrite");
+      transaction.objectStore("payloads").clear();
+      transaction.oncomplete = () => { db.close(); resolve(); };
+      transaction.onabort = reject;
+    };
+    request.onerror = reject;
+  }));
+  await open(); await expand(); await button("Gå til").click();
+  await expect(sheet.getByRole("alert")).toContainText("skadet");
+  await library.getByRole("button", { name: "Slett", exact: true }).click();
+  await button("Slett utsnitt").click();
+  await expect(library.locator("li")).toHaveCount(0);
+});
+
+test("missing imagery and cadastral tiles have independent warnings on a narrow screen", async ({ page }) => {
+  const { open, state, button, expand } = await fixture(page);
+  await page.setViewportSize({ width: 320, height: 760 });
+  state.fail = "image";
+  await open(); await expand();
+  expect(await brokenAriaRefs(page)).toEqual([]);
+  expect(await labelCollisions(page)).toEqual([]);
+  expect(await axeViolations(page)).toEqual([]);
+  await button("Bildekart").click();
+  const alert = page.locator(".ref-status [role=alert]");
+  await expect(alert).toContainText("Bilder mangler");
+  state.fail = "wms";
+  await open(); await button("Eiendomsgrenser").click();
+  await page.keyboard.press("Escape");
+  await expect(alert).toContainText("Bilder mangler");
+  await page.getByRole("button", { name: "Lukk bildet" }).click();
+  await expect(alert).toContainText("eiendomsdata");
+  await open(); await button("Eiendomsgrenser").click();
+  await page.keyboard.press("Escape");
+  await expect(alert).toHaveCount(0);
+  const overflow = await horizontalOverflow(page);
+  expect(overflow.scrollWidth, overflow.offenders.join(", ")).toBeLessThanOrEqual(overflow.vw);
+});

@@ -6,6 +6,7 @@ import countyCatalog from "./reference-data/county-packages.json";
 import e2eCountyCatalog from "../../../test-assets/basemap/county-e2e.json";
 import { validParted, type PartedPack } from "./parted-pack.ts";
 export type OfflineRegion = {
+  kind: "protomaps" | "overview-webp";
   id:"lillestrom"|"bergen-detail"|"norway-topo"|`county-${string}`;
   /** Place name shown for a county detail package. */
   name?:string;
@@ -25,17 +26,17 @@ const protomapsCredit=(version:string,build:string)=>`Data © OpenStreetMap cont
 // The retained local fixture has its original recorded version and build.
 const PROTOMAPS_CREDIT = protomapsCredit("4.15.2","20261130");
 export const FIXTURE_REGION:OfflineRegion={
-  id:"lillestrom",path:`/basemap/${manifest.filename}`,
+  kind:"protomaps",id:"lillestrom",path:`/basemap/${manifest.filename}`,
   size:manifest.size,sha256:manifest.sha256,
   bounds:[10.98,59.93,11.12,59.99],center:[11.0496,59.9556],zoom:14,maxZoom:15,sourceDate:"2026-11-30",credit:PROTOMAPS_CREDIT,
 };
-export const NORWAY_REGION:OfflineRegion={id:"norway-topo",path:`/basemap/${norway.filename}`,size:norway.size,sha256:norway.sha256,bounds:[norway.bounds[0]!,norway.bounds[1]!,norway.bounds[2]!,norway.bounds[3]!],center:[17,65],zoom:4,maxZoom:norway.maxZoom,sourceDate:norway.sourceDate,credit:"© Kartverket — Topografisk norgeskart WMS, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Converted to Web Mercator and overview tiles."};
+export const NORWAY_REGION:OfflineRegion={kind:"overview-webp",id:"norway-topo",path:`/basemap/${norway.filename}`,size:norway.size,sha256:norway.sha256,bounds:[norway.bounds[0]!,norway.bounds[1]!,norway.bounds[2]!,norway.bounds[3]!],center:[17,65],zoom:4,maxZoom:norway.maxZoom,sourceDate:norway.sourceDate,credit:"© Kartverket — Topografisk norgeskart WMS, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Converted to Web Mercator and overview tiles."};
 // Explicit staging identity measured in hosted acquisition 48495201729 (10 December 2026).
 // This is deliberately test-only; never publish this registry entry by
 // setting the flag in a production build. Source rights/visual acceptance
 // and publication inventory require separate review.
 const BERGEN:OfflineRegion={
-  id:"bergen-detail",path:"/basemap/bergen-detail.pmtiles",
+  kind:"protomaps",id:"bergen-detail",path:"/basemap/bergen-detail.pmtiles",
   size:3722900,sha256:"a962386b4e58e45852b848ad3367cf79a89be217ceb3a5bd43f47f6a1391d0fa",
   bounds:[5.25,60.34,5.42,60.45],center:[5.3221,60.393],zoom:13,maxZoom:14,sourceDate:"2026-12-09",credit:"Data © OpenStreetMap contributors — https://www.openstreetmap.org/copyright — ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Protomaps Basemap, daily build 20261209; Natural Earth (public domain).",
 };
@@ -61,7 +62,7 @@ export function countyRegions(catalog:CountyCatalog):OfflineRegion[]{
     const bounds=[w!,s!,e!,n!] as const;
     const parts:PartedPack={size:c.size,partSize:catalog.partSize,parts:c.parts,partBase:`${catalog.partOrigin.replace(/\/+$/,"")}/${c.sha256}`};
     if(!validParted(parts))throw Error(`Invalid county parts ${c.number}`);
-    return {id:`county-${c.slug}`,name:c.name,parts,path:`/basemap/county/${c.slug}.pmtiles`,size:c.size,sha256:c.sha256,bounds,
+    return {kind:"protomaps",id:`county-${c.slug}`,name:c.name,parts,path:`/basemap/county/${c.slug}.pmtiles`,size:c.size,sha256:c.sha256,bounds,
       center:[(w!+e!)/2,(s!+n!)/2],zoom:countyZoom(bounds),maxZoom:catalog.maxZoom,sourceDate:catalog.sourceDate,
       credit:protomapsCredit(catalog.basemapVersion,catalog.build)};
   });

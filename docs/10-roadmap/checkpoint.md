@@ -1,5 +1,9 @@
 # Current checkpoint — GC-M1 local integrity and engineering execution
 
+## Norway map references candidate – 1 January 2027
+
+Stacked on [#188](https://github.com/ruishinor/green-core/pull/188) at `afbc8de` with main at `910f0b6`. [Personal references](../05-sources/GC-SRC-012-map-references.md) add independent property, imagery and dated comparison layers. Real browser restarts with networking disabled opened saved photographs and selectable parcels in Trondheim and Lillestrøm. One Lillestrøm archive tile failed during a separate save and the existing library survived. The country is searchable and small areas can be saved on demand where data exists. No complete nationwide high-detail pack, county publication, merge or deployment. Read the candidate PR for exact validation. Hosted checks remain pending under the zero-spend constraint. Keep protections and the release hold in place.
+
 ## Kartverket background continuity candidate – 1 January 2027
 
 Base main `910f0b6` (#186). The [WMTS check and cutover steps](../05-sources/GC-SRC-005-kartverket-online-basemap.md) supersede the earlier inability to test the live provider here. Existing map choices and addresses still work in the sample. The announced replacement remains to be verified when published. No service switch, offline data refresh, merge or deployment in this step.

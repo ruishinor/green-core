@@ -1,0 +1,142 @@
+// Public Wayback snapshots. This adapter has no Location Platform key and
+// never falls back to a metered service. Release and capture dates differ.
+import { AreaError, type ArchiveKind, type Bounds, type ImageArea, type Point } from "./area.ts";
+import { canvasBlob, requestBlob } from "./request.ts";
+
+export const editions = {
+  "wayback-2026": {
+    id: 12718, date: "2026-12-17", metadata: "2026_r12", item: "b98f2696e07a47f19695e3c57eded357",
+    credit: "Esri, Vantor, Earthstar Geographics, and the GIS User Community",
+  },
+  "wayback-2018": {
+    id: 32337, date: "2018-05-16", metadata: "2018_r07", item: "2036ae13b70b4b9ea8f892e765297395",
+    credit: "Esri, Vantor, Earthstar Geographics, CNES/Airbus DS, USDA FSA, USGS, Aerogrid, IGN, IGP, and the GIS User Community",
+  },
+  "wayback-2014": {
+    id: 10, date: "2014-02-20", metadata: "2014_r01", item: "903f0abe9c3b452dafe1ca5b8dd858b9",
+    credit: "Esri, Vantor, Earthstar Geographics, CNES/Airbus DS, USDA FSA, USGS, Aerogrid, IGN, IGP, and the GIS User Community",
+  },
+} as const;
+export const isArchive = (kind: string): kind is ArchiveKind => Object.hasOwn(editions, kind);
+export const archiveZoom = 17;
+export const archiveTiles = (kind: ArchiveKind) =>
+  "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/"
+  + editions[kind].id + "/{z}/{y}/{x}";
+
+export type Capture = Pick<ImageArea, "dates" | "source" | "medium" | "sourceMetres" | "accuracyMetres">;
+const label = (s: unknown) => typeof s === "string" && s.length <= 80 && !/[\u0000-\u001f<>]/.test(s) ? s.trim() : "";
+const metres = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 10000 ? v : undefined;
+
+// Multiple overlapping footprints are possible. Never pick an arbitrary first
+// record or assign one sensor's accuracy to another sensor.
+export function readCapture(json: unknown, kind: ArchiveKind): Capture {
+  const features = (json as { features?: { attributes?: Record<string, unknown> }[] })?.features;
+  if (!Array.isArray(features) || !features.length || features.length > 30) return { dates: [] };
+  const dates = new Set<string>(), sources = new Set<string>();
+  for (const feature of features) {
+    const a = feature?.attributes;
+    if (!a) continue;
+    const t = a.SRC_DATE2;
+    if (typeof t === "number" && t > 0 && t < Date.parse(editions[kind].date) + 86400000) {
+      dates.add(new Date(t).toISOString().slice(0, 10));
+    }
+    const source = [label(a.NICE_DESC), label(a.SRC_DESC)].filter(Boolean).join(" ");
+    if (source) sources.add(source);
+  }
+  const only = features.length === 1 && features[0]?.attributes;
+  // Only classify known sensors. Other mosaics can mix airborne and orbital data.
+  const sensors = features.map(f => label(f?.attributes?.SRC_DESC));
+  const medium = sensors.every(s => /^(WV0[1-4](_VNIR)?|GE01|QB02)$/.test(s)) ? "satellite"
+    : sensors.every(s => s === "UC-G") ? "aerial" : undefined;
+  return {
+    dates: [...dates].sort(), medium,
+    ...(sources.size && { source: [...sources].join(" / ") }),
+    ...(only && { sourceMetres: metres(only.SAMP_RES), accuracyMetres: metres(only.SRC_ACC) }),
+  };
+}
+
+export async function captureAt(kind: ArchiveKind, [x, y]: Point, mapZoom: number, signal: AbortSignal): Promise<Capture> {
+  // MapLibre's camera uses 512 px tiles, the archive 256 px. Each metadata
+  // sublayer describes a particular source scale, including overzooming.
+  const z = Math.min(archiveZoom, Math.round(mapZoom + 1));
+  if (z < 10) return { dates: [] };
+  const params = new URLSearchParams({
+    f: "json", where: "1=1", outFields: "SRC_DATE2,NICE_DESC,SRC_DESC,SAMP_RES,SRC_ACC",
+    geometry: JSON.stringify({ spatialReference: { wkid: 4326 }, x, y }),
+    returnGeometry: "false", geometryType: "esriGeometryPoint", spatialRel: "esriSpatialRelIntersects",
+  });
+  const url = "https://metadata.maptiles.arcgis.com/arcgis/rest/services/World_Imagery_Metadata_"
+    + editions[kind].metadata + "/MapServer/" + (23 - z) + "/query?" + params;
+  const data = await requestBlob(url, signal, 128 * 1024);
+  return readCapture(JSON.parse(await data.text()), kind);
+}
+
+export function tilePoint([lon, lat]: Point, z: number): Point {
+  const scale = 2 ** z;
+  return [(lon + 180) / 360 * scale, (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * scale];
+}
+
+// A centred 768-pixel crop at native tile scale. Use exact integer pixel
+// edges for both canvas and georeferencing. At most 4×4 small JPEGs.
+export function archiveWindow(center: Point) {
+  const size = 768, world = 256 * 2 ** archiveZoom;
+  const [x, y] = tilePoint(center, archiveZoom);
+  const left = Math.round(x * 256 - size / 2), top = Math.round(y * 256 - size / 2);
+  const lon = (u: number) => u / world * 360 - 180;
+  const lat = (v: number) => Math.atan(Math.sinh(Math.PI * (1 - 2 * v / world))) * 180 / Math.PI;
+  const bounds: Bounds = [lon(left), lat(top + size), lon(left + size), lat(top)];
+  const pixelMetres = 2 * Math.PI * 6378137 / world * Math.cos(center[1] * Math.PI / 180);
+  return { left, top, size, bounds, pixelMetres };
+}
+
+export async function acquireArchive(kind: ArchiveKind, center: Point, signal: AbortSignal): Promise<ImageArea> {
+  const { left, top, size, bounds, pixelMetres } = archiveWindow(center);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new AreaError("capacity");
+  const template = archiveTiles(kind).replace("{z}", String(archiveZoom));
+  // Metadata can be missing or transiently unavailable even for a usable
+  // image. Start it alongside the crop, with one bounded retry if needed.
+  const lookup = (): Promise<Capture> => captureAt(kind, center, archiveZoom - 1, signal).catch(() => ({ dates: [] }));
+  const initial = lookup();
+  const fetchTile = async (col: number, row: number) => {
+    const url = template.replace("{x}", String(col)).replace("{y}", String(row));
+    const tile = await requestBlob(url, signal, 512 * 1024, "archive");
+    if (!tile.type.startsWith("image/jpeg")) throw new AreaError("invalid");
+    const image = await createImageBitmap(tile).catch(() => { throw new AreaError("invalid"); });
+    try {
+      if (image.width !== 256 || image.height !== 256) throw new AreaError("invalid");
+      ctx!.drawImage(image, col * 256 - left, row * 256 - top);
+    } finally { image.close(); }
+  };
+  try {
+    const slots: [number,number][] = [];
+    for (let row = Math.floor(top / 256); row * 256 < top + size; row++) {
+      for (let col = Math.floor(left / 256); col * 256 < left + size; col++) slots.push([col, row]);
+    }
+    for (let i = 0; i < slots.length; i += 2) {
+      const result = await Promise.allSettled(slots.slice(i, i + 2).map(([x, y]) => fetchTile(x,y)));
+      for (const item of result) if (item.status === "rejected") throw item.reason;
+    }
+    // A valid JPEG can still be a solid placeholder. Do not mark a blank
+    // crop or a blank interior tile as a complete local map.
+    const pixels = new Uint32Array(ctx.getImageData(0, 0, size, size).data.buffer);
+    if (pixels.every(p => p === pixels[0])) throw new AreaError("empty");
+    for (const [col, row] of slots) {
+      const x = col * 256 - left, y = row * 256 - top;
+      if (x < 0 || y < 0 || x + 256 > size || y + 256 > size) continue;
+      const index = y * size + x;
+      let blank = true;
+      for (let offset = index; blank && offset < index + size * 256; offset += size)
+        blank = pixels.subarray(offset, offset + 256).every(value => value === pixels[index]);
+      if (blank) throw new AreaError("empty");
+    }
+    const first = await initial;
+    const capture = first.dates.length || signal.aborted ? first : await lookup();
+    return {
+      kind, center, bounds, width: size, height: size, pixelMetres, gaps: false,
+      ...capture, blob: await canvasBlob(canvas),
+    };
+  } finally { canvas.width = canvas.height = 0; }
+}

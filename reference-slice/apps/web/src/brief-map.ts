@@ -1,8 +1,8 @@
 import { Map as MlMap, addProtocol, removeProtocol, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
-import { FileSource, PMTiles } from "pmtiles";
+import { FileSource, PMTiles, TileType } from "pmtiles";
 import { PERSONAL_WORKSPACE_ID, type Item } from "@gc/domain";
 import type { FeatureCollection } from "geojson";
-import { regionCacheName, trustedOfflineRegion, NORWAY_REGION, type OfflineRegion } from "./region-catalog.ts";
+import { regionCacheName, trustedOfflineRegion, type OfflineRegion } from "./region-catalog.ts";
 import { verifiedPackBytes } from "./offline-pack.ts";
 import { partIdentity, partUrl, rangeFromParts, type PartedPack } from "./parted-pack.ts";
 import { basemapStyle } from "./map-core.ts";
@@ -63,7 +63,8 @@ export async function renderBriefMap(items: Item[], dbName: string, regionId:Off
       archive = new PMTiles(new FileSource(new File([bytes], region.id+".pmtiles")));
     }
     const header = await archive.getHeader();
-    const raster=region===NORWAY_REGION;
+    const raster=region.kind === "overview-webp";
+    if (header.tileType !== (raster ? TileType.Webp : TileType.Mvt)) return { reason: "missing" };
     if (header.minZoom !== (raster?3:0) || header.maxZoom !== region.maxZoom) return { reason: "missing" };
     let loadedTiles=0;
     addProtocol(scheme, async (request, controller) => {

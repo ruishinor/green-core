@@ -1,0 +1,233 @@
+import { useState } from "react";
+import { HelpHint } from "../HelpHint.tsx";
+import type { Language } from "../i18n.ts";
+import { choices } from "./acquire.ts";
+import { archiveWindow, editions, isArchive } from "./archive.ts";
+import type { AreaKind } from "./area.ts";
+import { inside, type ReferenceMap } from "./use-reference.ts";
+import { aerialViewer, dateText, failureMessage, imageLabel, layerName, wording } from "./presentation.ts";
+import { libraryBytes, type Manifest } from "./store.ts";
+import "./reference.css";
+
+type Props = { r: ReferenceMap; language: Language };
+const coord = ([lon,lat]: number[]) => lat.toFixed(5) + ", " + lon.toFixed(5);
+const size = (n: number) => (n / 1048576).toFixed(1) + " MiB";
+const medium = (r: ReferenceMap) => r.live ? r.capture?.medium : r.saved?.manifest.medium;
+const focusDate = (r: ReferenceMap) => r.live ? r.capture?.dates : r.saved?.manifest.dates;
+
+function SourceDetails({ r, language }: Props) {
+  const say = wording(language);
+  const kind = r.kind;
+  const photo = r.saved?.area.kind !== "parcels" ? r.saved?.area : undefined;
+  const capture = r.live ? r.capture : photo;
+  const parcels = r.local?.area.kind === "parcels" ? r.local.area : undefined;
+  const streets = r.live ? null : (r.saved ?? r.local)?.streets;
+  if (!kind && !r.parcels && !(r.topographic && r.streetNumbers)) return null;
+  return <details className="ref-details">
+    <summary>{say("Kilder, datoer og tegn", "Sources, dates and symbols")}</summary>
+    {kind && <>
+      <strong>{layerName(kind, language)}</strong>
+      <p>{imageLabel(kind, focusDate(r), language, medium(r))}{photo?.sheet && " · " + photo.sheet}</p>
+      {isArchive(kind) && <>
+        <p>{r.live ? say("Opptak ved kartmidten. Flere bilder kan møtes her.", "Captures at the map centre. Images can overlap.")
+          : say("Opptak i midten av det lagrede utsnittet. Flere bilder kan møtes her.", "Captures at the saved centre. Images can overlap.")}
+          {" "}{say("Utgitt", "Released")} {dateText(editions[kind].date, language)}.</p>
+        <a href={"https://www.arcgis.com/home/item.html?id=" + editions[kind].item} target="_blank" rel="noreferrer">{editions[kind].credit}</a>
+      </>}
+      {kind === "n5" && <p>{say("Kartets ajourføringsår i midten av det lagrede utsnittet. Naboblad kan ha andre år.", "Map revision year at the saved centre. Adjacent sheets can differ.")}</p>}
+      {kind === "m711" && <p>{say("År for kartbladet. Kartkantene kan være tomme.", "Sheet year. Margins may be blank.")}</p>}
+      {kind.startsWith("lyr") && <p>{say("Katalogår for området. Opptakene kan variere innenfor bildet.", "Area catalogue year. Capture dates may vary within the image.")}</p>}
+      {kind === "bergen-2022" && <p>{say("Satt sammen av opptak fra juni til september 2022.", "Multiple flights from June to September 2022.")}</p>}
+      {capture?.source && <p>{capture.source}</p>}
+      {capture?.sourceMetres && <p>{say("Kilde", "Source")} · {Number(capture.sourceMetres.toFixed(2))} m/px</p>}
+      {photo && <p>{say("Lagret bilde", "Saved image")} · {photo.width} × {photo.height} px · ≈ {photo.pixelMetres.toFixed(2)} m/px</p>}
+      {capture?.accuracyMetres && <p>{say("Oppgitt nøyaktighet", "Reported accuracy")} · {capture.accuracyMetres.toFixed(2)} m</p>}
+      <p>{say("Bildene og kartene kan være forskjøvet flere meter. Bruk dem til å se endringer, ikke til å fastsette grenser.", "Images and maps can be several metres out of alignment. Use them to spot changes, not to locate boundaries.")}</p>
+    </>}
+    {r.parcels && <>
+      <strong>{say("Eiendomsgrenser", "Property boundaries")}</strong>
+      <p>{say("Grønn er mest presis, lilla mindre presis, oransje grov og rød skissert eller ukjent. Lange streker betyr uavklart grense. Grå og blå hjelpelinjer er ikke grenser.",
+        "Green is most precise, purple less precise, orange coarse and red approximate or unknown. Long dashes mark unsettled boundaries. Grey and blue guides are not boundaries.")}</p>
+      <p>{say("Bygningsnummer kan også gjelde byggetillatelser. Plasseringen kan være usikker og viser ikke inngangen.",
+        "Building IDs can include permits. Locations can be approximate and do not mark entrances.")}</p>
+      {parcels && <p>{parcels.parcels} {say("teiger berører området på", "parcels intersect the area of")} {parcels.radius} m · {parcels.boundaries ?? "–"} {say("linjer", "lines")} · {parcels.buildings ?? "–"} {say("bygg", "buildings")} · {parcels.addresses ?? "–"} {say("adresser", "addresses")}</p>}
+    </>}
+    {streets && <p>OpenFreeMap · {streets.roadBuild ?? "–"} · Kartverket · {streets.addresses ?? "–"} {say("adresser", "addresses")}</p>}
+    {(r.canLabel && r.labels || r.topographic && r.streetNumbers) && <p>{say("Trykk på et husnummer for å se gatenavnet.", "Tap a house number for the street name.")}</p>}
+    <p>{say("Lagene er bare synlige på dette kartet. De følger ikke med i rapport eller sikkerhetskopi.", "These layers appear only on this map. Reports and backups omit them.")}</p>
+  </details>;
+}
+
+function Library({ r, language, online, close }: Props & { online: boolean; close: () => void }) {
+  const say = wording(language);
+  const options = choices(r.center);
+  const [selected, setSelected] = useState<AreaKind>();
+  const [name, setName] = useState("");
+  const [deleting, setDeleting] = useState("");
+  const type = selected && options.includes(selected) ? selected : r.live && options.includes(r.live) ? r.live : options[0];
+  const extent = type === "parcels" ? say("Radius 250 m, 125 m i tette områder", "250 m radius, 125 m in dense areas") :
+    say("Kvadrat", "Square") + " · " + (isArchive(type ?? "") ? "≈ " + Math.round(archiveWindow(r.center).pixelMetres * 768)
+      : type === "m711" ? "4096" : "768") + say(" m bredt", " m wide");
+  const total = r.library.reduce((n,row) => n + ("damaged" in row ? 0 : row.size), 0);
+  return <details className="ref-library">
+    <summary>{online ? say("Flyfoto, kartarkiv og utsnitt uten nett", "Aerial photos, archives and offline areas") : say("Utsnitt uten nett", "Offline areas")} ({r.library.length})</summary>
+    {online && type && <form onSubmit={async e => {
+      e.preventDefault();
+      if (await r.save(type, name)) { setName(""); close(); }
+    }}>
+      <label>{say("Rundt kartmidten", "Around the map centre")} · {coord(r.center)}
+        <select value={type} disabled={r.busy} onChange={e => { setSelected(e.target.value as AreaKind); r.clearFailure(); }}>
+          {options.map(kind => <option value={kind} key={kind}>{layerName(kind, language)}</option>)}
+        </select>
+      </label>
+      <small>{extent}</small>
+      <input aria-label={say("Navn på utsnitt", "Area name")} placeholder={say("Navn (valgfritt)", "Name (optional)")}
+        value={name} maxLength={60} onChange={e => setName(e.target.value)} />
+      <button disabled={r.busy} className="primary">{say("Last ned og vis", "Download and show")}</button>
+    </form>}
+    {online && !type && <p>{failureMessage("outside", language)}</p>}
+    {!online && !r.library.length && <p>{say("Ingen lagrede utsnitt.", "No saved areas.")}</p>}
+    {r.busy && <button onClick={r.cancel}>{say("Avbryt", "Cancel")}</button>}
+    <p>{size(total)} / {size(libraryBytes)} · {say("Bare på denne enheten. Nettleseren kan slette lagrede kart.", "On this device only. The browser may evict saved maps.")}</p>
+    <ul>{r.library.map(item => {
+      if ("damaged" in item) return <li key={item.id}>
+        {failureMessage("corrupt", language)}
+        <button disabled={r.busy} onClick={() => { void r.remove(item.id); }}>{say("Slett skadet utsnitt", "Remove damaged area")}</button>
+      </li>;
+      const shown = item.id === r.saved?.manifest.id || item.id === r.local?.manifest.id;
+      return <li key={item.id}>
+        <strong>{item.name || coord(item.center)}</strong>
+        <div>{layerName(item.kind, language)}{item.dates.length > 0 && " · " + item.dates.map(d => dateText(d, language)).join(" / ")}</div>
+        <small>{say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>
+        <div className="ref-row">
+          {item.id === deleting ? <>
+            <button onClick={() => { void r.remove(item.id); setDeleting(""); }} disabled={r.busy}>{say("Slett utsnitt", "Delete area")}</button>
+            <button onClick={() => setDeleting("")}>{say("Avbryt", "Cancel")}</button>
+          </> : <>
+            <button disabled={r.busy} onClick={async () => { if (await r.open(item.id, true)) close(); }}>{say("Gå til", "Go to")}</button>
+            {shown && <button onClick={() => item.kind === "parcels" ? r.boundaries(null) : r.show(null)}>{say("Skjul", "Hide")}</button>}
+            <button onClick={() => setDeleting(item.id)} disabled={r.busy}>{say("Slett", "Delete")}</button>
+          </>}
+        </div>
+      </li>;
+    })}</ul>
+  </details>;
+}
+
+export function ReferencePanel(props: Props & { online: boolean; close: () => void }) {
+  const { r, language, online, close } = props;
+  const say = wording(language);
+  const title = say("Bilder og eiendom", "Imagery and property");
+  const parcels = r.local?.area.kind === "parcels" ? r.local.area : null;
+  return <section className="gc-section ref-panel" aria-labelledby="ref-title">
+    <div className="section-head"><HelpHint label={title} text={say(
+      "Når du velger nettlag eller laster ned, får kartleverandørene kartutsnittet ditt og IP-adressen. Bildekart bruker Esri, OpenFreeMap og Kartverket. Lagrede utsnitt kan også komme fra kommunen eller Norsk Polarinstitutt.",
+      "Choosing online layers or downloading shares the map area and IP address with providers. Imagery uses Esri, OpenFreeMap and Kartverket. Saved areas may also use municipal or Norwegian Polar Institute imagery."
+    )}><h3 id="ref-title">{title}</h3></HelpHint></div>
+    <div className="ref-row">
+      <button type="button" aria-pressed={r.hasImage} disabled={!online && !r.hasImage} onClick={() => { r.show(r.hasImage ? null : "wayback-2026"); close(); }}>{say("Bildekart", "Imagery")}</button>
+      <button type="button" aria-pressed={!!r.parcels} disabled={!online && !r.parcels} onClick={() => r.boundaries(r.parcels ? null : "live")}>{say("Eiendomsgrenser", "Boundaries")}</button>
+    </div>
+    {r.topographic && <label><input type="checkbox" checked={r.streetNumbers} disabled={r.buildings && r.zoom >= 18} onChange={e => r.setStreetNumbers(e.target.checked)} />{say("Husnummer ved nærvisning", "House numbers at close zoom")}</label>}
+    {r.canLabel && <label><input type="checkbox" checked={r.labels} onChange={e => r.setLabels(e.target.checked)} />{say("Dagens veier og husnummer", "Modern roads and house numbers")}</label>}
+    {r.parcels && <>
+      <label><input type="checkbox" disabled={!!parcels && !parcels.buildings} checked={r.buildings} onChange={e => r.setBuildings(e.target.checked)} />{say("Bygningsnummer ved nærvisning", "Building IDs at close zoom")}</label>
+      {parcels?.buildings === null && <p>{say("Bygningsnummer mangler i dette utsnittet.", "Building IDs unavailable in this area.")}</p>}
+      {parcels?.buildings === 0 && <p>{say("Ingen registrerte bygg i utsnittet.", "No registered buildings in this area.")}</p>}
+      <button disabled={r.zoom < 14} onClick={() => { r.inspect(r.center, true); close(); }}>{say("Eiendom i kartmidten", "Parcel at map centre")}</button>
+    </>}
+    <SourceDetails r={r} language={language} />
+    <Library {...props}/>
+    {r.busy && <p role="status">{say("Henter utsnitt …", "Loading area…")}</p>}
+    {r.failure && <p role="alert">{failureMessage(r.failure, language)}</p>}
+    {online && choices(r.center).includes("n5") && <a className="ref-viewer" target="_blank" rel="noreferrer" href={aerialViewer(r.center)}>
+      {say("Åpne området i Norge i bilder", "Open this area in Norge i bilder")}
+    </a>}
+  </section>;
+}
+
+function ParcelCard({ r, language }: Props) {
+  const say = wording(language);
+  const p = r.info;
+  if (!p && !r.address) return null;
+  return <div className="ref-card">
+    <button aria-label={p ? say("Lukk eiendomsinfo", "Close parcel details") : say("Lukk adressen", "Close address")} onClick={r.dismiss}>×</button>
+    <div role="status">
+      {r.address && <div><strong>{r.address}</strong></div>}
+      {p && (typeof p === "string"
+        ? p === "outside" ? say("Utenfor lagret eiendomsområde", "Outside saved parcel area") :
+          p === "empty" ? say("Ingen teig funnet her.", "No parcel found here.") :
+          p === "loading" ? say("Henter eiendommen …", "Looking up parcel…") : failureMessage("network", language)
+        : <>
+          <strong>{say("Eiendom", "Parcel")} · {p.municipality} · {p.number}</strong>
+          <div>{say("Teig", "Parcel ID")} {p.sourceId}{p.updated && <div>{say("Oppdatert", "Updated")} {dateText(p.updated, language)}</div>}</div>
+          <div>{say("Grensekvalitet", "Boundary quality")} · {p.quality === "Grønt" ? say("god", "good")
+            : p.quality === "Gult" ? say("varierende", "variable")
+            : p.quality === "Rødt" ? say("svært usikker", "very uncertain") : say("ukjent", "unknown")}</div>
+          {p.disputed && <strong>{say("Registrert tvil eller tvist", "Uncertainty or dispute recorded")}</strong>}
+          {p.note && <div>{p.note}</div>}
+          {p.multiple && <div>{say("Flere matrikkelenheter", "Multiple registered properties")}</div>}
+        </>)}
+    </div>
+  </div>;
+}
+
+export function ReferenceStatus({ r, language }: Props) {
+  const say = wording(language);
+  const older = r.live === "wayback-2018";
+  const other = r.library.filter((row): row is Manifest => !("damaged" in row) && row.kind !== "parcels" && row.id !== r.saved?.manifest.id && inside(r.center, row.bounds));
+  const local = r.local?.area.kind === "parcels" ? r.local.area : null;
+  const photo = r.saved?.area.kind !== "parcels" ? r.saved?.area : null;
+  const streets = r.live ? null : (r.saved ?? r.local)?.streets;
+  const warning = r.issues.image ? say("Bilder mangler her. Bytt utgave eller lukk bildet.", "Missing imagery. Switch editions or close the image.")
+    : r.issues.parcels ? say("Kunne ikke vise alle eiendomsdata. Prøv igjen.", "Some property data failed. Retry the layer.")
+    : r.issues.roads || r.issues.houses || (r.canLabel && r.labels && streets && (streets.addresses === null || !streets.roadBuild))
+      ? say("Noen navn eller nummer mangler.", "Some labels are missing.") : null;
+  return <div className="ref-status">
+    {r.kind && <div className="ref-switch">
+      {r.saved && other.length > 0 ?
+        <select aria-label={say("Sammenlign utsnitt", "Compare areas")} value={r.saved.manifest.id} disabled={r.busy} onChange={e => { void r.open(e.target.value, false); }}>
+          {[r.saved.manifest, ...other].map(row => <option key={row.id} value={row.id}>
+            {imageLabel(row.kind, row.dates, language, row.medium)}
+            {isArchive(row.kind) && " · " + say("utg. ", "ed. ") + editions[row.kind].date.slice(0,4)}
+            {row.name && " · " + row.name}
+          </option>)}
+        </select> :
+        <span role="status">{imageLabel(r.kind, focusDate(r), language, medium(r))}</span>}
+      {r.live && <button onClick={() => r.show(older ? "wayback-2026" : "wayback-2018")}>
+        {older ? say("Nyere utgave", "Newer edition") : say("Eldre utgave", "Older edition")}
+      </button>}
+      <button className="ref-dismiss" aria-label={say("Lukk bildet", "Close image")} onClick={() => r.show(null)}>×</button>
+    </div>}
+    {r.kind && r.parcels && <p>{say("Grensene kan være fra en annen dato", "Boundaries may be from another date")}</p>}
+    {photo && (!r.inImage || photo.gaps) && <p role="status">{!r.inImage ? say("Utenfor lagret bilde", "Outside saved image") : say("Deler av bildet mangler", "Gaps in this image")}</p>}
+    {r.topographic && r.streetNumbers && !r.buildings && r.zoom < 16 && <p>{say("Zoom inn for husnummer.", "Zoom in for house numbers.")}</p>}
+    {r.parcels && (r.zoom < 14 || r.buildings && r.zoom < 18) && <p>{r.buildings ? say("Zoom helt inn for bygningsnummer.", "Zoom all the way in for building IDs.") : say("Zoom inn for grenser.", "Zoom in for boundaries.")}</p>}
+    {local && !r.inParcels && <p>{say("Utenfor lagret eiendomsområde", "Outside saved parcel area")}</p>}
+    {local?.boundaries === null && <p>{say("Bare teigomriss. Grensekvalitet mangler.", "Parcel outlines only. Line quality unavailable.")}</p>}
+    {local?.boundaries === 0 && r.inParcels && <p>{say("Ingen registrerte grenselinjer her.", "No registered boundary lines here.")}</p>}
+    {warning && <p role="alert">{warning}</p>}
+    {r.failure && <p role="status">
+      <button className="ref-dismiss" aria-label={say("Lukk meldingen", "Dismiss message")} onClick={r.clearFailure}>×</button>
+      {failureMessage(r.failure, language)}
+    </p>}
+    <ParcelCard r={r} language={language}/>
+  </div>;
+}
+
+export function ReferenceCredit({ r, osm, topo }: { r: ReferenceMap; osm: boolean; topo: boolean }) {
+  const kind = r.kind;
+  const hybrid = r.labels && r.canLabel;
+  const roads = hybrid && (r.live || (r.saved ?? r.local)?.streets?.roadBuild);
+  const kartverket = !topo && (r.parcels || hybrid || kind === "n5" || kind === "m711");
+  return <>
+    {!r.live && kind && kind !== "m711" && kind !== "n5" && " · "}
+    {kind && isArchive(kind) && <>Powered by <a href={"https://www.arcgis.com/home/item.html?id=" + editions[kind].item} target="_blank" rel="noreferrer">Esri</a>
+      {" · "}{(r.live ? r.capture : r.saved?.area.kind !== "parcels" ? r.saved?.area : null)?.source || "World Imagery"}</>}
+    {kind?.startsWith("trd") && <a href="https://kart.trondheim.kommune.no/trondheimskartet/" target="_blank" rel="noreferrer">© Trondheim kommune</a>}
+    {kind?.startsWith("bergen") && <a href="https://kart.bergen.kommune.no/" target="_blank" rel="noreferrer">© Bergen kommune</a>}
+    {kind?.startsWith("lyr") && <a href="https://toposvalbard.npolar.no/" target="_blank" rel="noreferrer">© Norsk Polarinstitutt</a>}
+    {kartverket && <> · <a href="https://www.kartverket.no/" target="_blank" rel="noreferrer">© Kartverket</a></>}
+    {roads && <> · <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>{!osm && <> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></>}</>}
+  </>;
+}
