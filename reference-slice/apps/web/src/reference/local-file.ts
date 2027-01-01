@@ -1,15 +1,18 @@
 import { verifiedPackBytes, type PackIdentity } from "../offline-pack.ts";
 import { AreaError } from "./area.ts";
 
+export function fileAbortError(signal: AbortSignal) {
+  return new AreaError(signal.reason?.name === "TimeoutError" ? "fileTimeout" : "cancelled");
+}
+
 // A file picker can return a cloud-backed placeholder. A stalled read
 // must not hold the map busy after Cancel. Detach only the read, before
 // any database transaction. Both readers also check the signal.
 export async function interruptibleRead<T>(read: () => Promise<T>, signal: AbortSignal): Promise<T> {
-  const error = () => new AreaError(signal.reason?.name === "TimeoutError" ? "large" : "cancelled");
-  if (signal.aborted) throw error();
+  if (signal.aborted) throw fileAbortError(signal);
   let abort: () => void;
   const cancelled = new Promise<never>((_, reject) => {
-    abort = () => reject(error());
+    abort = () => reject(fileAbortError(signal));
     signal.addEventListener("abort", abort, {once:true});
   });
   try { return await Promise.race([read(),cancelled]); }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import kvithamar from "../reference-data/kvithamar.json";
 import { AreaError, square, type ImageArea } from "./area.ts";
-import { readFileParts } from "./local-file.ts";
+import { fileAbortError, readFileParts } from "./local-file.ts";
 import { checkImage } from "./request.ts";
 import { savedHeader, decodeSaved } from "./saved-image.ts";
 
@@ -89,7 +89,7 @@ export async function photoFile(file: Blob, signal: AbortSignal): Promise<ImageA
       file:{provenance:h.provenance, generatedAt:h.generatedAt, metadataDate:h.metadataDate, sha256:h.sha256},
     };
   } catch (error) {
-    if (signal.aborted) throw new AreaError(signal.reason?.name === "TimeoutError" ? "large" : "cancelled");
+    if (signal.aborted) throw fileAbortError(signal);
     if (error instanceof AreaError && error.reason !== "invalid") throw error;
     throw new AreaError("file");
   }

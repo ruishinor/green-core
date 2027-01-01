@@ -1,6 +1,6 @@
 import type { FeatureCollection, Geometry } from "geojson";
 import { z } from "zod";
-import { readFileParts } from "./local-file.ts";
+import { fileAbortError, readFileParts } from "./local-file.ts";
 import { administrativeCodes, AreaError, type Bounds, type ParcelArea, type Point } from "./area.ts";
 import type { Streets } from "./streets.ts";
 
@@ -187,7 +187,7 @@ async function decode(blob: Blob, signal: AbortSignal) {
 export async function municipalFile(blob: Blob, signal: AbortSignal) {
   try { return await decode(blob,signal); }
   catch (error) {
-    if (signal.aborted) throw new AreaError(signal.reason?.name === "TimeoutError" ? "large" : "cancelled");
+    if (signal.aborted) throw fileAbortError(signal);
     if (error instanceof AreaError) throw error;
     throw new AreaError("file");
   }

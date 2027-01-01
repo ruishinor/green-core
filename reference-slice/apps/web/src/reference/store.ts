@@ -69,7 +69,7 @@ function content({ area, streets }: Payload, { sha256, size, ...identity }: Mani
 }
 
 function checkAbort(signal: AbortSignal) {
-  if (signal.aborted) throw new AreaError(signal.reason?.name === "TimeoutError" ? "network" : "cancelled");
+  if (signal.aborted) throw new AreaError(signal.reason?.name === "TimeoutError" ? "write" : "cancelled");
 }
 
 async function hexDigest(bytes:ArrayBuffer) {
@@ -100,9 +100,13 @@ export async function saveArea(payload: Payload, name: string, signal: AbortSign
     const key = JSON.stringify([manifest.name,payload.area.headerHash]);
     manifest.id = "file-" + await hexDigest(new TextEncoder().encode(key).buffer);
     checkAbort(signal);
-    const exists = await db.manifests.get(manifest.id).catch(() => { throw new AreaError("capacity"); });
+    const exists = await db.manifests.get(manifest.id).catch(() => { throw new AreaError("read"); });
     if (exists) {
-      const existing = await openArea(manifest.id).catch(() => null);
+      // Only repair a verified defect. A temporary read failure must not replace a good copy.
+      const existing = await openArea(manifest.id).catch(error => {
+        if (error instanceof AreaError && error.reason === "corrupt") return null;
+        throw error;
+      });
       checkAbort(signal);
       if (existing) return { ...existing, reused:true };
     }
@@ -138,9 +142,10 @@ export async function saveArea(payload: Payload, name: string, signal: AbortSign
         checkAbort(signal);
       } finally { signal.removeEventListener("abort", abort); }
     });
-  } catch {
+  } catch (error) {
     checkAbort(signal);
-    throw new AreaError("capacity");
+    if (error instanceof AreaError) throw error;
+    throw new AreaError(error instanceof Error && error.name === "QuotaExceededError" ? "capacity" : "write");
   }
   return { manifest, ...payload };
 }
@@ -167,14 +172,18 @@ function valid(m: Manifest) {
 // Read by primary key, so even a broken or missing savedAt index entry can
 // be removed. Validate before using any row for coordinates or comparisons.
 export async function listAreas(): Promise<LibraryRow[]> {
+  // If the initial schema read failed, Dexie can report an open connection
+  // without an initialized table. Start clean on retry, keeping the data.
+  if (db.isOpen() && !db.manifests.core) db.close({ disableAutoOpen: false });
+  if (!db.isOpen()) await db.open();
   return (await db.manifests.toArray()).map((row): LibraryRow => valid(row) ? row : { id: row.id, damaged: true })
     .sort((a, b) => ("damaged" in b ? "" : b.savedAt).localeCompare("damaged" in a ? "" : a.savedAt));
 }
 
 export async function openArea(id: string): Promise<OpenArea> {
+  const [manifest, stored] = await db.transaction("r", db.manifests, db.payloads, () =>
+    Promise.all([db.manifests.get(id), db.payloads.get(id)])).catch(() => { throw new AreaError("read"); });
   try {
-    const [manifest, stored] = await db.transaction("r", db.manifests, db.payloads, () =>
-      Promise.all([db.manifests.get(id), db.payloads.get(id)]));
     if (!manifest || !valid(manifest) || !stored || stored.area.kind !== manifest.kind)
       throw new AreaError("corrupt");
     let payload: Payload;
@@ -193,5 +202,5 @@ export function removeArea(id: string) {
   return db.transaction("rw", db.manifests, db.payloads, async () => {
     await db.payloads.delete(id);
     await db.manifests.delete(id);
-  });
+  }).catch(() => { throw new AreaError("delete"); });
 }

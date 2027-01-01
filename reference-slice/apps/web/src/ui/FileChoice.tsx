@@ -4,16 +4,32 @@
 import { forwardRef, useState } from "react";
 import { t } from "../i18n.ts";
 
-export const FileChoice = forwardRef<HTMLInputElement, { label: string; accept: string; disabled?: boolean;
-  onFile: (file: File | null, input: HTMLInputElement) => void }>(function FileChoice({ label, accept, disabled, onFile }, ref) {
-  const [name, setName] = useState<string | null>(null);
+type Props = { label: string; accept: string; disabled?: boolean } & (
+  | { multiple?: false; onFile: (file: File | null, input: HTMLInputElement) => void }
+  | { multiple: true; onFiles: (files: File[]) => void; selectionLabel: (count: number) => string }
+);
+
+export const FileChoice = forwardRef<HTMLInputElement, Props>(function FileChoice(props, ref) {
+  const { label, accept, disabled } = props;
+  const [selection, setSelection] = useState<string | number | null>(null);
   return <div className="file-choice">
     <label className="file-button" data-disabled={disabled || undefined}>{label}
-      <input ref={ref} type="file" className="visually-hidden-input" accept={accept} disabled={disabled} onChange={e => {
-        const file = e.currentTarget.files?.[0] ?? null;
-        setName(file?.name ?? null);
-        onFile(file, e.currentTarget);
+      <input ref={ref} type="file" className="visually-hidden-input" accept={accept} disabled={disabled} multiple={props.multiple} onChange={e => {
+        if (props.multiple) {
+          const files = Array.from(e.currentTarget.files ?? []);
+          // Let a failed or interrupted selection fire change again on retry.
+          e.currentTarget.value = "";
+          if (!files.length) return;
+          setSelection(files.length === 1 ? files[0].name : files.length);
+          props.onFiles(files);
+        } else {
+          const file = e.currentTarget.files?.[0] ?? null;
+          setSelection(file?.name ?? null);
+          props.onFile(file, e.currentTarget);
+        }
       }}/></label>
-    <span className="meta-line file-choice-name" aria-live="polite">{name ?? t.noFileChosen}</span>
+    <span className="meta-line file-choice-name" aria-live="polite">
+      {typeof selection === "number" && props.multiple ? props.selectionLabel(selection) : selection ?? t.noFileChosen}
+    </span>
   </div>;
 });

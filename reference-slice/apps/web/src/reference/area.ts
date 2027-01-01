@@ -69,7 +69,7 @@ export type ImageArea = AreaBase & {
 });
 export type Area = ParcelArea | ImageArea;
 
-export type Failure = "outside" | "empty" | "invalid" | "dense" | "large" | "capacity" | "network" | "corrupt" | "cancelled" | "file" | "unsupported" | "detail";
+export type Failure = "outside" | "empty" | "invalid" | "dense" | "large" | "capacity" | "read" | "write" | "delete" | "fileTimeout" | "network" | "corrupt" | "cancelled" | "file" | "unsupported" | "detail";
 export class AreaError extends Error {
   readonly reason: Failure;
   constructor(reason: Failure) { super(reason); this.reason = reason; }

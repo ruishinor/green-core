@@ -12,10 +12,10 @@
 .ref-choice { border-bottom: 1px solid var(--line); margin-top: 6px; }
 .ref-choice select { width: 100%; }
 .ref-choice button:not(.help-trigger) { margin-bottom: 8px; }
-.ref-import label, .ref-panel .ref-filter { align-items: stretch; flex-direction: column; }
-.ref-import input { max-width: 100%; }
-.ref-import input::file-selector-button { min-height: 44px; }
-.ref-panel form input, .ref-panel .ref-filter input, .ref-panel select {
+.ref-panel .ref-filter { align-items: stretch; flex-direction: column; }
+.ref-import .help-line { justify-content: flex-start; }
+.ref-import .file-choice { gap: 4px 10px; }
+.ref-panel form input, .ref-panel .ref-filter input, .ref-panel select, .ref-switch select {
   background: var(--bg); color: var(--fg); font: inherit; min-width: 0; max-width: 100%; padding: 4px 6px;
   min-height: 44px; border: 1px solid var(--control-border, #6e7781); border-radius: 8px;
 }
@@ -25,7 +25,11 @@
 .ref-panel p { margin: 5px 0 8px; }
 .ref-library ul { margin: 0; padding: 0; list-style: none; }
 .ref-library li { border-top: 1px solid var(--line); padding-block: 8px; }
-.ref-library .ref-row { margin-top: 5px; }
+.ref-library .ref-row { margin-top: 5px; align-items: center; }
+.ref-library .ref-row button { flex: 0 1 auto; max-width: 100%; }
+.ref-library .gc-confirm .ref-row { justify-content: center; }
+.ref-library .ref-download form { padding-top: 0; }
+.ref-library .ref-download form button { align-self: flex-start; max-width: 100%; }
 /* Reserve one row outside the map. Search, attribution and map actions
    must never cover a comparison or receive the press meant to close it. */
 .ref-status { flex: none; background: var(--color-bg); color: var(--color-fg); border-block-start: 1px solid var(--color-border);

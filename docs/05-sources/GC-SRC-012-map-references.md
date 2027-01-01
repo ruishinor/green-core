@@ -133,6 +133,8 @@ Choose one or more trusted files in **Legg til kart fra fil**. The map checks an
 
 Closing the panel lets the import continue. Use **Avbryt** to stop. A saved import uses a local key derived from its displayed name and verified header, which binds the payload. A retry checks the existing area before counting it. A good input can rebuild a missing or damaged copy in one transaction, subject to available space. An unreadable index entry reserves 24 MiB until repaired or deleted. A different name or changed snapshot can occupy a new entry. The parcel extraction dates help identify revisions. Earlier random-ID imports and downloads retain independent identities. Keep the original files outside the browser for recovery. They remain outside workspace backups.
 
+With saved areas, use **Last ned nytt utsnitt** to open the download form. A temporary read error hides the unconfirmed count and usage. **Prøv igjen** reads the list again on the device. Both intact and damaged entries ask for confirmation before deletion. **Avbryt** keeps the copy. **Slett utsnitt** commits the deletion and cannot be cancelled.
+
 ## Carrying a downloaded image
 
 1. Save a **Bildekart** crop or one of the eight local aerial surveys. In the library, expand **Ta med bildet som fil** under the active download. Choose **Lagre bildefil**. This reads the verified local copy and downloads one file from memory. The file contains location, imagery and metadata. It omits roads, addresses, annotations, personal items and workspace content.

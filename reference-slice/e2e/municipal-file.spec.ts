@@ -23,8 +23,14 @@ test("import a parcel file without network, reject truncation, reload and inspec
   await library.locator(".ref-import summary").click();
   const file = {name:"Utsnitt.gcparcel",mimeType:"application/octet-stream",buffer:fixture().pack()};
   const input = library.locator("input[type=file]");
+  await expect(library.locator(".file-button")).toHaveText("Velg filer");
+  await expect(library.locator(".file-choice-name")).toHaveText("Ingen fil valgt");
   await input.setInputFiles(file);
   await expect(library.getByRole("status")).toContainText("Lagt til · Utsnitt");
+  await expect(library.locator(".file-choice-name")).toHaveText(file.name);
+  await expect(input).toHaveValue("");
+  await input.setInputFiles(file);
+  await expect(library.getByRole("status")).toContainText("Fra før · Utsnitt");
   await expect(library.locator("li")).toContainText("5001");
   await input.setInputFiles({...file,buffer:file.buffer.subarray(0,-20)});
   await expect(sheet.getByRole("alert")).toContainText("skadet kartfil");
@@ -55,6 +61,9 @@ test("import a parcel file without network, reject truncation, reload and inspec
   await expect.poll(() => drawn("gc-ref-40-parcels-buildings")).toContainEqual(expect.objectContaining({number:"888888"}));
   await context.setOffline(false);
   await open();
+  await expect(library.locator("li")).toHaveCount(1);
+  await expect(library.locator("form")).toBeHidden();
+  await library.locator(".ref-download summary").click();
   await expect(library.locator("form")).toBeVisible();
   await context.setOffline(true);
   await expect(library.locator("form")).toHaveCount(0);
@@ -249,6 +258,7 @@ test("stop a multi-file import at a bad file, retry offline and filter the verif
   await input.setInputFiles([...files.slice(0,2),{...files[2],buffer:buffer.subarray(0,-10)},...files.slice(3)]);
   const error = library.getByRole("alert");
   await expect(error).toContainText("Fullført 2 / 6 · Vest.gcparcel");
+  await expect(library.locator(".file-choice-name")).toHaveText("6 filer valgt");
   await expect(error).toContainText("skadet kartfil");
   await expect(error).toBeInViewport();
   await expect(rows).toHaveCount(2);
@@ -301,4 +311,91 @@ test("stop a multi-file import at a bad file, retry offline and filter the verif
   await expect(panel).toBeHidden();
   await expect(page.locator(".ref-status")).toContainText("5001");
   expect(calls).toEqual([]);
+});
+
+test("recover a saved library after a transient offline read error and confirm deletion of damaged entries", async ({page,context}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({width:320,height:760});
+  await page.addInitScript(() => {
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function(...args) {
+      if (this.name === "gc-personal-reference-areas" && sessionStorage.getItem("failArea") === args[1])
+        throw new DOMException("Temporary synthetic failure", "UnknownError");
+      return transaction.apply(this,args);
+    };
+  });
+  await page.goto("/");
+  const ready = () => page.waitForFunction(() => (window as any).__gc?.ready && !!navigator.serviceWorker.controller);
+  await ready();
+  await context.setOffline(true);
+  const panel = page.getByRole("dialog",{name:"Kartlag",exact:true});
+  const library = panel.locator(".ref-library");
+  const summary = library.locator(":scope > summary");
+  const rows = library.locator("li");
+  const button = (name:string) => library.getByRole("button",{name,exact:true});
+  const layers = page.getByRole("button",{name:"Kartlag",exact:true});
+  await layers.click();
+  await summary.click();
+  await library.locator(".ref-import summary").click();
+  const file = {name:"Prøve.gcparcel",mimeType:"application/octet-stream",buffer:fixture().pack()};
+  await library.locator("input[type=file]").setInputFiles([file,{...file,name:"Vest.gcparcel"}]);
+  await expect(rows).toHaveCount(2);
+  // Corrupt one manifest without touching the other entry. Fail the next
+  // list on a cold offline start, before any successful count is available.
+  await page.evaluate(() => new Promise<void>((resolve,reject) => {
+    const request = indexedDB.open("gc-personal-reference-areas");
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction("manifests","readwrite");
+      const store = tx.objectStore("manifests");
+      const get = store.getAll();
+      get.onsuccess = () => store.put({...get.result.find(row => row.name === "Vest"),dates:null});
+      tx.oncomplete = () => { db.close(); sessionStorage.setItem("failArea","readonly"); resolve(); };
+      tx.onabort = reject;
+    };
+    request.onerror = reject;
+  }));
+  await page.reload();
+  await ready();
+  await layers.click();
+  await expect(panel.getByRole("alert")).toContainText("Kunne ikke lese listen");
+  await expect(summary).not.toContainText("(0)");
+  await summary.click();
+  await expect(library.getByRole("alert")).toContainText("Kunne ikke lese listen");
+  await expect(library).not.toContainText(/Ingen lagrede|Frigjør plass|MiB/);
+  await page.evaluate(() => sessionStorage.removeItem("failArea"));
+  await button("Prøv igjen").click();
+  await expect(summary).toContainText("(2)");
+  await expect(rows).toHaveCount(2);
+  await page.evaluate(() => sessionStorage.setItem("failArea","readonly"));
+  await button("Gå til").click();
+  await expect(library.getByRole("alert")).toContainText("Kunne ikke lese det lagrede kartet");
+  await page.evaluate(() => sessionStorage.removeItem("failArea"));
+  const confirm = library.locator(".gc-confirm");
+  for (const name of ["Slett","Slett skadet utsnitt"]) {
+    await button(name).click();
+    await expect(confirm.getByRole("button")).toHaveText(["Avbryt","Slett utsnitt"]);
+    await expect(button("Avbryt")).toBeFocused();
+    await button("Avbryt").click();
+    await expect(button(name)).toBeFocused();
+    await expect(rows).toHaveCount(2);
+  }
+  await page.evaluate(() => sessionStorage.setItem("failArea","readwrite"));
+  await button("Slett skadet utsnitt").click();
+  await button("Slett utsnitt").click();
+  await expect(library.getByRole("alert")).toContainText("Kunne ikke slette utsnittet");
+  await expect(rows).toHaveCount(2);
+  await page.evaluate(() => sessionStorage.removeItem("failArea"));
+  await button("Slett skadet utsnitt").click();
+  await library.evaluate(node => {
+    new MutationObserver(() => {
+      if (node.querySelector('[role="status"]')?.textContent?.includes("Sletter utsnitt"))
+        (window as any).sawDelete = {cancel:[...node.querySelectorAll("button")].some(b => b.textContent === "Avbryt")};
+    }).observe(node,{childList:true,subtree:true,characterData:true});
+  });
+  await button("Slett utsnitt").click();
+  await expect(summary).toContainText("(1)");
+  await expect(rows).toContainText("Prøve");
+  expect(await page.evaluate(() => (window as any).sawDelete)).toEqual({cancel:false});
+  expect((await horizontalOverflow(page)).offenders).toEqual([]);
 });

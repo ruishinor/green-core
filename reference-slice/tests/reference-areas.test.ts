@@ -7,6 +7,7 @@ import { byImageDate } from "../apps/web/src/reference/presentation.ts";
 import { clipRoad, roadTemplate } from "../apps/web/src/reference/streets.ts";
 import { archiveDestination, requestBlob } from "../apps/web/src/reference/request.ts";
 import { saveArea, listAreas, openArea, removeArea, usedBytes } from "../apps/web/src/reference/store.ts";
+import { interruptibleRead } from "../apps/web/src/reference/local-file.ts";
 import { choices } from "../apps/web/src/reference/acquire.ts";
 import { FIXTURE_REGION, NORWAY_REGION, trustedOfflineRegion } from "../apps/web/src/region-catalog.ts";
 
@@ -163,6 +164,13 @@ describe("device map library", () => {
       expect(await listAreas()).toEqual([]);
       expect(await db.table("payloads").count()).toBe(0);
     } finally { db.close(); }
+  });
+  it("distinguishes a file read timeout from user cancellation and oversized map areas", async () => {
+    const timed = new AbortController();
+    const read = interruptibleRead(() => new Promise(() => {}), timed.signal);
+    timed.abort(new DOMException("Synthetic timeout", "TimeoutError"));
+    await expect(read).rejects.toMatchObject({reason:"fileTimeout"});
+    await expect(interruptibleRead(async () => 1, AbortSignal.abort())).rejects.toMatchObject({reason:"cancelled"});
   });
   it("keeps a prior package available through cancellation and exhausted quota", async () => {
     const { manifest } = await saveArea({ area }, "prior", signal);

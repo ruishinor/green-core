@@ -93,8 +93,14 @@ async function fixture(page: Page) {
   };
   const button = (name: string) => sheet.getByRole("button", { name, exact: true });
   const library = sheet.locator(".ref-library");
-  const expand = async () => {
-    if (!await library.evaluate((d: HTMLDetailsElement) => d.open)) await library.locator(":scope > summary").click();
+  const expand = async (download = false) => {
+    const summary = library.locator(":scope > summary");
+    if (!await library.evaluate((d: HTMLDetailsElement) => d.open)) await summary.click();
+    if (download) {
+      await expect(summary).toHaveText(/\(\d+\)$/);
+      const section = library.locator(".ref-download");
+      if (!await section.evaluate((d: HTMLDetailsElement) => d.open)) await section.locator("summary").click();
+    }
   };
   return { open, sheet, button, calls, state, library, expand };
 }
@@ -252,7 +258,7 @@ test("an unavailable archive close-up costs one request and keeps wider areas av
   await expect(sheet).toBeHidden();
   expect(calls.filter(url => url.hostname === "wayback.maptiles.arcgis.com").length).toBeLessThanOrEqual(17);
   expect(calls.some(url => url.pathname.endsWith("/MapServer/5/query"))).toBe(true);
-  await open(); await expand();
+  await open(); await expand(true);
   await expect(library.locator("li")).toContainText("nærbilde");
   await source.selectOption("wayback-2014");
   await expect(fine).not.toBeChecked();
@@ -339,7 +345,7 @@ test("carry a dated crop and a flight as files without street or workspace data"
   await page.evaluate(()=>(window as any).__gc.core.map.jumpTo({center:[11.088859,59.998033],zoom:17}) && true);
   const files:string[]=[];
   for (const kind of ["wayback-2018","lillestrom-hans"]) {
-    await open(); await expand();
+    await open(); await expand(true);
     await library.locator("form select").selectOption(kind);
     if (kind==="wayback-2018") await library.getByRole("checkbox",{name:/Nærbilde/}).check();
     await button("Last ned og vis").click();
@@ -451,7 +457,7 @@ test("an interrupted area never joins the library, and a damaged area is recover
   await expect(page.locator(".ref-card")).toContainText("603");
   await page.getByRole("button", { name: "Lukk eiendomsinfo" }).click();
   state.stop = true;
-  await open(); await expand(); await save.click();
+  await open(); await expand(true); await save.click();
   await expect(sheet.getByRole("alert")).toContainText("Kilden svarte ikke");
   await expect(library.locator("li")).toHaveCount(1);
   // A fresh app instance still lists the intact saved entry with its data.
@@ -486,7 +492,7 @@ test("going to a distant parcel pack leaves the previous historical photo and re
   await expect(sheet).toBeHidden();
   await expect(page.locator(".ref-switch")).toContainText("12.08.2011");
   expect(await labels(page)).toBeNull();
-  await open(); await expand();
+  await open(); await expand(true);
   await library.locator("form select").selectOption("parcels");
   await button("Last ned og vis").click();
   await expect(sheet).toBeHidden();
@@ -528,7 +534,7 @@ test("nearby parcel numbers follow search beyond a recent crop and survive indep
   },null);
   state.road=Buffer.from(tile.finish());
   const save=async(kind:"wayback-2026"|"parcels")=>{
-    await open(); await expand();
+    await open(); await expand(true);
     await library.locator("form select").selectOption(kind);
     await button("Last ned og vis").click();
     await expect(sheet).toBeHidden();
@@ -604,6 +610,7 @@ test("a municipal choice controls house numbers and roads over recent images, in
   await library.locator("input[type=file]").setInputFiles(files);
   await expect(library.locator("li")).toHaveCount(2);
   const save=async()=>{
+    await expand(true);
     await library.locator("form select").selectOption("wayback-2026");
     await button("Last ned og vis").click();
     await expect(sheet).toBeHidden();

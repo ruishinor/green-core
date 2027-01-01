@@ -22,13 +22,12 @@ const inParcelArea = (point: Point, area: ParcelArea) => area.radius === null
   ? inside(point, area.bounds) : withinRadius(point, area.center, area.radius);
 const timeout = (controller: AbortController, ms = 15000) =>
   AbortSignal.any([controller.signal, AbortSignal.timeout(ms)]);
-const reason = (error: unknown) => error instanceof AreaError ? error.reason : "network";
 type Picture = ArchiveKind | OpenArea | null;
 type Parcels = "live" | (OpenArea & { data: FeatureCollection }) | null;
 type Info = ParcelInfo | "loading" | "empty" | "ambiguous" | "outside" | "network" | null;
 type Layer = "image" | "parcels" | "roads" | "houses";
 type FileProgress = { done:number; total:number; reused:number; current:string; name?:string };
-type JobScope = "local" | "network" | "files";
+type JobScope = "local" | "network" | "files" | "delete";
 
 type Input = {
   core: MapCore | null; online: boolean; panel: boolean; inspectable: boolean; mode: MapMode;
@@ -52,7 +51,9 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
   const [address, setAddress] = useState<ReturnType<typeof addressHere>>();
   const [info, setInfo] = useState<Info>(null);
   const [library, setLibrary] = useState<LibraryRow[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [libraryState, setLibraryState] = useState<"loading" | "ready" | "failed">("loading");
+  const latestRead = useRef(0);
+  const [operation, setOperation] = useState<JobScope>();
   const [files, setFiles] = useState<FileProgress>();
   const [failure, setFailure] = useState<Failure>();
   const [issues, setIssues] = useState<Partial<Record<Layer, boolean>>>({});
@@ -133,7 +134,20 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
   const houseLayer = numbers && zoom >= 16;
   const overImage = onlineImage || !!photo;
   const usesRoads = hybrid && (networkLabels || !!streets?.roadBuild && (overImage || !localStreets));
-  const refresh = useCallback(() => listAreas().then(setLibrary).catch(() => setFailure("capacity")), []);
+  // Panel openings and completed writes can overlap. Only the newest read
+  // can confirm the list and its size, including a genuinely empty library.
+  const refresh = useCallback(async () => {
+    const read = ++latestRead.current;
+    setLibraryState(state => state === "failed" ? "loading" : state);
+    try {
+      const rows = await listAreas();
+      if (read !== latestRead.current) return;
+      setLibrary(rows);
+      setLibraryState("ready");
+    } catch {
+      if (read === latestRead.current) setLibraryState("failed");
+    }
+  }, []);
 
   useEffect(() => {
     if (panel && core) void refresh();
@@ -174,7 +188,7 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
   function supersede() {
     // A file import never changes the visible map or closes the panel.
     // Only explicit cancellation or leaving this map should interrupt it.
-    if (job.current?.scope === "files") return;
+    if (job.current?.scope === "files" || job.current?.scope === "delete") return;
     job.current?.controller.abort("superseded");
     if (!failure) setFiles(undefined);
   }
@@ -340,18 +354,18 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
     if (job.current) return false;
     const controller = new AbortController();
     job.current = { controller, scope };
-    setBusy(true);
+    setOperation(scope);
     setFailure(undefined);
     setFiles(undefined);
     try { await operation(scope === "files" ? controller.signal : timeout(controller, 90000)); return true; }
     catch (error) {
       if (controller.signal.reason !== "superseded") {
-        const why = reason(error);
-        setFailure(scope === "files" && why === "network" ? "capacity" : why);
+        setFailure(error instanceof AreaError ? error.reason :
+          scope === "files" ? "file" : scope === "local" ? "read" : scope);
       }
       return false;
     }
-    finally { job.current = null; setBusy(false); }
+    finally { job.current = null; setOperation(undefined); }
   }
   function locateArea(entry: OpenArea) {
     if (!map) return;
@@ -406,10 +420,11 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
   }, "files");
   const remove = (id: string) => run(async () => {
     await removeArea(id);
+    setLibrary(rows => rows.filter(row => row.id !== id));
     if (saved?.manifest.id === id) show(null);
     if (local?.manifest.id === id) boundaries(null);
     await refresh();
-  });
+  }, "delete");
 
   return {
     center, zoom, picture, saved, live, kind, hasImage, capture, parcels, local, labels, setLabels, canLabel,
@@ -420,7 +435,8 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
     landscape, fitSaved: () => { if (saved) locateArea(saved); },
     show: (next: Picture) => { supersede(); show(next); },
     boundaries: (next: Parcels) => { supersede(); boundaries(next); },
-    library, save, open, files, panel, importFiles, remove, usesRoads, streetSource, busy, cancel: () => job.current?.controller.abort(), failure, issues,
+    library, libraryState, refresh, save, open, files, panel, importFiles, remove, usesRoads, streetSource,
+    operation, busy: !!operation, cancel: () => { if (job.current?.scope !== "delete") job.current?.controller.abort(); }, failure, issues,
     clearFailure: () => { setFailure(undefined); setFiles(undefined); },
   };
 }

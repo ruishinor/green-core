@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { DialogHead, useBackdropClose } from "../ui/CloseButton.tsx";
+import { FileChoice } from "../ui/FileChoice.tsx";
 import { HelpHint } from "../HelpHint.tsx";
 import { t, type Language } from "../i18n.ts";
 import { foldName } from "../municipality-search.ts";
@@ -17,7 +18,6 @@ import "./reference.css";
 
 type Props = { r: ReferenceMap; language: Language };
 const coord = ([lon,lat]: number[]) => lat.toFixed(5) + ", " + lon.toFixed(5);
-const size = (n: number) => (n / 1048576).toFixed(1) + " MiB";
 const medium = (r: ReferenceMap) => r.live ? r.capture?.medium : r.saved?.manifest.medium;
 const focusDate = (r: ReferenceMap) => r.live ? r.capture?.dates : r.saved?.manifest.dates;
 
@@ -157,7 +157,14 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
       areaDates(item.kind,item.dates,language),...item.dates].join(" "));
     return phrase.split(/\s+/).every(word => fields.includes(word));
   }) : r.library;
-  const { files } = r;
+  const { files, libraryState, operation } = r;
+  const ready = libraryState === "ready";
+  const removing = operation === "delete";
+  const cancel = r.busy && !removing && <button onClick={r.cancel}>{say("Avbryt", "Cancel")}</button>;
+  const readNotice = libraryState === "failed" ? <div className="ref-row">
+    <p role="alert">{say("Kunne ikke lese listen over lagrede kart.", "Could not read the list of saved maps.")}</p>
+    <button disabled={r.busy} onClick={() => void r.refresh()}>{say("Prøv igjen", "Try again")}</button>
+  </div> : !ready && !r.busy && <p role="status">{say("Leser lagrede kart …", "Reading saved maps…")}</p>;
   const feedback = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (!r.busy && (r.failure || files)) feedback.current?.scrollIntoView({block:"nearest"});
@@ -165,7 +172,9 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
   const count = files && <>{files.done} / {files.total}
     {files.reused > 0 && <> · {say("Fra før", "Already saved")} {files.reused}</>}</>;
   const message = r.busy ? <p role="status">{files
-    ? <>{say("Leser kartfiler", "Reading map files")} · {count}</> : say("Henter utsnitt …", "Loading area…")}</p>
+    ? <>{say("Leser kartfiler", "Reading map files")} · {count}</>
+    : removing ? say("Sletter utsnitt …", "Deleting area…")
+    : operation === "local" ? say("Åpner utsnitt …", "Opening area…") : say("Henter utsnitt …", "Loading area…")}</p>
     : r.failure ? <p ref={feedback} role="alert">
       {files && <>{say("Fullført", "Completed")} {count} · <bdi>{files.current}</bdi><br/></>}
       {failureMessage(r.failure, language)}</p>
@@ -180,81 +189,104 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
     say("Kvadrat", "Square") + " · " + (grid ? "≈ " + Math.round(grid.pixelMetres * grid.size)
       : type && isFlight(type) ? flights[type].width : type && isLandscape(type) ? landscapeWidth
       : type === "m711" ? "4096" : "768") + say(" m bredt", " m wide");
+  const size = (bytes: number) => bytes > 0 && bytes < 1048576
+    ? Math.ceil(bytes / 1024).toLocaleString(language) + " KiB"
+    : (bytes / 1048576).toLocaleString(language, {maximumFractionDigits:1}) + " MiB";
   const total = usedBytes(r.library);
-  return <><details className="ref-library" onToggle={event => setExpanded(event.currentTarget.open)}>
-    <summary>{online ? say("Flyfoto, kartarkiv og utsnitt uten nett", "Aerial photos, archives and offline areas") : say("Utsnitt uten nett", "Offline areas")} ({r.library.length})</summary>
-    {online && type && <form onSubmit={async e => {
-      e.preventDefault();
-      if (await r.save(type, name, level)) { setName(""); close(); }
-    }}>
-      <label>{say("Rundt kartmidten", "Around the map centre")} · {coord(r.center)}
-        <select value={type} disabled={r.busy} onChange={e => { setSelected(e.target.value as AreaKind); setFine(false); r.clearFailure(); }}>
-          {options.map(kind => <option value={kind} key={kind}>{layerName(kind, language)}</option>)}
-        </select>
-      </label>
-      {grid && <label className="ref-detail">
-        <input type="checkbox" checked={fine} disabled={r.busy} onChange={e => { setFine(e.target.checked); r.clearFailure(); }}/>
-        {say("Nærbilde der det finnes", "Close-up where available")}
-      </label>}
-      <small>{extent}{grid && " · ≈ " + grid.pixelMetres.toLocaleString(language,{maximumFractionDigits:2}) + " m/px"}</small>
-      {type && isFlight(type) && <small>{say("Lokal flygning. Det kan være hull i dekningen.", "Local survey. Coverage may have gaps.")}</small>}
-      {type && isLandscape(type) && <small>{say("Satellitt · 10 m/px · landskap", "Satellite · 10 m/px · landscape")}</small>}
-      <input aria-label={say("Navn på utsnitt", "Area name")} placeholder={say("Navn (valgfritt)", "Name (optional)")}
-        value={name} maxLength={60} onChange={e => setName(e.target.value)} />
-      <button disabled={r.busy} className="primary">{say("Last ned og vis", "Download and show")}</button>
-    </form>}
+  const choose = say("Velg filer", "Choose files");
+  return <><details className="ref-library" onToggle={event => {
+    setExpanded(event.currentTarget.open);
+    if (!event.currentTarget.open) setDeleting("");
+  }}>
+    <summary>{online ? say("Flyfoto, kartarkiv og utsnitt uten nett", "Aerial photos, archives and offline areas") : say("Utsnitt uten nett", "Offline areas")}{ready && ` (${r.library.length})`}</summary>
+    {expanded && readNotice}
+    {online && type && <details className="ref-download" open={ready && !r.library.length}>
+      <summary>{say("Last ned nytt utsnitt", "Download a new area")}</summary>
+      <form onSubmit={async e => {
+        e.preventDefault();
+        setDeleting("");
+        if (await r.save(type, name, level)) { setName(""); close(); }
+      }}>
+        <label>{say("Rundt kartmidten", "Around the map centre")} · {coord(r.center)}
+          <select value={type} disabled={r.busy} onChange={e => { setSelected(e.target.value as AreaKind); setFine(false); r.clearFailure(); }}>
+            {options.map(kind => <option value={kind} key={kind}>{layerName(kind, language)}</option>)}
+          </select>
+        </label>
+        {grid && <label className="ref-detail">
+          <input type="checkbox" checked={fine} disabled={r.busy} onChange={e => { setFine(e.target.checked); r.clearFailure(); }}/>
+          {say("Nærbilde der det finnes", "Close-up where available")}
+        </label>}
+        <small>{extent}{grid && " · ≈ " + grid.pixelMetres.toLocaleString(language,{maximumFractionDigits:2}) + " m/px"}</small>
+        {type && isFlight(type) && <small>{say("Lokal flygning. Det kan være hull i dekningen.", "Local survey. Coverage may have gaps.")}</small>}
+        {type && isLandscape(type) && <small>{say("Satellitt · 10 m/px · landskap", "Satellite · 10 m/px · landscape")}</small>}
+        <input aria-label={say("Navn på utsnitt", "Area name")} placeholder={say("Navn (valgfritt)", "Name (optional)")}
+          value={name} maxLength={60} onChange={e => setName(e.target.value)} />
+        <button disabled={r.busy} className="primary">{say("Last ned og vis", "Download and show")}</button>
+      </form>
+    </details>}
     {online && !type && <p>{failureMessage("outside", language)}</p>}
     <details className="ref-import">
       <summary>{say("Legg til kart fra fil", "Add a map from a file")}</summary>
-      <p>{say("Velg eiendomskart (.gcparcel), bilder eller historiske kart (.gcimage) fra en kjent kilde. Du kan velge de samme filene igjen etter et avbrudd.", "Choose parcel maps (.gcparcel), images or historic maps (.gcimage) from a trusted source. After an interruption you can select the same files again.")}</p>
-      <label>{say("Kartfil", "Map file")}
-        <input type="file" multiple accept=".gcparcel,.gcimage" disabled={r.busy} onChange={event => {
-          const selection = Array.from(event.target.files ?? []);
-          event.target.value = "";
-          if (selection.length) { setFilter(""); setDeleting(""); void r.importFiles(selection); }
-        }}/>
-      </label>
+      <HelpHint label={choose} text={say(
+        "Velg eiendomskart (.gcparcel), bilder eller historiske kart (.gcimage). Etter et avbrudd kan du velge de samme filene igjen.",
+        "Choose parcel maps (.gcparcel), images or historic maps (.gcimage). After an interruption you can select the same files again."
+      )}><span>{say("Bruk bare filer du stoler på.", "Only use files you trust.")}</span></HelpHint>
+      <FileChoice multiple label={choose} accept=".gcparcel,.gcimage" disabled={r.busy}
+        selectionLabel={n => say(`${n} filer valgt`, `${n} files selected`)}
+        onFiles={selection => { setFilter(""); setDeleting(""); void r.importFiles(selection); }}/>
     </details>
-    {!online && !r.library.length && <p>{say("Ingen lagrede utsnitt.", "No saved areas.")}</p>}
-    {r.busy && <button onClick={r.cancel}>{say("Avbryt", "Cancel")}</button>}
-    {expanded && message}
-    <p>{size(total)} / {size(libraryBytes)} · {say("Bare på denne enheten. Nettleseren kan slette lagrede kart.", "On this device only. The browser may evict saved maps.")}</p>
-    {r.library.some(row=>"damaged" in row) && <p>{say("Hvert skadet utsnitt teller som 24 MiB.", "Each damaged entry counts as 24 MiB.")}</p>}
-    {(r.library.length >= 6 || !!filter) && <>
-      <label className="ref-filter">{say("Filtrer lagrede kart", "Filter saved maps")}
-        <input type="search" value={filter} maxLength={80}
-          placeholder={say("Navn, kommunenr., karttype eller år", "Name, municipality no., type or year")}
-          onChange={e => { setDeleting(""); setFilter(e.target.value); }}/>
-      </label>
-      <small role="status">{say("Viser", "Showing")} {rows.length} / {r.library.length}</small>
-    </>}
-    <ul>{rows.map(item => {
-      if ("damaged" in item) return <li key={item.id}>
-        {failureMessage("corrupt", language)}
-        <button disabled={r.busy} onClick={() => { void r.remove(item.id); }}>{say("Slett skadet utsnitt", "Remove damaged area")}</button>
-      </li>;
-      const shown = item.id === r.saved?.manifest.id || item.id === r.local?.manifest.id;
-      return <li key={item.id}>
-        <strong>{item.name || coord(item.center)}</strong>
-        <div>{layerName(item.kind, language)}{item.archiveZoom === 18 && say(" · nærbilde", " · close-up")}{item.municipality && " · " + item.municipality}
-          {item.dates.length > 0 && <>{item.kind === "parcels" ? say(" · Teiguttak ", " · Parcel extract ") : " · "}{areaDates(item.kind, item.dates, language)}</>}</div>
-        <small>{item.imported || item.municipality || item.kind === "orthophoto" ? say("Importert", "Imported") : say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>
-        <div className="ref-row">
-          {item.id === deleting ? <>
-            <button onClick={() => { void r.remove(item.id); setDeleting(""); }} disabled={r.busy}>{say("Slett utsnitt", "Delete area")}</button>
-            <button onClick={() => setDeleting("")}>{say("Avbryt", "Cancel")}</button>
-          </> : <>
-            <button disabled={r.busy} onClick={async () => { if (await r.open(item.id, true)) close(); }}>{say("Gå til", "Go to")}</button>
-            {shown && <button onClick={() => item.kind === "parcels" ? r.boundaries(null) : r.show(null)}>{say("Skjul", "Hide")}</button>}
-            <button onClick={() => setDeleting(item.id)} disabled={r.busy}>{say("Slett", "Delete")}</button>
+    {expanded && <>{(!removing || !rows.some(item => item.id === deleting)) && message}{cancel}</>}
+    {ready && !online && !r.library.length && <p>{say("Ingen lagrede utsnitt.", "No saved areas.")}</p>}
+    <p>{ready && <>{size(total)} / {size(libraryBytes)} · </>}{say("Bare på denne enheten. Nettleseren kan slette lagrede kart.", "On this device only. The browser may remove saved maps.")}</p>
+    {ready && <>
+      {r.library.some(row=>"damaged" in row) && <p>{say("Hvert skadet utsnitt teller som 24 MiB.", "Each damaged entry counts as 24 MiB.")}</p>}
+      {(r.library.length >= 6 || !!filter) && <>
+        <label className="ref-filter">
+          <span>{say("Filtrer lagrede kart", "Filter saved maps")} · <small role="status">{say("Viser", "Showing")} {rows.length} / {r.library.length}</small></span>
+          <input type="search" value={filter} maxLength={80}
+            placeholder={say("Navn, kommunenr., karttype eller år", "Name, municipality no., type or year")}
+            onChange={e => { setDeleting(""); setFilter(e.target.value); }}/>
+        </label>
+      </>}
+      <ul>{rows.map(item => {
+        const damaged = "damaged" in item;
+        const shown = item.id === r.saved?.manifest.id || item.id === r.local?.manifest.id;
+        const title = damaged ? say("Skadet utsnitt", "Damaged area") : item.name || coord(item.center);
+        const question = damaged ? say("Slette det skadede utsnittet fra enheten?", "Delete the damaged area from this device?")
+          : say(`Slette «${title}» fra enheten?`, `Delete “${title}” from this device?`);
+        return <li key={item.id}>
+          {damaged ? <p>{failureMessage("corrupt", language)}</p> : <>
+            <strong>{title}</strong>
+            <div>{layerName(item.kind, language)}{item.archiveZoom === 18 && say(" · nærbilde", " · close-up")}{item.municipality && " · " + item.municipality}
+              {item.dates.length > 0 && <>{item.kind === "parcels" ? say(" · Teiguttak ", " · Parcel extract ") : " · "}{areaDates(item.kind, item.dates, language)}</>}</div>
+            <small>{item.imported || item.municipality || item.kind === "orthophoto" ? say("Importert", "Imported") : say("Lastet ned", "Downloaded")} {dateText(item.savedAt.slice(0,10), language)} · {size(item.size)}</small>
           </>}
-        </div>
-        {r.saved && item.id===r.saved.manifest.id && !r.saved.area.headerHash &&
-          (isArchive(item.kind) || isFlight(item.kind) || item.kind==="n5" || item.kind==="m711") &&
-          <TakeImage entry={r.saved} language={language}/>}
-      </li>;
-    })}</ul>
-  </details>{!expanded && <>{message}{r.busy && <button onClick={r.cancel}>{say("Avbryt", "Cancel")}</button>}</>}</>;
+          {item.id === deleting && removing ? message : item.id === deleting && !r.busy ? <div className="gc-confirm" role="group" aria-label={question}>
+            <p>{question}</p>
+            <div className="ref-row">
+              <button autoFocus onClick={e => {
+                const row = e.currentTarget.closest("li");
+                setDeleting("");
+                requestAnimationFrame(() => row?.querySelector<HTMLButtonElement>(".ref-delete")?.focus());
+              }}>{say("Avbryt", "Cancel")}</button>
+              <button className="danger" onClick={async () => { await r.remove(item.id); setDeleting(""); }}>{say("Slett utsnitt", "Delete area")}</button>
+            </div>
+          </div> : <div className="ref-row">
+            {!damaged && <>
+              <button disabled={r.busy} onClick={async () => { setDeleting(""); if (await r.open(item.id, true)) close(); }}>{say("Gå til", "Go to")}</button>
+              {shown && <button onClick={() => item.kind === "parcels" ? r.boundaries(null) : r.show(null)}>{say("Skjul", "Hide")}</button>}
+            </>}
+            <button className="ref-delete" onClick={() => setDeleting(item.id)} disabled={r.busy}>
+              {damaged ? say("Slett skadet utsnitt", "Delete damaged area") : say("Slett", "Delete")}
+            </button>
+          </div>}
+          {!damaged && r.saved && item.id===r.saved.manifest.id && !r.saved.area.headerHash &&
+            (isArchive(item.kind) || isFlight(item.kind) || item.kind==="n5" || item.kind==="m711") &&
+            <TakeImage entry={r.saved} language={language}/>}
+        </li>;
+      })}</ul>
+    </>}
+  </details>{!expanded && <>{readNotice}{message}{cancel}</>}</>;
 }
 
 export function ReferencePanel(props: Props & { online: boolean; close: () => void }) {
