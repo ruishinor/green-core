@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { square, withinRadius, type ImageArea, type Point } from "../apps/web/src/reference/area.ts";
-import { archiveTiles, archiveWindow, captureAt, readCapture } from "../apps/web/src/reference/archive.ts";
+import { archiveGaps, archiveTiles, archiveWindow, captureAt, readCapture } from "../apps/web/src/reference/archive.ts";
 import { clipRoad, roadTemplate } from "../apps/web/src/reference/streets.ts";
 import { archiveDestination, requestBlob } from "../apps/web/src/reference/request.ts";
 import { saveArea, listAreas, openArea, removeArea } from "../apps/web/src/reference/store.ts";
@@ -39,6 +39,14 @@ describe("map windows and dates", () => {
     const [w,s] = square(center, 500).bounds;
     expect(withinRadius([w,s], center, 250)).toBe(false);
     expect(withinRadius([(w+center[0])/2,(s+center[1])/2], center, 250)).toBe(true);
+  });
+  it("checks solid edge tiles as well as missing interior coverage", () => {
+    const pixels = Uint32Array.from({ length: 768 * 768 }, (_,i) => i);
+    expect(archiveGaps(pixels, 1, 0, 768)).toBe(false);
+    for (let y = 0; y < 256; y++) pixels.fill(0, y*768, y*768+255);
+    expect(archiveGaps(pixels, 1, 0, 768)).toBe(true);
+    for (let y = 0; y < 256; y++) pixels.fill(0, y*768, y*768+511);
+    expect(() => archiveGaps(pixels, 1, 0, 768)).toThrow("empty");
   });
   it("does not substitute the release date or a single spurious source at mosaic seams", () => {
     const entry = (day: string, provider: string) => ({

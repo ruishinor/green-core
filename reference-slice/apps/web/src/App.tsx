@@ -5,7 +5,7 @@ import { DEFAULT_STYLE, type Style, type ItemFields, type Geometry, newItemField
 import { type Coverage, MapCore, type DrawKind } from "./map-core.ts";
 import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, LOCAL_REGION, type MapMode } from "./map-sources.ts";
 const SATELLITE = arcgisKey() !== null;
-import { EXTRA_OFFLINE_REGIONS, NORWAY_REGION, regionContains, type OfflineRegion } from "./region-catalog.ts";
+import { EXTRA_OFFLINE_REGIONS, NORWAY_REGION, type OfflineRegion } from "./region-catalog.ts";
 import { RoutePlanner, DirectionsIcon, type RouteView } from "./RoutePlanner.tsx";
 import { ReferenceCredit, ReferencePanel, ReferenceStatus } from "./reference/ReferenceMap.tsx";
 import { useReference } from "./reference/use-reference.ts";
@@ -549,11 +549,9 @@ export function App() {
   }, [queueCompletedDrawing]);
 
   const personalMap = !EXERCISE && !GROUP;
-  const detail = core.current?.map.getCenter();
   const references = useReference({
     core: personalMap && mapState === "ready" ? core.current : null, online, panel: visibilityOpen, mode: mapMode,
-    inspectable: !selectedId && !pickingLocation && !routeOpen && !drawing && !graphicalEdit && view === "map",
-    localStreets: !!detail && activeRegion.kind === "protomaps" && regionContains(activeRegion, detail.lng, detail.lat),
+    inspectable: !selectedId && !overlapIds.length && !pickingLocation && !routeOpen && !drawing && !pendingDrawing && !graphicalEdit && view === "map",
   });
   const chooseMap = (mode: MapMode, remember = true) => {
     if (mapState !== "ready" || !core.current || (mode !== "local" && (!online || EXERCISE))) return;
@@ -1456,7 +1454,7 @@ export function App() {
             }}>KML / GPX</Button>
         </div>
       </dialog>}
-      {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility layers-panel" aria-labelledby="map-visibility-title" {...visibilityBackdrop} onClose={() => { setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
+      {visibilityOpen && <dialog ref={visibilityDialog} className="save-dialog map-visibility layers-panel" aria-labelledby="map-visibility-title" {...visibilityBackdrop} onClose={() => { references.supersede(); setVisibilityOpen(false); visibilityTrigger.current?.focus(); }}>
         <div className="dialog-head"><h2 id="map-visibility-title" tabIndex={-1}>{t.layers}</h2><CloseButton onPress={() => visibilityDialog.current?.close()}/></div>
         <div className="map-visibility-body">
         {!EXERCISE && <section className="gc-section map-type" aria-labelledby="map-type-title">

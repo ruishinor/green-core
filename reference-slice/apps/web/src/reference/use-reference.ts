@@ -20,12 +20,12 @@ type Info = ParcelInfo | "loading" | "empty" | "outside" | "network" | null;
 type Layer = "image" | "parcels" | "roads" | "houses";
 
 type Input = {
-  core: MapCore | null; online: boolean; panel: boolean; inspectable: boolean; mode: MapMode; localStreets: boolean;
+  core: MapCore | null; online: boolean; panel: boolean; inspectable: boolean; mode: MapMode;
 };
 
 /** Session-only references. Nothing is selected or fetched on startup,
  * including after a restart. Saved areas open from the local library. */
-export function useReference({ core, online, panel, inspectable, mode, localStreets }: Input) {
+export function useReference({ core, online, panel, inspectable, mode }: Input) {
   const map = core?.map;
   const [view, setView] = useState<{ center: Point; zoom: number }>({ center: [0,0], zoom: 0 });
   const { center, zoom } = view;
@@ -54,6 +54,8 @@ export function useReference({ core, online, panel, inspectable, mode, localStre
   const topographic = !hasImage && (mode === "topo" || mode === "topograatone");
   const inImage = !!saved && inside(center, saved.area.bounds);
   const inParcels = !!local && local.area.kind === "parcels" && withinRadius(center, local.area.center, local.area.radius);
+  const localStreets = !!core?.hasOfflineStreets(...center);
+  const covers = !!live || inImage && zoom >= (kind === "m711" ? 10 : 12) || inParcels && zoom >= 14;
   const canLabel = kind ? recent(kind) : !!local && mode === "local";
   const hybrid = canLabel && labels;
   const numbers = (hybrid || (topographic && streetNumbers)) && !(buildings && zoom >= 18);
@@ -92,7 +94,11 @@ export function useReference({ core, online, panel, inspectable, mode, localStre
     if (!online) { leaveNetwork(); job.current?.abort(); }
   }, [online]);
 
+  // Cancel an obsolete request before it can replace a newer layer or
+  // close a subsequently opened panel. The current verified area stays.
+  function supersede() { job.current?.abort("superseded"); }
   function backgroundChosen(next: MapMode) {
+    supersede();
     setPicture(null);
     if (next === "local") leaveNetwork();
   }
@@ -233,7 +239,10 @@ export function useReference({ core, online, panel, inspectable, mode, localStre
     setBusy(true);
     setFailure(undefined);
     try { await operation(timeout(controller, 90000)); return true; }
-    catch (error) { setFailure(reason(error)); return false; }
+    catch (error) {
+      if (controller.signal.reason !== "superseded") setFailure(reason(error));
+      return false;
+    }
     finally { job.current = null; setBusy(false); }
   }
   async function activate(id: string, locate: boolean, signal: AbortSignal) {
@@ -260,7 +269,9 @@ export function useReference({ core, online, panel, inspectable, mode, localStre
   return {
     center, zoom, picture, saved, live, kind, hasImage, capture, parcels, local, labels, setLabels, canLabel,
     topographic, streetNumbers, setStreetNumbers, buildings, setBuildings, info, address, inspect, dismiss: () => { query.current?.abort(); setAddress(undefined); setInfo(null); },
-    inImage, inParcels, covers: !!live || inImage || inParcels, backgroundChosen, show, boundaries,
+    inImage, inParcels, covers, backgroundChosen, supersede,
+    show: (next: Picture) => { supersede(); show(next); },
+    boundaries: (next: Parcels) => { supersede(); boundaries(next); },
     library, save, open, remove, busy, cancel: () => job.current?.abort(), failure, issues,
     clearFailure: () => setFailure(undefined),
   };

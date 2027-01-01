@@ -89,6 +89,25 @@ export function archiveWindow(center: Point) {
   return { left, top, size, bounds, pixelMetres };
 }
 
+// Check the visible portion of every 256 px tile. Even a clipped tile can
+// account for almost a ninth of the crop. A solid edge might be sea or
+// missing coverage, so flag it. A blank crop or full blank tile fails.
+export function archiveGaps(pixels: Uint32Array, left: number, top: number, size: number) {
+  if (pixels.every(pixel => pixel === pixels[0])) throw new AreaError("empty");
+  let gaps = false;
+  for (let y = -(top % 256); y < size; y += 256) for (let x = -(left % 256); x < size; x += 256) {
+    const x0 = Math.max(0, x), x1 = Math.min(size, x + 256);
+    const y0 = Math.max(0, y), y1 = Math.min(size, y + 256);
+    const sample = pixels[y0 * size + x0];
+    let flat = true;
+    for (let i = y0; flat && i < y1; i++)
+      flat = pixels.subarray(i * size + x0, i * size + x1).every(value => value === sample);
+    if (flat && x1 - x0 === 256 && y1 - y0 === 256) throw new AreaError("empty");
+    if (flat && (x1-x0)*(y1-y0) >= 64) gaps = true;
+  }
+  return gaps;
+}
+
 export async function acquireArchive(kind: ArchiveKind, center: Point, signal: AbortSignal): Promise<ImageArea> {
   const { left, top, size, bounds, pixelMetres } = archiveWindow(center);
   const canvas = document.createElement("canvas");
@@ -119,23 +138,12 @@ export async function acquireArchive(kind: ArchiveKind, center: Point, signal: A
       const result = await Promise.allSettled(slots.slice(i, i + 2).map(([x, y]) => fetchTile(x,y)));
       for (const item of result) if (item.status === "rejected") throw item.reason;
     }
-    // A valid JPEG can still be a solid placeholder. Do not mark a blank
-    // crop or a blank interior tile as a complete local map.
     const pixels = new Uint32Array(ctx.getImageData(0, 0, size, size).data.buffer);
-    if (pixels.every(p => p === pixels[0])) throw new AreaError("empty");
-    for (const [col, row] of slots) {
-      const x = col * 256 - left, y = row * 256 - top;
-      if (x < 0 || y < 0 || x + 256 > size || y + 256 > size) continue;
-      const index = y * size + x;
-      let blank = true;
-      for (let offset = index; blank && offset < index + size * 256; offset += size)
-        blank = pixels.subarray(offset, offset + 256).every(value => value === pixels[index]);
-      if (blank) throw new AreaError("empty");
-    }
+    const gaps = archiveGaps(pixels, left, top, size);
     const first = await initial;
     const capture = first.dates.length || signal.aborted ? first : await lookup();
     return {
-      kind, center, bounds, width: size, height: size, pixelMetres, gaps: false,
+      kind, center, bounds, width: size, height: size, pixelMetres, gaps,
       ...capture, blob: await canvasBlob(canvas),
     };
   } finally { canvas.width = canvas.height = 0; }

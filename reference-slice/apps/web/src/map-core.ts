@@ -19,7 +19,7 @@ import { watchRaster } from "./raster-protocol.ts";
 import { arcgisKey, ESRI_IMAGERY_ATTRIBUTION, esriImageryTiles, esriLabelTiles, KARTVERKET_LAYER, KARTVERKET_SOURCE, KARTVERKET_WMTS, kartverketTiles, type MapMode } from "./map-sources.ts";
 const wmtsOrigins = [KARTVERKET_WMTS.topo, KARTVERKET_WMTS.topograatone].map(layer => new URL(layer.tiles).origin + "/");
 const LABEL_SOURCE = "gc-imagery-labels";
-import { FIXTURE_REGION, EXTRA_OFFLINE_REGIONS, coverageFor, type Coverage, type OfflineRegion } from "./region-catalog.ts";
+import { FIXTURE_REGION, EXTRA_OFFLINE_REGIONS, coverageFor, regionContains, type Coverage, type OfflineRegion } from "./region-catalog.ts";
 
 const NORWAY_RASTER = "gc-norway-offline";
 const ROUTE_SOURCE = "gc-route";
@@ -189,6 +189,8 @@ export class MapCore {
 
   /** Coverage at the current view. Over-zooming the overview past z12 is allowed but reported. */
   coverageAt(lng: number, lat: number, zoom: number): Coverage { return coverageFor(this.detail, this.overview, lng, lat, zoom); }
+  // Loading the overview never removes the retained vector detail region.
+  hasOfflineStreets(lng: number, lat: number) { return regionContains(this.detail, lng, lat); }
   private emitCoverage() {
     const c = this.map.getCenter();
     this.handlers.coverage?.(this.coverageAt(c.lng, c.lat, this.map.getZoom()));
