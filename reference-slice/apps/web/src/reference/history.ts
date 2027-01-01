@@ -84,6 +84,7 @@ async function photoArea(photo: Photo, center: Point, signal: AbortSignal): Prom
 // First-edition economic maps are a mosaic. AJOURAAR is the map year at
 // the requested point. A neighboring sheet can have a different year.
 async function firstEdition(center: Point, signal: AbortSignal): Promise<ImageArea> {
+  const sheetIndex = AbortSignal.any([signal,AbortSignal.timeout(60_000)]);
   const size = 1536;
   const { bbox, bounds } = square(center, 768);
   const params = wms(bbox, size, "n5raster_foerstegang");
@@ -96,7 +97,7 @@ async function firstEdition(center: Point, signal: AbortSignal): Promise<ImageAr
   });
   const area: ImageArea = { kind: "n5", center, bounds, width: size, height: size, dates: [], pixelMetres: 768 / size, ...image };
   // A usable map is still useful when the optional sheet index is unavailable.
-  const data = await requestBlob(info, signal, 65536).catch(error => {
+  const data = await requestBlob(info, sheetIndex, 65536).catch(error => {
     if (error instanceof AreaError && error.reason !== "cancelled") return null;
     throw error;
   });

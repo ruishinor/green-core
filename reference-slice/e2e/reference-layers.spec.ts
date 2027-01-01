@@ -202,6 +202,34 @@ test("hybrid, history and boundaries preserve the camera, authored selection and
   expect((await read(page)).rows).toEqual(initial.rows);
 });
 
+test("a stalled date lookup leaves a complete crop with an explicitly unknown capture",async ({page})=>{
+  const {open,button,sheet,library,expand}=await fixture(page);
+  await page.evaluate(()=>{
+    // Compress only the two lookup deadlines, leaving the outer save
+    // deadline and all tile and storage operations unchanged.
+    const timeout=AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout=ms=>timeout(ms===30_000 ? 150 : ms);
+    const request=window.fetch;
+    (window as any).stalled=0;
+    window.fetch=(url,init)=>{
+      if (!String(url).startsWith("https://metadata.maptiles.arcgis.com/")) return request(url,init);
+      (window as any).stalled++;
+      return new Promise<Response>((_,reject)=>{
+        init?.signal?.addEventListener("abort",()=>reject(init.signal?.reason),{once:true});
+      });
+    };
+  });
+  await open();await expand();
+  await library.locator("form select").selectOption("wayback-2020");
+  await button("Last ned og vis").click();
+  await expect(sheet).toBeHidden({timeout:30000});
+  await expect(page.locator(".ref-switch")).toContainText("ukjent dato");
+  expect(await page.evaluate(()=>(window as any).stalled)).toBe(2);
+  await open();await expand();
+  await expect(library.locator("li")).toHaveCount(1);
+  await expect(library.locator("li")).toContainText("utgave 2020");
+});
+
 test("an unavailable archive close-up costs one request and keeps wider areas available", async ({page}) => {
   const {open,sheet,button,library,expand,state,calls} = await fixture(page);
   await page.setViewportSize({width:320,height:760});

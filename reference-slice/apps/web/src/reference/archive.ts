@@ -154,9 +154,13 @@ export async function acquireArchive(kind: ArchiveKind, center: Point, signal: A
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new AreaError("capacity");
   const template = archiveTiles(kind).replace("{z}", String(level));
-  // Metadata can be missing or transiently unavailable even for a usable
-  // image. Start it alongside the crop, with one bounded retry if needed.
-  const lookup = (): Promise<Capture> => tileCapture(kind, center, level, signal).catch(() => ({ dates: [] }));
+  // Start metadata alongside the crop. A stalled point query must not
+  // consume the 90 s save window. Limit both attempts together, leave
+  // room for streets and storage, and stop the query if a tile fails.
+  const stop = new AbortController();
+  const deadline = AbortSignal.any([signal, stop.signal, AbortSignal.timeout(60_000)]);
+  const lookup = (): Promise<Capture> => tileCapture(kind, center, level,
+    AbortSignal.any([deadline, AbortSignal.timeout(30_000)])).catch(() => ({ dates: [] }));
   const fetchTile = async (col: number, row: number) => {
     const url = template.replace("{x}", String(col)).replace("{y}", String(row));
     const tile = await requestBlob(url, signal, 512 * 1024, "archive");
@@ -188,7 +192,7 @@ export async function acquireArchive(kind: ArchiveKind, center: Point, signal: A
     const pixels = ctx.getImageData(0, 0, size, size).data;
     const {gaps, weakDetail} = archiveQuality(pixels,center,level);
     const first = await initial;
-    const capture = first.dates.length || signal.aborted ? first : await lookup();
+    const capture = first.dates.length || deadline.aborted ? first : await lookup();
     return {
       kind, center, bounds, width: size, height: size, pixelMetres, gaps, weakDetail, archiveZoom:level,
       ...capture, blob: await canvasBlob(canvas),
@@ -197,5 +201,5 @@ export async function acquireArchive(kind: ArchiveKind, center: Point, signal: A
     if (level === 18 && error instanceof AreaError &&
         (error.reason === "network" || error.reason === "invalid" || error.reason === "empty")) throw new AreaError("detail");
     throw error;
-  } finally { canvas.width = canvas.height = 0; }
+  } finally { stop.abort(); canvas.width = canvas.height = 0; }
 }
