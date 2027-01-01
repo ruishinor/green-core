@@ -181,8 +181,11 @@ test("contextual help stays in the viewport and can be dismissed without closing
   await page.screenshot({path:`e2e-artifacts/layers-help-320-${info.project.name}.png`});
   // At normal size all choices fit. Keep the out-of-view test under a reduced
   // visual height (as with a keyboard) where reflow is necessary.
+  await dialog.getByRole("heading",{name:"Kartlag",exact:true}).click();
+  await expect(tooltip).toHaveCount(0);
   await page.setViewportSize({width:320,height:240});
   await help.scrollIntoViewIfNeeded();
+  await help.press("Enter");
   await expect(help).toBeInViewport({ratio:1});
   await expect(tooltip).toBeVisible();
   const hidden = await help.evaluate(element => {

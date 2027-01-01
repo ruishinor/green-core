@@ -80,6 +80,22 @@ for (const [width, phone] of [[320, true], [390, true], [1280, false]] as const)
   })).toBe(1);
   await layers.getByRole("button",{name:"Tilbake",exact:true}).press("Enter");
   await expect(show).toBeFocused();
+  if (width === 320) {
+    // Reflow at twice the root font size, including the short phone header.
+    // The switch must wrap instead of squeezing the title to a single letter.
+    await page.evaluate(() => { document.documentElement.style.fontSize="200%"; });
+    const title = layers.getByRole("heading",{name:"Kartlag",exact:true});
+    const titleBox = (await title.boundingBox())!;
+    const switchBox = (await show.boundingBox())!;
+    expect(titleBox.y+titleBox.height).toBeLessThanOrEqual(switchBox.y);
+    const typeTitle = layers.getByRole("heading",{name:"Karttype"});
+    expect(await typeTitle.evaluate(el => {
+      const r=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.right-5,r.y+r.height/2));
+    })).toBe(true);
+    expect(await layers.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.evaluate(() => { document.documentElement.style.fontSize=""; });
+  }
   await page.keyboard.press("Escape");
   // Keyboard: arrows move between tabs, Enter opens one; only the selected tab is in the Tab order.
   await nav.getByRole("tab", { name: "Kart" }).focus();

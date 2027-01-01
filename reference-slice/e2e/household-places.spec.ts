@@ -22,13 +22,13 @@ test("link a private map point to a household task without creating another loca
  const plan=page.getByRole("region",{name:"Plan"});
  await applySuggestion(page,"Egenberedskap hjemme");
  await expect(plan.locator(".task-row")).toHaveCount(5);
- await plan.getByText("Mine steder – egenberedskap",{exact:true}).click();
+ await plan.getByText("Steder i beredskapsplanen",{exact:true}).click();
  const select=plan.getByLabel("Sted for: Avtal kontakt og møtested med husstanden",{exact:true});
  await select.selectOption(pointId);
  await expect(plan.getByText("Tilknytningen er lagret",{exact:true})).toBeVisible();
  expect((await rows()).filter((row:any)=>row.geometry?.type==="Point")).toHaveLength(1);
  await page.reload();await page.waitForFunction(()=>!!(window as any).__gcWorkspace?.db);
  await nav.getByRole("tab",{name:"Plan",exact:true}).click();
- await plan.getByText("Mine steder – egenberedskap",{exact:true}).click();
+ await plan.getByText("Steder i beredskapsplanen",{exact:true}).click();
  await expect(select).toHaveValue(pointId);
 });

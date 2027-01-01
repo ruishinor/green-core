@@ -17,9 +17,9 @@ export function HouseholdPlaces({items,disabled,canFocus,onLink,onFocus}:{items:
  }
  return <details>
   <summary>{t.householdPlaces}</summary>
-  <p>{t.householdPlacesDisclosure}</p><p>{t.householdContactDisclosure}</p>
+  {!!tasks.length&&<p>{t.householdPlacesDisclosure} {t.householdContactDisclosure}</p>}
   {!tasks.length&&<p>{t.householdPlaceEmpty}</p>}
-  {tasks.map(({task,point})=><div key={task.id}>
+  {tasks.map(({task,point})=><div className="household-place" key={task.id}>
    <label>{t.householdPlaceLabel(task.title||t.untitled("task"))}
     <select aria-label={t.householdPlaceLabel(task.title||t.untitled("task"))} value={task.relatedItemId??""} disabled={busy||disabled} onChange={event=>void choose(task,event.target.value||null)}>
      <option value="">{t.householdPlaceNone}</option>

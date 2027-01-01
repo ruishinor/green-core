@@ -14,8 +14,8 @@ test("private activity preview adds selected tasks once and persists after reloa
  await expect(again.getByText("Finnes allerede i planen",{exact:true})).toHaveCount(4);
  await expect(again.getByRole("button",{name:"Legg til 1",exact:true})).toBeVisible();
  await again.getByRole("button",{name:"Lukk",exact:true}).click();
- await plan.getByText("Oppgavestatus – samlet oversikt",{exact:true}).click();
- const overview=plan.locator("details").filter({hasText:"Oppgavestatus – samlet oversikt"});
+ await plan.getByText("Oppgaver etter status",{exact:true}).click();
+ const overview=plan.locator("details").filter({hasText:"Oppgaver etter status"});
  await expect(overview.getByText("Ikke gjort",{exact:true}).locator("..").locator("dd")).toHaveText("4");
  expect(await plan.locator(".task-row").first().evaluate(row => {
    const tools=document.querySelector(".plan-tools");

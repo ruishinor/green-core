@@ -251,11 +251,8 @@ function Library({ r, language, online, close }: Props & { online: boolean; clos
     </div>
     {expanded && <>{(!removing || !rows.some(item => item.id === deleting)) && message}{cancel}</>}
     {ready && !online && !r.library.length && <p>{say("Ingen lagrede utsnitt.", "No saved areas.")}</p>}
-    {ready && <HelpHint label={say("Lagringsplass for kart", "Map storage")} text={say(
-      "Bare på denne enheten. Nettleseren kan slette lagrede kart.",
-      "On this device only. The browser may remove saved maps.")}>
-      <span>{say("Lagret her", "On this device")} · {size(total)} / {size(libraryBytes)}</span>
-    </HelpHint>}
+    {ready && <p>{say("Lagret her", "On this device")} · {size(total)} / {size(libraryBytes)}<br/>
+      {say("Nettleseren kan slette kartene.", "The browser may remove saved maps.")}</p>}
     {ready && <>
       {r.library.some(row=>"damaged" in row) && <p>{say("Hvert skadet utsnitt teller som 24 MiB.", "Each damaged entry counts as 24 MiB.")}</p>}
       {(r.library.length > 4 || !!filter) && <>

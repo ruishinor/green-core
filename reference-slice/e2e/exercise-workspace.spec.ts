@@ -101,10 +101,10 @@ test("offline exercise route, stable tasks and overview remain isolated from per
  await template.getByRole("button",{name:"Legg til valgte oppgaver"}).click();
  await expect(template.getByText("0 lagt til, 5 fantes allerede.",{exact:true})).toBeVisible();
  expect((await rows()).filter((r:any)=>r.kind==="task")).toHaveLength(5);
- await plan.getByText("Oppgavestatus – samlet oversikt",{exact:true}).click();
- const overview=plan.locator("details").filter({hasText:"Oppgavestatus – samlet oversikt"});
+ await plan.getByText("Oppgaver etter status",{exact:true}).click();
+ const overview=plan.locator("details").filter({hasText:"Oppgaver etter status"});
  await expect(overview.getByText("Ikke gjort",{exact:true}).locator("..").locator("dd")).toHaveText("5");
- await expect(plan.getByText("Mine steder – egenberedskap",{exact:true})).toHaveCount(0);
+ await expect(plan.getByText("Steder i beredskapsplanen",{exact:true})).toHaveCount(0);
  await page.goto("/");
  await page.waitForFunction(()=>(window as any).__gcWorkspace?.db?.name==="green-core");
  expect(await rows()).toHaveLength(0);

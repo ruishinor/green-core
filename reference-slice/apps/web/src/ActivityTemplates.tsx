@@ -21,10 +21,11 @@ export function ActivityTemplates({onApply,disabled}:{onApply:(id:TemplateId,ind
  }
  return <details className="activity-templates">
    <summary>{t.templates}</summary>
-   <HelpHint label={t.templates} text={t.templateDisclosure}/>
+   <HelpHint label={t.templates} text={t.templateDisclosure}>
    <label>{t.templateChoice}<select aria-label={t.templateChoice} disabled={busy||disabled} value={id} onChange={e=>{
       const next=e.target.value as TemplateId;setId(next);setIndices(templateTasks(next).map((_,i)=>i));setMessage("");
    }}>{(Object.keys(t.activityTemplates) as TemplateId[]).map(key=><option key={key} value={key}>{t.activityTemplates[key].title}</option>)}</select></label>
+   </HelpHint>
    <fieldset disabled={busy||disabled}><legend>{t.templateSelection}</legend>
      {templateTasks(id).map((title,i)=><label key={i}><input type="checkbox" checked={indices.includes(i)} onChange={e=>{
        const checked=e.target.checked;setIndices(old=>checked?[...old,i].sort((a,b)=>a-b):old.filter(n=>n!==i));setMessage("");

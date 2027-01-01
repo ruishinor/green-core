@@ -1303,3 +1303,44 @@ button[data-icon-action][data-tip]::after { white-space:normal; inline-size:max-
   .layers-panel .map-type-tiles { grid-column:1/-1; margin-block:4px 0; }
   .layers-panel .map-type:has(.download-map) .section-lead { grid-column:1/-1; }
 }
+/* Keep complete labels at enlarged text sizes. The active tab and the
+   keyboard target borrow the whole width when five captions no longer fit. */
+@media (max-width:639px) {
+  .perspectives { container: navigation / inline-size; }
+  @container navigation (width < 19.9rem) {
+    .perspective-tablist { position:relative; padding-block-end:1.15em; }
+    .perspectives [role=tab] { min-height:44px; justify-content:center; }
+    .perspectives .perspective-label { position:absolute; inset:auto 0 0; clip-path:inset(50%); visibility:visible; pointer-events:none; color:var(--fg); }
+    .perspective-tablist:not(:has(:focus-visible)) [aria-selected=true] .perspective-label,
+    .perspective-tablist [role=tab]:focus-visible .perspective-label { clip-path:none; }
+  }
+}
+.layers-panel { container: layers / inline-size; }
+@container layers (width < 17rem) {
+  .layers-panel .dialog-head { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; }
+  .layers-panel .dialog-head .layer-switch { grid-area:2/1/3/-1; }
+  .layers-panel .dialog-head .close-x { grid-area:1/2; }
+  .layers-panel .map-type:has(.download-map) { display:block; }
+  .layers-panel .map-type-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:row; }
+  .layers-panel .map-type-tile .layers-thumb { inline-size:44px; block-size:44px; }
+  .layers-panel .ref-panel:has(> .ref-details):has(> .ref-projects):not(:has(> details[open])) { display:block; }
+  .layers-panel .ref-acquire { display:block; }
+  .layers-panel .ref-library li { grid-template-columns:minmax(0,1fr) auto auto; }
+  .layers-panel .ref-file-title { grid-column:1/-1; }
+  .layers-panel .ref-file-title + button { grid-area:2/2; }
+  .layers-panel .ref-library .row-menu-trigger { grid-area:2/3; }
+}
+.item-editor .sheet-body { container: editor / inline-size; }
+@container editor (width < 15rem) {
+  .item-editor .editor-line { grid-template-columns:minmax(0,1fr); }
+  .item-editor .editor-line > label { grid-column:1/-1; }
+  .item-editor .place-line { grid-template-columns:minmax(0,1fr) auto auto; }
+  .item-editor .editor-end:not(:has(details[open], .more-details-summary)) { display:grid; }
+  .item-editor .editor-end > details:not([open]):not(:has(.more-details-summary)) { max-inline-size:100%; }
+}
+.task-counts .help-line > dl, .activity-templates .help-line > label { min-width:0; flex:1; }
+.activity-templates .help-line > label { display:grid; gap:var(--space-1); }
+.household-place { display:flex; align-items:flex-end; gap:var(--space-1); margin-top:var(--space-2); }
+.household-place label { flex:1; display:grid; gap:var(--space-1); min-width:0; }
+.household-place select, .activity-templates .help-line select { max-inline-size:100%; min-width:0; }
+.household-place [data-icon-action] { margin:0; }
