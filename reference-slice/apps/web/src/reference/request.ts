@@ -64,13 +64,17 @@ export async function checkImage(blob: Blob, width: number, height: number, pape
     for (let y = 0; y < height; y += 128) {
       const rgba = ctx.getImageData(0, y, width, Math.min(128, height - y)).data;
       for (let i = 0; i < rgba.length; i += 4) {
-        if (!rgba[i+3]) { gaps = true; continue; }
+        if (rgba[i+3] < 255) gaps = true;
+        if (!rgba[i+3]) continue;
         const rgb = (rgba[i] << 16) | (rgba[i+1] << 8) | rgba[i+2];
         if (sample === -1) sample = rgb;
         if (rgb !== sample) varied = true;
       }
     }
     if (sample === -1 || (!varied && !(paper && gaps))) throw new AreaError("empty");
+    // Do not describe the underlying modern map as an old photograph when
+    // the requested centre falls outside the flown pixels.
+    if (!paper && gaps && ctx.getImageData(width/2,height/2,1,1).data[3] < 128) throw new AreaError("empty");
     if (!paper || !gaps) return { blob, gaps };
     ctx.globalCompositeOperation = "destination-over";
     ctx.fillStyle = "#fff";

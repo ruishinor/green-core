@@ -200,7 +200,9 @@ export function ReferenceStatus({ r, language }: Props) {
       <button className="ref-dismiss" aria-label={say("Lukk bildet", "Close image")} onClick={() => r.show(null)}>×</button>
     </div>}
     {r.kind && r.parcels && <p>{say("Grensene kan være fra en annen dato", "Boundaries may be from another date")}</p>}
-    {photo && (!r.inImage || photo.gaps) && <p role="status">{!r.inImage ? say("Utenfor lagret bilde", "Outside saved image") : say("Deler av bildet kan mangle", "This image may have gaps")}</p>}
+    {photo && (!r.inImage || photo.gaps) && <p role="status">{!r.inImage ? say("Utenfor lagret bilde", "Outside saved image")
+      : isArchive(photo.kind) ? say("Deler av bildet kan mangle", "This image may have gaps")
+      : say("Grå felt kan mangle bilde", "Grey areas may lack imagery")}</p>}
     {r.topographic && r.streetNumbers && !r.buildings && r.zoom < 16 && <p>{say("Zoom inn for husnummer.", "Zoom in for house numbers.")}</p>}
     {r.parcels && (r.zoom < 14 || r.buildings && r.zoom < 18) && <p>{r.buildings ? say("Zoom helt inn for bygningsnummer.", "Zoom all the way in for building IDs.") : say("Zoom inn for grenser.", "Zoom in for boundaries.")}</p>}
     {local && !r.inParcels && <p>{say("Utenfor lagret eiendomsområde", "Outside saved parcel area")}</p>}

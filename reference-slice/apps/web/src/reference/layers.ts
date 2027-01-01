@@ -39,12 +39,20 @@ export function showArchive(map: MapLibre, kind: ArchiveKind, missing: () => voi
 export function showImage(map: MapLibre, area: ImageArea) {
   const [w, s, e, n] = area.bounds;
   const url = URL.createObjectURL(area.blob);
+  let backing: (() => void) | undefined;
   try {
+    // Transparent gaps must never reveal contemporary streets or photos
+    // as if they belonged to the selected date. Leave the surroundings free.
+    if (area.gaps) backing = mount(map, "09-image-mask", {
+      type: "geojson", data: { type: "Feature", properties: {}, geometry: {
+        type: "Polygon", coordinates: [[[w,n], [e,n], [e,s], [w,s], [w,n]]],
+      } },
+    }, [{ id: "missing", type: "fill", paint: { "fill-color": "#697883", "fill-antialias": false } }]);
     const remove = mount(map, "10-image", {
       type: "image", url, coordinates: [[w,n], [e,n], [e,s], [w,s]],
     }, [pixels]);
-    return () => { remove(); URL.revokeObjectURL(url); };
-  } catch (error) { URL.revokeObjectURL(url); throw error; }
+    return () => { remove(); backing?.(); URL.revokeObjectURL(url); };
+  } catch (error) { backing?.(); URL.revokeObjectURL(url); throw error; }
 }
 
 const font = ["sans-serif"];
