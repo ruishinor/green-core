@@ -66,6 +66,17 @@ test("import a parcel file without network, reject truncation, reload and inspec
   expect(requests).toHaveLength(0);
 });
 
+function neighbours(sample:ReturnType<typeof fixture>,edge:number) {
+  const first=structuredClone(sample.data.features[0]);
+  first.geometry.coordinates=[[[[10.319,63.349],[edge,63.349],[edge,63.351],[10.319,63.351],[10.319,63.349]]]];
+  const next=structuredClone(first);
+  next.geometry={type:"Polygon",coordinates:[[
+    [edge,63.349],[10.322,63.349],[10.322,63.351],[edge,63.351],[edge,63.349],
+  ]]};
+  Object.assign(next.properties,{sourceId:"1234",number:"99/10",uuid:"aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"});
+  return [first,next];
+}
+
 test("a guide-only clip still allows parcel inspection without inventing property lines or numbers", async ({page,context}) => {
   await page.setViewportSize({width:320,height:660});
   await page.goto("/");
@@ -79,12 +90,9 @@ test("a guide-only clip still allows parcel inspection without inventing propert
   await library.locator(":scope > summary").click();
   await library.locator(".ref-import summary").click();
   const sample=fixture(false,"2100");
-  const next=structuredClone(sample.data.features[0]);
-  next.geometry={type:"Polygon",coordinates:[[
-    [10.321,63.349],[10.322,63.349],[10.322,63.351],[10.321,63.351],[10.321,63.349],
-  ]]};
-  Object.assign(next.properties,{sourceId:"1234",number:"99/10",uuid:"aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"});
-  sample.data.features=[sample.data.features[0], next, sample.data.features[2]];
+  // A centre rounded to six decimals would silently choose one neighbour.
+  const edge=10.3210004;
+  sample.data.features=[...neighbours(sample,edge),sample.data.features[2]];
   const buffer=sample.pack({
     sources:{...sample.header.sources,roads:undefined},unavailable:["roads"],
     counts:{...sample.header.counts,parcel:2,boundary:0,building:0,address:0,road:0},
@@ -111,12 +119,39 @@ test("a guide-only clip still allows parcel inspection without inventing propert
     await sheet.getByRole("button",{name:"Eiendom i kartmidten"}).click();
     await expect(page.locator(".ref-card")).toContainText(text);
   };
-  await at(10.321,"Flere teiger ved punktet");
+  await at(edge,"Flere teiger ved punktet");
   await expect(page.locator(".ref-card")).not.toContainText("99/");
   await at(10.3215,"99/10");
   await at(10.323,"Ingen teig her i denne kommunefilen");
   await at(10.34,"Utenfor lagret eiendomsområde");
   expect((await horizontalOverflow(page)).offenders).toEqual([]);
+});
+
+test("the original label point on a shared edge wins over the tile's approximate position",async ({page,context})=>{
+  await page.goto("/");
+  await page.waitForFunction(() => (window as any).__gc?.ready && !!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  const sheet=page.getByRole("dialog",{name:"Kartlag",exact:true});
+  await page.getByRole("button",{name:"Kartlag",exact:true}).click();
+  const lib=sheet.locator(".ref-library");
+  await lib.locator(":scope > summary").click();
+  await lib.locator(".ref-import summary").click();
+  const sample=fixture();
+  sample.data.features=[...neighbours(sample,10.32),...sample.data.features.slice(1)];
+  const buffer=sample.pack({counts:{...sample.header.counts,parcel:2}});
+  await lib.locator("input[type=file]").setInputFiles({name:"Edge.gcparcel",mimeType:"application/octet-stream",buffer});
+  await lib.getByRole("button",{name:"Gå til"}).click();
+  await expect(sheet).toBeHidden();
+  const placed=await page.waitForFunction(()=>{
+    const m=(window as any).__gc.core.map,id="gc-ref-50-addresses-houses";
+    return m.getLayer(id) && m.queryRenderedFeatures(m.project(m.getCenter()),{layers:[id]})[0]?.geometry.coordinates[0];
+  });
+  expect(await placed.jsonValue()).not.toBe(10.32);
+  await page.locator(".maplibregl-canvas").click();
+  const card=page.locator(".ref-card");
+  await expect(card).toContainText("Prøveveien 19B");
+  await expect(card).toContainText("Flere teiger ved punktet");
+  await expect(card).not.toContainText("99/");
 });
 
 test("switch overlapping municipality files in place without mixing IDs, street search or building labels", async ({page,context})=>{

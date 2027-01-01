@@ -2,7 +2,7 @@
 // Persisted items are rendered by MapLibre layers (fast, data-driven styling).
 // Terra Draw holds ONLY the geometry currently being drawn, then hands it over.
 // MapLibre GL JS 6 is ESM-only with NAMED exports (no default export; `import maplibregl from` fails to build).
-import { Map as MlMap, NavigationControl, addProtocol, setWorkerUrl, type GeoJSONSource, type VectorTileSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
+import { Map as MlMap, NavigationControl, addProtocol, setWorkerUrl, type LngLat, type GeoJSONSource, type VectorTileSource, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
 // MapLibre 6 loads its web worker from a separate file resolved next to its own module URL.
 // After bundling that file does not exist (HTTP 404, "Worker failed to load"), so we let Vite
 // emit the worker as an asset and tell MapLibre where it is. Must run before the first Map.
@@ -60,7 +60,7 @@ export class MapCore {
   /** Set while the item editor waits for one tap on the map. */
   pointPick: ((point: [number, number]) => void) | null = null;
   /** Called only after the draw, pick, route and authored feature handlers decline a click. */
-  inspectReference: ((point: [number, number]) => boolean) | null = null;
+  inspectReference: ((point: LngLat) => boolean) | null = null;
   readonly map: MlMap;
   private draw!: TerraDraw;
   private handlers: Partial<MapCoreEvents> = {};
@@ -352,10 +352,7 @@ export class MapCore {
       if (!layers.length) { this.handlers.select?.(null); return; }
       const hits = m.queryRenderedFeatures([[x-12,y-12],[x+12,y+12]], {layers});
       const ids = [...new Set(hits.flatMap(feature => typeof feature.id === "string" ? [feature.id] : []))];
-      if (!ids.length && this.inspectReference) {
-        const p = e.lngLat.wrap();
-        if (this.inspectReference([p.lng, p.lat])) return;
-      }
+      if (!ids.length && this.inspectReference?.(e.lngLat)) return;
       if (ids.length > 1) this.handlers.selectOverlaps?.(ids);
       else this.handlers.select?.(ids[0] ?? null);
     });

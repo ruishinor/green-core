@@ -92,11 +92,15 @@ const building: Style = {
   paint: { ...white, "text-color": "#fff185" },
 };
 
+function originalNumber(data: FeatureCollection | undefined, number: AreaNumber) {
+  return data?.features.find(f => f.geometry.type === "Point" &&
+    f.properties?.kind === number.kind && f.properties.sourceId === number.sourceId);
+}
+
 // Put this one symbol above the other reference numbers. MapLibre places
 // it first and still suppresses collisions. Keep the large source untouched.
 export function showChosenNumber(map: MapLibre, data: FeatureCollection, number: AreaNumber) {
-  const match = data.features.find(f => f.geometry.type === "Point" &&
-    f.properties?.kind === number.kind && f.properties.sourceId === number.sourceId);
+  const match = originalNumber(data, number);
   if (!match) return;
   const style = number.kind === "building" ? building : number.kind === "address" ? address : cadastral;
   return mount(map, "60-chosen", { type: "geojson", data: match, maxzoom: 18 }, [{ ...style, id:"number" }]);
@@ -111,7 +115,7 @@ export type NumberLabel = {
   updated?:string;
 };
 
-export function addressHere(map: MapLibre, coordinates: Point): NumberLabel | undefined {
+export function addressHere(map: MapLibre, coordinates: Point, addresses?: FeatureCollection, buildings?: FeatureCollection): NumberLabel | undefined {
   const layers = ["gc-ref-60-chosen-number","gc-ref-50-addresses-houses","gc-ref-50-addresses-cadastral","gc-ref-40-parcels-buildings"]
     .filter(id => map.getLayer(id));
   if (!layers.length) return;
@@ -120,10 +124,14 @@ export function addressHere(map: MapLibre, coordinates: Point): NumberLabel | un
   // over the neighbouring property. The map-centre command bypasses labels.
   if (hit?.geometry.type !== "Point") return;
   const p = hit.properties;
+  // Tile coordinates are quantised. Recover the original verified point
+  // from the same source as the label before choosing the parcel beneath it.
+  const source = p.kind === "building" ? buildings : addresses;
+  const original = originalNumber(source, {kind:p.kind, sourceId:p.sourceId});
   return {
     kind:p.kind, text:p.kind === "address" ? p.street + " " + p.house : p.kind === "building" ? p.number : p.label,
     positionVerified:p.positionVerified, status:p.status, updated:p.updated,
-    point: hit.geometry.coordinates as Point,
+    point: (original?.geometry.type === "Point" ? original.geometry : hit.geometry).coordinates as Point,
   };
 }
 

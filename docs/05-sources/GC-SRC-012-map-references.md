@@ -29,6 +29,8 @@ Inspect the verified GeoJSON directly. A tap inside the download radius or munic
 
 If more than one polygon contains the point, including an exact shared edge, the map asks for another point. A single polygon can also have several registered units. Its own source flag stays visible. A municipal clip only answers for that file, even where another clip overlaps. The online WMS still uses the provider's point response. Source quality and capture dates matter in both cases.
 
+**Eiendom i kartmidten** reads the current camera position directly. Rounding to the six decimals used for the viewport can put a shared vertex inside one neighbour. When a saved house number or building ID is tapped, its type and source identifier locate the original point in the active data. Drawing a label on a tile can shift its apparent location. A pointer just to one side of a line can still return a single parcel.
+
 The renderer receives the actual quality lines, helpers and any enabled building points. It needs the complete polygons only for the dashed outline fallback when the line service was unavailable. A file with a verified count of zero property lines does not acquire new lines from its clipping rectangle.
 
 ## Finding dated aerial photography

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
+import type { LngLat } from "maplibre-gl";
 import type { MapCore } from "../map-core.ts";
 import type { MapMode } from "../map-sources.ts";
 import { municipalLimits, withinRadius, AreaError, type ArchiveKind, type AreaKind, type Bounds, type Failure, type ParcelArea, type ParcelInfo, type Point } from "./area.ts";
@@ -201,10 +202,14 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
 
   // A new click takes precedence over an older reply. MapCore gives item
   // hits, drawing, editing, route picking and point picking priority.
-  const inspect = useCallback((tap: Point, exact = false) => {
+  const inspect = useCallback((tap?: LngLat) => {
     if (!map || map.getZoom() < 14) return false;
-    const label = exact ? undefined : addressHere(map, tap);
-    const point = label?.point ?? tap;
+    // Read the actual centre on demand. The rounded viewport and even an
+    // unnecessary wrap can move a shared vertex into just one neighbour.
+    const raw = tap ?? map.getCenter();
+    const at: Point = [Math.abs(raw.lng) > 180 ? raw.wrap().lng : raw.lng, raw.lat];
+    const label = tap && addressHere(map, at, savedAddresses, local?.data);
+    const point = label?.point ?? at;
     setAddress(label);
     if (!parcels) return !!label;
     query.current?.abort();
@@ -220,7 +225,7 @@ export function useReference({ core, online, panel, inspectable, mode, focus }: 
       }).catch(() => { if (!controller.signal.aborted) setInfo("network"); });
     }
     return true;
-  }, [map, parcels]);
+  }, [map, parcels, savedAddresses, local]);
   useEffect(() => {
     if (!core || !inspectable) return;
     const clear = () => { query.current?.abort(); setAddress(undefined); setInfo(null); };

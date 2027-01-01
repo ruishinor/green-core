@@ -32,7 +32,7 @@ A [Barentsburg window](../05-sources/GC-SRC-012-map-references.md#larger-parcel-
 
 The [additional archive choice](../05-sources/GC-SRC-012-map-references.md#historical-maps-and-gaps-between-imagery-editions) supplies dated satellite comparisons at three further centres. The private file workflow also supports N5 and M711 windows and retains their map years and sheet identities when available. Modern labels stay off these maps.
 
-The [saved parcel lookup](../05-sources/GC-SRC-012-map-references.md#checking-a-point-in-a-saved-parcel-area) reads verified polygons even while the map draws. The previous centre inspection and a direct point-in-polygon check agreed at all 25 private sample centres after rendering. Exact shared edges and overlaps now ask for a more specific point. This candidate retains the live WMS and separates property information from authored records. The required hosted check and release remain outstanding.
+The [saved parcel lookup](../05-sources/GC-SRC-012-map-references.md#checking-a-point-in-a-saved-parcel-area) reads verified polygons even while the map draws. The previous centre inspection and a direct point-in-polygon check agreed at all 25 private sample centres after rendering. A separate edge check exposed changes from rounding the centre and tiling address points. Use the current camera position and the original saved number coordinates. Exact shared edges and overlaps ask for a more specific point. This candidate retains the live WMS and separates property information from authored records. The required hosted check and release remain outstanding.
 
 ## Kartverket background continuity candidate – 1 January 2027
 
